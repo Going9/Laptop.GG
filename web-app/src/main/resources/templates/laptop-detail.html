@@ -102,7 +102,7 @@
             <div class="spec-list">
                 <div class="spec-row">
                     <span class="spec-term">그래픽 전력 정보</span>
-                    <span class="spec-desc" th:text="${laptopPage.laptopDetail.tgp != null and laptopPage.laptopDetail.tgp > 0 ? laptopPage.laptopDetail.tgp + 'W' : '확인 불가'}"></span>
+                    <span class="spec-desc" th:text="${laptopPage.laptopDetail.tgp == null ? '확인 불가' : (laptopPage.laptopDetail.tgp == 0 ? '내장 그래픽' : laptopPage.laptopDetail.tgp + 'W')}"></span>
                 </div>
                 <div class="spec-row">
                     <span class="spec-term">썬더볼트 포트</span>
