@@ -19,10 +19,13 @@ import java.security.MessageDigest
 @Configuration
 class AdminSecurityConfig {
     @Bean
-    fun adminUsers(@Value("\${LAPTOPGG_ADMIN_PASSWORD_HASH:}") hash: String): UserDetailsService =
+    fun adminUsers(
+        @Value("\${LAPTOPGG_ADMIN_USERNAME:laptopgg}") username: String,
+        @Value("\${LAPTOPGG_ADMIN_PASSWORD_HASH:}") hash: String,
+    ): UserDetailsService =
         InMemoryUserDetailsManager().apply {
-            if (hash.isNotBlank()) {
-                createUser(User.withUsername("admin").password("{bcrypt}$hash").roles("ADMIN").build())
+            if (username.isNotBlank() && hash.isNotBlank()) {
+                createUser(User.withUsername(username).password("{bcrypt}$hash").roles("ADMIN").build())
             }
         }
 
