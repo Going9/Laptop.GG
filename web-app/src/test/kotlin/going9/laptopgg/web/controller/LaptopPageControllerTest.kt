@@ -38,6 +38,19 @@ class LaptopPageControllerTest {
         assertThat(laptopPage.commentRequest).isEqualTo(CommentRequest(laptopId = 10L))
     }
 
+    @Test
+    fun `public API returns canonical internal detail URL only for managed products`() {
+        val source = laptopDetailResponse(10L)
+        val useCase = Mockito.mock(going9.laptopgg.application.laptop.GetLaptopDetailUseCase::class.java)
+        val api = LaptopController(useCase)
+        Mockito.`when`(useCase.get(10L)).thenReturn(source, source.copy(
+            affiliateManaged = true, affiliateUrl = "https://link.coupang.com/a/example"))
+        assertThat(api.getLaptopDetail(10L).detailPage).isEqualTo(source.detailPage)
+        val managed = api.getLaptopDetail(10L)
+        assertThat(managed.detailPage).isEqualTo("/laptops/10")
+        assertThat(managed.affiliateUrl).isEqualTo("https://link.coupang.com/a/example")
+    }
+
     private fun laptopDetailResponse(id: Long): LaptopDetailResult {
         return LaptopDetailResult(
             id = id,

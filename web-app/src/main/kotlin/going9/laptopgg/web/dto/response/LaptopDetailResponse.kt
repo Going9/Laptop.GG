@@ -43,7 +43,7 @@ data class LaptopDetailResponse(
                 name = result.name,
                 imageUrl = result.imageUrl,
                 manufacturer = result.manufacturer,
-                detailPage = result.detailPage,
+                detailPage = if (result.affiliateManaged) "/laptops/${result.id}" else result.detailPage,
                 price = result.price,
                 cpuManufacturer = result.cpuManufacturer,
                 cpu = result.cpu,
