@@ -37,6 +37,7 @@ internal fun LaptopDetailRecord.toLaptopDetailResult(): LaptopDetailResult {
         weight = weight,
         usage = usage,
         affiliateUrl = affiliateUrl,
+        displayColor = displayColor,
         affiliateManaged = affiliateManaged,
         recommendationReason = recommendationReason,
         affiliatePriceDate = if (affiliateUrl != null && freshPrice != null) {

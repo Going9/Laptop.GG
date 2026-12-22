@@ -48,4 +48,19 @@ class Laptop(
     var affiliateActive: Boolean = false,
     @Column(length = 1000)
     var recommendationReason: String? = null,
+    // Only the dedicated display metadata update writes these columns.
+    @Column(length = 255, insertable = false, updatable = false)
+    val colorGamut: String? = null,
+    @Column(length = 2048, insertable = false, updatable = false)
+    val gamutSourceUrl: String? = null,
+    @Column(name = "delta_e", precision = 7, scale = 4, insertable = false, updatable = false)
+    val deltaE: java.math.BigDecimal? = null,
+    @Column(name = "delta_e_qualifier", length = 2, insertable = false, updatable = false)
+    val deltaEQualifier: String? = null,
+    @Column(name = "delta_e_method", length = 255, insertable = false, updatable = false)
+    val deltaEMethod: String? = null,
+    @Column(length = 2048, insertable = false, updatable = false)
+    val accuracySourceUrl: String? = null,
+    @Column(length = 1000, insertable = false, updatable = false)
+    val colorEvidenceNote: String? = null,
 )

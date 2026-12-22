@@ -7,6 +7,7 @@
     <a class="crumb" th:href="@{/admin/laptops}">← 등록 상품</a>
     <p class="index-label">WORKSPACE / 상품 상세</p>
     <h1 class="hero-title" th:text="${row.name}"></h1>
+    <p th:if="${notice}" th:text="${notice}" role="status"></p>
     <section class="admin-detail" aria-label="등록 정보">
         <div class="detail-media-stage"><th:block th:replace="~{fragments/layout :: productImage(${row.imageUrl}, ${row.name})}"></th:block></div><div class="admin-data">
         <p class="status-tag" th:classappend="${row.active} ? 'published'" th:text="${row.active ? '추천 노출 중' : (row.affiliateUrl == null ? '미연결' : '노출 중단')}"></p>
@@ -18,12 +19,16 @@
             <dt>메모리</dt><dd th:text="${row.ramSize == null ? '미등록' : row.ramSize + ' GB'}"></dd>
             <dt>저장장치</dt><dd th:text="${row.storageCapacity == null ? '미등록' : row.storageCapacity + ' GB'}"></dd>
             <dt>화면 크기</dt><dd th:text="${row.screenSize == null ? '미등록' : row.screenSize + '인치'}"></dd>
+            <dt>색역</dt><dd><span th:text="${row.displayColor.colorGamut ?: '미확인'}"></span> <a th:if="${row.displayColor.gamutSourceUrl}" th:href="${row.displayColor.gamutSourceUrl}" rel="noreferrer">출처</a></dd>
+            <dt>색 정확도</dt><dd><span th:text="${row.displayColor.accuracyLabel() ?: '미확인'}"></span> <a th:if="${row.displayColor.accuracySourceUrl}" th:href="${row.displayColor.accuracySourceUrl}" rel="noreferrer">출처</a></dd>
+            <dt th:if="${row.displayColor.evidenceNote}">화면 사양 근거</dt><dd th:if="${row.displayColor.evidenceNote}" th:text="${row.displayColor.evidenceNote}"></dd>
             <dt>무게</dt><dd th:text="${row.weight == null ? '미등록' : row.weight + ' kg'}"></dd>
             <dt>운영체제</dt><dd th:text="${row.os == null ? '미등록' : row.os}"></dd>
             <dt>추천 이유</dt><dd th:text="${row.recommendationReason == null ? '미등록' : row.recommendationReason}"></dd>
         </dl>
         <a th:if="${row.affiliateUrl != null}" th:href="${row.affiliateUrl}" rel="sponsored noreferrer">쿠팡 파트너스 상품 보기</a>
     </div></section>
+    <a class="secondary-button" th:href="@{/admin/laptops/{id}/display-color(id=${row.id})}">화면 색 사양 수정</a>
     <a class="primary-button" th:href="@{/admin/laptops/{id}/edit(id=${row.id})}">상품 수정</a>
 </main>
 </body>

@@ -86,6 +86,13 @@
                     <span class="spec-term">화면 주사율</span>
                     <span class="spec-desc" th:text="${laptopPage.laptopDetail.refreshRate != null ? laptopPage.laptopDetail.refreshRate + 'Hz' : '확인 불가'}"></span>
                 </div>
+                <th:block th:with="c=${laptopPage.laptopDetail.displayColor}" th:if="${laptopPage.laptopDetail.affiliateManaged or laptopPage.laptopDetail.displayColor.colorGamut != null or laptopPage.laptopDetail.displayColor.deltaE != null}">
+                    <div class="spec-row"><span class="spec-term">색역</span>
+                        <span class="spec-desc"><span th:text="${c.colorGamut ?: '미확인'}"></span> <a th:if="${c.gamutSourceUrl}" th:href="${c.gamutSourceUrl}" rel="noreferrer" aria-label="색역 사양 출처">출처</a></span></div>
+                    <div class="spec-row"><span class="spec-term">색 정확도 (ΔE)</span>
+                        <span class="spec-desc"><span th:text="${c.accuracyLabel() ?: '미확인'}"></span> <a th:if="${c.accuracySourceUrl}" th:href="${c.accuracySourceUrl}" rel="noreferrer" aria-label="색 정확도 출처">출처</a></span></div>
+                    <div class="spec-row" th:if="${c.evidenceNote}"><span class="spec-term">색 사양 근거</span><span class="spec-desc" th:text="${c.evidenceNote}"></span></div>
+                </th:block>
                 <div class="spec-row">
                     <span class="spec-term">메모리</span>
                     <span class="spec-desc" th:text="${laptopPage.laptopDetail.ramSize != null ? laptopPage.laptopDetail.ramSize + 'GB · ' + (laptopPage.laptopDetail.ramType ?: '종류 확인 불가') : '확인 불가'}"></span>

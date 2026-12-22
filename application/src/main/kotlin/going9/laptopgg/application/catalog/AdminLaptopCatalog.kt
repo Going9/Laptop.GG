@@ -12,6 +12,7 @@ interface AdminLaptopCatalog {
     fun update(id: Long, input: CatalogInput): CatalogLaptop
     fun attachOffer(id: Long, offer: CatalogOffer): CatalogLaptop
     fun setImage(id: Long, imageUrl: String): CatalogLaptop
+    fun setDisplayColor(id: Long, color: DisplayColor): CatalogLaptop
     fun disable(id: Long)
 }
 
@@ -74,4 +75,5 @@ data class CatalogLaptop(
     val imageUrl: String?, val cpu: String?, val ramSize: Int?, val storageCapacity: Int?,
     val weight: Double?, val graphicsType: String?, val recommendationReason: String?, val active: Boolean,
     val screenSize: Int? = null, val os: String? = null,
+    val displayColor: DisplayColor = DisplayColor(),
 )

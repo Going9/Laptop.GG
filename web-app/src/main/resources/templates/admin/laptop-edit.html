@@ -7,6 +7,7 @@
     <a class="crumb" th:href="@{/admin/laptops}">← 등록 상품</a><p class="index-label">WORKSPACE / 상품 편집</p>
     <h1 class="hero-title" th:text="${laptopId == null ? '새 노트북 등록' : '노트북 수정·링크 연결'}"></h1>
     <p class="section-lead">모델명과 옵션이 쿠팡 상품과 일치하는지 확인하세요. 저장하면 추천 대상이 됩니다.</p>
+    <a class="plain-link" th:if="${laptopId != null}" th:href="@{/admin/laptops/{id}/display-color(id=${laptopId})}">가격을 바꾸지 않고 화면 색 사양만 수정 →</a>
     <p th:if="${notice}" th:text="${notice}" role="status"></p>
     <form method="post" th:action="@{${submitPath}}" th:object="${form}" class="curation-panel curation-form">
         <div th:if="${#fields.hasAnyErrors()}" role="alert">

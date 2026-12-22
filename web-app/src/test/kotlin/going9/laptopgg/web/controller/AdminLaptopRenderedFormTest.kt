@@ -37,6 +37,14 @@ class AdminLaptopRenderedFormTest(
         mvc.perform(get(editUrl)).andExpect(status().isOk)
             .andExpect(content().string(containsString("value=\"FORM-FIXTURE\"")))
         val detailUrl = editUrl.removeSuffix("/edit")
+        val colorUrl = "$detailUrl/display-color"
+        mvc.perform(get(colorUrl)).andExpect(status().isOk).andExpect(content().string(containsString("name=\"_csrf\"")))
+        fun colorForm() = post(colorUrl).param("colorGamut", "NTSC 45%")
+            .param("gamutSourceUrl", "https://example.com/panel").param("deltaEQualifier", "")
+        mvc.perform(colorForm()).andExpect(status().isForbidden)
+        mvc.perform(colorForm().with(csrf())).andExpect(status().is3xxRedirection)
+        mvc.perform(get(colorUrl)).andExpect(status().isOk).andExpect(content().string(containsString("NTSC 45%")))
+        mvc.perform(get(detailUrl)).andExpect(status().isOk).andExpect(content().string(containsString("NTSC 45%")))
         mvc.perform(get(path).param("q", "FORM-FIXTURE")).andExpect(status().isOk)
             .andExpect(content().string(containsString("href=\"$detailUrl\">FORM-FIXTURE</a>")))
     }
