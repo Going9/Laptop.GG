@@ -7,6 +7,16 @@ test('catalog: discovery, canonical URL and stale affiliate price suppression', 
   await page.goto('/');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://laptopgg.com/');
   await expect(page.getByRole('heading',{level:1})).toContainText('노트북 찾기');
+  async function checkCatalogImages() {
+    const cards = page.locator('.catalog-card');
+    const images = cards.locator('img');
+    await expect(cards.locator('img[alt=""]')).toHaveCount(3); // Adjacent title names the same link.
+    await expect(images.first()).toHaveAttribute('loading','eager');
+    await expect(images.first()).toHaveAttribute('fetchpriority','high');
+    await expect(cards.locator('img[loading=lazy]:not([fetchpriority=high])')).toHaveCount(2);
+    await expect(cards.first().getByRole('link')).toHaveAccessibleName(/도감 노트북 29/);
+  }
+  await checkCatalogImages();
   await layout(page);
   if ([360,1440].includes(info.project.use.viewport.width)) await visual(page, info, 'home');
   // Large fallback system fonts on a small phone must not break the wordmark or nav labels.
@@ -21,7 +31,7 @@ test('catalog: discovery, canonical URL and stale affiliate price suppression', 
     expect(await header.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
   }
   await page.getByRole('link',{name:'전체 모델 보기',exact:true}).click();
-  await expect(page.locator('.catalog-card')).toHaveCount(3);
+  await checkCatalogImages();
   await expect(page.locator('.catalog-card').first()).toContainText('29');
   await page.locator('.catalog-card a').first().click();
   const data=JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
