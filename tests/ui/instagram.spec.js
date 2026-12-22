@@ -1,0 +1,20 @@
+const {test,expect}=require('@playwright/test');
+const {layout}=require('./layout');
+test('instagram: stable bio link retains post positions and only links to public product details',async({page})=>{
+  await page.goto('/instagram#design-fixture');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://laptopgg.com/instagram');
+  await expect(page.locator('h1')).toHaveText('인스타에서 본 노트북');
+  const section=page.locator('#design-fixture');
+  await expect(section.locator('h2')).toHaveText('디자인과 노트북 테스트');
+  await expect(section.locator('li')).toHaveCount(3);
+  await expect(section.locator('.ig-product').first()).toHaveAttribute('href','/laptops/28');
+  await expect(section.locator('li').nth(1)).toHaveText('2번 제품은 현재 공개되지 않습니다.');
+  await expect(section.locator('li').nth(1).locator('a,img')).toHaveCount(0);
+  await expect(section.locator('li').last().locator('a')).toHaveAttribute('href','/laptops/29');
+  await expect(section.locator('.ig-price')).toHaveCount(0); // stale fixture
+  await expect(section.locator('.catalog-image img')).toHaveCount(2);
+  await expect(page.getByText(/쿠팡 파트너스/)).toBeVisible();
+  await layout(page);
+  await section.locator('.ig-product').first().click();
+  await expect(page).toHaveURL(/\/laptops\/28$/);
+});

@@ -264,3 +264,30 @@ legend { padding: 0; }
     .admin-search { grid-template-columns:minmax(0,1fr) auto; }
     .admin-search > :first-child { grid-column:1/-1; }
 }
+
+/* Instagram bio: keep the post's reading order, even when a product is unavailable. */
+.ig-shelf { max-width: 64rem; }
+.ig-intro { padding-block: 1.5rem .75rem; }
+.ig-intro h1 { font-size:clamp(1.85rem,5vw,3rem); margin:.4rem 0; }
+.ig-intro p:last-child, .ig-heading time, .ig-price small { color:var(--muted); }
+.ig-disclosure { padding:.7rem .9rem; border-left:3px solid var(--border); line-height:1.55; font-size:.86rem; }
+.ig-post { padding-block:1.5rem; scroll-margin-top:5rem; }
+.ig-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.25rem 1rem; }
+.ig-heading time { font-size:.85rem; }
+.ig-heading h2 { font-size:clamp(1.3rem,3vw,1.85rem); margin:.15rem 0; }
+.ig-heading a { display:inline-flex; align-items:center; min-height:44px; }
+.ig-products { list-style:none; padding:0; display:grid; gap:.75rem; }
+.ig-products li { min-width:0; border:1px solid var(--border); background:var(--surface); border-radius:var(--radius-card); }
+.ig-product { display:grid; grid-template-columns:minmax(5em,27%) minmax(0,1fr); align-items:center; gap:.8rem; height:100%; padding:.8rem; color:inherit; border-radius:inherit; }
+.ig-product:hover .ig-cta { text-decoration:underline; }
+.ig-copy { min-width:0; overflow-wrap:anywhere; }
+.ig-rank { color:var(--muted); font-size:.8rem; font-weight:600; }
+.ig-copy h3 { margin:.18rem 0; font-size:1.05rem; line-height:1.45; }
+.ig-price { margin:.45rem 0 0; }
+.ig-price small { font-size:.75rem; white-space:nowrap; }
+.ig-cta { display:block; margin-top:.5rem; font-size:.9rem; font-weight:600; }
+.ig-unavailable { color:var(--muted); padding:1rem; }
+@media (min-width:700px) {
+    .ig-products { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .ig-product { display:flex; flex-direction:column; align-items:stretch; padding:1rem; }
+}

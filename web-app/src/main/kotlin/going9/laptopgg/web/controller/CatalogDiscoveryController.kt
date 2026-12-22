@@ -40,7 +40,7 @@ internal class CatalogDiscoveryController(private val catalog: PublicCatalog) {
     fun sitemap(): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">")
         fun loc(path: String) { append("<url><loc>$SITE_ORIGIN$path</loc></url>") }
-        loc("/"); loc("/recommends"); loc("/laptops")
+        loc("/"); loc("/recommends"); loc("/laptops"); loc("/instagram")
         catalog.publishedIds().forEach { loc("/laptops/$it") }
         append("</urlset>")
     }
