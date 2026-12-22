@@ -14,5 +14,6 @@ internal class PublicCatalogJpaAdapter(private val repository: WebLaptopReposito
         repository.publishedCards(PageRequest.of(index, size)).let {
             PublicCatalogPage(it.content, it.totalElements, it.totalPages)
         }
+    override fun publishedByIds(ids: Collection<Long>) = if (ids.isEmpty()) emptyList() else repository.publishedCardsByIds(ids)
     override fun publishedIds() = repository.publishedIds()
 }

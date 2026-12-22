@@ -75,6 +75,8 @@ class UiFixtureConfiguration {
                         timestamp '2026-10-01 04:00:00', true, ?)""",
                     id, "도감 노트북 $id", "/laptops/$id", 710000 + id * 10000, "https://link.coupang.com/a/fixture-$id")
             }
+            insert("""insert into instagram_collection (slug,title,post_code,posted_on,product_ids)
+                values ('design-fixture','디자인과 노트북 테스트','Fixture1',date '2026-12-22','28,26,29')""")
             connection.createStatement().use { statement ->
                 statement.executeQuery("select count(*) from laptop").use { result ->
                     check(result.next() && result.getInt(1) == 29)
