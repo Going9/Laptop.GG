@@ -101,7 +101,29 @@ class LaptopDetailPageRenderingTest {
         assertThat(html).contains("테스트 노트북").doesNotContain("쿠팡에서 보기", "다나와에서 보기")
     }
 
-    private fun laptopDetailResult(id: Long, price: Int? = 1_490_000): LaptopDetailResult {
+    @Test
+    fun `graphics power label distinguishes unknown integrated and discrete tgp`() {
+        val cases = listOf<Pair<Long, Int?>>(14L to null, 15L to 0, 16L to 140)
+        cases.forEach { (id, tgp) ->
+            Mockito.`when`(getLaptopDetailPageUseCase.get(id))
+                .thenReturn(LaptopDetailPageResult(laptopDetailResult(id = id, tgp = tgp), emptyList()))
+        }
+
+        val expected = listOf(
+            14L to "확인 불가",
+            15L to "내장 그래픽",
+            16L to "140W",
+        )
+        expected.forEach { (id, label) ->
+            val html = mockMvc.perform(get("/laptops/$id")).andExpect(status().isOk)
+                .andReturn().response.contentAsString
+
+            val pattern = Regex("""<span class="spec-term">그래픽 전력 정보</span>\s*<span class="spec-desc">${Regex.escape(label)}</span>""")
+            assertThat(pattern.containsMatchIn(html)).isTrue()
+        }
+    }
+
+    private fun laptopDetailResult(id: Long, price: Int? = 1_490_000, tgp: Int? = 0): LaptopDetailResult {
         return LaptopDetailResult(
             id = id,
             name = "테스트 노트북",
@@ -120,7 +142,7 @@ class LaptopDetailPageRenderingTest {
             ramType = "LPDDR5X",
             isRamReplaceable = false,
             graphicsType = "Intel Graphics",
-            tgp = 0,
+            tgp = tgp,
             thunderboltCount = 1,
             usbCCount = 2,
             usbACount = 1,
