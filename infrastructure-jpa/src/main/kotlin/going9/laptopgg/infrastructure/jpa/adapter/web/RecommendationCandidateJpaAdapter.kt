@@ -9,10 +9,12 @@ import going9.laptopgg.infrastructure.jpa.repository.web.RecommendationCandidate
 import going9.laptopgg.infrastructure.jpa.repository.web.WebLaptopProfileRepository
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Component
+import org.springframework.beans.factory.annotation.Value
 
 @Component
 internal class RecommendationCandidateJpaAdapter(
     private val laptopProfileRepository: WebLaptopProfileRepository,
+    @Value("\${LAPTOPGG_AFFILIATE_ONLY:true}") private val affiliateOnly: Boolean = false,
 ) : RecommendationCandidatePort {
     override fun findRecommendationCandidatePage(query: RecommendationCandidatePageQuery): PagedResult<RecommendationCandidateRecord> {
         val page = laptopProfileRepository.findRecommendationCandidatePage(
@@ -28,6 +30,7 @@ internal class RecommendationCandidateJpaAdapter(
             useCase = query.useCase.name,
             sortMode = query.sortMode.queryValue,
             pageable = PageRequest.of(query.pageQuery.page, query.pageQuery.size),
+            affiliateOnly = affiliateOnly,
         )
 
         return PagedResult(

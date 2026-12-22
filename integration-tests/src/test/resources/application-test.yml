@@ -1,3 +1,6 @@
+# Legacy fixtures explicitly test the fallback recommendation mode.
+LAPTOPGG_AFFILIATE_ONLY: false
+
 logging:
   level:
     org.hibernate.SQL: OFF

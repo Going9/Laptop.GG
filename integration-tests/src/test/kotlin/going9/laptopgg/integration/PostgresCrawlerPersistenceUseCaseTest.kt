@@ -29,6 +29,7 @@ import org.springframework.test.context.DynamicPropertySource
     classes = [InfrastructureJpaTestApplication::class],
     properties = [
         "spring.profiles.active=postgres,crawler",
+        "LAPTOPGG_AFFILIATE_ONLY=false",
         "spring.config.import=classpath:/laptopgg-persistence.yml",
         "spring.flyway.clean-disabled=false",
         "spring.datasource.hikari.maximum-pool-size=2",

@@ -20,8 +20,20 @@
 
             <div class="detail-price" th:text="${laptopPage.laptopDetail.price != null ? #numbers.formatInteger(laptopPage.laptopDetail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}"></div>
 
+            <p class="field-note" th:if="${laptopPage.laptopDetail.affiliatePriceDate != null}">
+                <time th:datetime="${laptopPage.laptopDetail.affiliatePriceDate}" th:text="${laptopPage.laptopDetail.affiliatePriceDate}"></time>
+                쿠팡 가격 확인 기준 · 실제 가격과 재고는 판매 페이지에서 확인하세요.
+            </p>
+            <p th:if="${laptopPage.laptopDetail.recommendationReason != null}" th:text="${laptopPage.laptopDetail.recommendationReason}"></p>
+            <p class="field-note" th:if="${laptopPage.laptopDetail.affiliateUrl != null}">
+                이 페이지는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.
+            </p>
+
             <div class="detail-actions">
-                <a th:href="${laptopPage.laptopDetail.detailPage}" class="primary-button" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
+                <a th:if="${laptopPage.laptopDetail.affiliateUrl != null}"
+                   th:href="${laptopPage.laptopDetail.affiliateUrl}" class="primary-button"
+                   target="_blank" rel="sponsored noopener noreferrer">쿠팡에서 보기</a>
+                <a th:if="${!laptopPage.laptopDetail.affiliateManaged}" th:href="${laptopPage.laptopDetail.detailPage}" class="primary-button" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
                 <a href="/recommends" class="secondary-button">추천 다시 보기</a>
             </div>
         </div>

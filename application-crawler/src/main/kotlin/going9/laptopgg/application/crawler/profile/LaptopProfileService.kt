@@ -3,6 +3,8 @@ package going9.laptopgg.application.crawler.profile
 import going9.laptopgg.application.crawler.persistence.PersistedCrawledLaptopSnapshot
 import going9.laptopgg.application.crawler.profile.port.CrawledLaptopProfilePort
 import going9.laptopgg.application.crawler.recommendation.RecommendationScoreRefresher
+import going9.laptopgg.recommendation.profile.LaptopProfileFactory
+import going9.laptopgg.recommendation.profile.LaptopProfileSource
 
 internal interface CrawledLaptopProfileSynchronizer {
     fun syncProfileInTransaction(laptop: PersistedCrawledLaptopSnapshot): CrawledLaptopProfileState

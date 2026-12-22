@@ -53,6 +53,8 @@ interface WebLaptopProfileRepository : JpaRepository<LaptopProfile, Long> {
           and l.price > :minPriceExclusive
           and l.price <= :maxPrice
           and l.priceCheckedAt >= :minimumPriceCheckedAt
+          and ((l.affiliateUrl is not null and l.affiliateActive = true)
+            or (:affiliateOnly = false and l.affiliateUrl is null))
 """ + PURCHASABLE_LAPTOP_NAME_CLAUSE + """
           and (l.weight is null or l.weight <= :maxWeight)
           and (
@@ -104,6 +106,8 @@ interface WebLaptopProfileRepository : JpaRepository<LaptopProfile, Long> {
           and l.price > :minPriceExclusive
           and l.price <= :maxPrice
           and l.priceCheckedAt >= :minimumPriceCheckedAt
+          and ((l.affiliateUrl is not null and l.affiliateActive = true)
+            or (:affiliateOnly = false and l.affiliateUrl is null))
 """ + PURCHASABLE_LAPTOP_NAME_CLAUSE + """
           and (l.weight is null or l.weight <= :maxWeight)
           and (
@@ -132,6 +136,7 @@ interface WebLaptopProfileRepository : JpaRepository<LaptopProfile, Long> {
         @Param("useCase") useCase: String,
         @Param("sortMode") sortMode: String,
         pageable: Pageable,
+        @Param("affiliateOnly") affiliateOnly: Boolean = false,
     ): Page<RecommendationCandidateProjection>
 }
 

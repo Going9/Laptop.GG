@@ -11,13 +11,13 @@ import going9.laptopgg.application.crawler.persistence.port.CrawledLaptopPersist
 import going9.laptopgg.application.crawler.persistence.port.ExistingCrawledLaptopLookupPort
 import going9.laptopgg.application.crawler.price.LaptopPriceHistoryService
 import going9.laptopgg.application.crawler.price.port.LaptopPriceHistoryPort
-import going9.laptopgg.application.crawler.profile.LaptopProfileFactory
 import going9.laptopgg.application.crawler.profile.LaptopProfileService
 import going9.laptopgg.application.crawler.profile.RebuildRecommendationProfilesService
 import going9.laptopgg.application.crawler.profile.RebuildRecommendationProfilesUseCase
 import going9.laptopgg.application.crawler.profile.port.CrawledLaptopProfilePort
 import going9.laptopgg.application.crawler.recommendation.RecommendationScoreService
 import going9.laptopgg.application.crawler.recommendation.port.RecommendationScorePort
+import going9.laptopgg.recommendation.profile.LaptopProfileFactory
 
 object CrawlerPersistenceAssembler {
     fun createRebuildRecommendationProfilesUseCase(

@@ -3,15 +3,17 @@ package going9.laptopgg.application.laptop
 import going9.laptopgg.application.common.LaptopDisplayTextPolicy
 import going9.laptopgg.application.common.LaptopPriceFreshnessPolicy
 import going9.laptopgg.application.laptop.port.LaptopDetailRecord
+import java.time.ZoneId
 
 internal fun LaptopDetailRecord.toLaptopDetailResult(): LaptopDetailResult {
+    val freshPrice = price.takeIf { !priceCheckedAt.isBefore(LaptopPriceFreshnessPolicy.minimumCheckedAt()) }
     return LaptopDetailResult(
         id = id,
         name = name,
         imageUrl = imageUrl,
         manufacturer = LaptopDisplayTextPolicy.manufacturerName(name),
         detailPage = detailPage,
-        price = price.takeIf { !priceCheckedAt.isBefore(LaptopPriceFreshnessPolicy.minimumCheckedAt()) },
+        price = freshPrice,
         cpuManufacturer = cpuManufacturer,
         cpu = cpu,
         os = LaptopDisplayTextPolicy.humanizeOs(os),
@@ -34,5 +36,11 @@ internal fun LaptopDetailRecord.toLaptopDetailResult(): LaptopDetailResult {
         storageSlotCount = storageSlotCount,
         weight = weight,
         usage = usage,
+        affiliateUrl = affiliateUrl,
+        affiliateManaged = affiliateManaged,
+        recommendationReason = recommendationReason,
+        affiliatePriceDate = if (affiliateUrl != null && freshPrice != null) {
+            priceCheckedAt.atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString()
+        } else null,
     )
 }

@@ -41,5 +41,11 @@ class Laptop(
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    val id: Long? = null
+    val id: Long? = null,
+    @Column(length = 2048)
+    var affiliateUrl: String? = null,
+    @Column(nullable = false)
+    var affiliateActive: Boolean = false,
+    @Column(length = 1000)
+    var recommendationReason: String? = null,
 )

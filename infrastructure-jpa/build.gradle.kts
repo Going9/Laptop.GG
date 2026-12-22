@@ -1,4 +1,5 @@
 dependencies {
+    implementation(project(":recommendation-core"))
     implementation(project(":infrastructure-jpa-core"))
     implementation(project(":persistence-model"))
     implementation(project(":persistence-model-web"))

@@ -56,6 +56,33 @@ class CrawlerPersistenceIntegrationTest {
     }
 
     @Test
+    fun `crawler never mutates or duplicates managed products even after unpublishing`() {
+        for (active in listOf(true, false)) {
+            val code = "MANAGED-$active"
+            val managed = laptop("Curated", "https://example.com/$code", code, 900_000).apply {
+                affiliateUrl = "https://link.coupang.com/a/$code"
+                affiliateActive = active
+                priceCheckedAt = java.time.Instant.parse("2025-01-01T00:00:00Z")
+            }
+            laptopRepository.saveAndFlush(managed)
+            val incoming = laptop("Source title", managed.detailPage, code, 1_200_000)
+            assertThat(invokeSaveOrUpdate(incoming)).isEqualTo(SaveResult.UNCHANGED)
+            assertThat(invokeSaveListSnapshot(managed, CrawledProductCardCommand(code, incoming.name,
+                incoming.detailPage, incoming.imageUrl, incoming.price))).isEqualTo(SaveResult.UNCHANGED)
+            entityManager.clear()
+            val stored = laptopRepository.findById(managed.id!!).get()
+            assertThat(stored.name).isEqualTo("Curated")
+            assertThat(stored.price).isEqualTo(900_000)
+            assertThat(stored.priceCheckedAt).isEqualTo(managed.priceCheckedAt)
+        }
+        assertThat(rebuildProfiles.rebuild()).isZero()
+        assertThat(laptopRepository.count()).isEqualTo(2)
+        assertThat(laptopPriceHistoryRepository.count()).isZero()
+        assertThat(laptopProfileRepository.count()).isZero()
+        assertThat(recommendationScoreRepository.count()).isZero()
+    }
+
+    @Test
     fun `unchanged confirmed price refreshes observation while a missing price does not`() {
         invokeSaveOrUpdate(laptop(name = "Freshness", detailPage = "https://example.com/freshness", productCode = "FRESH", price = 1_000_000))
         val saved = laptopRepository.findAll().single()

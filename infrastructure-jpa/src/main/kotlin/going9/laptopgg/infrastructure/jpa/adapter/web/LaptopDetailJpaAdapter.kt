@@ -6,13 +6,17 @@ import going9.laptopgg.application.laptop.port.LaptopPort
 import going9.laptopgg.persistence.model.laptop.Laptop
 import going9.laptopgg.infrastructure.jpa.repository.web.WebLaptopRepository
 import org.springframework.stereotype.Component
+import org.springframework.beans.factory.annotation.Value
 
 @Component
 internal class LaptopDetailJpaAdapter(
     private val laptopRepository: WebLaptopRepository,
+    @Value("\${LAPTOPGG_AFFILIATE_ONLY:true}") private val affiliateOnly: Boolean = false,
 ) : LaptopPort {
     override fun findDetailById(laptopId: Long): LaptopDetailRecord? {
-        return laptopRepository.findWithUsageById(laptopId)?.toDetailRecord()
+        return laptopRepository.findWithUsageById(laptopId)
+            ?.takeIf { !affiliateOnly || (it.affiliateActive && it.affiliateUrl != null) }
+            ?.toDetailRecord()
     }
 
     private fun Laptop.toDetailRecord(): LaptopDetailRecord {
@@ -45,6 +49,9 @@ internal class LaptopDetailJpaAdapter(
             storageSlotCount = storageSlotCount,
             weight = weight,
             usage = laptopUsage.map { it.usage },
+            affiliateManaged = affiliateUrl != null,
+            affiliateUrl = affiliateUrl.takeIf { affiliateActive },
+            recommendationReason = recommendationReason.takeIf { affiliateActive },
         )
     }
 }

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('상품 편집 | LaptopGG')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1" class="page-shell recommend-shell">
+    <a class="secondary-button" th:href="@{/admin/laptops}">상품 목록으로</a>
+    <h1 class="hero-title" th:text="${laptopId == null ? '새 노트북 등록' : '노트북 수정·링크 연결'}"></h1>
+    <p class="section-lead">모델명과 옵션이 쿠팡 상품과 일치하는지 확인하세요. 저장하면 추천 대상이 됩니다.</p>
+    <p th:if="${notice}" th:text="${notice}" role="status"></p>
+    <form method="post" th:action="@{${submitPath}}" th:object="${form}" class="curation-panel curation-form">
+        <div th:if="${#fields.hasAnyErrors()}" role="alert">
+            <strong>저장하지 못했습니다. 입력한 값을 확인해 주세요.</strong>
+            <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+        </div>
+        <div class="input-grid">
+            <div class="field-block">
+                <label class="field-label" for="name">모델명 (필수)</label>
+                <input type="text" th:field="*{name}" maxlength="255" required>
+                <span th:if="${#fields.hasErrors('name')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="affiliateUrl">쿠팡 파트너스 링크 (필수)</label>
+                <p class="field-hint"><a class="secondary-button" href="https://partners.coupang.com/#affiliate/ws/link" target="_blank" rel="noopener noreferrer">쿠팡 파트너스에서 링크 만들기 (새 창)</a></p>
+                <input type="url" th:field="*{affiliateUrl}" maxlength="2048" placeholder="https://link.coupang.com/…" required>
+                <span th:if="${#fields.hasErrors('affiliateUrl')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="price">확인 가격 (원, 필수)</label>
+                <input type="number" th:field="*{price}" max="2147483647" required min="1">
+                <span th:if="${#fields.hasErrors('price')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="recommendationReason">추천 이유</label>
+                <input type="text" th:field="*{recommendationReason}" maxlength="1000">
+                <span th:if="${#fields.hasErrors('recommendationReason')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="cpu">CPU 모델</label>
+                <input type="text" th:field="*{cpu}" maxlength="255">
+                <span th:if="${#fields.hasErrors('cpu')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="ramSize">메모리 (GB)</label>
+                <input type="number" th:field="*{ramSize}" min="1" max="2048">
+                <span th:if="${#fields.hasErrors('ramSize')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="storageCapacity">저장 용량 (GB)</label>
+                <input type="number" th:field="*{storageCapacity}" min="1" max="131072">
+                <span th:if="${#fields.hasErrors('storageCapacity')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="weight">무게 (kg)</label>
+                <input type="number" th:field="*{weight}" min="0" max="20" step="any">
+                <span th:if="${#fields.hasErrors('weight')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="graphicsType">그래픽 모델</label>
+                <input type="text" th:field="*{graphicsType}" maxlength="255">
+                <span th:if="${#fields.hasErrors('graphicsType')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="screenSize">화면 크기 (인치, 정수)</label>
+                <input type="number" th:field="*{screenSize}" min="1" max="30">
+                <span th:if="${#fields.hasErrors('screenSize')}" role="alert">정수로 입력해 주세요.</span>
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="os">운영체제</label>
+                <input type="text" th:field="*{os}" maxlength="255">
+            </div>
+            <div class="field-block">
+                <label class="field-label" for="imageUrl">상품 이미지 URL</label>
+                <input type="url" th:field="*{imageUrl}" maxlength="255">
+                <span th:if="${#fields.hasErrors('imageUrl')}" role="alert">입력 형식을 확인해 주세요.</span>
+            </div>
+        </div>
+        <button class="primary-button" type="submit">저장하고 추천에 노출</button>
+    </form>
+</main>
+</body>
+</html>

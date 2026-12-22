@@ -10,11 +10,14 @@ import java.time.LocalDateTime
 import java.time.Instant
 
 interface CrawlerLaptopRepository : JpaRepository<Laptop, Long> {
+    @Query(value = "select id from laptop where id = :id and affiliate_url is null for update", nativeQuery = true)
+    fun lockForCrawlerWrite(@Param("id") id: Long): Long?
+
     @Modifying(flushAutomatically = true)
     @Query("update Laptop l set l.priceCheckedAt = :checkedAt where l.id = :id")
     fun recordPriceCheck(@Param("id") id: Long, @Param("checkedAt") checkedAt: Instant): Int
 
-    @Query("select l.id from Laptop l where l.id > :afterId order by l.id")
+    @Query("select l.id from Laptop l where l.id > :afterId and l.affiliateUrl is null order by l.id")
     fun findIdsAfter(@Param("afterId") afterId: Long, pageable: Pageable): List<Long>
 
     @Query(

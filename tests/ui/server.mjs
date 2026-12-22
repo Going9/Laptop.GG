@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 
 // Ignore inherited deployment credentials and JVM injection options.
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-  !/^(SPRING_|APP_|CRAWLER_|POSTGRES_|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|GRADLE_OPTS$)/.test(key)));
+  !/^(SPRING_|APP_|CRAWLER_|POSTGRES_|LAPTOPGG_ADMIN_|LAPTOPGG_AFFILIATE_ONLY$|JAVA_TOOL_OPTIONS$|JDK_JAVA_OPTIONS$|GRADLE_OPTS$)/.test(key)));
+env.LAPTOPGG_AFFILIATE_ONLY = 'false'; // Legacy fixtures exercise compatibility; no production config is inherited.
 const child = spawn('./gradlew', ['--no-daemon', '--console=plain', ':web-app:uiServer'], { env, stdio: 'inherit', detached: true });
 let stopping = false;
 function stop() {

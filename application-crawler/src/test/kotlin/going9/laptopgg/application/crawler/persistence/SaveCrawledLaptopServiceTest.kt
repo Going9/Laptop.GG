@@ -7,13 +7,8 @@ import going9.laptopgg.application.crawler.persistence.port.CrawledLaptopPersist
 import going9.laptopgg.application.crawler.price.LaptopPriceHistoryService
 import going9.laptopgg.application.crawler.price.RecordPriceHistoryCommand
 import going9.laptopgg.application.crawler.price.port.LaptopPriceHistoryPort
-import going9.laptopgg.application.crawler.profile.CpuClassifier
-import going9.laptopgg.application.crawler.profile.CpuTokenResolver
 import going9.laptopgg.application.crawler.profile.CrawledLaptopProfileState
-import going9.laptopgg.application.crawler.profile.GpuClassifier
-import going9.laptopgg.application.crawler.profile.LaptopProfileFactory
 import going9.laptopgg.application.crawler.profile.LaptopProfileService
-import going9.laptopgg.application.crawler.profile.ProfileScorePolicy
 import going9.laptopgg.application.crawler.profile.RebuildRecommendationProfilesService
 import going9.laptopgg.application.crawler.profile.UpsertCrawledLaptopProfileCommand
 import going9.laptopgg.application.crawler.profile.port.CrawledLaptopProfilePort
@@ -21,6 +16,7 @@ import going9.laptopgg.application.crawler.recommendation.RecommendationScoreSer
 import going9.laptopgg.application.crawler.recommendation.UpsertRecommendationScoreCommand
 import going9.laptopgg.application.crawler.recommendation.port.RecommendationScorePort
 import going9.laptopgg.recommendation.RecommendationUseCase
+import going9.laptopgg.recommendation.profile.LaptopProfileFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -37,11 +33,7 @@ class SaveCrawledLaptopServiceTest {
     )
     private val laptopProfileService = LaptopProfileService(
         laptopProfilePort = profilePort,
-        laptopProfileFactory = LaptopProfileFactory(
-            cpuClassifier = CpuClassifier(CpuTokenResolver()),
-            gpuClassifier = GpuClassifier(),
-            profileScorePolicy = ProfileScorePolicy(),
-        ),
+        laptopProfileFactory = LaptopProfileFactory(),
         recommendationScoreRefresher = recommendationScoreService,
     )
     private val service = SaveCrawledLaptopService(
@@ -321,6 +313,8 @@ class SaveCrawledLaptopServiceTest {
     }
 
     private class InMemoryCrawledLaptopPersistencePort : CrawledLaptopPersistencePort {
+        override fun lockForCrawlerWrite(laptopId: Long): Boolean = true
+
         val priceChecks = mutableMapOf<Long, java.time.Instant>()
         override fun recordPriceCheck(laptopId: Long, checkedAt: java.time.Instant): Boolean {
             priceChecks[laptopId] = checkedAt

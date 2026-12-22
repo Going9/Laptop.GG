@@ -25,10 +25,10 @@ LaptopGG는 단일 repository 안에서 Gradle 멀티모듈로 런타임 역할�
 - 노트북 usage 값은 application 저장 use case에서 trim/filter/distinct 정규화하고, DB check constraint로 신규 blank usage 저장을 차단한다.
 - 댓글은 application 계약과 DB 제약을 맞춰 laptop, author, content, password hash를 필수로 둔다. 레거시 nullable 댓글은 Flyway에서 `comment_invalid_legacy`에 보관한 뒤 public 댓글 테이블에서 제외한다.
 - `recommendation-contract`: 추천 use-case enum을 담는 Spring-free public recommendation vocabulary module이다.
-- `recommendation-core`: 추천 점수 가중치와 gate 정책을 담는 Spring-free scoring policy module이다.
+- `recommendation-core`: 수동 등록과 크롤러가 공유하는 CPU/GPU 분류·프로필 생성·점수 가중치 및 gate 정책을 담는 Spring-free scoring policy module이다.
 - `application`: 화면/API use case, 노트북 상세, 댓글, web-facing out port를 담는다.
-- `application-crawler`: crawler 저장/동기화 use case, feature별 crawler 전용 out port, profile/score 정책, crawler command 계약을 담는다.
-- `application-crawler`의 public surface는 command/result, use case interface, out port, Danawa 정규화 resolver로 제한한다. CPU/GPU 분류기, profile score policy, 저장/실행이력 service 구현은 assembler 뒤의 internal 구현으로 둔다.
+- `application-crawler`: crawler 저장/동기화 use case, feature별 crawler 전용 out port, 프로필/점수 갱신 흐름, crawler command 계약을 담는다.
+- `application-crawler`의 public surface는 command/result, use case interface, out port, Danawa 정규화 resolver로 제한한다. 프로필 생성은 공유 recommendation-core에 위임하며 저장/실행이력 service 구현은 assembler 뒤의 internal 구현으로 둔다.
 - `infrastructure-jpa-core`: 공통 PostgreSQL/JPA profile 설정을 담고 Flyway migration 리소스는 싣지 않는다.
 - `infrastructure-flyway`: Flyway migration 리소스와 Flyway 런타임 의존성을 담아 web deploy와 migration 통합 테스트에서만 사용한다.
 - `infrastructure-jpa`: web-facing JPA application port adapter를 담는다.
@@ -48,7 +48,7 @@ LaptopGG는 단일 repository 안에서 Gradle 멀티모듈로 런타임 역할�
 
 `application`은 공개 REST/Form DTO를 알지 않는다. Query, command, result 모델은 application 안에 두고, `web-app`이 공개 DTO와 application 모델 사이를 변환한다. 이 application 계약 모델은 JPA entity를 파라미터나 반환 타입으로 노출하지 않는다.
 비밀번호 해시처럼 외부 라이브러리 구현이 필요한 세부사항은 application port로 정의하고 infrastructure adapter에서 구현한다.
-추천/상세/댓글의 사용자 흐름은 `application` use case가 직접 소유한다. 크롤러 저장, 프로필 동기화, 가격 이력, 추천 점수 갱신 흐름과 그 out port는 `application-crawler`에 둔다. 추천 use-case enum은 `recommendation-contract`, 점수 가중치/gate 정책은 `recommendation-core`에 두어 web은 공개 선택지 계약만 알고 crawler 점수 projection과 web 추천 계산은 같은 정책을 공유한다. crawler job 구현은 `job.crawler` 패키지에 둬 런타임 역할을 패키지명에서도 드러낸다.
+추천/상세/댓글의 사용자 흐름은 `application` use case가 직접 소유한다. 크롤러 저장, 프로필 동기화, 가격 이력, 추천 점수 갱신 흐름과 그 out port는 `application-crawler`에 둔다. 추천 use-case enum은 `recommendation-contract`, 점수 가중치/gate 정책은 `recommendation-core`에 두어 관리자 상품 저장, crawler 점수 projection, web 추천 계산이 같은 정책을 공유한다. crawler job 구현은 `job.crawler` 패키지에 둬 런타임 역할을 패키지명에서도 드러낸다.
 `application-crawler`의 out port는 generic `port.out`이 아니라 `persistence.port`, `profile.port`, `price.port`, `recommendation.port`, `run.port`, `common.port`처럼 실제 use case 소속 아래에 둔다.
 `crawler-job`은 persistence model, `application.port.out`, 사용자 흐름 application 구현에 직접 의존하지 않고, `application-crawler`의 command/use case 계약만 호출한다. 추천/상세/댓글 같은 사용자 흐름 use case와 웹 추천 계산기는 crawler runtime에 직접 등록하지 않는다.
 `crawler-job`은 프로필 점수 계산 정책을 Spring bean으로 직접 조립하지 않고, Danawa 파싱에 필요한 CPU/GPU 정규화 resolver와 저장 use case만 등록한다.
