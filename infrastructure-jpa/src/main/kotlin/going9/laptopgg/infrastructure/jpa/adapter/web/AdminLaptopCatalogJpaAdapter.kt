@@ -18,6 +18,10 @@ internal class AdminLaptopCatalogJpaAdapter(
         laptops.findTop50ByNameContainingIgnoreCaseOrderByIdDesc(query.trim().take(255)).map { it.view() }
 
     @Transactional(readOnly = true)
+    override fun searchActive(query: String): List<CatalogLaptop> =
+        laptops.findTop50ByAffiliateActiveTrueAndAffiliateUrlIsNotNullAndNameContainingIgnoreCaseOrderByIdDesc(query.trim().take(255)).map { it.view() }
+
+    @Transactional(readOnly = true)
     override fun get(id: Long): CatalogLaptop = existing(id).view()
 
     override fun create(input: CatalogInput): CatalogLaptop {
@@ -38,6 +42,11 @@ internal class AdminLaptopCatalogJpaAdapter(
         val data = CatalogInput(laptop.name, offer.affiliateUrl, offer.price,
             recommendationReason = offer.recommendationReason).validated()
         return saveOffer(laptop, data)
+    }
+
+    override fun setImage(id: Long, imageUrl: String): CatalogLaptop {
+        val clean = validatedCatalogImage(imageUrl)
+        return locked(id).apply { this.imageUrl = clean }.view()
     }
 
     override fun disable(id: Long) {

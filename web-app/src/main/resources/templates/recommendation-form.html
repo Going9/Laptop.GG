@@ -5,13 +5,13 @@
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 <main id="main-content" tabindex="-1" class="page-shell recommend-shell">
     <section class="hero-copy">
-        <p class="eyebrow">나에게 맞는 노트북 찾기</p>
+        <p class="eyebrow">MATCH / 맞춤 추천</p>
         <h1 class="hero-title">어떤 노트북을 찾으세요?</h1>
-        <p class="hero-lead">예산과 사용 목적을 알려주세요. 복잡한 사양은 함께 살펴볼게요.</p>
+        <p class="hero-lead">예산과 사용 목적을 고르면, 조건에 맞는 모델만 보여드려요.</p>
     </section>
     <section class="curation-panel" aria-label="추천 조건 입력">
         <form th:action="@{/recommends}" th:object="${laptopRecommendationRequest}" method="post" class="curation-form">
-            <div class="input-grid">
+            <p class="step-label">01 / 예산과 휴대성</p><div class="input-grid">
                 <div class="field-block">
                     <label for="budget" class="field-label">예산 <span class="field-unit">원</span></label>
                     <p class="field-hint" id="budgetHint">직접 입력하거나 빠르게 선택하세요.</p>
@@ -32,7 +32,7 @@
                 </div>
             </div>
             <fieldset class="field-block">
-                <legend class="field-label">원하는 화면 크기</legend>
+                <legend class="field-label"><span class="step-number">02</span> 원하는 화면 크기</legend>
                 <p class="field-hint">잘 모르겠다면 그대로 두셔도 괜찮아요.</p>
                 <div class="mode-chip-grid">
                     <label class="mode-chip" th:each="option : ${recommendationPage.screenSizeModeOptions}">
@@ -49,7 +49,7 @@
                 <p id="screenSizeSelectionSummary" class="field-note" aria-live="polite"></p>
             </fieldset>
             <fieldset class="field-block">
-                <legend class="field-label">주로 어떤 용도로 쓰시나요?</legend>
+                <legend class="field-label"><span class="step-number">03</span> 주로 어떤 용도로 쓰시나요?</legend>
                 <p class="field-hint">가장 자주 할 작업을 하나 선택하세요.</p>
                 <div class="usecase-card-grid">
                     <label class="usecase-card" th:each="option : ${recommendationPage.useCaseOptions}">
@@ -64,7 +64,7 @@
             </div>
         </form>
     </section>
-</main>
+</main><footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 <script defer th:src="@{/recommendation-form.js}"></script>
 </body>
 </html>

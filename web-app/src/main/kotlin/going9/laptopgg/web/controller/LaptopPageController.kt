@@ -15,7 +15,9 @@ internal class LaptopPageController(
     @GetMapping("/laptops/{laptopId}")
     fun showLaptopDetail(@PathVariable laptopId: Long, model: Model): String {
         val pageResult = getLaptopDetailPageUseCase.get(laptopId)
-        model.addAttribute("laptopPage", laptopDetailPageModelFactory.create(laptopId, pageResult))
+        val page = laptopDetailPageModelFactory.create(laptopId, pageResult)
+        model.addAttribute("laptopPage", page)
+        model.addAttribute("seo", going9.laptopgg.web.view.CatalogSeo.product(page.laptopDetail))
         return "laptop-detail"
     }
 }

@@ -16,9 +16,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 @RequestMapping("/admin/laptops")
 class AdminLaptopPageController(private val catalog: AdminLaptopCatalog) {
     @GetMapping
-    fun list(@RequestParam(defaultValue = "") q: String, model: Model): String {
+    fun list(@RequestParam(defaultValue = "") q: String, @RequestParam(defaultValue = "active") scope: String, model: Model): String {
         model.addAttribute("q", q)
-        model.addAttribute("rows", catalog.search(q))
+        model.addAttribute("scope", scope)
+        model.addAttribute("rows", if (scope == "all") catalog.search(q) else catalog.searchActive(q))
         return "admin/laptops"
     }
 

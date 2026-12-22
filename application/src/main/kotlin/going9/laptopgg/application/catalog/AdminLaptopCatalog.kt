@@ -6,16 +6,20 @@ class CatalogConflictException : IllegalArgumentException("이미 다른 상품�
 
 interface AdminLaptopCatalog {
     fun search(query: String): List<CatalogLaptop>
+    fun searchActive(query: String): List<CatalogLaptop>
     fun get(id: Long): CatalogLaptop
     fun create(input: CatalogInput): CatalogLaptop
     fun update(id: Long, input: CatalogInput): CatalogLaptop
     fun attachOffer(id: Long, offer: CatalogOffer): CatalogLaptop
+    fun setImage(id: Long, imageUrl: String): CatalogLaptop
     fun disable(id: Long)
 }
 
 fun interface CatalogProjection {
     fun refresh(laptopId: Long)
 }
+
+data class CatalogImage(val imageUrl: String)
 
 data class CatalogOffer(val affiliateUrl: String, val price: Int, val recommendationReason: String? = null)
 
@@ -41,7 +45,7 @@ data class CatalogInput(
             val link = secureUri(affiliateUrl)
             require(affiliateUrl.length <= 2048 && link?.host.equals("link.coupang.com", true) &&
                 link?.path?.let { it.length > 1 } == true) { "link.coupang.com의 HTTPS 파트너스 링크를 입력해 주세요." }
-            require(imageUrl == null || (imageUrl.length <= 255 && secureUri(imageUrl) != null)) { "이미지 주소는 255자 이하 HTTPS 주소여야 합니다." }
+            imageUrl?.let(::validatedCatalogImage)
             require(price > 0) { "가격은 0원보다 커야 합니다." }
             require(ramSize == null || ramSize in 1..2048) { "메모리 용량을 확인해 주세요." }
             require(storageCapacity == null || storageCapacity in 1..131072) { "저장장치 용량을 확인해 주세요." }
@@ -54,11 +58,16 @@ data class CatalogInput(
     }
 
     private fun String?.clean(): String? = this?.trim()?.takeIf(String::isNotEmpty)
-    private fun secureUri(value: String): URI? = runCatching { URI(value) }.getOrNull()?.takeIf {
+}
+
+fun validatedCatalogImage(value: String): String = value.trim().also {
+    require(it.length in 1..255 && secureUri(it) != null) { "이미지 주소는 255자 이하 HTTPS 주소여야 합니다." }
+}
+
+private fun secureUri(value: String): URI? = runCatching { URI(value) }.getOrNull()?.takeIf {
         it.scheme.equals("https", true) && it.host != null && it.rawUserInfo == null &&
             it.port == -1 && it.rawFragment == null
     }
-}
 
 data class CatalogLaptop(
     val id: Long, val name: String, val affiliateUrl: String?, val price: Int?,

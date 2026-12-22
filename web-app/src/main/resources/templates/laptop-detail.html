@@ -5,7 +5,7 @@
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 
 <main id="main-content" tabindex="-1" class="page-shell detail-shell">
-    <section class="detail-hero">
+    <nav class="crumb" aria-label="현재 위치"><a href="/laptops">노트북 도감</a><span aria-hidden="true"> / </span>모델 상세</nav><section class="detail-hero">
         <div class="detail-media-stage">
             <th:block th:replace="~{fragments/layout :: productImage(${laptopPage.laptopDetail.imageUrl}, ${laptopPage.laptopDetail.name})}"></th:block>
         </div>
@@ -196,7 +196,7 @@
             </article>
         </div>
     </section>
-</main>
+</main><footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 
 </body>
 </html>
