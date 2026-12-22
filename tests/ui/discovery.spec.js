@@ -9,6 +9,17 @@ test('catalog: discovery, canonical URL and stale affiliate price suppression', 
   await expect(page.getByRole('heading',{level:1})).toContainText('노트북 찾기');
   await layout(page);
   if ([360,1440].includes(info.project.use.viewport.width)) await visual(page, info, 'home');
+  // Large fallback system fonts on a small phone must not break the wordmark or nav labels.
+  if (info.project.use.viewport.width === 360) {
+    await page.setViewportSize({width:320, height:800});
+    await page.addStyleTag({content:'.site-brand-mark {font-size:1.6rem;}'});
+    for (const label of await page.locator('.site-brand-mark, .main-nav a').all()) {
+      const lines = await label.evaluate(el => { const range = document.createRange(); range.selectNodeContents(el); return range.getClientRects().length; });
+      expect(lines).toBe(1);
+    }
+    const header = page.locator('.site-header');
+    expect(await header.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
+  }
   await page.getByRole('link',{name:'전체 모델 보기',exact:true}).click();
   await expect(page.locator('.catalog-card')).toHaveCount(3);
   await expect(page.locator('.catalog-card').first()).toContainText('29');

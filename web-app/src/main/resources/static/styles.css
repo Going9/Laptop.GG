@@ -50,9 +50,9 @@ fieldset { padding: 0; margin: 0; min-width: 0; border: 0; }
 legend { padding: 0; }
 .skip-link { position: absolute; top: 8px; left: 8px; z-index: 2; transform: translateY(-150%); padding: var(--space-3); background: var(--surface); border: 1px solid var(--accent); }
 .skip-link:focus { transform: translateY(0); }
-.site-header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-3) max(var(--space-4), calc((100% - 1120px) / 2)); border-bottom: 1px solid var(--border); background: var(--background); }
+.site-header { display: flex; flex-wrap:wrap; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-3) max(var(--space-4), calc((100% - 1120px) / 2)); border-bottom: 1px solid var(--border); background: var(--background); }
 .site-brand { display: flex; align-items: center; gap: .5rem; min-height: var(--control-height); align-content: center; }
-.site-brand-mark { font: 650 1.35rem/1 system-ui,sans-serif; letter-spacing: -.065em; }
+.site-brand-mark { white-space:nowrap; font: 650 1.35rem/1 system-ui,sans-serif; letter-spacing: -.065em; }
 .site-brand::before { content:""; width: 19px; height: 12px; border: 2px solid; border-radius: 3px; box-shadow: 0 4px 0 -1px var(--background), 0 6px 0 -1px var(--text); }
 .page-shell { width: min(100% - 32px, 1120px); margin: var(--space-8) auto var(--space-12); }
 .recommend-shell { max-width: 900px; }
@@ -168,7 +168,7 @@ legend { padding: 0; }
 
 /* Public navigation and editorial catalog. */
 .main-nav, .intro-actions, .admin-thumb, .admin-product, .row-tools > div { display:flex; align-items:center; }
-.main-nav { gap:clamp(.6rem, 2vw, 1.6rem); font-size:.92rem; }
+.main-nav { margin-left:auto; white-space:nowrap; gap:clamp(.6rem, 2vw, 1.6rem); font-size:.92rem; }
 .main-nav > a, .plain-link, .crumb { display:inline-flex; align-items:center; min-height:44px; }
 .main-nav > a:hover, .plain-link:hover, .crumb:hover { text-decoration:underline; text-underline-offset:4px; }
 .header-action { background:var(--text); border-color:var(--text); color:white; }
@@ -207,6 +207,7 @@ legend { padding: 0; }
 .mode-chip:has(:checked), .usecase-card:has(:checked), .size-chip:has(:checked) { box-shadow:inset 0 0 0 1px var(--accent); }
 
 /* Compact comparison list: place the product photo beside its key facts on a phone. */
+@media (max-width:380px) { .site-header { column-gap:4px; row-gap:0; } }
 @media (max-width:599px) {
     .laptop-tile { grid-template-columns:minmax(70px,24%) minmax(0,1fr); gap:.35rem .8rem; }
     .laptop-tile .tile-main { display:contents; }
