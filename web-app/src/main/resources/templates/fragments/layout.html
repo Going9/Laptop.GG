@@ -43,8 +43,12 @@
     <input type="hidden" name="useCase" th:value="*{useCase}">
 </th:block>
 <th:block th:fragment="productImage(url, name)">
+    <th:block th:replace="~{fragments/layout :: thumbnail(${url}, ${name}, false)}"></th:block>
+</th:block>
+<th:block th:fragment="thumbnail(url, name, lead)">
     <img th:src="${#strings.isEmpty(url) ? '/image-placeholder.svg' : url}"
-         th:alt="${name}" data-product-image loading="lazy" decoding="async" width="640" height="400">
+         alt="" th:attrappend="alt=${name}" data-product-image
+         th:attr="loading=${lead ? 'eager' : 'lazy'},fetchpriority=${lead ? 'high' : null}" decoding="async" width="640" height="400">
 </th:block>
 </body>
 </html>
