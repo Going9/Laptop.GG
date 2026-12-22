@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.xpath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @SpringBootTest
@@ -37,6 +38,6 @@ class AdminLaptopRenderedFormTest(
         mvc.perform(get(editUrl)).andExpect(status().isOk)
             .andExpect(content().string(containsString("value=\"FORM-FIXTURE\"")))
         mvc.perform(get(path).param("q", "FORM-FIXTURE")).andExpect(status().isOk)
-            .andExpect(content().string(containsString("<strong>FORM-FIXTURE</strong>")))
+            .andExpect(xpath("//a[normalize-space(.)='FORM-FIXTURE']/@href").string(editUrl.removeSuffix("/edit")))
     }
 }
