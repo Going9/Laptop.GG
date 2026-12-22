@@ -13,7 +13,6 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.xpath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @SpringBootTest
@@ -37,7 +36,8 @@ class AdminLaptopRenderedFormTest(
             .andExpect(status().is3xxRedirection).andReturn().response.redirectedUrl!!
         mvc.perform(get(editUrl)).andExpect(status().isOk)
             .andExpect(content().string(containsString("value=\"FORM-FIXTURE\"")))
+        val detailUrl = editUrl.removeSuffix("/edit")
         mvc.perform(get(path).param("q", "FORM-FIXTURE")).andExpect(status().isOk)
-            .andExpect(xpath("//a[normalize-space(.)='FORM-FIXTURE']/@href").string(editUrl.removeSuffix("/edit")))
+            .andExpect(content().string(containsString("href=\"$detailUrl\">FORM-FIXTURE</a>")))
     }
 }
