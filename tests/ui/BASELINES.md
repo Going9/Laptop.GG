@@ -56,3 +56,9 @@ The independent normal run with snapshot updates disabled also passed all 132
 cases. Both runs covered 360, 375, 390, 430, 768 and 1440px, including admin
 authentication with ephemeral test-only credentials, real recommendation POST,
 image fallbacks, hidden product behavior and native keyboard interactions.
+
+CI and baseline capture must use the same official Playwright Noble image
+pinned by digest in `.github/workflows/ui.yml`. Running browsers natively on
+a hosted Ubuntu runner changes rasterization and fallback font metrics even
+with the same Playwright/browser versions. The fixture, comparison tolerances,
+coverage and reviewed images are unchanged by pinning the runtime.
