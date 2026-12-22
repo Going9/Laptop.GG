@@ -49,6 +49,11 @@ internal class AdminLaptopCatalogJpaAdapter(
         return locked(id).apply { this.imageUrl = clean }.view()
     }
 
+    override fun setDisplayColor(id: Long, color: DisplayColor): CatalogLaptop {
+        if (laptops.updateDisplayColor(id, color.validated()) != 1) throw NoSuchElementException("상품을 찾을 수 없습니다.")
+        return existing(id).view()
+    }
+
     override fun disable(id: Long) {
         val laptop = locked(id)
         require(laptop.affiliateUrl != null) { "제휴 링크가 연결된 상품만 노출을 중단할 수 있습니다." }
@@ -94,7 +99,9 @@ internal class AdminLaptopCatalogJpaAdapter(
     private fun locked(id: Long): Laptop = laptops.findForCatalogUpdate(id) ?: throw NoSuchElementException("상품을 찾을 수 없습니다.")
     private fun existing(id: Long): Laptop = laptops.findById(id).orElseThrow { NoSuchElementException("상품을 찾을 수 없습니다.") }
     private fun Laptop.view() = CatalogLaptop(checkNotNull(id), name, affiliateUrl, price, imageUrl.takeUnless { it == PLACEHOLDER },
-        cpu, ramSize, storageCapacity, weight, graphicsType, recommendationReason, affiliateActive, screenSize, os)
+        cpu, ramSize, storageCapacity, weight, graphicsType, recommendationReason, affiliateActive, screenSize, os, displayColor())
 
     companion object { private const val PLACEHOLDER = "/image-placeholder.svg" }
 }
+
+internal fun Laptop.displayColor() = DisplayColor(colorGamut, gamutSourceUrl, deltaE, deltaEQualifier, deltaEMethod, accuracySourceUrl, colorEvidenceNote)

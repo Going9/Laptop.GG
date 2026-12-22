@@ -21,6 +21,12 @@ interface WebLaptopRepository : JpaRepository<Laptop, Long> {
     @Query("select l from Laptop l where l.id = :id")
     fun findForCatalogUpdate(@Param("id") id: Long): Laptop?
 
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """update laptop set color_gamut=:#{#c.colorGamut}, gamut_source_url=:#{#c.gamutSourceUrl},
+        delta_e=:#{#c.deltaE}, delta_e_qualifier=:#{#c.deltaEQualifier}, delta_e_method=:#{#c.deltaEMethod},
+        accuracy_source_url=:#{#c.accuracySourceUrl}, color_evidence_note=:#{#c.evidenceNote} where id=:id""", nativeQuery = true)
+    fun updateDisplayColor(@Param("id") id: Long, @Param("c") c: going9.laptopgg.application.catalog.DisplayColor): Int
+
     fun findTop50ByNameContainingIgnoreCaseOrderByIdDesc(name: String): List<Laptop>
     fun findTop50ByAffiliateActiveTrueAndAffiliateUrlIsNotNullAndNameContainingIgnoreCaseOrderByIdDesc(name: String): List<Laptop>
     fun findFirstByAffiliateUrl(affiliateUrl: String): Laptop?

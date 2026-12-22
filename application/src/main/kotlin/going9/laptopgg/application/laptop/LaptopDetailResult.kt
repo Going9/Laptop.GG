@@ -31,6 +31,7 @@ data class LaptopDetailResult(
     val usage: List<String>,
     val affiliateUrl: String? = null,
     val recommendationReason: String? = null,
+    val displayColor: going9.laptopgg.application.catalog.DisplayColor = going9.laptopgg.application.catalog.DisplayColor(),
     val affiliateManaged: Boolean = false,
     val affiliatePriceDate: String? = null,
 )

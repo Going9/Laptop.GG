@@ -49,6 +49,7 @@ internal class LaptopDetailJpaAdapter(
             storageSlotCount = storageSlotCount,
             weight = weight,
             usage = laptopUsage.map { it.usage },
+            displayColor = displayColor(),
             affiliateManaged = affiliateUrl != null,
             affiliateUrl = affiliateUrl.takeIf { affiliateActive },
             recommendationReason = recommendationReason.takeIf { affiliateActive },

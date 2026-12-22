@@ -60,6 +60,12 @@ test.describe('admin UI',()=>{
     await first.locator('.admin-product a').click();
     await expect(page.locator('h1')).toHaveText('도감 노트북 29');
     await expect(page.locator('.detail-media-stage img')).toHaveAttribute('src','/ui/laptop.svg');
+    await page.getByRole('link',{name:'화면 색 사양 수정'}).click();
+    await expect(page.getByLabel('색역 (표준과 원문 수치)')).toBeVisible();
+    await expect(page.getByLabel('색 정확도 (ΔE)',{exact:true})).toBeVisible();
+    await expect(page.locator('#price')).toHaveCount(0);
+    await layout(page);
+    await page.getByRole('link',{name:'상품 상세'}).click();
     await page.getByRole('link',{name:'상품 수정'}).click();
     await expect(page.locator('#price')).toHaveValue('1000000');
     await page.locator('#imageUrl').fill(''); await page.locator('#imageUrl').press('Tab');

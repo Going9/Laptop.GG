@@ -68,6 +68,31 @@ class AdminLaptopPageController(private val catalog: AdminLaptopCatalog) {
         return editor(id, model)
     }
 
+    @GetMapping("/{id}/display-color")
+    fun editColor(@PathVariable id: Long, model: Model): String {
+        val row = catalog.get(id)
+        model.addAttribute("row", row)
+        model.addAttribute("color", row.displayColor)
+        return "admin/display-color"
+    }
+
+    @PostMapping("/{id}/display-color")
+    fun saveColor(@PathVariable id: Long, @ModelAttribute("color") color: going9.laptopgg.application.catalog.DisplayColor,
+        errors: BindingResult, model: Model, response: HttpServletResponse, flash: RedirectAttributes): String {
+        if (!errors.hasErrors()) {
+            try {
+                catalog.setDisplayColor(id, color)
+                flash.addFlashAttribute("notice", "화면 색 사양을 저장했습니다.")
+                return "redirect:/admin/laptops/$id"
+            } catch (ex: IllegalArgumentException) {
+                errors.reject("invalidColor", ex.message ?: "입력값을 확인해 주세요.")
+            }
+        }
+        response.status = HttpServletResponse.SC_BAD_REQUEST
+        model.addAttribute("row", catalog.get(id))
+        return "admin/display-color"
+    }
+
     @PostMapping("/{id}/disable")
     fun disable(@PathVariable id: Long, flash: RedirectAttributes): String {
         catalog.disable(id)

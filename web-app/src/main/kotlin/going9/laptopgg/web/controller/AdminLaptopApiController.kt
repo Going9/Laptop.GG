@@ -19,6 +19,10 @@ internal class AdminLaptopApiController(private val catalog: AdminLaptopCatalog)
     @PatchMapping("/{id}/image")
     fun setImage(@PathVariable id: Long, @RequestBody image: going9.laptopgg.application.catalog.CatalogImage) =
         catalog.setImage(id, image.imageUrl)
+    @PutMapping("/{id}/display-color")
+    fun displayColor(@PathVariable id: Long, @RequestBody input: going9.laptopgg.application.catalog.DisplayColor) =
+        catalog.setDisplayColor(id, input)
+
     @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     fun disable(@PathVariable id: Long) = catalog.disable(id)
 

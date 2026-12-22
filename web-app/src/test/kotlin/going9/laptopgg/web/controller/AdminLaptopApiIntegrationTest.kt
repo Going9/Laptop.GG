@@ -73,7 +73,31 @@ class AdminLaptopApiIntegrationTest(@Autowired private val mvc: MockMvc, @Autowi
         mvc.perform(patch("$url/$id/offer").header("Authorization", auth).contentType(APPLICATION_JSON)
             .content("""{"price":960000,"affiliateUrl":"https://link.coupang.com/a/revised"}"""))
             .andExpect(status().isOk)
+        val colorUrl = "$url/$id/display-color"
+        val input = """{"colorGamut":"sRGB 100%, DCI-P3 ≥95%","gamutSourceUrl":"https://example.com/spec",
+            "deltaE":2,"deltaEQualifier":"LT","deltaEMethod":"평균 ΔE2000","accuracySourceUrl":"https://example.com/report"}"""
+        fun readPriceState() = dataSource.connection.use { conn ->
+            conn.prepareStatement("select price,price_checked_at,affiliate_url,affiliate_active from laptop where id=?").use { st ->
+                st.setLong(1, id)
+                st.executeQuery().use { rs -> check(rs.next()); (1..4).map { rs.getString(it) } }
+            }
+        }
+        val before = readPriceState()
+        fun putColor(json: String) = put(colorUrl).header("Authorization", auth).contentType(APPLICATION_JSON).content(json)
+        mvc.perform(put(colorUrl).contentType(APPLICATION_JSON).content(input)).andExpect(status().isUnauthorized)
+        mvc.perform(putColor("""{"deltaE":2}""")).andExpect(status().isBadRequest)
+        mvc.perform(putColor("""{"colorGamut":"sRGB 100%"}""")).andExpect(status().isBadRequest)
+        mvc.perform(putColor(input)).andExpect(status().isOk).andExpect(jsonPath("$.displayColor.deltaE").value(2))
+        assertThat(readPriceState()).isEqualTo(before)
+        mvc.perform(get("/api/laptops").param("id", id.toString()))
+            .andExpect(jsonPath("$.displayColor.colorGamut").value("sRGB 100%, DCI-P3 ≥95%"))
+        val rendered = mvc.perform(get("/laptops/$id")).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8)
+        assertThat(rendered).contains("ΔE &lt; 2 (평균 ΔE2000)", "https://example.com/report", "DCI-P3 ≥95%")
         mvc.perform(delete("$url/$id").header("Authorization",auth)).andExpect(status().isNoContent)
+        val inactive = readPriceState()
+        mvc.perform(putColor("""{"colorGamut":"Display P3","gamutSourceUrl":"https://example.com/p3"}"""))
+            .andExpect(status().isOk).andExpect(jsonPath("$.displayColor.deltaE").doesNotExist())
+        assertThat(readPriceState()).isEqualTo(inactive)
         mvc.perform(get("$url/$id").header("Authorization",auth)).andExpect(status().isOk)
             .andExpect(jsonPath("$.active").value(false))
         assertThat(recommendedIds()).doesNotContain(id)
