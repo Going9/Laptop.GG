@@ -72,6 +72,35 @@ class LaptopDetailPageRenderingTest {
         assertThat(html).contains("가격 확인 불가")
     }
 
+    @Test
+    fun `active offer shows the affiliate disclosure and never the legacy purchase link`() {
+        val result = laptopDetailResult(id = 12L).copy(
+            affiliateUrl = "https://link.coupang.com/a/test123",
+            affiliateManaged = true,
+            affiliatePriceDate = "2026-12-22",
+            recommendationReason = "가벼운 문서 작업용",
+        )
+        Mockito.`when`(getLaptopDetailPageUseCase.get(12L))
+            .thenReturn(LaptopDetailPageResult(result, emptyList()))
+        val html = mockMvc.perform(get("/laptops/12")).andExpect(status().isOk)
+            .andReturn().response.contentAsString
+
+        assertThat(html).contains("https://link.coupang.com/a/test123", "쿠팡에서 보기", "일정액의 수수료",
+            "sponsored noopener noreferrer", "2026-12-22", "가벼운 문서 작업용")
+            .doesNotContain("다나와에서 보기")
+    }
+
+    @Test
+    fun `disabled offer preserves its detail but has no purchase destination`() {
+        val result = laptopDetailResult(id = 13L).copy(affiliateManaged = true)
+        Mockito.`when`(getLaptopDetailPageUseCase.get(13L))
+            .thenReturn(LaptopDetailPageResult(result, emptyList()))
+        val html = mockMvc.perform(get("/laptops/13")).andExpect(status().isOk)
+            .andReturn().response.contentAsString
+
+        assertThat(html).contains("테스트 노트북").doesNotContain("쿠팡에서 보기", "다나와에서 보기")
+    }
+
     private fun laptopDetailResult(id: Long, price: Int? = 1_490_000): LaptopDetailResult {
         return LaptopDetailResult(
             id = id,

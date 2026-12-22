@@ -42,7 +42,7 @@ val verifyStructure by tasks.registering {
             ":application" to setOf(":recommendation-core"),
             ":application-crawler" to setOf(":recommendation-core"),
             ":infrastructure-jpa-core" to emptySet(), ":infrastructure-flyway" to emptySet(),
-            ":infrastructure-jpa" to setOf(":application", ":persistence-model", ":persistence-model-web", ":infrastructure-jpa-core"),
+            ":infrastructure-jpa" to setOf(":recommendation-core", ":application", ":persistence-model", ":persistence-model-web", ":infrastructure-jpa-core"),
             ":infrastructure-jpa-crawler" to setOf(":application-crawler", ":persistence-model", ":persistence-model-crawler", ":infrastructure-jpa-core"),
             ":infrastructure-security" to setOf(":application"),
             ":web-app" to setOf(":application", ":infrastructure-jpa", ":infrastructure-security", ":recommendation-contract"),
@@ -54,7 +54,7 @@ val verifyStructure by tasks.registering {
         mapOf(
             ":laptop-taxonomy" to emptySet(), ":persistence-model" to setOf(":laptop-taxonomy"),
             ":persistence-model-web" to setOf(":persistence-model"), ":persistence-model-crawler" to setOf(":persistence-model"),
-            ":recommendation-contract" to emptySet(), ":recommendation-core" to setOf(":recommendation-contract"),
+            ":recommendation-contract" to emptySet(), ":recommendation-core" to setOf(":recommendation-contract", ":laptop-taxonomy"),
             ":application" to setOf(":recommendation-contract"),
             ":application-crawler" to setOf(":laptop-taxonomy", ":recommendation-contract"),
             ":infrastructure-jpa-core" to emptySet(), ":infrastructure-flyway" to emptySet(),

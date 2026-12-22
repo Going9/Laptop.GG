@@ -21,6 +21,8 @@ internal class CrawledLaptopPersistenceJpaAdapter(
     private val laptopUsageRepository: CrawlerLaptopUsageRepository,
     private val entityManager: EntityManager,
 ) : CrawledLaptopPersistencePort {
+    override fun lockForCrawlerWrite(laptopId: Long): Boolean = laptopRepository.lockForCrawlerWrite(laptopId) != null
+
     override fun recordPriceCheck(laptopId: Long, checkedAt: Instant): Boolean =
         laptopRepository.recordPriceCheck(laptopId, checkedAt) == 1
 

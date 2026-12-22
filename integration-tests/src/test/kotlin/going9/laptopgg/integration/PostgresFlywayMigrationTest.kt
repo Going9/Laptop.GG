@@ -31,6 +31,10 @@ class PostgresFlywayMigrationTest {
             }
             configuration.target("latest").load().migrate()
             connection.createStatement().use { statement ->
+                statement.executeQuery("select count(*) from laptop where affiliate_active = false and affiliate_url is null and recommendation_reason is null").use { rows ->
+                    rows.next()
+                    assertThat(rows.getInt(1)).isEqualTo(2)
+                }
                 statement.executeQuery("select name,price_checked_at from laptop order by name").use { rows ->
                     assertThat(rows.next()).isTrue()
                     assertThat(rows.getTimestamp(2).toInstant()).isEqualTo(java.time.Instant.parse("2026-10-14T12:00:00Z"))

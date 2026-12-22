@@ -1,3 +1,6 @@
+# Compatibility fixtures continue to cover legacy listings. Catalog integration tests override this.
+LAPTOPGG_AFFILIATE_ONLY: false
+
 logging:
   level:
     org.hibernate.SQL: OFF

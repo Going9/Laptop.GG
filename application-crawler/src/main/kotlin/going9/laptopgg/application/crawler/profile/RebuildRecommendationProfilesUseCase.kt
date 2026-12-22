@@ -21,11 +21,13 @@ internal class RebuildRecommendationProfilesService(
             if (ids.isEmpty()) return count
             for (id in ids) {
                 // Keep each profile and its eight ranking projections atomic without locking the whole catalog.
-                transactionPort.write {
+                val synchronized = transactionPort.write {
+                    if (!laptopPort.lockForCrawlerWrite(id)) return@write false
                     val laptop = laptopPort.findWithUsageById(id) ?: throw CrawlerResourceNotFoundException("Laptop", id)
                     profileSynchronizer.syncProfileInTransaction(laptop)
+                    true
                 }
-                count++
+                if (synchronized) count++
             }
             afterId = ids.last()
         }

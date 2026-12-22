@@ -1,5 +1,7 @@
 package going9.laptopgg.application.crawler.profile
 
+import going9.laptopgg.recommendation.profile.CpuTokenResolver
+
 class CrawledCpuModelResolver {
     private val cpuTokenResolver = CpuTokenResolver()
 

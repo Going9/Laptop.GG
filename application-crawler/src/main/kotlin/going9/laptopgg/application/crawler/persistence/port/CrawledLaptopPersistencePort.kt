@@ -8,6 +8,8 @@ import going9.laptopgg.application.crawler.persistence.UpdateCrawledLaptopComman
 import java.time.Instant
 
 interface CrawledLaptopPersistencePort {
+    /** Hold the row lock until commit; false for missing or administrator-managed rows. */
+    fun lockForCrawlerWrite(laptopId: Long): Boolean
     fun findIdsAfter(laptopId: Long, limit: Int): List<Long>
     fun recordPriceCheck(laptopId: Long, checkedAt: Instant): Boolean
     fun findListSnapshotById(laptopId: Long): PersistedCrawledListSnapshot?

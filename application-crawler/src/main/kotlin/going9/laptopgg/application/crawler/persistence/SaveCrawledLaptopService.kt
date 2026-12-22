@@ -35,6 +35,7 @@ internal class SaveCrawledLaptopService(
     private fun saveListSnapshotInTransaction(existingLaptopId: Long, productCard: CrawledProductCardCommand): SaveResult {
         val existingLaptop = laptopPort.findListSnapshotById(existingLaptopId)
             ?: throw CrawlerResourceNotFoundException("Laptop", existingLaptopId)
+        if (!laptopPort.lockForCrawlerWrite(existingLaptop.id)) return SaveResult.UNCHANGED
         recordPriceCheck(existingLaptop.id, productCard.price)
         val updateCommand = updatePlanner.listSnapshotUpdate(existingLaptop, productCard)
 
@@ -70,6 +71,7 @@ internal class SaveCrawledLaptopService(
             return SaveResult.CREATED
         }
 
+        if (!laptopPort.lockForCrawlerWrite(existingLaptop.id)) return SaveResult.UNCHANGED
         recordPriceCheck(existingLaptop.id, command.price)
         val updateCommand = updatePlanner.detailUpdate(existingLaptop, command)
         if (!updatePlanner.hasChanges(updateCommand)) {

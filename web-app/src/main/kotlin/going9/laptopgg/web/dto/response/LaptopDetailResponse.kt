@@ -31,6 +31,10 @@ data class LaptopDetailResponse(
     val storageSlotCount: Int?,
     val weight: Double?,
     val usage: List<String>,
+    val affiliateUrl: String? = null,
+    val recommendationReason: String? = null,
+    val affiliateManaged: Boolean = false,
+    val affiliatePriceDate: String? = null,
 ) {
     companion object {
         fun from(result: LaptopDetailResult): LaptopDetailResponse {
@@ -63,6 +67,10 @@ data class LaptopDetailResponse(
                 storageSlotCount = result.storageSlotCount,
                 weight = result.weight,
                 usage = result.usage,
+                affiliateUrl = result.affiliateUrl,
+                recommendationReason = result.recommendationReason,
+                affiliateManaged = result.affiliateManaged,
+                affiliatePriceDate = result.affiliatePriceDate,
             )
         }
     }

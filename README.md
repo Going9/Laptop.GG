@@ -2,6 +2,8 @@
 
 LaptopGG는 사용 목적, 예산, 무게, 화면 크기를 기준으로 노트북을 추천하고, 다나와 크롤링 데이터를 정규화해 상세 스펙과 추천 이유를 함께 보여주는 서비스입니다.
 
+쿠팡 파트너스 상품 등록·노출 중단 및 전환 절차는 [제휴 카탈로그 운영 가이드](docs/coupang-catalog.md)를 참고하세요.
+
 ## 운영 구조
 
 ```mermaid
@@ -39,10 +41,10 @@ flowchart LR
 - JPA entity는 Kotlin `data class`를 쓰지 않고, to-one 연관관계는 `fetch = LAZY`를 명시합니다.
 - 댓글 테이블은 application 계약에 맞춰 laptop, author, content, password hash를 필수로 관리하고, 레거시 nullable 댓글은 `comment_invalid_legacy`에 보관합니다.
 - `recommendation-contract`: web/crawler/application이 공유하는 추천 use-case enum
-- `recommendation-core`: 추천 점수 가중치와 gate 정책
+- `recommendation-core`: 수동 등록과 크롤러가 공유하는 CPU/GPU 분류·프로필 생성·점수 가중치 및 gate 정책
 - `application`: 추천/상세/댓글 use case와 port
-- `application-crawler`: crawler 저장/동기화 use case, feature별 crawler 전용 port, profile/score 정책
-- `application-crawler`의 공개 표면은 command/result, use case interface, out port, Danawa 정규화 resolver로 제한하고, CPU/GPU 분류기와 profile score policy 구현은 내부 조립으로 숨깁니다.
+- `application-crawler`: crawler 저장/동기화 use case, feature별 crawler 전용 port, 프로필/점수 갱신 흐름
+- `application-crawler`의 공개 표면은 command/result, use case interface, out port, Danawa 정규화 resolver로 제한하고, 프로필 생성은 공유 recommendation-core에 위임합니다.
 - `infrastructure-jpa-core`: 공통 persistence 설정
 - `infrastructure-flyway`: web deploy와 migration 통합 테스트에서 사용하는 Flyway migration 리소스
 - `infrastructure-jpa`: web-facing JPA adapter
@@ -88,7 +90,7 @@ export SPRING_DATASOURCE_PASSWORD=laptopgg
 `web-app`은 web use case bean을 명시적으로 조립하며, `application-crawler`와 crawler JPA adapter는 classpath에 올리지 않습니다.
 `crawler-job`은 Danawa 수집과 application-crawler command 변환만 담당하며, persistence model 조립과 저장 트랜잭션은 application-crawler use case가 처리합니다.
 `crawler-job`은 프로필 점수 계산 정책을 직접 bean으로 등록하지 않고, Danawa 파싱 정규화 resolver와 저장 use case 계약만 사용합니다.
-추천 use-case enum은 `recommendation-contract`, 점수 정책은 `recommendation-core`에 두어 web은 공개 선택지 계약만 알고 crawler 점수 projection과 web 추천 계산은 같은 정책을 공유합니다.
+추천 use-case enum은 `recommendation-contract`, 점수 정책은 `recommendation-core`에 두어 관리자 상품 저장, crawler 점수 projection, web 추천 계산이 같은 정책을 공유합니다.
 크롤러 저장/이력/추천 점수/중복 실행 lock port는 `application-crawler`의 feature별 `*.port` 패키지에 있고, 구현은 `infrastructure-jpa-crawler`가 제공합니다.
 공통 persistence 설정은 `infrastructure-jpa-core`, Flyway migration 리소스는 `infrastructure-flyway`에 있고, entity scan과 Spring Data repository는 `infrastructure-jpa`와 `infrastructure-jpa-crawler`가 역할별로 소유합니다.
 런타임 앱은 인프라 adapter package를 직접 scan하지 않고, 역할별 adapter config facade만 import합니다.

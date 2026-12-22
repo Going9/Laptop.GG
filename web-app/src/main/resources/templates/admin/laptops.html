@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('상품 관리 | LaptopGG')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1" class="page-shell recommend-shell">
+    <h1 class="hero-title">노트북 상품 관리</h1>
+    <p class="section-lead">기존 노트북은 검색해서 제휴 링크를 연결하세요. 같은 사양의 상품이 없으면 새로 등록하세요.</p>
+    <p th:if="${notice}" th:text="${notice}" role="status"></p>
+    <a class="primary-button" th:href="@{/admin/laptops/new}">새 상품 등록</a>
+    <section class="curation-panel">
+        <form method="get" th:action="@{/admin/laptops}" class="curation-form">
+            <label for="q" class="field-label">모델명 검색</label>
+            <input id="q" name="q" type="search" th:value="${q}" placeholder="모델명 또는 제품명">
+            <button type="submit" class="secondary-button">검색</button>
+        </form>
+        <p th:if="${#lists.isEmpty(rows)}" class="section-lead">찾은 상품이 없습니다.</p>
+        <ul>
+            <li th:each="row : ${rows}" class="field-block">
+                <strong th:text="${row.name}"></strong>
+                <span th:text="${row.active ? '추천 노출 중' : (row.affiliateUrl == null ? '미연결' : '노출 중단')}"></span>
+                <a class="secondary-button" th:href="@{/admin/laptops/{id}/edit(id=${row.id})}" th:text="${row.affiliateUrl == null ? '제휴 링크 연결' : '수정'}"></a>
+                <form th:if="${row.active}" method="post" th:action="@{/admin/laptops/{id}/disable(id=${row.id})}">
+                    <button class="ghost-button" type="submit">추천 노출 중단</button>
+                </form>
+            </li>
+        </ul>
+    </section>
+</main>
+</body>
+</html>

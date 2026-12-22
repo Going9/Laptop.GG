@@ -38,8 +38,7 @@ on:
         required: false
         default: false
         type: boolean
-  schedule:
-    - cron: "17 19 * * *"
+  # Danawa collection is retired. Only an explicit offline profile rebuild may run.
 
 concurrency:
   group: crawl-laptops-production
@@ -47,6 +46,7 @@ concurrency:
 
 jobs:
   crawl:
+    if: ${{ inputs.rebuild_profiles == true }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
