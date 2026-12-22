@@ -7,10 +7,10 @@
 <main id="main-content" tabindex="-1" class="page-shell results-shell">
     <section class="results-hero">
         <div>
-            <p class="eyebrow">추천 결과</p>
+            <p class="eyebrow">RESULT / 추천 결과</p>
             <h1 class="section-title" th:text="${recommendationPage.resolvedUseCaseHeading}"></h1>
             <p class="section-lead">
-                예산, 무게, 화면 크기, 사용 목적을 함께 보고 지금 조건에 잘 맞는 모델만 골랐습니다.
+                선택한 조건에 맞는 모델입니다. 추천도는 입력한 예산과 사용 목적을 반영한 비교 점수예요.
             </p>
         </div>
 
@@ -133,7 +133,7 @@
     <div class="return-row">
         <a href="/recommends" class="secondary-button">다시 추천받기</a>
     </div>
-</main>
+</main><footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 
 </body>
 </html>

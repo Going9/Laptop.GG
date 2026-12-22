@@ -1,31 +1,30 @@
-<!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('상품 관리 | LaptopGG')}"></head>
-<body>
+<!DOCTYPE html><html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('상품 관리 | LaptopGG')}"></head><body>
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
-<main id="main-content" tabindex="-1" class="page-shell recommend-shell">
-    <h1 class="hero-title">노트북 상품 관리</h1>
-    <p class="section-lead">기존 노트북은 검색해서 제휴 링크를 연결하세요. 같은 사양의 상품이 없으면 새로 등록하세요.</p>
-    <p th:if="${notice}" th:text="${notice}" role="status"></p>
-    <a class="primary-button" th:href="@{/admin/laptops/new}">새 상품 등록</a>
-    <section class="curation-panel">
-        <form method="get" th:action="@{/admin/laptops}" class="curation-form">
-            <label for="q" class="field-label">모델명 검색</label>
-            <input id="q" name="q" type="search" th:value="${q}" placeholder="모델명 또는 제품명">
+<main id="main-content" tabindex="-1" class="page-shell admin-shell">
+    <div class="collection-heading"><div><p class="index-label">WORKSPACE / 카탈로그 관리</p>
+    <h1 class="hero-title">등록 상품</h1><p class="section-lead">모델을 선택하면 사양과 제휴 링크를 확인할 수 있어요.</p></div>
+    <a class="primary-button" th:href="@{/admin/laptops/new}">+ 새 상품 등록</a></div>
+    <p class="notice" th:if="${notice}" th:text="${notice}" role="status"></p>
+    <section class="admin-panel" aria-label="등록된 노트북 목록">
+        <form method="get" th:action="@{/admin/laptops}" class="admin-search">
+            <div><label for="q">모델명 또는 제품명</label><input id="q" name="q" type="search" th:value="${q}" placeholder="모델명으로 검색"></div>
+            <div><label for="scope">표시 범위</label><select id="scope" name="scope"><option value="active" th:selected="${scope != 'all'}">추천 노출 중</option><option value="all" th:selected="${scope == 'all'}">전체 (미연결 포함)</option></select></div>
             <button type="submit" class="secondary-button">검색</button>
         </form>
-        <p th:if="${#lists.isEmpty(rows)}" class="section-lead">찾은 상품이 없습니다.</p>
-        <ul>
-            <li th:each="row : ${rows}" class="field-block">
-                <a th:href="@{/admin/laptops/{id}(id=${row.id})}" th:text="${row.name}"></a>
-                <span th:text="${row.active ? '추천 노출 중' : (row.affiliateUrl == null ? '미연결' : '노출 중단')}"></span>
-                <a class="secondary-button" th:href="@{/admin/laptops/{id}/edit(id=${row.id})}" th:text="${row.affiliateUrl == null ? '제휴 링크 연결' : '수정'}"></a>
-                <form th:if="${row.active}" method="post" th:action="@{/admin/laptops/{id}/disable(id=${row.id})}">
-                    <button class="ghost-button" type="submit">추천 노출 중단</button>
-                </form>
-            </li>
-        </ul>
+        <p class="search-count" th:text="|${#lists.size(rows)}개 표시 · 최대 50개|"></p>
+        <p th:if="${#lists.isEmpty(rows)}" class="section-lead">찾은 상품이 없습니다. 검색어나 표시 범위를 바꿔보세요.</p>
+        <a class="plain-link" th:if="${!#strings.isEmpty(q) and scope != 'all'}" th:href="@{/admin/laptops(q=${q},scope='all')}">미연결 상품까지 전체에서 검색 →</a>
+        <table th:unless="${#lists.isEmpty(rows)}" class="inventory"><caption class="sr-only">상품별 이미지, 이름, 가격, 노출 상태와 관리 동작</caption>
+            <thead><tr><th scope="col">상품</th><th scope="col">확인 가격</th><th scope="col">노출 상태</th><th scope="col">관리</th></tr></thead>
+            <tbody><tr th:each="row : ${rows}">
+                <td class="product-cell"><div class="admin-product"><div class="admin-thumb"><th:block th:replace="~{fragments/layout :: productImage(${row.imageUrl}, '')}"></th:block></div>
+                    <div><small th:text="|#${row.id}|"></small><a th:href="@{/admin/laptops/{id}(id=${row.id})}" th:text="${row.name}"></a></div></div></td>
+                <td class="money-cell" data-label="확인 가격" th:text="${row.price == null ? '미등록' : #numbers.formatInteger(row.price, 1, 'COMMA') + '원'}"></td>
+                <td data-label="노출 상태"><span class="status-tag" th:classappend="${row.active} ? 'published'" th:text="${row.active ? '추천 노출 중' : (row.affiliateUrl == null ? '미연결' : '노출 중단')}"></span></td>
+                <td class="row-tools"><div><a class="secondary-button" th:href="@{/admin/laptops/{id}/edit(id=${row.id})}" th:text="${row.affiliateUrl == null ? '링크 연결' : '수정'}"></a>
+                    <form th:if="${row.active}" data-confirm-hide method="post" th:action="@{/admin/laptops/{id}/disable(id=${row.id})}"><button class="ghost-button" type="submit">노출 중단</button></form></div></td>
+            </tr></tbody>
+        </table>
     </section>
-</main>
-</body>
-</html>
+</main></body></html>

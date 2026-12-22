@@ -3,7 +3,20 @@
 <head th:fragment="head(pageTitle)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${pageTitle}">LaptopGG</title>
+    <title th:text="${seo != null ? seo.title : pageTitle}">LaptopGG</title>
+    <th:block th:if="${seo != null}">
+        <meta name="description" th:content="${seo.description}">
+        <link rel="canonical" th:href="${seo.url}">
+        <meta property="og:locale" content="ko_KR">
+        <meta property="og:site_name" content="LaptopGG">
+        <meta property="og:title" th:content="${seo.title}">
+        <meta property="og:description" th:content="${seo.description}">
+        <meta property="og:url" th:content="${seo.url}">
+        <meta property="og:type" th:content="${seo.type}">
+        <meta th:if="${seo.image != null}" property="og:image" th:content="${seo.image}">
+        <script th:if="${seo.json != null}" type="application/ld+json" th:utext="${seo.json}"></script>
+    </th:block>
+    <meta th:unless="${seo != null}" name="robots" content="noindex,follow">
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
     <link rel="preload" th:href="@{/fonts/laptopgg-sans.woff2}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" th:href="@{/styles.css}">
@@ -13,14 +26,15 @@
 <th:block th:fragment="siteHeader">
 <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
 <header class="site-header">
-    <a class="site-brand" href="/recommends">
+    <a class="site-brand" href="/" aria-label="LaptopGG 홈">
         <span class="site-brand-mark">LaptopGG</span>
-        <span class="site-brand-note">노트북 추천 가이드</span>
+
     </a>
-    <a class="header-action" href="/recommends">추천받기</a>
+    <nav class="main-nav" aria-label="주 메뉴"><a href="/laptops">노트북 도감</a><a class="header-action" href="/recommends">맞춤 추천</a></nav>
 </header>
 </th:block>
 
+<footer th:fragment="siteFooter" class="site-footer"><a href="/">LaptopGG</a><span>가격과 재고는 구매 전 판매 페이지에서 확인하세요.</span></footer>
 <th:block th:fragment="recommendationHiddenFields">
     <input type="hidden" name="budget" th:value="*{budget}">
     <input type="hidden" name="maxWeightKg" th:value="*{maxWeightKg}">

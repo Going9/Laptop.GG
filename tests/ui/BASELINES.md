@@ -43,3 +43,22 @@ Playwright 1.64.0, Chromium 156.0.8078.4, WebKit 27.2, JDK 17, 저장소 로컬 
 
 최종 일반 Full: 108 성공 / 실패 0 / skip 0. 실행 전후 기준 120개의 SHA-256이
 모두 같았고 테스트 서버와 임시 DB 종료도 확인했다.
+
+2026-12-22, editorial catalog redesign. Warm ivory/ink navigation, home and
+catalog, compact mobile results, responsive admin inventory and product imagery.
+Regenerated the existing 120 synthetic UI baselines and added 8 home/admin
+images (Chromium/WebKit, 360/1440). Fixtures with a fixed expired price date
+test truthful stale-price suppression. Fresh offers are covered separately by
+the H2 application integration test. No real account or product record was
+used. Snapshot environment: Playwright 1.64.0 Noble image, JVM 17, loopback
+H2 fixture from this checkout. The regeneration run passed 132 cases.
+The independent normal run with snapshot updates disabled also passed all 132
+cases. Both runs covered 360, 375, 390, 430, 768 and 1440px, including admin
+authentication with ephemeral test-only credentials, real recommendation POST,
+image fallbacks, hidden product behavior and native keyboard interactions.
+
+CI and baseline capture must use the same official Playwright Noble image
+pinned by digest in `.github/workflows/ui.yml`. Running browsers natively on
+a hosted Ubuntu runner changes rasterization and fallback font metrics even
+with the same Playwright/browser versions. The fixture, comparison tolerances,
+coverage and reviewed images are unchanged by pinning the runtime.

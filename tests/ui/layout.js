@@ -52,18 +52,22 @@ async function layout(page) {
     expect(image.fit).toBe('contain');
   }
   // Hit-test named navigation/actions, not every DOM node or intentional label/input nesting.
-  const hits = await page.locator('button:not(:disabled), a.primary-button, a.secondary-button, a.ghost-button, a.tile-title, .header-action, summary').evaluateAll(nodes =>
-    nodes.filter(node => node.checkVisibility() && getComputedStyle(node).visibility === 'visible').map(node => {
-      node.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
-      const rect = node.getBoundingClientRect();
-      const target = document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2);
-      return {visible: node === target || node.contains(target), height: rect.height, text: node.textContent, title: node.classList.contains('tile-title')};
-    }));
-  for (const hit of hits) {
-    expect(hit.visible, `Covered control: ${hit.text}`).toBe(true);
-    // Product titles are text within a card; standalone actions must meet the touch target.
-    if (!hit.title) expect(hit.height).toBeGreaterThanOrEqual(44);
-  }
+  // WebKit may still dismiss a native validation bubble on the first animation frame
+  // after Escape/Tab. Recheck the same hit target without relaxing any size or coverage assertion.
+  await expect(async () => {
+    const hits = await page.locator('button:not(:disabled), a.primary-button, a.secondary-button, a.ghost-button, a.tile-title, .header-action, summary').evaluateAll(nodes =>
+      nodes.filter(node => node.checkVisibility() && getComputedStyle(node).visibility === 'visible').map(node => {
+        node.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+        const rect = node.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2);
+        return {visible: node === target || node.contains(target), height: rect.height, text: node.textContent, title: node.classList.contains('tile-title')};
+      }));
+    for (const hit of hits) {
+      expect(hit.visible, `Covered control: ${hit.text}`).toBe(true);
+      // Product titles are text within a card; standalone actions must meet the touch target.
+      if (!hit.title) expect(hit.height).toBeGreaterThanOrEqual(44);
+    }
+  }).toPass({timeout:3500, intervals:[75,150,300]});
   await page.evaluate(() => window.scrollTo(0,0));
 }
 

@@ -56,6 +56,8 @@ class AdminLaptopPageControllerTest {
     fun `search returns results and disable is post only`() {
         mvc.perform(get("/admin/laptops").param("q", "그램")).andExpect(status().isOk)
             .andExpect(view().name("admin/laptops"))
+        verify(catalog).searchActive("그램")
+        mvc.perform(get("/admin/laptops").param("q", "그램").param("scope", "all")).andExpect(status().isOk)
         verify(catalog).search("그램")
         mvc.perform(get("/admin/laptops/17/disable")).andExpect(status().isMethodNotAllowed)
         mvc.perform(post("/admin/laptops/17/disable"))

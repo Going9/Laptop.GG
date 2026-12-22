@@ -2,6 +2,8 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const { defineConfig } = require('@playwright/test');
 const full = process.env.UI_FULL === '1';
+// Test process and its local H2 server share a fresh, synthetic Basic credential.
+process.env.UI_TEST_ADMIN_PASSWORD ||= require('node:crypto').randomBytes(32).toString('hex');
 const sizes = full ? [[360,800],[375,812],[390,844],[430,932],[768,1024],[1440,900]] : [[360,800],[390,844],[1440,900]];
 module.exports = defineConfig({
   testDir: __dirname, testMatch: '*.spec.js', fullyParallel: true, workers: 4,

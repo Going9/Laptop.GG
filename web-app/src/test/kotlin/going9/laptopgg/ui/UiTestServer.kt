@@ -13,6 +13,10 @@ fun main() {
     SpringApplicationBuilder(LaptopGgApplication::class.java, UiFixtureConfiguration::class.java)
         .run(
             "--spring.profiles.active=test",
+            "--LAPTOPGG_ADMIN_USERNAME=fixture-admin",
+            "--LAPTOPGG_ADMIN_PASSWORD_HASH=" + (System.getenv("UI_TEST_ADMIN_PASSWORD")?.let {
+                org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode(it)
+            } ?: ""),
             "--server.address=127.0.0.1", "--server.port=18080",
             "--spring.datasource.url=jdbc:h2:mem:laptopgg-ui;MODE=PostgreSQL;DB_CLOSE_ON_EXIT=FALSE",
             "--spring.datasource.driver-class-name=org.h2.Driver",
@@ -62,9 +66,18 @@ class UiFixtureConfiguration {
                     )
                 }
             }
+            // Separate fixtures: fixed visible dates keep screenshots reproducible; live-dated
+            // recommendation fixtures above retain their existing freshness tests.
+            for (id in 27..29) {
+                insert("""insert into laptop (id, name, image_url, detail_page, price, cpu, ram_size, storage_capacity,
+                        price_checked_at, affiliate_active, affiliate_url)
+                    values (?, ?, '/ui/laptop.svg', ?, ?, 'Core Ultra 5', 16, 512,
+                        timestamp '2026-10-01 04:00:00', true, ?)""",
+                    id, "도감 노트북 $id", "/laptops/$id", 710000 + id * 10000, "https://link.coupang.com/a/fixture-$id")
+            }
             connection.createStatement().use { statement ->
                 statement.executeQuery("select count(*) from laptop").use { result ->
-                    check(result.next() && result.getInt(1) == 26)
+                    check(result.next() && result.getInt(1) == 29)
                 }
             }
         }

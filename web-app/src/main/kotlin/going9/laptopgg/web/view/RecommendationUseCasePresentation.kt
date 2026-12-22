@@ -52,7 +52,7 @@ internal class RecommendationUseCasePresentation {
 
     fun label(useCase: RecommendationUseCase): String {
         return when (useCase) {
-            RecommendationUseCase.NOT_SURE -> "두루 쓰기 좋은"
+            RecommendationUseCase.NOT_SURE -> "일상·다목적"
             RecommendationUseCase.OFFICE_STUDY -> "문서·학습"
             RecommendationUseCase.PORTABLE_OFFICE -> "휴대성 우선"
             RecommendationUseCase.BATTERY_FIRST -> "배터리 우선"

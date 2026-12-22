@@ -46,7 +46,7 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.totalCount).isEqualTo(1L)
         assertThat(page.currentSort).isEqualTo("price,asc")
         assertThat(page.currentPage).isEqualTo(1)
-        assertThat(page.resolvedUseCaseLabel).isEqualTo("두루 쓰기 좋은")
+        assertThat(page.resolvedUseCaseLabel).isEqualTo("일상·다목적")
         assertThat(page.resolvedUseCaseHeading).isEqualTo("두루 쓰기 좋은 후보")
         assertThat(page.screenSizeSummary).isEqualTo("화면 크기 상관없음")
     }

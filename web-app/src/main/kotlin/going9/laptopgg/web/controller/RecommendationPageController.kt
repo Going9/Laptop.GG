@@ -16,8 +16,11 @@ internal class RecommendationPageController(
     private val recommendLaptopsUseCase: RecommendLaptopsUseCase,
     private val recommendationPageModelFactory: RecommendationPageModelFactory,
 ) {
-    @GetMapping("/recommends", "/")
+    @GetMapping("/recommends")
     fun showRecommendationForm(model: Model, @ModelAttribute request: LaptopRecommendationRequest = LaptopRecommendationRequest()): String {
+        model.addAttribute("seo", going9.laptopgg.web.view.CatalogSeo("LaptopGG · 노트북 추천",
+            "예산, 휴대 무게, 화면 크기와 사용 목적을 선택하고 조건에 맞는 노트북을 추천받으세요.",
+            "${going9.laptopgg.web.view.SITE_ORIGIN}/recommends"))
         model.addAttribute("laptopRecommendationRequest", request)
         model.addAttribute("recommendationPage", recommendationPageModelFactory.formPage(request))
         return "recommendation-form"
