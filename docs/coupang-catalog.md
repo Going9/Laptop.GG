@@ -3,7 +3,7 @@
 노트북은 이름이 아니라 **동일한 세부 구성(CPU·RAM·SSD·OS)** 단위로 관리한다.
 쿠팡 파트너스 콘솔에서 만든 HTTPS `link.coupang.com` 링크와 실제로 확인한 가격을 입력한다. 링크를 서버에서 열어 수집하거나 자동 생성하지 않는다.
 
-- 브라우저: `/admin/laptops`. 사용자 이름은 `admin`. 기존 상품 검색 후 링크 추가 또는 신규 등록.
+- 브라우저: `/admin/laptops`. 기본 사용자 이름은 `laptopgg`이며 `LAPTOPGG_ADMIN_USERNAME`으로 변경할 수 있다. 목록에서 상품명을 누르면 상세 화면을 연다. 기존 상품 검색 후 링크 추가 또는 신규 등록.
 - API: [관리자 카탈로그 API 사용법](coupang-admin-api.md). 브라우저 인증과 별도의 Bearer 토큰을 쓴다.
 
 ## 배포와 전환

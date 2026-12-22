@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('상품 관리 | LaptopGG')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1" class="page-shell recommend-shell">
+    <a class="secondary-button" th:href="@{/admin/laptops}">상품 목록</a>
+    <h1 class="hero-title" th:text="${row.name}"></h1>
+    <section class="curation-panel" aria-label="등록 정보">
+        <p th:text="${row.active ? '추천 노출 중' : (row.affiliateUrl == null ? '미연결' : '노출 중단')}"></p>
+        <dl>
+            <dt>상품 번호</dt><dd th:text="${row.id == null ? '미등록' : row.id}"></dd>
+            <dt>판매가</dt><dd th:text="${row.price == null ? '미등록' : row.price + '원'}"></dd>
+            <dt>CPU</dt><dd th:text="${row.cpu == null ? '미등록' : row.cpu}"></dd>
+            <dt>그래픽</dt><dd th:text="${row.graphicsType == null ? '미등록' : row.graphicsType}"></dd>
+            <dt>메모리</dt><dd th:text="${row.ramSize == null ? '미등록' : row.ramSize + ' GB'}"></dd>
+            <dt>저장장치</dt><dd th:text="${row.storageCapacity == null ? '미등록' : row.storageCapacity + ' GB'}"></dd>
+            <dt>화면 크기</dt><dd th:text="${row.screenSize == null ? '미등록' : row.screenSize + '인치'}"></dd>
+            <dt>무게</dt><dd th:text="${row.weight == null ? '미등록' : row.weight + ' kg'}"></dd>
+            <dt>운영체제</dt><dd th:text="${row.os == null ? '미등록' : row.os}"></dd>
+            <dt>추천 이유</dt><dd th:text="${row.recommendationReason == null ? '미등록' : row.recommendationReason}"></dd>
+        </dl>
+        <a th:if="${row.affiliateUrl != null}" th:href="${row.affiliateUrl}" rel="sponsored noreferrer">쿠팡 파트너스 상품 보기</a>
+    </section>
+    <a class="primary-button" th:href="@{/admin/laptops/{id}/edit(id=${row.id})}">상품 수정</a>
+</main>
+</body>
+</html>

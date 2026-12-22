@@ -35,6 +35,14 @@ class AdminLaptopPageControllerTest {
     }
 
     @Test
+    fun `registered product opens read only details`() {
+        val row = mock(CatalogLaptop::class.java)
+        `when`(catalog.get(17L)).thenReturn(row)
+        mvc.perform(get("/admin/laptops/17")).andExpect(status().isOk)
+            .andExpect(view().name("admin/laptop-detail")).andExpect(model().attribute("row", row))
+    }
+
+    @Test
     fun `malformed price preserves editable form and does not publish`() {
         mvc.perform(post("/admin/laptops").param("name", "테스트").param("affiliateUrl", link)
             .param("price", "bad"))

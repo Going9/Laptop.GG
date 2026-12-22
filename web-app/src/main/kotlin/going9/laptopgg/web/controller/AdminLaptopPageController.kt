@@ -28,6 +28,12 @@ class AdminLaptopPageController(private val catalog: AdminLaptopCatalog) {
         return editor(null, model)
     }
 
+    @GetMapping("/{id}")
+    fun detail(@PathVariable id: Long, model: Model): String {
+        model.addAttribute("row", catalog.get(id))
+        return "admin/laptop-detail"
+    }
+
     @GetMapping("/{id}/edit")
     fun edit(@PathVariable id: Long, model: Model): String {
         model.addAttribute("form", AdminLaptopForm.from(catalog.get(id)))

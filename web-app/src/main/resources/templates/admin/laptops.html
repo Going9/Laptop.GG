@@ -17,7 +17,7 @@
         <p th:if="${#lists.isEmpty(rows)}" class="section-lead">찾은 상품이 없습니다.</p>
         <ul>
             <li th:each="row : ${rows}" class="field-block">
-                <strong th:text="${row.name}"></strong>
+                <a th:href="@{/admin/laptops/{id}(id=${row.id})}" th:text="${row.name}"></a>
                 <span th:text="${row.active ? '추천 노출 중' : (row.affiliateUrl == null ? '미연결' : '노출 중단')}"></span>
                 <a class="secondary-button" th:href="@{/admin/laptops/{id}/edit(id=${row.id})}" th:text="${row.affiliateUrl == null ? '제휴 링크 연결' : '수정'}"></a>
                 <form th:if="${row.active}" method="post" th:action="@{/admin/laptops/{id}/disable(id=${row.id})}">

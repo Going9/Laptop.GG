@@ -36,7 +36,8 @@ class AdminLaptopRenderedFormTest(
             .andExpect(status().is3xxRedirection).andReturn().response.redirectedUrl!!
         mvc.perform(get(editUrl)).andExpect(status().isOk)
             .andExpect(content().string(containsString("value=\"FORM-FIXTURE\"")))
+        val detailUrl = editUrl.removeSuffix("/edit")
         mvc.perform(get(path).param("q", "FORM-FIXTURE")).andExpect(status().isOk)
-            .andExpect(content().string(containsString("<strong>FORM-FIXTURE</strong>")))
+            .andExpect(content().string(containsString("href=\"$detailUrl\">FORM-FIXTURE</a>")))
     }
 }

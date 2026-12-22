@@ -49,9 +49,9 @@ class AdminSecurityConfigTest(@Autowired private val mvc: MockMvc) {
     fun `browser challenges anonymous request and checks CSRF even with valid Basic auth`() {
         val url = "/admin/laptops/security-probe"
         mvc.perform(get(url)).andExpect(status().isUnauthorized)
-        mvc.perform(get(url).with(httpBasic("admin", password))).andExpect(status().isOk)
-        mvc.perform(post(url).with(httpBasic("admin", password))).andExpect(status().isForbidden)
-        mvc.perform(post(url).with(httpBasic("admin", password)).with(csrf())).andExpect(status().isOk)
+        mvc.perform(get(url).with(httpBasic("laptopgg", password))).andExpect(status().isOk)
+        mvc.perform(post(url).with(httpBasic("laptopgg", password))).andExpect(status().isForbidden)
+        mvc.perform(post(url).with(httpBasic("laptopgg", password)).with(csrf())).andExpect(status().isOk)
         mvc.perform(get(url).header("Authorization", "Bearer $token")).andExpect(status().isUnauthorized)
     }
 
@@ -59,7 +59,7 @@ class AdminSecurityConfigTest(@Autowired private val mvc: MockMvc) {
     fun `API requires its own token and public POST remains unchanged`() {
         val url = "/api/admin/laptops/security-probe"
         mvc.perform(post(url)).andExpect(status().isUnauthorized)
-        mvc.perform(post(url).with(httpBasic("admin", password))).andExpect(status().isUnauthorized)
+        mvc.perform(post(url).with(httpBasic("laptopgg", password))).andExpect(status().isUnauthorized)
         mvc.perform(post(url).header("Authorization", "Bearer " + UUID.randomUUID())).andExpect(status().isUnauthorized)
         mvc.perform(post(url).header("Authorization", "Bearer $token")).andExpect(status().isOk)
         mvc.perform(post("/public-security-probe")).andExpect(status().isOk)
@@ -72,7 +72,7 @@ class AdminSecurityConfigTest(@Autowired private val mvc: MockMvc) {
 class UnconfiguredAdminSecurityTest(@Autowired private val mvc: MockMvc) {
     @Test
     fun `no configured secrets leave both admin entry points locked but public writes accessible`() {
-        mvc.perform(get("/admin/laptops/security-probe").with(httpBasic("admin", UUID.randomUUID().toString())))
+        mvc.perform(get("/admin/laptops/security-probe").with(httpBasic("laptopgg", UUID.randomUUID().toString())))
             .andExpect(status().isUnauthorized)
         mvc.perform(post("/api/admin/laptops/security-probe").header("Authorization", "Bearer " + UUID.randomUUID()))
             .andExpect(status().isUnauthorized)
