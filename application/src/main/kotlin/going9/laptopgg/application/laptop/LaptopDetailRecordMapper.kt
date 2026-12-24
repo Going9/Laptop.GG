@@ -6,7 +6,7 @@ import going9.laptopgg.application.laptop.port.LaptopDetailRecord
 import java.time.ZoneId
 
 internal fun LaptopDetailRecord.toLaptopDetailResult(): LaptopDetailResult {
-    val freshPrice = price.takeIf { !priceCheckedAt.isBefore(LaptopPriceFreshnessPolicy.minimumCheckedAt()) }
+    val freshPrice = price.takeIf { affiliateUrl != null || !priceCheckedAt.isBefore(LaptopPriceFreshnessPolicy.minimumCheckedAt()) }
     return LaptopDetailResult(
         id = id,
         name = name,
@@ -40,6 +40,7 @@ internal fun LaptopDetailRecord.toLaptopDetailResult(): LaptopDetailResult {
         displayColor = displayColor,
         affiliateManaged = affiliateManaged,
         recommendationReason = recommendationReason,
+        affiliatePriceFresh = affiliateUrl != null && !priceCheckedAt.isBefore(LaptopPriceFreshnessPolicy.minimumCheckedAt()),
         affiliatePriceDate = if (affiliateUrl != null && freshPrice != null) {
             priceCheckedAt.atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString()
         } else null,

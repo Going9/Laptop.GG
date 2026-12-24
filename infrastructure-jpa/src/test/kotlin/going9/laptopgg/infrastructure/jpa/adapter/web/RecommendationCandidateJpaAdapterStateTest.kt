@@ -128,6 +128,7 @@ class RecommendationCandidateJpaAdapterStateTest {
         price: Int? = 1_200_000,
     ): RecommendationCandidateProjection {
         return object : RecommendationCandidateProjection {
+            override val affiliatePriceCheckedAt: java.time.Instant? = null
             override val laptopId: Long? = laptopId
             override val name: String = "Laptop"
             override val imageUrl: String = "https://example.com/laptop.jpg"

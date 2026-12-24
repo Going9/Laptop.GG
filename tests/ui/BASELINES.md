@@ -62,3 +62,10 @@ pinned by digest in `.github/workflows/ui.yml`. Running browsers natively on
 a hosted Ubuntu runner changes rasterization and fallback font metrics even
 with the same Playwright/browser versions. The fixture, comparison tolerances,
 coverage and reviewed images are unchanged by pinning the runtime.
+
+2026-12-24. Display stored affiliate prices with the verified date even after
+the 48-hour window; stale prices remain excluded from Product Offer structured
+data, and unpublished items remain hidden. Regenerated only the four home
+baselines in the pinned Noble image and inspected mobile/desktop screenshots.
+Catalog category navigation and fifth-page access beyond 100 records have
+separate browser and H2 integration coverage.

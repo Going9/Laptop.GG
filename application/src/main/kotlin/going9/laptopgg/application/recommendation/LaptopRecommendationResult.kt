@@ -13,4 +13,5 @@ data class LaptopRecommendationResult(
     val gpu: String?,
     val resolutionLabel: String?,
     val reasons: List<String>,
+    val affiliatePriceDate: String? = null,
 )

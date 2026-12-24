@@ -51,6 +51,7 @@ internal class RecommendationCandidateJpaAdapter(
             name = name,
             imageUrl = imageUrl,
             price = laptopPrice,
+            affiliatePriceDate = affiliatePriceCheckedAt?.atZone(java.time.ZoneId.of("Asia/Seoul"))?.toLocalDate()?.toString(),
             weight = weight,
             screenSize = screenSize,
             cpu = cpu,

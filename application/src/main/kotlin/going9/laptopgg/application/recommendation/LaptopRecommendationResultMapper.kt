@@ -13,6 +13,7 @@ internal class LaptopRecommendationResultMapper {
             score = scoreResult.score,
             imgLink = candidate.imageUrl,
             price = candidate.price,
+            affiliatePriceDate = candidate.affiliatePriceDate,
             name = candidate.name,
             manufacturer = LaptopDisplayTextPolicy.manufacturerName(candidate.name),
             weight = candidate.weight,

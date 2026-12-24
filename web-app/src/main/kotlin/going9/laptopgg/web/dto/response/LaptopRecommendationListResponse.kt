@@ -15,6 +15,7 @@ data class LaptopRecommendationListResponse(
     val gpu: String?,
     val resolutionLabel: String?,
     val reasons: List<String>,
+    val affiliatePriceDate: String? = null,
 ) {
     companion object {
         fun from(result: LaptopRecommendationResult): LaptopRecommendationListResponse {
@@ -23,6 +24,7 @@ data class LaptopRecommendationListResponse(
                 score = result.score,
                 imgLink = result.imgLink,
                 price = result.price,
+                affiliatePriceDate = result.affiliatePriceDate,
                 name = result.name,
                 manufacturer = result.manufacturer,
                 weight = result.weight,

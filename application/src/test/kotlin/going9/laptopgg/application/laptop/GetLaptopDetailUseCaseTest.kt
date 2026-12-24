@@ -13,10 +13,15 @@ import org.junit.jupiter.api.Test
 
 class GetLaptopDetailUseCaseTest {
     @Test
-    fun `stale prices are hidden in the shared page and API detail result`() {
+    fun `stale legacy prices are hidden but dated affiliate prices remain visible`() {
         val record = laptopDetailRecord(id = 1L)
         assertThat(record.toLaptopDetailResult().price).isNotNull()
-        assertThat(record.copy(priceCheckedAt = java.time.Instant.now().minusSeconds(49 * 3600)).toLaptopDetailResult().price).isNull()
+        val stale = record.copy(priceCheckedAt = java.time.Instant.now().minusSeconds(49 * 3600))
+        assertThat(stale.toLaptopDetailResult().price).isNull()
+        val offer = stale.copy(affiliateUrl = "https://link.coupang.com/a/example").toLaptopDetailResult()
+        assertThat(offer.price).isEqualTo(record.price)
+        assertThat(offer.affiliatePriceDate).isNotNull()
+        assertThat(offer.affiliatePriceFresh).isFalse()
     }
 
     @Test
