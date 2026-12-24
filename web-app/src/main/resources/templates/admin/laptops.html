@@ -20,6 +20,7 @@
             <tbody><tr th:each="row : ${rows}">
                 <td class="product-cell"><div class="admin-product"><div class="admin-thumb"><th:block th:replace="~{fragments/layout :: productImage(${row.imageUrl}, '')}"></th:block></div>
                     <div><small th:text="|#${row.id}|"></small><a th:href="@{/admin/laptops/{id}(id=${row.id})}" th:text="${row.name}"></a>
+                    <small th:text="${row.sourceProductUrl == null ? '원본 주소 미등록' : '원본 주소 등록됨'}"></small>
                     <small th:if="${row.displayColor.colorGamut != null or row.displayColor.deltaE != null}" th:text="|${row.displayColor.colorGamut ?: '색역 미확인'} · ${row.displayColor.accuracyLabel() ?: 'ΔE 미확인'}|"></small></div></div></td>
                 <td class="money-cell" data-label="확인 가격" th:text="${row.price == null ? '미등록' : #numbers.formatInteger(row.price, 1, 'COMMA') + '원'}"></td>
                 <td data-label="노출 상태"><span class="status-tag" th:classappend="${row.active} ? 'published'" th:text="${row.active ? '추천 노출 중' : (row.affiliateUrl == null ? '미연결' : '노출 중단')}"></span></td>

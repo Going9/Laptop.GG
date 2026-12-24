@@ -119,6 +119,7 @@ class AdminLaptopPageController(private val catalog: AdminLaptopCatalog) {
 class AdminLaptopForm {
     var name: String = ""
     var affiliateUrl: String = ""
+    var sourceProductUrl: String? = null
     var price: Int? = null
     var imageUrl: String? = null
     var cpu: String? = null
@@ -131,7 +132,7 @@ class AdminLaptopForm {
     var os: String? = null
 
     fun input() = CatalogInput(
-        name = name.trim(), affiliateUrl = affiliateUrl.trim(),
+        name = name.trim(), affiliateUrl = affiliateUrl.trim(), sourceProductUrl = sourceProductUrl.clean(),
         price = requireNotNull(price) { "가격을 입력해 주세요." },
         imageUrl = imageUrl.clean(), cpu = cpu.clean(), ramSize = ramSize,
         storageCapacity = storageCapacity, weight = weight, graphicsType = graphicsType.clean(),
@@ -144,6 +145,7 @@ class AdminLaptopForm {
         fun from(row: CatalogLaptop) = AdminLaptopForm().apply {
             name = row.name
             affiliateUrl = row.affiliateUrl.orEmpty()
+            sourceProductUrl = row.sourceProductUrl
             price = row.price
             imageUrl = row.imageUrl
             cpu = row.cpu

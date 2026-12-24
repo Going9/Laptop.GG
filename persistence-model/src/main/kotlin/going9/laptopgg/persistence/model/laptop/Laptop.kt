@@ -63,4 +63,6 @@ class Laptop(
     val accuracySourceUrl: String? = null,
     @Column(length = 1000, insertable = false, updatable = false)
     val colorEvidenceNote: String? = null,
+    @Column(length = 2048)
+    var sourceProductUrl: String? = null,
 )

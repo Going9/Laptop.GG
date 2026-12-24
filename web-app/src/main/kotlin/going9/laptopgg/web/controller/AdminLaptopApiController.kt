@@ -16,6 +16,9 @@ internal class AdminLaptopApiController(private val catalog: AdminLaptopCatalog)
     fun create(@RequestBody input: CatalogInput) = catalog.create(input)
     @PutMapping("/{id}") fun update(@PathVariable id: Long, @RequestBody input: CatalogInput) = catalog.update(id, input)
     @PatchMapping("/{id}/offer") fun attachOffer(@PathVariable id: Long, @RequestBody offer: CatalogOffer) = catalog.attachOffer(id, offer)
+    @PutMapping("/{id}/source")
+    fun setSource(@PathVariable id: Long, @RequestBody source: going9.laptopgg.application.catalog.CatalogSource) =
+        catalog.setSource(id, source)
     @PatchMapping("/{id}/image")
     fun setImage(@PathVariable id: Long, @RequestBody image: going9.laptopgg.application.catalog.CatalogImage) =
         catalog.setImage(id, image.imageUrl)

@@ -40,8 +40,14 @@ internal class AdminLaptopCatalogJpaAdapter(
     override fun attachOffer(id: Long, offer: CatalogOffer): CatalogLaptop {
         val laptop = locked(id)
         val data = CatalogInput(laptop.name, offer.affiliateUrl, offer.price,
-            recommendationReason = offer.recommendationReason).validated()
+            recommendationReason = offer.recommendationReason,
+            sourceProductUrl = offer.sourceProductUrl ?: laptop.sourceProductUrl.takeIf { laptop.affiliateUrl == offer.affiliateUrl.trim() }).validated()
         return saveOffer(laptop, data)
+    }
+
+    override fun setSource(id: Long, source: CatalogSource): CatalogLaptop {
+        val canonical = requireNotNull(canonicalSourceProductUrl(source.sourceProductUrl)) { "쿠팡 원본 상품 주소를 입력해 주세요." }
+        return locked(id).apply { sourceProductUrl = canonical }.view()
     }
 
     override fun setImage(id: Long, imageUrl: String): CatalogLaptop {
@@ -72,14 +78,16 @@ internal class AdminLaptopCatalogJpaAdapter(
             weight = data.weight
             graphicsType = data.graphicsType
         }
-        return saveOffer(laptop, data)
+        val offerChanged = laptop.id == null || laptop.price != data.price || laptop.affiliateUrl != data.affiliateUrl
+        return saveOffer(laptop, data, confirmPrice = offerChanged)
     }
 
-    private fun saveOffer(laptop: Laptop, data: CatalogInput): CatalogLaptop {
+    private fun saveOffer(laptop: Laptop, data: CatalogInput, confirmPrice: Boolean = true): CatalogLaptop {
         val other = laptops.findFirstByAffiliateUrl(data.affiliateUrl)
         if (other != null && other.id != laptop.id) throw CatalogConflictException()
         laptop.price = data.price
-        laptop.priceCheckedAt = Instant.now()
+        if (confirmPrice) laptop.priceCheckedAt = Instant.now()
+        laptop.sourceProductUrl = data.sourceProductUrl
         laptop.affiliateUrl = data.affiliateUrl
         laptop.affiliateActive = true
         laptop.recommendationReason = data.recommendationReason
@@ -99,7 +107,7 @@ internal class AdminLaptopCatalogJpaAdapter(
     private fun locked(id: Long): Laptop = laptops.findForCatalogUpdate(id) ?: throw NoSuchElementException("상품을 찾을 수 없습니다.")
     private fun existing(id: Long): Laptop = laptops.findById(id).orElseThrow { NoSuchElementException("상품을 찾을 수 없습니다.") }
     private fun Laptop.view() = CatalogLaptop(checkNotNull(id), name, affiliateUrl, price, imageUrl.takeUnless { it == PLACEHOLDER },
-        cpu, ramSize, storageCapacity, weight, graphicsType, recommendationReason, affiliateActive, screenSize, os, displayColor())
+        cpu, ramSize, storageCapacity, weight, graphicsType, recommendationReason, affiliateActive, screenSize, os, displayColor(), sourceProductUrl)
 
     companion object { private const val PLACEHOLDER = "/image-placeholder.svg" }
 }
