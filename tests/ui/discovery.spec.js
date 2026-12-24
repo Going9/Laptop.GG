@@ -7,6 +7,7 @@ test('catalog: discovery, canonical URL and dated affiliate prices', async ({pag
   await page.goto('/');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://laptopgg.com/');
   await expect(page.getByRole('heading',{level:1})).toContainText('노트북 찾기');
+  await expect(page.locator('.collection-heading .plain-link')).toHaveText('전체 보기 →');
   async function checkCatalogImages() {
     const cards = page.locator('.catalog-card');
     const images = cards.locator('img');
@@ -31,6 +32,7 @@ test('catalog: discovery, canonical URL and dated affiliate prices', async ({pag
     expect(await header.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
   }
   await page.getByRole('link',{name:'전체 모델 보기',exact:true}).click();
+  await expect(page.locator('.directory-head .section-lead')).toHaveCount(0);
   await checkCatalogImages();
   await page.getByRole('link',{name:'문서·학습',exact:true}).click();
   await expect(page).toHaveURL(/category=OFFICE_STUDY/);

@@ -5,7 +5,7 @@
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 <main id="main-content" tabindex="-1" class="page-shell">
     <section class="collection-heading directory-head"><div><p class="index-label">CATALOG / 모델 도감</p>
-    <h1 class="hero-title">노트북 도감</h1><p class="section-lead">공개된 <strong th:text="${catalog.total}"></strong>개 모델의 사양과 확인 가격을 비교하세요.</p></div>
+    <h1 class="hero-title">노트북 도감</h1></div>
     <a href="/recommends" class="secondary-button">내 조건으로 좁히기 →</a></section>
     <nav class="sort-pills catalog-filters" aria-label="용도별 노트북 분류">
         <a class="sort-button" href="/laptops" th:classappend="${category == null ? 'is-active' : ''}" th:attr="aria-current=${category == null ? 'page' : null}">전체</a>
