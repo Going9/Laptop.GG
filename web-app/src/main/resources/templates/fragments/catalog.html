@@ -6,7 +6,7 @@
                 <div class="catalog-image"><th:block th:replace="~{fragments/layout :: thumbnail(${item.imageUrl}, '', ${itemStat.first})}"></th:block></div>
                 <div class="catalog-card-body"><h3 th:text="${item.name}"></h3>
                 <p class="catalog-specs" th:if="${!#lists.isEmpty(item.specs)}" th:text="${#strings.listJoin(item.specs, ' · ')}"></p>
-                <strong class="catalog-price" th:text="${item.visiblePrice == null ? '가격 확인 필요' : #numbers.formatInteger(item.visiblePrice,1,'COMMA') + '원'}"></strong>
+                <strong class="catalog-price" th:text="${item.visiblePrice == null ? '판매 페이지에서 가격 보기' : #numbers.formatInteger(item.visiblePrice,1,'COMMA') + '원'}"></strong>
                 <small th:if="${item.priceDate != null}" th:text="|${item.priceDate} 확인|"></small></div>
             </a>
         </article>

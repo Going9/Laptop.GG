@@ -3,7 +3,7 @@ const {layout,visual} = require('./layout');
 
 test.use({trace:'off'});
 
-test('catalog: discovery, canonical URL and stale affiliate price suppression', async ({page}, info) => {
+test('catalog: discovery, canonical URL and dated affiliate prices', async ({page}, info) => {
   await page.goto('/');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://laptopgg.com/');
   await expect(page.getByRole('heading',{level:1})).toContainText('노트북 찾기');
@@ -32,12 +32,18 @@ test('catalog: discovery, canonical URL and stale affiliate price suppression', 
   }
   await page.getByRole('link',{name:'전체 모델 보기',exact:true}).click();
   await checkCatalogImages();
+  await page.getByRole('link',{name:'문서·학습',exact:true}).click();
+  await expect(page).toHaveURL(/category=OFFICE_STUDY/);
+  await expect(page.getByRole('link',{name:'문서·학습',exact:true})).toHaveAttribute('aria-current','page');
+  await layout(page);
+  await page.getByRole('link',{name:'전체',exact:true}).click();
   await expect(page.locator('.catalog-card').first()).toContainText('29');
   await page.locator('.catalog-card a').first().click();
   const data=JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
   expect(data.name).toBe(await page.locator('h1').innerText());
   expect(data.offers).toBeUndefined();
-  await expect(page.locator('.detail-price')).toHaveText('가격 확인 불가');
+  await expect(page.locator('.detail-price')).toHaveText('1,000,000원');
+  await expect(page.locator('.field-note time')).toHaveText('2026-10-01');
   await expect(page.getByRole('link',{name:'쿠팡에서 보기'})).toHaveAttribute('rel',/sponsored/);
   expect(data.aggregateRating).toBeUndefined();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://laptopgg.com/laptops/29');

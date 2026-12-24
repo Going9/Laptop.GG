@@ -1,6 +1,8 @@
 package going9.laptopgg.web.controller
 
 import going9.laptopgg.application.catalog.PublicCatalog
+import going9.laptopgg.recommendation.RecommendationUseCase
+import going9.laptopgg.web.view.RecommendationUseCasePresentation
 import going9.laptopgg.web.view.CatalogSeo
 import going9.laptopgg.web.view.SITE_ORIGIN
 import org.springframework.http.HttpStatus
@@ -12,7 +14,7 @@ import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.server.ResponseStatusException
 
 @Controller
-internal class CatalogDiscoveryController(private val catalog: PublicCatalog) {
+internal class CatalogDiscoveryController(private val catalog: PublicCatalog, private val useCases: RecommendationUseCasePresentation) {
     @GetMapping("/")
     fun home(model: Model): String {
         val recent = catalog.page(0, 3)
@@ -23,15 +25,28 @@ internal class CatalogDiscoveryController(private val catalog: PublicCatalog) {
     }
 
     @GetMapping("/laptops")
-    fun directory(@RequestParam(defaultValue = "1") page: Int, model: Model): String {
+    fun directory(@RequestParam(defaultValue = "1") page: Int,
+                  @RequestParam(required = false) category: String?, model: Model): String {
+        val useCase = category?.let { raw ->
+            RecommendationUseCase.entries.firstOrNull { it.name == raw && it != RecommendationUseCase.NOT_SURE }
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
         if (page < 1 || (page - 1L) * 24 > Int.MAX_VALUE) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val result = catalog.page(page - 1, 24)
+        val result = catalog.page(page - 1, 24, useCase)
         if (page > 1 && page > result.pages) throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val suffix = if (page == 1) "" else "?page=$page"
+        fun pageUrl(number: Int): String {
+            val params = listOfNotNull(useCase?.let { "category=${it.name}" }, "page=$number".takeIf { number > 1 })
+            return "/laptops" + if (params.isEmpty()) "" else params.joinToString("&", prefix = "?")
+        }
+        model.addAttribute("categories", useCases.options().filter { it.value != RecommendationUseCase.NOT_SURE })
+        model.addAttribute("category", category)
+        model.addAttribute("previousUrl", pageUrl(page - 1))
+        model.addAttribute("nextUrl", pageUrl(page + 1))
+        val categoryTitle = useCase?.let { " · ${useCases.label(it)}" }.orEmpty()
         model.addAttribute("catalog", result)
         model.addAttribute("page", page)
-        model.addAttribute("seo", CatalogSeo("노트북 도감${if (page > 1) " · ${page}페이지" else ""} | LaptopGG",
-            "현재 공개 중인 노트북을 모았습니다. 모델별 확인 가격과 CPU, 메모리, 저장 공간을 비교해 보세요.", "$SITE_ORIGIN/laptops$suffix"))
+        model.addAttribute("seo", CatalogSeo("노트북 도감$categoryTitle${if (page > 1) " · ${page}페이지" else ""} | LaptopGG",
+            "현재 공개 중인 노트북을 모았습니다. 모델별 확인 가격과 CPU, 메모리, 저장 공간을 비교해 보세요.", "$SITE_ORIGIN${pageUrl(page)}"))
         return "catalog"
     }
 

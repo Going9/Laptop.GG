@@ -33,6 +33,7 @@ data class RecommendationCandidateRecord(
     val onlineGameScore: Int,
     val aaaGameScore: Int,
     val creatorScore: Int,
+    val affiliatePriceDate: String? = null,
 )
 
 data class RecommendationCandidateFilter(

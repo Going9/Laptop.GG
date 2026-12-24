@@ -36,6 +36,7 @@ data class LaptopDetailResponse(
     val displayColor: going9.laptopgg.application.catalog.DisplayColor = going9.laptopgg.application.catalog.DisplayColor(),
     val affiliateManaged: Boolean = false,
     val affiliatePriceDate: String? = null,
+    val affiliatePriceFresh: Boolean = false,
 ) {
     companion object {
         fun from(result: LaptopDetailResult): LaptopDetailResponse {
@@ -73,6 +74,7 @@ data class LaptopDetailResponse(
                 displayColor = result.displayColor,
                 affiliateManaged = result.affiliateManaged,
                 affiliatePriceDate = result.affiliatePriceDate,
+                affiliatePriceFresh = result.affiliatePriceFresh,
             )
         }
     }

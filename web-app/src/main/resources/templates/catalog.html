@@ -7,11 +7,17 @@
     <section class="collection-heading directory-head"><div><p class="index-label">CATALOG / 모델 도감</p>
     <h1 class="hero-title">노트북 도감</h1><p class="section-lead">공개된 <strong th:text="${catalog.total}"></strong>개 모델의 사양과 확인 가격을 비교하세요.</p></div>
     <a href="/recommends" class="secondary-button">내 조건으로 좁히기 →</a></section>
+    <nav class="sort-pills catalog-filters" aria-label="용도별 노트북 분류">
+        <a class="sort-button" href="/laptops" th:classappend="${category == null ? 'is-active' : ''}" th:attr="aria-current=${category == null ? 'page' : null}">전체</a>
+        <a class="sort-button" th:each="option : ${categories}" th:href="@{/laptops(category=${option.value.name()})}"
+           th:classappend="${category == option.value.name() ? 'is-active' : ''}" th:attr="aria-current=${category == option.value.name() ? 'page' : null}"
+           th:text="${option.label}"></a>
+    </nav>
     <th:block th:replace="~{fragments/catalog :: cards(${catalog.rows})}"></th:block>
     <nav class="pagination-shell" aria-label="도감 페이지 이동" th:if="${catalog.pages > 1}">
-        <a class="page-chip" rel="prev" th:if="${page > 1}" th:href="${page == 2 ? '/laptops' : '/laptops?page=' + (page - 1)}">이전</a>
+        <a class="page-chip" rel="prev" th:if="${page > 1}" th:href="${previousUrl}">이전</a>
         <span th:text="|${page} / ${catalog.pages}|"></span>
-        <a class="page-chip" rel="next" th:if="${page < catalog.pages}" th:href="@{/laptops(page=${page+1})}">다음</a>
+        <a class="page-chip" rel="next" th:if="${page < catalog.pages}" th:href="${nextUrl}">다음</a>
     </nav>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>

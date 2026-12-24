@@ -8,9 +8,13 @@ import org.springframework.data.repository.query.Param
 interface WebLaptopRepository : JpaRepository<Laptop, Long> {
     @Query(value = """select new going9.laptopgg.application.catalog.PublicCatalogCard(
         l.id, l.name, l.imageUrl, l.price, l.cpu, l.ramSize, l.storageCapacity, l.priceCheckedAt)
-        from Laptop l where l.affiliateActive = true and l.affiliateUrl is not null order by l.id desc""",
-        countQuery = "select count(l) from Laptop l where l.affiliateActive = true and l.affiliateUrl is not null")
-    fun publishedCards(page: org.springframework.data.domain.Pageable): org.springframework.data.domain.Page<going9.laptopgg.application.catalog.PublicCatalogCard>
+        from Laptop l where l.affiliateActive = true and l.affiliateUrl is not null
+        and (:useCase = '' or exists (select 1 from RecommendationScore s where s.laptop = l
+            and s.useCase = :useCase and s.gateScore >= :threshold)) order by l.id desc""",
+        countQuery = """select count(l) from Laptop l where l.affiliateActive = true and l.affiliateUrl is not null
+        and (:useCase = '' or exists (select 1 from RecommendationScore s where s.laptop = l
+            and s.useCase = :useCase and s.gateScore >= :threshold))""")
+    fun publishedCards(@Param("useCase") useCase: String, @Param("threshold") threshold: Int, page: org.springframework.data.domain.Pageable): org.springframework.data.domain.Page<going9.laptopgg.application.catalog.PublicCatalogCard>
 
     @Query("""select new going9.laptopgg.application.catalog.PublicCatalogCard(
         l.id, l.name, l.imageUrl, l.price, l.cpu, l.ramSize, l.storageCapacity, l.priceCheckedAt)

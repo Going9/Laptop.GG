@@ -186,6 +186,7 @@ legend { padding: 0; }
 .collection-heading { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:1rem; margin:0 0 1.4rem; }
 .collection-heading h2 { margin-top:.25rem; font-size:clamp(1.5rem,3vw,2.15rem); }
 .directory-head { margin-block:2.5rem 1.8rem; }
+.catalog-filters { margin: 0 0 var(--space-5); }
 .catalog-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 260px),1fr)); gap:1.1rem; }
 .catalog-card { border:1px solid var(--border); border-radius:var(--radius-card); background:var(--surface); min-width:0; }
 .catalog-card > a { display:block; height:100%; padding:.65rem; border-radius:inherit; }

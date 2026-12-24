@@ -19,7 +19,7 @@ internal data class CatalogSeo(val title: String, val description: String, val u
                 "name" to item.name, "url" to url, "description" to description)
             image?.let { data["image"] = it }
             // Only advertise the verified affiliate offer shown to readers. Never infer ratings, stock or a seller.
-            if (item.affiliateUrl != null && item.affiliatePriceDate != null && item.price != null && item.price > 0) {
+            if (item.affiliateUrl != null && item.affiliatePriceFresh && item.affiliatePriceDate != null && item.price != null && item.price > 0) {
                 data["offers"] = mapOf("@type" to "Offer", "price" to item.price, "priceCurrency" to "KRW", "url" to item.affiliateUrl)
             }
             // An HTML parser recognizes a literal script end tag even inside a JSON string.

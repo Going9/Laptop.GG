@@ -25,6 +25,7 @@ interface WebLaptopProfileRepository : JpaRepository<LaptopProfile, Long> {
                l.name as name,
                l.imageUrl as imageUrl,
                l.price as price,
+               case when l.affiliateUrl is not null then l.priceCheckedAt else null end as affiliatePriceCheckedAt,
                l.weight as weight,
                l.screenSize as screenSize,
                l.cpu as cpu,
@@ -52,7 +53,7 @@ interface WebLaptopProfileRepository : JpaRepository<LaptopProfile, Long> {
           and l.price is not null
           and l.price > :minPriceExclusive
           and l.price <= :maxPrice
-          and l.priceCheckedAt >= :minimumPriceCheckedAt
+          and (l.affiliateUrl is not null or l.priceCheckedAt >= :minimumPriceCheckedAt)
           and ((l.affiliateUrl is not null and l.affiliateActive = true)
             or (:affiliateOnly = false and l.affiliateUrl is null))
 """ + PURCHASABLE_LAPTOP_NAME_CLAUSE + """
@@ -105,7 +106,7 @@ interface WebLaptopProfileRepository : JpaRepository<LaptopProfile, Long> {
           and l.price is not null
           and l.price > :minPriceExclusive
           and l.price <= :maxPrice
-          and l.priceCheckedAt >= :minimumPriceCheckedAt
+          and (l.affiliateUrl is not null or l.priceCheckedAt >= :minimumPriceCheckedAt)
           and ((l.affiliateUrl is not null and l.affiliateActive = true)
             or (:affiliateOnly = false and l.affiliateUrl is null))
 """ + PURCHASABLE_LAPTOP_NAME_CLAUSE + """
@@ -145,6 +146,7 @@ interface RecommendationCandidateProjection {
     val name: String
     val imageUrl: String
     val price: Int?
+    val affiliatePriceCheckedAt: Instant?
     val weight: Double?
     val screenSize: Int?
     val cpu: String?

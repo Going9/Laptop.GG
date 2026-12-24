@@ -80,7 +80,8 @@
 
                 <a class="tile-title" th:href="@{'/laptops/' + ${laptop.id}}" th:text="${laptop.name}"></a>
 
-                <p class="tile-price" th:text="${#numbers.formatInteger(laptop.price, 1, 'COMMA')} + '원'"></p>
+                <p class="tile-price"><span th:text="${#numbers.formatInteger(laptop.price, 1, 'COMMA')} + '원'"></span>
+                    <small class="field-note" th:if="${laptop.affiliatePriceDate != null}" th:text="|${laptop.affiliatePriceDate} 확인|"></small></p>
                 <div class="reason-list">
                     <span class="reason-pill" th:each="reason : ${laptop.reasons}" th:text="${reason}"></span>
                 </div>

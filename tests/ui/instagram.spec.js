@@ -11,7 +11,7 @@ test('instagram: stable bio link retains post positions and only links to public
   await expect(section.locator('li').nth(1)).toHaveText('2번 제품은 현재 공개되지 않습니다.');
   await expect(section.locator('li').nth(1).locator('a,img')).toHaveCount(0);
   await expect(section.locator('li').last().locator('a')).toHaveAttribute('href','/laptops/29');
-  await expect(section.locator('.ig-price')).toHaveCount(0); // stale fixture
+  await expect(section.locator('.ig-price')).toHaveCount(2); // last verified price, with date
   await expect(section.locator('.catalog-image img')).toHaveCount(2);
   await expect(page.getByText(/쿠팡 파트너스/)).toBeVisible();
   await layout(page);
