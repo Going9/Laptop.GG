@@ -28,6 +28,11 @@
                 <span th:if="${#fields.hasErrors('affiliateUrl')}" role="alert">입력 형식을 확인해 주세요.</span>
             </div>
             <div class="field-block">
+                <label class="field-label" for="sourceProductUrl">쿠팡 원본 상품 주소</label>
+                <input type="url" th:field="*{sourceProductUrl}" maxlength="2048" aria-describedby="source-hint" placeholder="https://www.coupang.com/vp/products/…">
+                <p id="source-hint" class="field-hint">모델·옵션·판매자가 같은 상세 페이지 주소를 넣으세요. 확인하지 못했다면 비워 두세요.</p>
+            </div>
+            <div class="field-block">
                 <label class="field-label" for="price">확인 가격 (원, 필수)</label>
                 <input type="number" th:field="*{price}" max="2147483647" required min="1">
                 <span th:if="${#fields.hasErrors('price')}" role="alert">입력 형식을 확인해 주세요.</span>

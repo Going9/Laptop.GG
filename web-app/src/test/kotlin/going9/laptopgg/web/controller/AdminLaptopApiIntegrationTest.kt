@@ -83,6 +83,17 @@ class AdminLaptopApiIntegrationTest(@Autowired private val mvc: MockMvc, @Autowi
             }
         }
         val before = readPriceState()
+        val source = "https://www.coupang.com/vp/products/123?itemId=456&vendorItemId=789"
+        fun setSource(value: String) = put("$url/$id/source").header("Authorization", auth).contentType(APPLICATION_JSON)
+            .content(mapper.writeValueAsBytes(mapOf("sourceProductUrl" to value)))
+        mvc.perform(setSource("https://link.coupang.com/a/fixture")).andExpect(status().isBadRequest)
+        mvc.perform(setSource("$source&from=share")).andExpect(status().isOk)
+            .andExpect(jsonPath("$.sourceProductUrl").value(source))
+        assertThat(readPriceState()).isEqualTo(before)
+        mvc.perform(get("$url/$id").header("Authorization", auth))
+            .andExpect(status().isOk).andExpect(jsonPath("$.sourceProductUrl").value(source))
+        mvc.perform(get("/api/laptops").param("id", id.toString()))
+            .andExpect(status().isOk).andExpect(jsonPath("$.sourceProductUrl").doesNotExist())
         fun putColor(json: String) = put(colorUrl).header("Authorization", auth).contentType(APPLICATION_JSON).content(json)
         mvc.perform(put(colorUrl).contentType(APPLICATION_JSON).content(input)).andExpect(status().isUnauthorized)
         mvc.perform(putColor("""{"deltaE":2}""")).andExpect(status().isBadRequest)

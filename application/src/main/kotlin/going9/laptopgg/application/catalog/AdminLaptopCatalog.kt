@@ -11,6 +11,7 @@ interface AdminLaptopCatalog {
     fun create(input: CatalogInput): CatalogLaptop
     fun update(id: Long, input: CatalogInput): CatalogLaptop
     fun attachOffer(id: Long, offer: CatalogOffer): CatalogLaptop
+    fun setSource(id: Long, source: CatalogSource): CatalogLaptop
     fun setImage(id: Long, imageUrl: String): CatalogLaptop
     fun setDisplayColor(id: Long, color: DisplayColor): CatalogLaptop
     fun disable(id: Long)
@@ -20,9 +21,11 @@ fun interface CatalogProjection {
     fun refresh(laptopId: Long)
 }
 
+data class CatalogSource(val sourceProductUrl: String)
+
 data class CatalogImage(val imageUrl: String)
 
-data class CatalogOffer(val affiliateUrl: String, val price: Int, val recommendationReason: String? = null)
+data class CatalogOffer(val affiliateUrl: String, val price: Int, val recommendationReason: String? = null, val sourceProductUrl: String? = null)
 
 data class CatalogInput(
     val name: String,
@@ -36,9 +39,11 @@ data class CatalogInput(
     val graphicsType: String? = null,
     val recommendationReason: String? = null,
     val screenSize: Int? = null, val os: String? = null,
+    val sourceProductUrl: String? = null,
 ) {
     fun validated(): CatalogInput {
         val cleaned = copy(name = name.trim(), affiliateUrl = affiliateUrl.trim(),
+            sourceProductUrl = canonicalSourceProductUrl(sourceProductUrl),
             imageUrl = imageUrl.clean(), cpu = cpu.clean(), graphicsType = graphicsType.clean(),
             recommendationReason = recommendationReason.clean(), os = os.clean())
         with(cleaned) {
@@ -65,6 +70,29 @@ fun validatedCatalogImage(value: String): String = value.trim().also {
     require(it.length in 1..255 && secureUri(it) != null) { "이미지 주소는 255자 이하 HTTPS 주소여야 합니다." }
 }
 
+/** Normalize a product address locally; never resolve or open an affiliate redirect. */
+fun canonicalSourceProductUrl(value: String?): String? {
+    val raw = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val error = "쿠팡 상품 상세 주소를 입력해 주세요. 옵션 번호는 양의 정수여야 합니다."
+    val uri = requireNotNull(secureUri(raw)) { error }
+    require(raw.length <= 2048) { error }
+    val path = when (uri.host.lowercase()) {
+        "www.coupang.com", "coupang.com" -> Regex("/vp/products/([1-9][0-9]{0,18})/?")
+        "m.coupang.com" -> Regex("/vm/products/([1-9][0-9]{0,18})/?")
+        else -> throw IllegalArgumentException(error)
+    }
+    val id = requireNotNull(path.matchEntire(uri.rawPath)) { error }.groupValues[1]
+    val options = mutableMapOf<String, String>()
+    for (param in uri.rawQuery.orEmpty().split('&')) {
+        val key = param.substringBefore('=')
+        if (key != "itemId" && key != "vendorItemId") continue
+        val number = param.substringAfter('=', "")
+        require(number.matches(Regex("[1-9][0-9]{0,18}")) && options.put(key, number) == null) { error }
+    }
+    val query = listOf("itemId", "vendorItemId").mapNotNull { k -> options[k]?.let { "$k=$it" } }.joinToString("&")
+    return "https://www.coupang.com/vp/products/$id" + if (query.isEmpty()) "" else "?$query"
+}
+
 private fun secureUri(value: String): URI? = runCatching { URI(value) }.getOrNull()?.takeIf {
         it.scheme.equals("https", true) && it.host != null && it.rawUserInfo == null &&
             it.port == -1 && it.rawFragment == null
@@ -76,4 +104,5 @@ data class CatalogLaptop(
     val weight: Double?, val graphicsType: String?, val recommendationReason: String?, val active: Boolean,
     val screenSize: Int? = null, val os: String? = null,
     val displayColor: DisplayColor = DisplayColor(),
+    val sourceProductUrl: String? = null,
 )

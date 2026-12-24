@@ -12,6 +12,7 @@
         <div class="detail-media-stage"><th:block th:replace="~{fragments/layout :: productImage(${row.imageUrl}, ${row.name})}"></th:block></div><div class="admin-data">
         <p class="status-tag" th:classappend="${row.active} ? 'published'" th:text="${row.active ? '추천 노출 중' : (row.affiliateUrl == null ? '미연결' : '노출 중단')}"></p>
         <dl class="data-list">
+            <dt>쿠팡 원본 주소</dt><dd><a th:if="${row.sourceProductUrl != null}" th:href="${row.sourceProductUrl}" rel="noreferrer">원본 상품 보기</a><span th:unless="${row.sourceProductUrl != null}">미등록</span></dd>
             <dt>상품 번호</dt><dd th:text="${row.id == null ? '미등록' : row.id}"></dd>
             <dt>판매가</dt><dd th:text="${row.price == null ? '미등록' : #numbers.formatInteger(row.price, 1, 'COMMA') + '원'}"></dd>
             <dt>CPU</dt><dd th:text="${row.cpu == null ? '미등록' : row.cpu}"></dd>

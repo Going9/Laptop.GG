@@ -11,6 +11,7 @@ API는 HTTPS에서 서버의 `LAPTOPGG_ADMIN_API_TOKEN`과 일치하는 `Authori
 | POST (기본 경로) | 새 모델·옵션을 등록하고 추천 가능 상태로 전환 (201) |
 | PATCH `/{id}/offer` | 기존 모델의 사양·이미지를 유지하고 제휴 링크, 가격, 추천 이유만 등록/교체 (200) |
 | PUT `/{id}` | 기존 상품의 편집 가능 필드를 전체 교체하고 노출 재개 (200) |
+| PUT `/{id}/source` | 원본 주소만 저장. 가격, 가격 확인일, 노출 상태, 파트너 링크는 유지 |
 | PUT `/{id}/display-color` | 색역·색 정확도 및 출처만 교체. 가격 확인일이나 노출 상태를 변경하지 않음 |
 | DELETE `/{id}` | 추천 노출 중단 (204). 행, 링크, 댓글 등은 삭제하지 않음 |
 
@@ -21,6 +22,7 @@ POST 또는 PUT:
 {
   "name": "제품명 및 모델번호",
   "affiliateUrl": "https://link.coupang.com/a/EXAMPLE",
+  "sourceProductUrl": "https://www.coupang.com/vp/products/123?itemId=456&vendorItemId=789",
   "price": 1190000,
   "cpu": "Core Ultra 5 125H",
   "graphicsType": "Intel Arc",
@@ -34,6 +36,10 @@ POST 또는 PUT:
 ```
 
 필수: `name`, `affiliateUrl`, `price`(확인한 원화 가격, 양의 정수). 나머지는 선택 사항. 램·저장공간은 GB, 무게는 kg, 화면은 앱이 사용하는 정수 인치 분류다. 선택 항목 `imageUrl`에는 사용 권한이 확인된 HTTPS 이미지 주소(최대 255자)를 넣는다. 이미지 미입력 시 기본 이미지를 사용한다. PUT에서 빠진 선택 필드는 지워지므로 가격이나 링크만 갱신할 때는 PATCH를 쓴다.
+
+**원본 주소와 제휴 주소는 다른 값이다.** 선택 필드 `sourceProductUrl`에는 구매자가 본 동일 판매자·옵션의 쿠팡 원본 상품 주소를 넣는다. 원본 주소는 관리자에게만 보이며, 공개 구매 링크는 계속 `affiliateUrl`을 사용한다. 모바일 상품 주소는 표준 주소로 통일하고 상품·옵션·판매자 옵션 ID 이외의 쿼리는 제거한다. 상품 번호만 있는 URL도 저장은 되지만 옵션 또는 판매처를 추측하지 않는다. 단축 주소·검색 주소는 원본으로 사용할 수 없다.
+
+기존 상품의 원본 주소만 보완할 때는 `PUT /api/admin/laptops/{id}/source`에 `{"sourceProductUrl":"https://www.coupang.com/vp/products/123?itemId=456&vendorItemId=789"}`를 보낸다. 링크를 열지 않고 검증·저장한다. 미확인 원본은 비워 두며, 변경된 파트너 링크에는 기존 원본을 자동으로 이어 붙이지 않는다. 전체 편집 PUT/폼에서 원본을 비우면 삭제된다. 가격과 제휴 링크를 바꾸지 않은 전체 편집은 가격 확인일을 갱신하지 않는다. 가격을 재확인한 경우에만 offer PATCH를 사용한다.
 
 PATCH:
 ```json

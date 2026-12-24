@@ -30,6 +30,7 @@ class AdminLaptopRenderedFormTest(
             .andReturn().response.contentAsString
         assertThat(form).contains("partners.coupang.com", "name=\"_csrf\"", "name=\"affiliateUrl\"", "action=\"/admin/laptops\"")
         fun submission() = post(path).param("name", "FORM-FIXTURE").param("price", "450000")
+            .param("sourceProductUrl", "https://www.coupang.com/vp/products/123?itemId=4&vendorItemId=5")
             .param("affiliateUrl", "https://link.coupang.com/a/form-test")
         mvc.perform(submission()).andExpect(status().isForbidden)
         val editUrl = mvc.perform(submission().with(csrf()))
@@ -37,6 +38,8 @@ class AdminLaptopRenderedFormTest(
         mvc.perform(get(editUrl)).andExpect(status().isOk)
             .andExpect(content().string(containsString("value=\"FORM-FIXTURE\"")))
         val detailUrl = editUrl.removeSuffix("/edit")
+        mvc.perform(get(detailUrl)).andExpect(status().isOk)
+            .andExpect(content().string(containsString("https://www.coupang.com/vp/products/123?itemId=4&amp;vendorItemId=5")))
         val colorUrl = "$detailUrl/display-color"
         mvc.perform(get(colorUrl)).andExpect(status().isOk).andExpect(content().string(containsString("name=\"_csrf\"")))
         fun colorForm() = post(colorUrl).param("colorGamut", "NTSC 45%")

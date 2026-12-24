@@ -31,7 +31,7 @@ class PostgresFlywayMigrationTest {
             }
             configuration.target("latest").load().migrate()
             connection.createStatement().use { statement ->
-                statement.executeQuery("select count(*) from laptop where affiliate_active = false and affiliate_url is null and recommendation_reason is null").use { rows ->
+                statement.executeQuery("select count(*) from laptop where affiliate_active = false and affiliate_url is null and source_product_url is null and recommendation_reason is null").use { rows ->
                     rows.next()
                     assertThat(rows.getInt(1)).isEqualTo(2)
                 }
