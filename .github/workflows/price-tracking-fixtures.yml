@@ -32,3 +32,28 @@ jobs:
           name: selenium-price-fixtures
           path: price-fixtures.json
           retention-days: 3
+  one-authorized-source:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/test/one-source-price-dry-run' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: |
+          python -m pip install selenium==4.35.0
+          chromedriver --version
+      - name: Check one authorized source only (no database writes)
+        env:
+          SE_AVOID_STATS: 'true'
+        run: |
+          python ops/price_tracking/one_source_dry_run.py > one-source-dry-run.json
+          cat one-source-dry-run.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: one-source-dry-run
+          path: one-source-dry-run.json
+          retention-days: 1
