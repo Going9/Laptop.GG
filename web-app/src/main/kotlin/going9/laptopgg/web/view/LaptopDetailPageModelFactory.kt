@@ -13,6 +13,7 @@ internal class LaptopDetailPageModelFactory {
             laptopDetail = LaptopDetailResponse.from(pageResult.laptopDetail),
             comments = pageResult.comments.map(CommentResponse::from),
             commentRequest = CommentRequest(laptopId = laptopId),
+            priceTrend = PriceTrend.of(pageResult.priceHistory, pageResult.priceCheckedAt),
         )
     }
 }
@@ -21,4 +22,5 @@ internal data class LaptopDetailPageModel(
     val laptopDetail: LaptopDetailResponse,
     val comments: List<CommentResponse>,
     val commentRequest: CommentRequest,
+    val priceTrend: PriceTrend?,
 )

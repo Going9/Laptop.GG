@@ -113,6 +113,27 @@ test('detail: long product name, specifications and actions', async ({page}) => 
   await layout(page);
 });
 
+test('detail: price trend', async ({page}) => {
+  await page.goto('/laptops/29');
+  const trend=page.locator('.price-trend');
+  // The previous link's 500,000 won record must not leak into this offer.
+  await expect(trend.locator('.metric-value')).toHaveText(['1,000,000원','950,000원','1,200,000원']);
+  await expect(trend.getByRole('img',{name:/2026-09-01부터 2026-10-01까지/})).toBeVisible();
+  await expect(trend.locator('.price-chart-hit')).toHaveCount(4);
+  const lineBox=await trend.locator('.price-chart-line').boundingBox();
+  expect(lineBox.width).toBeGreaterThan(150);
+  expect(lineBox.height).toBeGreaterThan(150);
+  await trend.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(trend.locator('tbody tr')).toHaveText([/2026-09-28\s*1,000,000원\s*50,000원 상승/,/2026-09-20\s*950,000원\s*150,000원 하락/,/2026-09-10\s*1,100,000원\s*100,000원 하락/,/2026-09-01\s*1,200,000원\s*첫 기록/]);
+  await layout(page);
+  await page.goto('/laptops/28');
+  await expect(trend).toContainText('2026-09-20부터 가격을 기록하고 있습니다. 아직 변동이 없습니다.');
+  await expect(trend.locator('svg')).toHaveCount(0);
+  await page.goto('/laptops/1');
+  await expect(trend).toHaveCount(0);
+});
+
 test('missing: missing image, price and specifications', async ({page}) => {
   await page.goto('/laptops/26');
   await expect(page.locator('.detail-price')).toHaveText('가격 확인 불가');

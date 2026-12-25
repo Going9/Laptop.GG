@@ -3,7 +3,9 @@ package going9.laptopgg.infrastructure.jpa.adapter.web
 import going9.laptopgg.application.common.ApplicationInvalidStateException
 import going9.laptopgg.application.laptop.port.LaptopDetailRecord
 import going9.laptopgg.application.laptop.port.LaptopPort
+import going9.laptopgg.application.laptop.port.PriceRecord
 import going9.laptopgg.persistence.model.laptop.Laptop
+import going9.laptopgg.infrastructure.jpa.repository.web.LaptopOfferPriceHistoryRepository
 import going9.laptopgg.infrastructure.jpa.repository.web.WebLaptopRepository
 import org.springframework.stereotype.Component
 import org.springframework.beans.factory.annotation.Value
@@ -11,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value
 @Component
 internal class LaptopDetailJpaAdapter(
     private val laptopRepository: WebLaptopRepository,
+    private val offerPrices: LaptopOfferPriceHistoryRepository,
     @Value("\${LAPTOPGG_AFFILIATE_ONLY:true}") private val affiliateOnly: Boolean = false,
 ) : LaptopPort {
     override fun findDetailById(laptopId: Long): LaptopDetailRecord? {
@@ -18,6 +21,10 @@ internal class LaptopDetailJpaAdapter(
             ?.takeIf { !affiliateOnly || (it.affiliateActive && it.affiliateUrl != null) }
             ?.toDetailRecord()
     }
+
+    override fun findPriceHistory(laptopId: Long, affiliateUrl: String): List<PriceRecord> =
+        offerPrices.findTop100ByLaptopIdAndAffiliateUrlOrderByCapturedAtDescIdDesc(laptopId, affiliateUrl)
+            .asReversed().map { PriceRecord(it.price, it.capturedAt) }
 
     private fun Laptop.toDetailRecord(): LaptopDetailRecord {
         return LaptopDetailRecord(

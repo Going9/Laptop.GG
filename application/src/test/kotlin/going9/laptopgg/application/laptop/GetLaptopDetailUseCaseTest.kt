@@ -7,6 +7,7 @@ import going9.laptopgg.application.common.ResourceNotFoundException
 import going9.laptopgg.application.common.port.ApplicationTransactionPort
 import going9.laptopgg.application.laptop.port.LaptopDetailRecord
 import going9.laptopgg.application.laptop.port.LaptopPort
+import going9.laptopgg.application.laptop.port.PriceRecord
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -120,6 +121,8 @@ class GetLaptopDetailUseCaseTest {
             findDetailCalls++
             return laptop
         }
+
+        override fun findPriceHistory(laptopId: Long, affiliateUrl: String) = emptyList<PriceRecord>()
     }
 
     private class RecordingCommentPort(

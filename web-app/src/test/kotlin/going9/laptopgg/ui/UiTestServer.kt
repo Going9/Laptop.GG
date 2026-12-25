@@ -75,6 +75,13 @@ class UiFixtureConfiguration {
                         timestamp '2026-10-01 04:00:00', true, ?)""",
                     id, "도감 노트북 $id", "/laptops/$id", 710000 + id * 10000, "https://link.coupang.com/a/fixture-$id")
             }
+            for ((id, price, day) in listOf(Triple(28, 990000, "2026-09-20"), Triple(29, 1200000, "2026-09-01"),
+                Triple(29, 1100000, "2026-09-10"), Triple(29, 950000, "2026-09-20"), Triple(29, 1000000, "2026-09-28"))) {
+                insert("""insert into laptop_offer_price_history (laptop_id, affiliate_url, price, captured_at)
+                    values (?, ?, ?, cast(? as timestamp with time zone))""", id, "https://link.coupang.com/a/fixture-$id", price, "$day 04:00:00+00")
+            }
+            insert("""insert into laptop_offer_price_history (laptop_id, affiliate_url, price, captured_at)
+                values (29, 'https://link.coupang.com/a/previous-seller', 500000, timestamp with time zone '2026-08-01 04:00:00+00')""")
             insert("""insert into instagram_collection (slug,title,post_code,posted_on,product_ids)
                 values ('design-fixture','디자인과 노트북 테스트','Fixture1',date '2026-12-22','28,26,29')""")
             connection.createStatement().use { statement ->
