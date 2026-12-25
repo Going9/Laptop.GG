@@ -128,10 +128,6 @@
                     <span class="spec-term">색역</span>
                     <span class="spec-desc" th:text="${laptopPage.laptopDetail.displayColor.colorGamut}"></span>
                 </div>
-                <div class="spec-row" th:if="${laptopPage.laptopDetail.displayColor.accuracyLabel() != null}">
-                    <span class="spec-term">색 정확도 (ΔE)</span>
-                    <span class="spec-desc" th:text="${laptopPage.laptopDetail.displayColor.accuracyLabel()}"></span>
-                </div>
                 <div class="spec-row">
                     <span class="spec-term">메모리</span>
                     <span class="spec-desc" th:text="${laptopPage.laptopDetail.ramSize != null ? laptopPage.laptopDetail.ramSize + 'GB · ' + (laptopPage.laptopDetail.ramType ?: '종류 확인 불가') : '확인 불가'}"></span>
