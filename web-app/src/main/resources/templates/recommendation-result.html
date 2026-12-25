@@ -188,6 +188,11 @@
                th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">영상 편집을 빼면 더 저렴한 제품, 0원까지 내려가요.</a>
         </p>
 
+        <div class="result-share" th:if="${result.a != null}">
+            <button type="button" class="button button-secondary" data-share-result hidden>결과 공유하기</button>
+            <p class="share-status" role="status" aria-live="polite" data-share-status></p>
+        </div>
+
         <section class="empty-result" th:if="${result.a == null}" aria-labelledby="empty-title">
             <h2 id="empty-title">조건에 맞는 제품을 찾지 못했어요</h2>
             <ul class="reason-list" th:if="${!#lists.isEmpty(result.noResultReasons)}">
@@ -196,28 +201,29 @@
                     <span class="reason-count" th:text="${reason.count + '개'}">0개</span>
                 </li>
             </ul>
-            <div class="relaxation-actions" th:if="${!#lists.isEmpty(result.relaxations)}">
-                <a class="button button-primary" th:href="${result.relaxations[0].resultUrl}"
-                   th:text="${result.relaxations[0].label}"
-                   data-track-event="ADJUST_CLICK" data-track-slot="A"
-                   th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">예산을 올려 보기</a>
-                <ul class="relaxation-links" th:if="${#lists.size(result.relaxations) > 1}">
-                    <li th:each="suggestion, iter : ${result.relaxations}" th:if="${iter.index > 0}">
-                        <a class="text-link" th:href="${suggestion.resultUrl}" th:text="${suggestion.label}"
+            <div class="relaxation-panel" th:if="${!#lists.isEmpty(result.relaxations)}">
+                <h3 class="relaxation-title">이렇게 바꾸면 있어요</h3>
+                <ul class="relaxation-list">
+                    <li th:each="suggestion : ${result.relaxations}">
+                        <a class="relaxation-link" th:href="${suggestion.resultUrl}"
                            data-track-event="ADJUST_CLICK" data-track-slot="A"
-                           th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">조건 바꿔 보기</a>
+                           th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">
+                            <span class="relaxation-label" th:text="${suggestion.shortLabel}">예산 올리기</span>
+                            <span class="relaxation-amount" th:text="${suggestion.amountText}">1,050,000원</span>
+                        </a>
                     </li>
                 </ul>
             </div>
-            <p><a class="text-link" href="/laptops">노트북 도감 보기</a></p>
+            <div class="empty-footer">
+                <p><a class="text-link" href="/laptops">노트북 도감 보기</a></p>
+                <div class="result-share">
+                    <button type="button" class="button button-secondary" data-share-result hidden>결과 공유하기</button>
+                    <p class="share-status" role="status" aria-live="polite" data-share-status></p>
+                </div>
+            </div>
         </section>
 
-        <div class="result-share">
-            <button type="button" class="button button-secondary" data-share-result hidden>결과 공유하기</button>
-            <p class="share-status" role="status" aria-live="polite" data-share-status></p>
-        </div>
-
-        <section class="adjustments" th:if="${!#lists.isEmpty(result.adjustments)}" aria-labelledby="adjustments-title">
+        <section class="adjustments" th:if="${result.a != null and !#lists.isEmpty(result.adjustments)}" aria-labelledby="adjustments-title">
             <h2 id="adjustments-title">조건을 바꿔 보면</h2>
             <ul class="adjust-list">
                 <li th:each="adjustment : ${result.adjustments}">
@@ -225,7 +231,8 @@
                        data-track-event="ADJUST_CLICK" data-track-slot="A"
                        th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">
                         <span class="adjust-label" th:text="${adjustment.label}">예산을 10만원 낮추면</span>
-                        <span class="adjust-result" th:text="${adjustment.resultText}">결과가 같아요</span>
+                        <span class="adjust-result" th:if="${adjustment.adjustedAName != null}"><span th:text="${adjustment.adjustedAName}">A 노트북</span>, <span class="adjust-amount" th:text="${#numbers.formatInteger(adjustment.adjustedATotalCostWon, 1, 'COMMA') + '원'}">840,000원</span>으로 바뀌어요</span>
+                        <span class="adjust-result" th:if="${adjustment.adjustedAName == null}" th:text="${adjustment.resultText}">결과가 같아요</span>
                     </a>
                 </li>
             </ul>

@@ -6,6 +6,8 @@ public record RelaxationSuggestionView(
         String resultUrl,
         String value,
         long exampleLaptopId,
-        long exampleTotalCostWon
+        long exampleTotalCostWon,
+        String shortLabel,
+        String amountText
 ) {
 }

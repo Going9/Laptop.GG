@@ -3,10 +3,13 @@ package going9.laptopgg.web.view;
 import going9.laptopgg.recommendation.Carry;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Note;
+import going9.laptopgg.recommendation.Purpose;
+import going9.laptopgg.recommendation.Relaxation;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -188,6 +191,46 @@ final class ResultShortCopy {
             parts.add(os.trim());
         }
         return parts.isEmpty() ? null : String.join(" · ", parts);
+    }
+
+    static String relaxationLabel(Relaxation relaxation) {
+        return switch (relaxation.kind()) {
+            case ALLOW_SELF_INSTALL -> "윈도우 직접 설치하기";
+            case SECONDARY_PURPOSE -> {
+                Purpose purpose = parsePurpose(relaxation.value());
+                yield (purpose == null ? relaxation.value() : Labels.purpose(purpose)) + " 빼기";
+            }
+            case RAISE_BUDGET -> "예산 올리기";
+            case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET -> "직접 설치하고 예산 올리기";
+            case ALLOW_MACOS -> "맥북도 보기";
+            case RAISE_WEIGHT -> relaxation.value() + "kg까지 보기";
+            case DROP_RAM_UPGRADE -> "RAM 추가 조건 빼기";
+            case LOWER_RAM -> "RAM " + relaxation.value() + "GB까지 보기";
+            case LOWER_STORAGE -> "저장 " + relaxation.value() + "GB까지 보기";
+            case WIDEN_SCREEN -> "화면 " + relaxation.value() + "형까지 보기";
+            default -> Labels.relaxation(relaxation);
+        };
+    }
+
+    static String relaxationAmount(Relaxation relaxation, boolean hasWindowsLicense, Integer windowsLicenseWon) {
+        String amount = String.format(Locale.KOREA, "%,d원", relaxation.exampleTotalCostWon());
+        boolean selfInstall = relaxation.kind() == Relaxation.Kind.ALLOW_SELF_INSTALL
+                || relaxation.kind() == Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET;
+        if (selfInstall && !hasWindowsLicense && windowsLicenseWon == null) {
+            return amount + " + 윈도우 구입비";
+        }
+        return amount;
+    }
+
+    private static Purpose parsePurpose(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Purpose.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private static String compact(double value) {

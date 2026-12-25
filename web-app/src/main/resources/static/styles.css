@@ -657,14 +657,33 @@ legend { padding: 0; font-weight: 700; }
 .adjust-link:hover .adjust-label { color: var(--link); }
 .adjust-label { font-weight: 700; text-decoration: underline; text-underline-offset: 0.18em; }
 .adjust-result { color: var(--sub); font-size: 0.9rem; }
+.adjust-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .empty-result { display: grid; gap: var(--space-4); }
 .reason-list { display: grid; gap: var(--space-2); }
 .reason-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding: 8px 0; border-bottom: 1px solid var(--line); }
 .reason-count { color: var(--sub); font-size: 0.875rem; }
-.relaxation-actions { display: grid; gap: var(--space-4); justify-items: start; }
-.relaxation-links { display: grid; gap: var(--space-4); justify-items: start; }
+.relaxation-panel { display: grid; gap: var(--space-2); }
+.relaxation-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.relaxation-list { display: grid; border-top: 1px solid var(--line); }
+.relaxation-list li { border-bottom: 1px solid var(--line); }
+.relaxation-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: 10px 0;
+    color: var(--ink);
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+.relaxation-link:hover .relaxation-label { color: var(--link); }
+.relaxation-label { font-weight: 700; }
+.relaxation-amount { flex: 0 0 auto; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.empty-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.empty-footer p { margin: 0; }
 .empty-result .text-link { display: inline-flex; align-items: center; min-height: var(--control); }
-.empty-result .button-primary { justify-self: start; }
+.share-status:empty { display: none; }
 .affiliate-note { max-width: 34em; color: var(--sub); font-size: 0.78rem; line-height: 1.5; }
 .detail-actions, .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-4); }
 @media (min-width: 900px) {

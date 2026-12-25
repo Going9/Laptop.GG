@@ -3,6 +3,7 @@ package going9.laptopgg.web.view;
 import going9.laptopgg.recommendation.Carry;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Note;
+import going9.laptopgg.recommendation.Relaxation;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -166,6 +167,56 @@ class ResultShortCopyTest {
         assertThat(ResultShortCopy.bodyLine(16, 1.49, "윈도우 11 홈")).isEqualTo("16형 · 1.49kg · 윈도우 11 홈");
         assertThat(ResultShortCopy.bodyLine(null, 0.998, "윈도우 11 홈")).isEqualTo("0.998kg · 윈도우 11 홈");
         assertThat(ResultShortCopy.bodyLine(null, null, null)).isNull();
+    }
+
+    @Test
+    void shortensEveryRelaxationKindAndKeepsExistingLabelForTheRest() {
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.ALLOW_SELF_INSTALL, "WINDOWS_SELF_INSTALL", 1_599_000)))
+                .isEqualTo("윈도우 직접 설치하기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.SECONDARY_PURPOSE, "HEAVY_GAME", 840_000)))
+                .isEqualTo("고사양 게임 빼기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.SECONDARY_PURPOSE, "LIGHT_GAME", 840_000)))
+                .isEqualTo("가벼운 게임 빼기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.RAISE_BUDGET, "1050000", 1_050_000)))
+                .isEqualTo("예산 올리기");
+        assertThat(ResultShortCopy.relaxationLabel(
+                relaxation(Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET, "1599000", 1_599_000)))
+                .isEqualTo("직접 설치하고 예산 올리기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.ALLOW_MACOS, "MACOS", 1_200_000)))
+                .isEqualTo("맥북도 보기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.RAISE_WEIGHT, "2.1", 840_000)))
+                .isEqualTo("2.1kg까지 보기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.DROP_RAM_UPGRADE, "false", 840_000)))
+                .isEqualTo("RAM 추가 조건 빼기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.LOWER_RAM, "16", 840_000)))
+                .isEqualTo("RAM 16GB까지 보기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.LOWER_STORAGE, "256", 840_000)))
+                .isEqualTo("저장 256GB까지 보기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.WIDEN_SCREEN, "16", 840_000)))
+                .isEqualTo("화면 16형까지 보기");
+        Relaxation heavier = relaxation(Relaxation.Kind.HEAVIER, "HOME", 840_000);
+        assertThat(ResultShortCopy.relaxationLabel(heavier)).isEqualTo(Labels.relaxation(heavier));
+        Relaxation preferred = relaxation(Relaxation.Kind.PREFERRED_CONDITION, "maxWeightKg", 840_000);
+        assertThat(ResultShortCopy.relaxationLabel(preferred)).isEqualTo(Labels.relaxation(preferred));
+    }
+
+    @Test
+    void formatsRelaxationAmountAndAddsWindowsCostOnlyWhenItIsUnknown() {
+        Relaxation selfInstall = relaxation(Relaxation.Kind.ALLOW_SELF_INSTALL, "WINDOWS_SELF_INSTALL", 1_599_000);
+        assertThat(ResultShortCopy.relaxationAmount(selfInstall, false, null))
+                .isEqualTo("1,599,000원 + 윈도우 구입비");
+        assertThat(ResultShortCopy.relaxationAmount(selfInstall, true, null)).isEqualTo("1,599,000원");
+        assertThat(ResultShortCopy.relaxationAmount(selfInstall, false, 100_000)).isEqualTo("1,599,000원");
+        Relaxation combined = relaxation(
+                Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET, "1599000", 1_599_000);
+        assertThat(ResultShortCopy.relaxationAmount(combined, false, null))
+                .isEqualTo("1,599,000원 + 윈도우 구입비");
+        Relaxation budget = relaxation(Relaxation.Kind.RAISE_BUDGET, "1050000", 1_050_000);
+        assertThat(ResultShortCopy.relaxationAmount(budget, false, null)).isEqualTo("1,050,000원");
+    }
+
+    private static Relaxation relaxation(Relaxation.Kind kind, String value, long exampleTotalCostWon) {
+        return new Relaxation(kind, value, 4L, exampleTotalCostWon);
     }
 
     private static Note note(String code, String text) {

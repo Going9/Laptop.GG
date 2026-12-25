@@ -164,14 +164,17 @@ class RecommendationIntegrationTest {
         RelaxationSuggestionView combined = page.relaxations().get(1);
         assertThat(combined.label())
                 .isEqualTo("윈도우를 직접 설치하면 1,100,000원부터 있어요. 윈도우 구입비는 별도예요.");
+        assertThat(combined.shortLabel()).isEqualTo("직접 설치하고 예산 올리기");
+        assertThat(combined.amountText()).isEqualTo("1,100,000원 + 윈도우 구입비");
         assertThat(combined.exampleLaptopId()).isEqualTo(freedosId);
         assertThat(combined.exampleTotalCostWon()).isEqualTo(1_100_000L);
         assertThat(combined.resultUrl())
                 .contains("budget=1100000", "os=WINDOWS_PREINSTALLED", "os=WINDOWS_SELF_INSTALL");
         String noResultHtml = result.getResponse().getContentAsString();
         assertThat(noResultHtml)
-                .contains("윈도우를 직접 설치하면 1,100,000원부터 있어요. 윈도우 구입비는 별도예요.")
-                .doesNotContain("그래도 맞는 제품이 없어요");
+                .contains("이렇게 바꾸면 있어요", "직접 설치하고 예산 올리기", "1,100,000원 + 윈도우 구입비")
+                .doesNotContain("그래도 맞는 제품이 없어요",
+                        "윈도우를 직접 설치하면 1,100,000원부터 있어요. 윈도우 구입비는 별도예요.");
 
         MvcResult followed = mvc.perform(get(java.net.URI.create(combined.resultUrl())))
                 .andExpect(status().isOk())
@@ -670,7 +673,7 @@ class RecommendationIntegrationTest {
         assertThat(page.adjustments()).extracting(ConditionAdjustmentView::key)
                 .doesNotContain("include-charger");
         String html = result.getResponse().getContentAsString();
-        assertThat(html).contains("프리도스 게임 노트북", "1,300,000원으로 바뀌어요")
+        assertThat(html).contains("프리도스 게임 노트북", "class=\"adjust-amount\">1,300,000원", "으로 바뀌어요")
                 .doesNotContain("충전기 무게가 확인된 제품이 없어 비교하지 못해요", "결과가 같아요");
     }
 

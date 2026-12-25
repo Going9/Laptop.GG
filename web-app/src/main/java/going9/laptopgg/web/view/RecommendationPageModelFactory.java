@@ -136,7 +136,8 @@ public class RecommendationPageModelFactory {
                 .map(relaxation -> cheaperTradeoffView(effective, needs, windowsLicenseWon,
                         relaxation, offers))
                 .orElse(null);
-        List<ConditionAdjustmentView> adjustments = adjustments(effective, recommendation, offers).stream()
+        List<ConditionAdjustmentView> adjustments = a == null ? List.of()
+                : adjustments(effective, recommendation, offers).stream()
                 .filter(adjustment -> adjustment.changed() && adjustment.adjustedAName() != null)
                 .toList();
         if (adjustments.size() > 5) adjustments = adjustments.subList(0, 5);
@@ -447,7 +448,9 @@ public class RecommendationPageModelFactory {
                 url,
                 relaxation.value(),
                 relaxation.exampleLaptopId(),
-                relaxation.exampleTotalCostWon());
+                relaxation.exampleTotalCostWon(),
+                ResultShortCopy.relaxationLabel(relaxation),
+                ResultShortCopy.relaxationAmount(relaxation, needs.hasWindowsLicense(), windowsLicenseWon));
     }
 
     private RelaxationSuggestionView cheaperTradeoffView(
@@ -458,7 +461,8 @@ public class RecommendationPageModelFactory {
         String label = tradeoffSentence(relaxation, name, relaxation.exampleTotalCostWon());
         return new RelaxationSuggestionView(
                 base.kind(), label, base.resultUrl(), base.value(),
-                base.exampleLaptopId(), base.exampleTotalCostWon());
+                base.exampleLaptopId(), base.exampleTotalCostWon(),
+                base.shortLabel(), base.amountText());
     }
 
     private String laptopName(long id, List<LaptopOffer> offers) {
@@ -614,16 +618,17 @@ public class RecommendationPageModelFactory {
                     "그래도 맞는 제품이 없어요");
         }
         boolean changedResult = !samePick(originalA, adjustedA);
+        String adjustedName = adjustedA == null ? null : shortOfferName(adjustedA.offer());
         if (!changedResult) {
             return new ConditionAdjustmentView(
                     key, label, url, false, "같음",
-                    adjustedA == null ? null : adjustedA.offer().name(),
+                    adjustedName,
                     adjustedA == null ? null : adjustedA.totalCostWon(),
                     "결과가 같아요");
         }
         String resultText = adjustedA == null
                 ? "조건에 맞는 제품이 없어요"
-                : adjustedA.offer().name() + ", "
+                : adjustedName + ", "
                         + String.format(Locale.KOREA, "%,d원", adjustedA.totalCostWon()) + "으로 바뀌어요";
         return new ConditionAdjustmentView(
                 key,
@@ -631,9 +636,15 @@ public class RecommendationPageModelFactory {
                 url,
                 true,
                 "바뀜",
-                adjustedA == null ? null : adjustedA.offer().name(),
+                adjustedName,
                 adjustedA == null ? null : adjustedA.totalCostWon(),
                 resultText);
+    }
+
+    private static String shortOfferName(LaptopOffer offer) {
+        String os = LaptopDisplayTextPolicy.humanizeOs(offer.os());
+        String bodyLine = ResultShortCopy.bodyLine(offer.screenInch(), offer.weightKg(), os);
+        return ResultShortCopy.displayName(offer.name(), offer.ramGb(), offer.storageGb(), bodyLine);
     }
 
     private static boolean samePick(Pick left, Pick right) {

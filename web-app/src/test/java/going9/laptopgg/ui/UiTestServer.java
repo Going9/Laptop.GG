@@ -84,7 +84,26 @@ public final class UiTestServer {
                                 : id == 10
                                 ? longName + " " + id
                                 : String.format("테스트 노트북 %02d", id);
-                        if (publicFixture) {
+                        if (id == 2 || id == 3) {
+                            boolean freedos = id == 2;
+                            insert(connection, """
+                                    insert into laptop (id, name, image_url, detail_page, price, cpu, cpu_manufacturer,
+                                        os, screen_size, resolution, brightness, refresh_rate, ram_size, ram_type,
+                                        is_ram_replaceable, graphics_type, tgp, thunderbolt_count, usbccount, usbacount,
+                                        is_supports_pd_charging, battery_capacity, storage_capacity, storage_slot_count,
+                                        weight, price_checked_at, affiliate_url, affiliate_active, source_product_url,
+                                        offer_status, model_family)
+                                    values (?, ?, ?, ?, ?, ?, '인텔', ?, ?, '1920x1200', 300, 60, 16, 'LPDDR5X', false,
+                                        'RTX 5060', 0, 1, 2, 1, true, 60.0, 512, 1, ?, current_timestamp, ?, true, ?,
+                                        'AVAILABLE', ?)
+                                    """, id, freedos ? "MSI 프리도스 게이밍 15" : "HP 빅터스 게이밍 16",
+                                    "/ui/laptop.svg", "/laptops/" + id, freedos ? 700000 : 1050000,
+                                    freedos ? "338H" : "N100", freedos ? "freedos" : "Windows 11 Home",
+                                    freedos ? 15 : 16, freedos ? 1.7 : 2.2,
+                                    "https://link.coupang.com/a/ui-" + id,
+                                    "https://www.coupang.com/vp/products/" + (1000 + id) + "?itemId=4&vendorItemId=5",
+                                    "UI-FAM-" + id);
+                        } else if (publicFixture) {
                             boolean better = id == 5;
                             String cpu = id >= 6 ? "N100" : "338H";
                             String graphics = id >= 6 ? "Intel Graphics" : "Arc B370";
@@ -123,6 +142,8 @@ public final class UiTestServer {
                                     missing ? null : 60.0, missing ? null : 512);
                         }
                     }
+                    // ids 2..3 are extra public fixtures used only for no-result relaxation proposals
+                    // (freedos all-purpose offer and a Windows heavy-game offer over budget).
                     // ids 4..10 are fresh public fixtures:
                     // - default DOCUMENT / 1,500,000 (or budget=150) yields A=4 (840,000원)
                     //   and B=5 (missing image, 32GB/512GB, 850,000원).
