@@ -3,12 +3,12 @@
 <head th:fragment="head(pageTitle)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${seo != null ? seo.title : pageTitle}">LaptopGG</title>
+    <title th:text="${seo != null ? seo.title : pageTitle}">Laptop.GG</title>
     <th:block th:if="${seo != null}">
         <meta name="description" th:content="${seo.description}">
         <link rel="canonical" th:href="${seo.url}">
         <meta property="og:locale" content="ko_KR">
-        <meta property="og:site_name" content="LaptopGG">
+        <meta property="og:site_name" content="Laptop.GG">
         <meta property="og:title" th:content="${seo.title}">
         <meta property="og:description" th:content="${seo.description}">
         <meta property="og:url" th:content="${seo.url}">
@@ -16,9 +16,10 @@
         <meta th:if="${seo.image != null}" property="og:image" th:content="${seo.image}">
         <script th:if="${seo.json != null}" type="application/ld+json" th:utext="${seo.json}"></script>
     </th:block>
-    <meta th:unless="${seo != null}" name="robots" content="noindex,follow">
+    <meta th:if="${noindex != null and noindex}" name="robots" content="noindex,nofollow">
+    <meta th:if="${seo == null and (noindex == null or !noindex)}" name="robots" content="noindex,follow">
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
-    <link rel="preload" th:href="@{/fonts/laptopgg-sans.woff2}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" th:href="@{/fonts.css}">
     <link rel="stylesheet" th:href="@{/styles.css}">
     <script defer th:src="@{/ui.js}"></script>
 </head>
@@ -26,22 +27,60 @@
 <th:block th:fragment="siteHeader">
 <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
 <header class="site-header">
-    <a class="site-brand" href="/" aria-label="LaptopGG 홈">
-        <span class="site-brand-mark">LaptopGG</span>
-
+    <a class="site-brand" href="/" aria-label="Laptop.GG 홈">
+        <span class="brand-tag" aria-hidden="true"></span>
+        <span class="site-brand-mark">Laptop.GG</span>
     </a>
-    <nav class="main-nav" aria-label="주 메뉴"><a href="/laptops">노트북 도감</a><a class="header-action" href="/recommends">맞춤 추천</a></nav>
+    <nav class="site-nav" aria-label="주 메뉴">
+        <a href="/recommends">추천받기</a>
+        <a href="/check">구매 전 확인</a>
+        <a href="/laptops">노트북 도감</a>
+    </nav>
 </header>
 </th:block>
 
-<footer th:fragment="siteFooter" class="site-footer"><a href="/">LaptopGG</a><span>가격과 재고는 구매 전 판매 페이지에서 확인하세요.</span></footer>
-<th:block th:fragment="recommendationHiddenFields">
-    <input type="hidden" name="budget" th:value="*{budget}">
-    <input type="hidden" name="maxWeightKg" th:value="*{maxWeightKg}">
-    <input type="hidden" name="screenSizes" th:each="screenSize : *{screenSizes}" th:value="${screenSize}">
-    <input type="hidden" name="screenSizeMode" th:value="*{screenSizeMode}">
-    <input type="hidden" name="useCase" th:value="*{useCase}">
+<th:block th:fragment="siteFooter">
+<footer class="site-footer">
+    <div class="footer-inner">
+        <p>노트북을 사기 전에 조건과 가격을 확인하도록 도와드려요.</p>
+        <p><a href="/instagram">인스타그램 모음</a></p>
+        <p>이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+        <p>가격과 재고는 바뀔 수 있으니 구매 전 판매 페이지에서 확인하세요.</p>
+    </div>
+</footer>
 </th:block>
+
+<th:block th:fragment="adminNav">
+<nav class="admin-nav" aria-label="관리자 메뉴">
+    <a href="/admin/laptops" th:classappend="${adminSection == 'laptops' ? 'is-active' : ''}"
+       th:attr="aria-current=${adminSection == 'laptops' ? 'page' : null}">상품</a>
+    <a href="/admin/quality" th:classappend="${adminSection == 'quality' ? 'is-active' : ''}"
+       th:attr="aria-current=${adminSection == 'quality' ? 'page' : null}">품질 점검</a>
+    <a href="/admin/demand" th:classappend="${adminSection == 'demand' ? 'is-active' : ''}"
+       th:attr="aria-current=${adminSection == 'demand' ? 'page' : null}">수요</a>
+    <a href="/admin/ai-usage" th:classappend="${adminSection == 'ai-usage' ? 'is-active' : ''}"
+       th:attr="aria-current=${adminSection == 'ai-usage' ? 'page' : null}">AI 사용량</a>
+</nav>
+</th:block>
+
+<th:block th:fragment="recommendationHiddenFields(form)">
+    <input type="hidden" name="budget" th:value="${form.budget}">
+    <input type="hidden" name="purpose" th:value="${form.purpose}">
+    <input type="hidden" name="also" th:each="value : ${form.also}" th:value="${value}">
+    <input type="hidden" name="carry" th:value="${form.carry}">
+    <input type="hidden" name="os" th:each="value : ${form.os}" th:value="${value}">
+    <input type="hidden" name="license" th:if="${form.license == 'true'}" value="true">
+    <input type="hidden" name="priority" th:value="${form.priority}">
+    <input type="hidden" name="charger" th:if="${form.charger == 'true'}" value="true">
+    <input type="hidden" name="maxWeight" th:if="${form.maxWeight != null}" th:value="${form.maxWeight}">
+    <input type="hidden" name="minRam" th:if="${form.minRam != null}" th:value="${form.minRam}">
+    <input type="hidden" name="ramUpgrade" th:if="${form.ramUpgrade != null}" th:value="${form.ramUpgrade}">
+    <input type="hidden" name="minStorage" th:if="${form.minStorage != null}" th:value="${form.minStorage}">
+    <input type="hidden" name="minScreen" th:if="${form.minScreen != null}" th:value="${form.minScreen}">
+    <input type="hidden" name="maxScreen" th:if="${form.maxScreen != null}" th:value="${form.maxScreen}">
+    <input type="hidden" name="must" th:each="value : ${form.must}" th:value="${value}">
+</th:block>
+
 <th:block th:fragment="productImage(url, name)">
     <th:block th:replace="~{fragments/layout :: thumbnail(${url}, ${name}, false)}"></th:block>
 </th:block>

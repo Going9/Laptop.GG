@@ -1,0 +1,726 @@
+package going9.laptopgg.ai;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+final class TextFacts {
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+
+    private static final Pattern BUDGET_RANGE = Pattern.compile(
+            "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만|천)?\\s*원?\\s*(?:~|-|–|—|부터)\\s*"
+                    + "(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만|천)?\\s*원?",
+            FLAGS);
+    private static final Pattern BUDGET_MAN = Pattern.compile(
+            "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만|천)\\s*원?", FLAGS);
+    private static final Pattern BUDGET_WON = Pattern.compile(
+            "(?<![\\d,])(\\d[\\d,]*)\\s*원", FLAGS);
+    private static final Pattern BUDGET_KOREAN = Pattern.compile(
+            "([영공일이삼사오육륙칠팔구십백천만]+)\\s*원", FLAGS);
+    private static final Pattern BUDGET_CONTEXT = Pattern.compile(
+            "예산|최대|한도|이내|이하|지출|쓸\\s*수|까지", FLAGS);
+    private static final Pattern BUDGET_WEAK_CONTEXT = Pattern.compile("가격", FLAGS);
+
+    private static final Pattern RAM_CONTEXT_BEFORE = Pattern.compile(
+            "(?:램|ram|메모리)\\s*(?:은|는|이|가|을|를|:|도)?\\s*(\\d{1,3})\\s*"
+                    + "(?:gb|기가바이트|기가|g(?![a-z]))",
+            FLAGS);
+    private static final Pattern RAM_CONTEXT_AFTER = Pattern.compile(
+            "(?<![\\d,])(\\d{1,3})\\s*(?:gb|기가바이트|기가|g(?![a-z]))\\s*(?:램|ram|메모리)",
+            FLAGS);
+    private static final Pattern RAM_CONTEXT_BARE = Pattern.compile(
+            "(?:램|ram|메모리)\\s*(?:은|는|이|가|을|를|:|도)?\\s*(\\d{1,3})(?!\\s*(?:gb|기가|인치|형|만|원|kg|g\\b))",
+            FLAGS);
+    private static final Pattern GB_VALUE = Pattern.compile(
+            "(?<![\\d,])(\\d{1,4})\\s*(?:gb|기가바이트|기가|g(?![a-z]))", FLAGS);
+    private static final Pattern TB_VALUE = Pattern.compile(
+            "(?<![\\d,])(\\d+(?:\\.\\d+)?)\\s*(?:tb|테라바이트|테라)(?![a-z])", FLAGS);
+    private static final Pattern STORAGE_CONTEXT_BEFORE = Pattern.compile(
+            "(?:저장\\s*(?:공간|용량)?|저장소|ssd|하드(?:\\s*디스크)?|디스크)\\s*"
+                    + "(?:은|는|이|가|을|를|:)?\\s*(\\d+(?:\\.\\d+)?)\\s*"
+                    + "(?:gb|기가바이트|기가|g(?![a-z]))",
+            FLAGS);
+    private static final Pattern STORAGE_CONTEXT_AFTER = Pattern.compile(
+            "(?<![\\d,])(\\d+(?:\\.\\d+)?)\\s*(?:gb|기가바이트|기가|g(?![a-z]))\\s*"
+                    + "(?:ssd|저장|하드|디스크)",
+            FLAGS);
+    private static final Pattern STORAGE_HINT = Pattern.compile(
+            "ssd|저장|하드|디스크|용량", FLAGS);
+    private static final Pattern RAM_HINT = Pattern.compile("램|ram|메모리", FLAGS);
+    private static final Pattern GRAPHICS_HINT = Pattern.compile(
+            "gddr|vram|rtx|gtx|radeon|arc\\s|그래픽|gpu|비디오", FLAGS);
+
+    private static final Pattern KG_VALUE = Pattern.compile(
+            "(?<![\\d,])(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:kg|킬로그램|킬로|키로)(?![a-z])", FLAGS);
+    private static final Pattern GRAM_VALUE = Pattern.compile(
+            "(?<![\\d,])(\\d{1,4}(?:,\\d{3})?)\\s*(?:g|그램)(?![a-z])", FLAGS);
+    private static final Pattern LOWER_BOUND_AFTER = Pattern.compile(
+            "^\\s*(?:이상|초과|넘|부터|최소)", FLAGS);
+    private static final Pattern LOWER_BOUND_BEFORE = Pattern.compile(
+            "(?:최소|적어도|최저)\\s*$", FLAGS);
+
+    private static final Pattern SCREEN_RANGE = Pattern.compile(
+            "(?<!\\d)(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:인치|형|inch)?\\s*(?:~|-|–|부터)\\s*"
+                    + "(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:인치|형|inch|\"|″)",
+            FLAGS);
+    private static final Pattern SCREEN_SINGLE = Pattern.compile(
+            "(?<!\\d)(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:인치|형|inch|\"|″)", FLAGS);
+    private static final Pattern SCREEN_LOWER_AFTER = Pattern.compile(
+            "^\\s*(?:이상|초과|넘|부터|최소)", FLAGS);
+    private static final Pattern SCREEN_UPPER_AFTER = Pattern.compile(
+            "^\\s*(?:이하|미만|이내|안|까지|최대)", FLAGS);
+    private static final Pattern SCREEN_LOWER_BEFORE = Pattern.compile(
+            "(?:최소|적어도|최저)\\s*$", FLAGS);
+    private static final Pattern SCREEN_UPPER_BEFORE = Pattern.compile(
+            "(?:최대|많아야)\\s*$", FLAGS);
+
+    private static final Pattern UPGRADE_FALSE = Pattern.compile(
+            "(?:램|ram|메모리)[^.!?。\\n]{0,20}(?:증설|추가|업그레이드|교체|확장)\\s*"
+                    + "(?:이|가|은|는)?\\s*(?:불가|불가능|안\\s*됨|안됨|안\\s*돼|안돼|어렵|없음|되지\\s*않|못\\s*함)"
+                    + "|(?:온보드|온\\s*보드|onboard)(?!\\s*(?:아님|아니|아닙))"
+                    + "|(?:램|ram|메모리)[^.!?。\\n]{0,15}(?:온보드|일체형)",
+            FLAGS);
+    private static final Pattern UPGRADE_TRUE = Pattern.compile(
+            "(?:램|ram|메모리)[^.!?。\\n]{0,20}(?:증설|추가|업그레이드|교체|확장)\\s*"
+                    + "(?:이|가|은|는)?\\s*(?:가능|됨|할\\s*수|가능함|있음)",
+            FLAGS);
+
+    private static final Pattern OS_FREEDOS = Pattern.compile("freedos|free\\s*dos|프리도스", FLAGS);
+    private static final Pattern OS_WINDOWS = Pattern.compile(
+            "(?:Windows|윈도우|윈도)\\s*(?:11|10)?\\s*(?:Home|Pro|홈|프로)?", FLAGS);
+    private static final Pattern OS_MAC = Pattern.compile(
+            "macOS(?:\\s*(?:Tahoe|Sequoia|Sonoma|Ventura|Monterey))?|Mac\\s*OS(?:\\s*X)?|맥\\s*OS",
+            FLAGS);
+    private static final Pattern OS_LINUX = Pattern.compile("Linux|리눅스|Ubuntu|우분투", FLAGS);
+
+    private static final Pattern WON_UNIT = Pattern.compile(
+            "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만원|만\\s+원|천원|천\\s+원|원)", FLAGS);
+    private static final Pattern WEIGHT_KG_UNIT = Pattern.compile(
+            "(?<![\\d,])(\\d+(?:\\.\\d+)?)\\s*(?:kg|킬로그램|킬로|키로)(?![a-z])", FLAGS);
+    private static final Pattern WEIGHT_GRAM_UNIT = Pattern.compile(
+            "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:g|그램)(?![a-z])", FLAGS);
+    private static final Pattern UNIT_GB = Pattern.compile(
+            "(?<![\\d,])(\\d{1,4}(?:\\.\\d+)?)\\s*(?:gb|기가바이트|기가|g(?![a-z]))", FLAGS);
+    private static final Pattern UNIT_TB = Pattern.compile(
+            "(?<![\\d,])(\\d+(?:\\.\\d+)?)\\s*(?:tb|테라바이트|테라)(?![a-z])", FLAGS);
+    private static final Pattern SCREEN_UNIT = Pattern.compile(
+            "(?<![\\d.])(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:인치|형|inch|\"|″)", FLAGS);
+
+    private TextFacts() {
+    }
+
+    static BudgetHit findBudget(String text) {
+        List<BudgetHit> candidates = new ArrayList<>();
+        boolean[] consumed = new boolean[text.length()];
+        Matcher range = BUDGET_RANGE.matcher(text);
+        while (range.find()) {
+            String matched = range.group();
+            if (!matched.contains("원") && !matched.contains("만") && !matched.contains("천")) {
+                continue;
+            }
+            long factor = factor(range.group(4) != null ? range.group(4) : range.group(2));
+            Long value = parseNumber(range.group(3), factor);
+            if (value != null && validBudget(value)) {
+                candidates.add(new BudgetHit(range.start(), range.end(), value.intValue(), budgetScore(text, range.start(), range.end())));
+                markConsumed(consumed, range.start(), range.end());
+            }
+        }
+        collectBudget(text, BUDGET_MAN, consumed, candidates, 1);
+        collectBudget(text, BUDGET_WON, consumed, candidates, 1);
+        collectKoreanBudget(text, consumed, candidates);
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        return candidates.stream()
+                .max(Comparator.comparingInt(BudgetHit::score)
+                        .thenComparingInt(candidate -> -candidate.start()))
+                .orElse(null);
+    }
+
+    private static void collectBudget(
+            String text,
+            Pattern pattern,
+            boolean[] consumed,
+            List<BudgetHit> candidates,
+            int group
+    ) {
+        Matcher matcher = pattern.matcher(text);
+        while (matcher.find()) {
+            if (overlaps(consumed, matcher.start(), matcher.end())) {
+                continue;
+            }
+            long factor = pattern == BUDGET_MAN ? factor(matcher.group(2)) : 1L;
+            Long value = parseNumber(matcher.group(group), factor);
+            if (value == null || !validBudget(value)) {
+                continue;
+            }
+            candidates.add(new BudgetHit(matcher.start(), matcher.end(), value.intValue(),
+                    budgetScore(text, matcher.start(), matcher.end())));
+            markConsumed(consumed, matcher.start(), matcher.end());
+        }
+    }
+
+    private static void collectKoreanBudget(String text, boolean[] consumed, List<BudgetHit> candidates) {
+        Matcher matcher = BUDGET_KOREAN.matcher(text);
+        while (matcher.find()) {
+            if (overlaps(consumed, matcher.start(), matcher.end())) {
+                continue;
+            }
+            Long value = parseKoreanAmount(matcher.group(1));
+            if (value == null || !validBudget(value)) {
+                continue;
+            }
+            candidates.add(new BudgetHit(matcher.start(), matcher.end(), value.intValue(),
+                    budgetScore(text, matcher.start(), matcher.end())));
+            markConsumed(consumed, matcher.start(), matcher.end());
+        }
+    }
+
+    private static long factor(String unit) {
+        if (unit == null) {
+            return 1L;
+        }
+        if (unit.equals("만")) {
+            return 10_000L;
+        }
+        if (unit.equals("천")) {
+            return 1_000L;
+        }
+        return 1L;
+    }
+
+    private static Long parseNumber(String raw, long factor) {
+        try {
+            String cleaned = raw.replace(",", "");
+            double value = Double.parseDouble(cleaned) * factor;
+            if (!Double.isFinite(value) || value <= 0) {
+                return null;
+            }
+            return Math.round(value);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static boolean validBudget(long value) {
+        return value >= 10_000L && value <= 1_000_000_000L && value <= Integer.MAX_VALUE;
+    }
+
+    private static int budgetScore(String text, int start, int end) {
+        String around = text.substring(Math.max(0, start - 12), Math.min(text.length(), end + 10));
+        if (BUDGET_CONTEXT.matcher(around).find()) {
+            return 2;
+        }
+        if (BUDGET_WEAK_CONTEXT.matcher(around).find()) {
+            return 1;
+        }
+        return 0;
+    }
+
+    static Long parseKoreanAmount(String raw) {
+        long total = 0;
+        long section = 0;
+        long current = 0;
+        boolean any = false;
+        for (int i = 0; i < raw.length(); i++) {
+            char ch = raw.charAt(i);
+            int digit = koreanDigit(ch);
+            if (digit >= 0) {
+                if (digit == 0 && current == 0) {
+                    any = true;
+                }
+                current = digit;
+                any = true;
+                continue;
+            }
+            long unit = switch (ch) {
+                case '십' -> 10L;
+                case '백' -> 100L;
+                case '천' -> 1_000L;
+                default -> -1L;
+            };
+            if (unit > 0) {
+                section += (current == 0 ? 1 : current) * unit;
+                current = 0;
+                any = true;
+                continue;
+            }
+            if (ch == '만') {
+                long value = section + current;
+                total += (value == 0 ? 1 : value) * 10_000L;
+                section = 0;
+                current = 0;
+                any = true;
+                continue;
+            }
+            return null;
+        }
+        if (!any) {
+            return null;
+        }
+        long result = total + section + current;
+        return result > 0 ? result : null;
+    }
+
+    private static int koreanDigit(char ch) {
+        return switch (ch) {
+            case '영', '공' -> 0;
+            case '일' -> 1;
+            case '이' -> 2;
+            case '삼' -> 3;
+            case '사' -> 4;
+            case '오' -> 5;
+            case '육', '륙' -> 6;
+            case '칠' -> 7;
+            case '팔' -> 8;
+            case '구' -> 9;
+            default -> -1;
+        };
+    }
+
+    static List<NumberHit> findRam(String text) {
+        List<NumberHit> hits = new ArrayList<>();
+        boolean[] consumed = new boolean[text.length()];
+        collectNumberPattern(text, RAM_CONTEXT_BEFORE, 1, consumed, hits, 4, 256);
+        collectNumberPattern(text, RAM_CONTEXT_AFTER, 1, consumed, hits, 4, 256);
+        collectNumberPattern(text, RAM_CONTEXT_BARE, 1, consumed, hits, 4, 256);
+        if (!hits.isEmpty()) {
+            hits.sort(Comparator.comparingInt(NumberHit::start));
+            return hits;
+        }
+        Matcher matcher = GB_VALUE.matcher(text);
+        while (matcher.find()) {
+            if (overlaps(consumed, matcher.start(), matcher.end())) {
+                continue;
+            }
+            Integer value = parseInteger(matcher.group(1));
+            if (value == null || value < 4 || value > 128) {
+                continue;
+            }
+            if (nearby(text, matcher.start(), matcher.end(), STORAGE_HINT, 12, 8)
+                    || nearby(text, matcher.start(), matcher.end(), GRAPHICS_HINT, 16, 8)) {
+                continue;
+            }
+            hits.add(new NumberHit(matcher.start(), matcher.end(), value));
+            markConsumed(consumed, matcher.start(), matcher.end());
+        }
+        hits.sort(Comparator.comparingInt(NumberHit::start));
+        return hits;
+    }
+
+    static List<NumberHit> findStorage(String text) {
+        List<NumberHit> hits = new ArrayList<>();
+        boolean[] consumed = new boolean[text.length()];
+        Matcher tb = TB_VALUE.matcher(text);
+        while (tb.find()) {
+            Double numeric = parseDouble(tb.group(1));
+            if (numeric == null) {
+                continue;
+            }
+            long value = Math.round(numeric * 1024.0);
+            if (value < 128 || value > 8192) {
+                continue;
+            }
+            hits.add(new NumberHit(tb.start(), tb.end(), (int) value));
+            markConsumed(consumed, tb.start(), tb.end());
+        }
+        collectNumberPattern(text, STORAGE_CONTEXT_BEFORE, 1, consumed, hits, 128, 8192);
+        collectNumberPattern(text, STORAGE_CONTEXT_AFTER, 1, consumed, hits, 128, 8192);
+        Matcher matcher = GB_VALUE.matcher(text);
+        while (matcher.find()) {
+            if (overlaps(consumed, matcher.start(), matcher.end())) {
+                continue;
+            }
+            Integer value = parseInteger(matcher.group(1));
+            if (value == null || value < 128 || value > 8192) {
+                continue;
+            }
+            if (value < 256 && nearby(text, matcher.start(), matcher.end(), RAM_HINT, 12, 8)) {
+                continue;
+            }
+            hits.add(new NumberHit(matcher.start(), matcher.end(), value));
+            markConsumed(consumed, matcher.start(), matcher.end());
+        }
+        hits.sort(Comparator.comparingInt(NumberHit::start));
+        return hits;
+    }
+
+    private static void collectNumberPattern(
+            String text,
+            Pattern pattern,
+            int group,
+            boolean[] consumed,
+            List<NumberHit> hits,
+            int min,
+            int max
+    ) {
+        Matcher matcher = pattern.matcher(text);
+        while (matcher.find()) {
+            if (overlaps(consumed, matcher.start(), matcher.end())) {
+                continue;
+            }
+            Double numeric = parseDouble(matcher.group(group));
+            if (numeric == null) {
+                continue;
+            }
+            long value = Math.round(numeric);
+            if (value < min || value > max) {
+                continue;
+            }
+            hits.add(new NumberHit(matcher.start(), matcher.end(), (int) value));
+            markConsumed(consumed, matcher.start(), matcher.end());
+        }
+    }
+
+    static List<WeightHit> findWeight(String text) {
+        List<WeightHit> hits = new ArrayList<>();
+        Matcher kg = KG_VALUE.matcher(text);
+        while (kg.find()) {
+            Double value = parseDouble(kg.group(1));
+            addWeightHit(text, hits, kg.start(), kg.end(), value);
+        }
+        Matcher grams = GRAM_VALUE.matcher(text);
+        while (grams.find()) {
+            String raw = grams.group(1).replace(",", "");
+            Double value = parseDouble(raw);
+            if (value != null) {
+                addWeightHit(text, hits, grams.start(), grams.end(), value / 1000.0);
+            }
+        }
+        hits.sort(Comparator.comparingInt(WeightHit::start));
+        return hits;
+    }
+
+    private static void addWeightHit(
+            String text,
+            List<WeightHit> hits,
+            int start,
+            int end,
+            Double value
+    ) {
+        if (value == null || value < 0.5 || value > 5.0) {
+            return;
+        }
+        String after = text.substring(end, Math.min(text.length(), end + 8));
+        String before = text.substring(Math.max(0, start - 8), start);
+        boolean lower = LOWER_BOUND_AFTER.matcher(after).find()
+                || LOWER_BOUND_BEFORE.matcher(before).find();
+        hits.add(new WeightHit(start, end, value, lower));
+    }
+
+    static ScreenResult findScreen(String text) {
+        List<ScreenPart> parts = new ArrayList<>();
+        List<ScreenHit> spans = new ArrayList<>();
+        boolean[] consumed = new boolean[text.length()];
+        Matcher range = SCREEN_RANGE.matcher(text);
+        while (range.find()) {
+            Double lower = parseDouble(range.group(1));
+            Double upper = parseDouble(range.group(2));
+            if (lower == null || upper == null) {
+                continue;
+            }
+            int min = screenInt(lower);
+            int max = screenInt(upper);
+            if (min > max) {
+                int swap = min;
+                min = max;
+                max = swap;
+            }
+            if (validScreen(min) && validScreen(max)) {
+                parts.add(new ScreenPart(min, max, true, true));
+                spans.add(new ScreenHit(range.start(), range.end()));
+                markConsumed(consumed, range.start(), range.end());
+            }
+        }
+        Matcher single = SCREEN_SINGLE.matcher(text);
+        while (single.find()) {
+            if (overlaps(consumed, single.start(), single.end())) {
+                continue;
+            }
+            Double value = parseDouble(single.group(1));
+            if (value == null) {
+                continue;
+            }
+            int screen = screenInt(value);
+            if (!validScreen(screen)) {
+                continue;
+            }
+            String after = text.substring(single.end(), Math.min(text.length(), single.end() + 10));
+            String before = text.substring(Math.max(0, single.start() - 10), single.start());
+            boolean lower = SCREEN_LOWER_AFTER.matcher(after).find()
+                    || SCREEN_LOWER_BEFORE.matcher(before).find();
+            boolean upper = SCREEN_UPPER_AFTER.matcher(after).find()
+                    || SCREEN_UPPER_BEFORE.matcher(before).find();
+            if (lower && upper) {
+                lower = false;
+                upper = false;
+            }
+            if (lower) {
+                parts.add(new ScreenPart(screen, null, true, false));
+            } else if (upper) {
+                parts.add(new ScreenPart(null, screen, false, true));
+            } else {
+                parts.add(new ScreenPart(screen, screen, true, true));
+            }
+            spans.add(new ScreenHit(single.start(), single.end()));
+            markConsumed(consumed, single.start(), single.end());
+        }
+        Integer min = null;
+        Integer max = null;
+        for (ScreenPart part : parts) {
+            if (part.min != null) {
+                min = min == null ? part.min : Math.max(min, part.min);
+            }
+            if (part.max != null) {
+                max = max == null ? part.max : Math.min(max, part.max);
+            }
+        }
+        if (min != null && max != null && min > max) {
+            max = null;
+        }
+        return new ScreenResult(min, max, List.copyOf(spans));
+    }
+
+    private static int screenInt(double value) {
+        return (int) Math.floor(value + 1e-9);
+    }
+
+    private static boolean validScreen(int value) {
+        return value >= 10 && value <= 18;
+    }
+
+    static UpgradeHit findRamUpgradeable(String text) {
+        Matcher falseMatch = UPGRADE_FALSE.matcher(text);
+        if (falseMatch.find()) {
+            return new UpgradeHit(false, falseMatch.start(), falseMatch.end());
+        }
+        Matcher trueMatch = UPGRADE_TRUE.matcher(text);
+        if (trueMatch.find()) {
+            return new UpgradeHit(true, trueMatch.start(), trueMatch.end());
+        }
+        return null;
+    }
+
+    static String findOs(String text) {
+        List<PatternMatch> matches = new ArrayList<>();
+        addPatternMatch(text, OS_FREEDOS, matches);
+        addPatternMatch(text, OS_WINDOWS, matches);
+        addPatternMatch(text, OS_MAC, matches);
+        addPatternMatch(text, OS_LINUX, matches);
+        return matches.stream()
+                .min(Comparator.comparingInt(PatternMatch::start).thenComparingInt(match -> -match.text().length()))
+                .map(PatternMatch::text)
+                .orElse(null);
+    }
+
+    private static void addPatternMatch(String text, Pattern pattern, List<PatternMatch> matches) {
+        Matcher matcher = pattern.matcher(text);
+        if (matcher.find()) {
+            String matched = matcher.group().trim();
+            if (!matched.isEmpty()) {
+                matches.add(new PatternMatch(matcher.start(), matched));
+            }
+        }
+    }
+
+    static boolean containsStorageUnit(String text, double tb) {
+        String compact = text.replace(",", "");
+        String literal = java.math.BigDecimal.valueOf(tb).stripTrailingZeros().toPlainString();
+        return Pattern.compile("(?i)(?<!\\d)" + Pattern.quote(literal) + "\\s*(?:tb|테라)")
+                .matcher(compact)
+                .find();
+    }
+
+    static boolean containsSequence(String text, String sequence) {
+        return text != null && sequence != null && text.contains(sequence);
+    }
+
+    static boolean hasWonUnit(String text, long won) {
+        if (text == null) {
+            return false;
+        }
+        Matcher matcher = WON_UNIT.matcher(text);
+        while (matcher.find()) {
+            String unit = matcher.group(2).replaceAll("\\s+", "");
+            BigDecimal number;
+            try {
+                number = new BigDecimal(matcher.group(1).replace(",", ""));
+            } catch (NumberFormatException ex) {
+                continue;
+            }
+            BigDecimal value = switch (unit) {
+                case "만원" -> number.multiply(BigDecimal.valueOf(10_000));
+                case "천원" -> number.multiply(BigDecimal.valueOf(1_000));
+                default -> number;
+            };
+            if (value.compareTo(BigDecimal.valueOf(won)) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean hasWeightUnit(String text, double kg) {
+        if (text == null || !Double.isFinite(kg)) {
+            return false;
+        }
+        Matcher kgMatcher = WEIGHT_KG_UNIT.matcher(text);
+        while (kgMatcher.find()) {
+            Double value = parseDouble(kgMatcher.group(1));
+            if (value != null && Math.abs(value - kg) < 1e-6) {
+                return true;
+            }
+        }
+        Matcher gramMatcher = WEIGHT_GRAM_UNIT.matcher(text);
+        while (gramMatcher.find()) {
+            Double grams = parseDouble(gramMatcher.group(1));
+            if (grams != null && Math.abs(grams / 1000.0 - kg) < 1e-6) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean hasRamUnit(String text, int gb) {
+        if (text == null) {
+            return false;
+        }
+        Matcher matcher = UNIT_GB.matcher(text);
+        while (matcher.find()) {
+            Double value = parseDouble(matcher.group(1));
+            if (value == null || Math.abs(value - gb) > 1e-9) {
+                continue;
+            }
+            String around = context(text, matcher.start(), matcher.end(), 12, 10);
+            if (GRAPHICS_HINT.matcher(around).find()) {
+                continue;
+            }
+            if (STORAGE_HINT.matcher(around).find() && !RAM_HINT.matcher(around).find()) {
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    static boolean hasStorageUnitValue(String text, int gb) {
+        if (text == null) {
+            return false;
+        }
+        Matcher tb = UNIT_TB.matcher(text);
+        while (tb.find()) {
+            Double value = parseDouble(tb.group(1));
+            if (value != null && Math.abs(Math.round(value * 1024.0) - gb) < 1e-9) {
+                return true;
+            }
+        }
+        Matcher matcher = UNIT_GB.matcher(text);
+        while (matcher.find()) {
+            Double value = parseDouble(matcher.group(1));
+            if (value == null || Math.abs(value - gb) > 1e-9) {
+                continue;
+            }
+            String around = context(text, matcher.start(), matcher.end(), 12, 10);
+            if (GRAPHICS_HINT.matcher(around).find()) {
+                continue;
+            }
+            if (RAM_HINT.matcher(around).find() && !STORAGE_HINT.matcher(around).find()) {
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    static boolean hasScreenUnit(String text, int inch) {
+        if (text == null) {
+            return false;
+        }
+        Matcher matcher = SCREEN_UNIT.matcher(text);
+        while (matcher.find()) {
+            Double value = parseDouble(matcher.group(1));
+            if (value != null && screenInt(value) == inch) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String context(String text, int start, int end, int before, int after) {
+        return text.substring(Math.max(0, start - before), Math.min(text.length(), end + after));
+    }
+
+    private static void markConsumed(boolean[] consumed, int start, int end) {
+        for (int i = Math.max(0, start); i < Math.min(consumed.length, end); i++) {
+            consumed[i] = true;
+        }
+    }
+
+    private static boolean overlaps(boolean[] consumed, int start, int end) {
+        for (int i = Math.max(0, start); i < Math.min(consumed.length, end); i++) {
+            if (consumed[i]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean nearby(
+            String text,
+            int start,
+            int end,
+            Pattern pattern,
+            int before,
+            int after
+    ) {
+        String around = text.substring(Math.max(0, start - before), Math.min(text.length(), end + after));
+        return pattern.matcher(around).find();
+    }
+
+    private static Integer parseInteger(String raw) {
+        try {
+            return Integer.valueOf(raw.replace(",", "").trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static Double parseDouble(String raw) {
+        try {
+            double value = Double.parseDouble(raw.replace(",", "").trim());
+            return Double.isFinite(value) ? value : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    record BudgetHit(int start, int end, int value, int score) {
+    }
+
+    record NumberHit(int start, int end, int value) {
+    }
+
+    record WeightHit(int start, int end, double value, boolean lowerBound) {
+    }
+
+    record UpgradeHit(boolean value, int start, int end) {
+    }
+
+    record ScreenHit(int start, int end) {
+    }
+
+    record ScreenResult(Integer min, Integer max, List<ScreenHit> hits) {
+    }
+
+    private record ScreenPart(Integer min, Integer max, boolean explicitMin, boolean explicitMax) {
+    }
+
+    private record PatternMatch(int start, String text) {
+    }
+}

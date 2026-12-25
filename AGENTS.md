@@ -2,15 +2,29 @@
 
 ## 실제 구성과 공통 UI
 
-Kotlin 1.9.25, Spring Boot 3.5.14, JDK 17, Gradle, Thymeleaf, 일반 CSS/JavaScript.
-React나 UI 라이브러리로 전환하지 않는다. 공통 스타일은 `web-app/src/main/resources/static/styles.css`, 공통 head/header/hidden fields/product image는 `templates/fragments/layout.html`에 있다. 페이지는 `recommendation-form.html`, `recommendation-list.html`, `laptop-detail.html`, `error/application-error.html`. 입력 동작은 `recommendation-form.js`, 이미지 대체는 `ui.js`.
+Java 21, Spring Boot 4.2.1, Gradle 9.9.4, Thymeleaf, 일반 CSS/JavaScript.
+React나 UI 라이브러리로 전환하지 않는다. 모듈은 `recommendation-engine`(Spring·DB에 의존하지 않는 순수 Java 추천 엔진)과 `web-app` 두 개다. `web-app` 패키지는 `catalog`, `pricing`, `advice`, `ai`, `insight`, `comment`, `web`, `config`, `recommendation`이며 의존 방향은 `web → advice/ai/insight/comment → pricing/catalog → recommendation-engine`이다.
+
+정적 파일은 `web-app/src/main/resources/static/`의 `styles.css`(공통 스타일), `fonts.css`(로컬 Pretendard), `ui.js`(이미지 대체·미리보기·공유·숨김 확인·이벤트 수집), `recommendation-form.js`(추천 입력 동작)다. 공통 head/header/footer/hidden fields/product image는 `templates/fragments/layout.html`, 도감 카드는 `templates/fragments/catalog.html`에 있다.
+
+페이지 템플릿(`web-app/src/main/resources/templates/`)의 역할:
+
+- `home.html`: 홈·최근 상품·자연어 조건 입력
+- `recommendation-form.html`: 추천 조건 입력(`/recommends`), `recommendation-result.html`: 추천 결과(`/recommends/result`)
+- `check.html`: 구매 전 확인(`/check`), `compare.html`: 노트북 비교(`/compare`)
+- `catalog.html`: 노트북 도감(`/laptops`), `laptop-detail.html`: 상품 상세(`/laptops/{id}`)
+- `instagram.html`: 인스타그램 모음(`/instagram`)
+- `admin/laptops.html`: 관리 목록, `admin/laptop-detail.html`: 관리 상세, `admin/laptop-edit.html`: 관리 등록·수정, `admin/display-color.html`: 화면 색 사양 관리
+- `error/application-error.html`: 오류 화면
 
 ## UI 변경 전 확인
 
 - 루트와 해당 하위 AGENTS.md를 읽고 실제 체크아웃을 기준으로 조사한다.
 - 공통 파일의 모든 호출부, 화면, 테스트, fixture, 배포 workflow까지 영향을 확인한다.
-- 요청 파라미터, `th:object`/`th:field`, JavaScript의 ID/data 속성을 함께 확인한다. 폼은 최상위 `${laptopRecommendationRequest}`에 바인딩한다. 중첩 모델은 field 이름에 접두사를 만들어 서버 바인딩을 깨뜨릴 수 있다.
-- 추천 로직, DB 스키마, 크롤러를 UI 변경에 섞지 않는다. 사용자 동작·검증·오류 처리를 보존한다. 댓글 내용은 기존 DB 한도 255자와 입력창/공통 생성·수정 validator가 일치해야 한다. 경계값 저장과 초과 요청 거부를 검사한다.
+- 요청 파라미터, `th:object`/`th:field`, JavaScript의 ID/data 속성을 함께 확인한다. 추천 입력·결과 폼은 GET으로 최상위 모델 속성 `needsForm`(`NeedsForm`)에 바인딩한다(`RecommendationPageController`의 `/recommends`, `/recommends/result`). 구매 전 확인은 `checkForm`(`CheckForm`), 관리자 폼은 `form`(`AdminLaptopForm`)이다. 중첩 모델은 field 이름에 접두사를 만들어 서버 바인딩을 깨뜨릴 수 있다.
+- 추천 로직과 DB 스키마 변경을 UI 변경에 섞지 않는다. 사용자 동작·검증·오류 처리를 보존한다. 댓글 내용은 기존 DB 한도 255자와 입력창/공통 생성·수정 validator가 일치해야 한다. 경계값 저장과 초과 요청 거부를 검사한다.
+- 추천 규칙·등급·판정·비용 계산은 `recommendation-engine`에서만 바꾸고 `docs/v2/design.md`의 해당 규칙을 함께 수정한다.
+- Flyway 마이그레이션은 새 파일을 추가만 한다. 이미 적용된 마이그레이션 파일은 고치지 않는다.
 - 별도 브랜치에서 작업한다. 승인 없이 main push/병합/배포하지 않는다.
 
 ## 디자인·반응형·접근성
@@ -41,7 +55,7 @@ UI를 바꾼 화면은 Playwright MCP 또는 실제 Playwright 브라우저로 �
 
 ## 격리
 
-UI 테스트는 `:web-app:uiServer` 테스트 클래스패스, loopback:18080, 생성/종료 시 사라지는 H2와 서버 측 합성 데이터만 사용한다. 운영 DB/API/계정/크롤러/메일/유료 API는 사용하지 않는다. 외부 상품 이미지·폰트는 로컬 fixture/폰트로 통제하고 운영 환경변수를 상속하지 않는다. 브라우저 API mock으로 서버 초기 HTML을 대체했다고 가정하지 않는다.
+UI 테스트는 `:web-app:uiServer`가 실행하는 `going9.laptopgg.ui.UiTestServer`(`web-app/src/test/java/going9/laptopgg/ui/UiTestServer.java`)와 테스트 클래스패스, loopback:18080, 생성/종료 시 사라지는 H2와 서버 측 합성 데이터만 사용한다. 운영 DB/API/계정/메일/유료 API는 사용하지 않는다. 외부 상품 이미지·폰트는 로컬 fixture/폰트로 통제하고 운영 환경변수를 상속하지 않는다. 브라우저 API mock으로 서버 초기 HTML을 대체했다고 가정하지 않는다.
 
 비밀번호/세션/토큰을 코드·로그·Git·스크린샷에 남기지 않는다. 댓글 테스트 자격정보는 매번 생성하고 요청 본문이 기록되는 trace를 끈다. 테스트 시작 시 새 DB와 fixture가 생성되고 종료 시 프로세스 그룹과 DB가 정리된다. 기존 서버 재사용을 금지한다.
 

@@ -1,188 +1,434 @@
 const { test, expect } = require('@playwright/test');
-const { layout, submit } = require('./layout');
+const { layout } = require('./layout');
 
-test.beforeEach(async ({context}) => {
-  // Every page is real server-rendered HTML. Block unplanned external browser traffic.
-  await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
-});
-
-test('form: input, presets, selections, validation, keyboard and submit', async ({page}) => {
-  await page.goto('/recommends');
-  // Deployment must not combine new HTML with a previous CDN-cached stylesheet or script.
-  for (const [selector, pattern] of [
-    ['link[rel="stylesheet"]', /^\/styles-[a-f0-9]{32}\.css$/],
-    ['script[src^="/ui-"]', /^\/ui-[a-f0-9]{32}\.js$/],
-    ['script[src^="/recommendation-form-"]', /^\/recommendation-form-[a-f0-9]{32}\.js$/],
-  ]) await expect(page.locator(selector)).toHaveAttribute(selector.startsWith('link') ? 'href' : 'src', pattern);
-  const font = await page.locator('link[as="font"]').getAttribute('href');
-  expect(font).toMatch(/^\/fonts\/laptopgg-sans-[a-f0-9]{32}\.woff2$/);
-  const css = await page.request.get(await page.locator('link[rel="stylesheet"]').getAttribute('href'));
-  expect(css.status()).toBe(200);
-  expect(await css.text()).toContain(font);
-  expect((await page.request.get(font)).status()).toBe(200);
-  await layout(page);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', {name:'본문으로 건너뛰기'})).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#main-content')).toBeFocused();
-  await page.getByLabel('예산 원', {exact:true}).fill('1234567');
-  await expect(page.locator('#budgetToggleValue')).toContainText('1,234,567원');
-  await page.locator('#budgetPresetMenu button[data-value="1500000"]').click();
-  await expect(page.locator('#budget')).toHaveValue('1500000');
-  await expect(page.locator('#budgetPresetMenu button[data-value="1500000"]')).toHaveAttribute('aria-pressed','true');
-  await page.locator('#weightPresetMenu button[data-value="1.5"]').click();
-  await expect(page.locator('#weight')).toHaveValue('1.5');
-  await expect(page.locator('.size-chip input').first()).toBeDisabled();
-  await page.locator('#screenSizeMode_SELECT').check();
-  await page.locator('#screenSize_14').check();
-  await page.locator('#screenSize_16').check();
-  await expect(page.locator('#screenSizeSelectionSummary')).toHaveText('선택한 화면 크기: 14형, 16형');
-  await page.locator('#useCase_OFFICE_STUDY').focus();
-  await page.keyboard.press('Space');
-  await expect(page.locator('#useCase_OFFICE_STUDY')).toBeChecked();
-  await expect(page.locator('#useCase_OFFICE_STUDY')).toBeFocused();
-  expect(await page.locator('#useCase_OFFICE_STUDY').evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');
-  await page.locator('#budget').fill('');
-  await page.getByRole('button',{name:'추천받기',exact:true}).click();
-  await expect(page).toHaveTitle('LaptopGG · 노트북 추천');
-  expect(await page.locator('#budget').evaluate(node => node.validity.valueMissing)).toBe(true);
-  await expect(page.locator('#budget')).toBeFocused();
-  // Native validation intentionally overlays adjacent controls; dismiss it before hit-testing them.
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Tab');
-  await expect(page.locator('#budgetPresetMenu button').first()).toBeFocused();
-  await layout(page);
-  await page.locator('#budget').fill('10000001');
-  expect(await page.locator('#budget').evaluate(node => node.validity.rangeOverflow)).toBe(true);
-  await page.locator('#budget').fill('1500000');
-  await page.getByRole('button',{name:'추천받기',exact:true}).click();
-  await expect(page.locator('.laptop-tile')).toHaveCount(10);
-  await expect(page.locator('.criteria-strip')).toContainText('화면 14형 · 16형');
-  await expect(page.locator('.criteria-strip')).toContainText('문서');
-});
-
-test('results: sorting, paging, condition editing and detail navigation', async ({page}) => {
-  await submit(page);
-  await expect(page.locator('.toolbar-meta')).toContainText('25');
-  await layout(page);
-  for (const [name, sort, field, descending] of [
-    ['저렴한 순','price,asc','price',false], ['비싼 순','price,desc','price',true],
-    ['가벼운 순','weight,asc','weight',false], ['무거운 순','weight,desc','weight',true],
-  ]) {
-    await page.getByRole('button',{name,exact:true}).click();
-    await expect(page.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true');
-    const values = field==='price' ? await page.locator('.tile-price').allTextContents() : await page.locator('.tile-spec:nth-child(2) .tile-value').allTextContents();
-    const numbers=values.map(value=>Number(value.replace(/[^\d.]/g,'')));
-    expect(numbers).toEqual([...numbers].sort((a,b)=>descending ? b-a : a-b));
-    await expect(page.locator('.criteria-strip')).toContainText('1,500,000원');
-    await page.getByRole('button',{name:'다음 페이지',exact:true}).click();
-    await expect(page.locator('[aria-current="page"]')).toHaveText('2');
-    await expect(page).toHaveURL(new RegExp(`page=1.*sort=${encodeURIComponent(sort).replace('%2C','(?:%2C|,)')}`));
-    await expect(page.locator('#next-page input[name="budget"]')).toHaveValue('1500000');
-    await expect(page.locator('#next-page input[name="maxWeightKg"]')).toHaveValue('1.5');
-    await page.getByRole('button',{name:'이전 페이지',exact:true}).click();
-    await expect(page.locator('[aria-current="page"]')).toHaveText('1');
-  }
-  await page.getByRole('button',{name:'추천순',exact:true}).click();
-  await page.getByRole('button',{name:'조건 수정',exact:true}).click();
-  await expect(page.locator('#budget')).toHaveValue('1500000');
-  await expect(page.locator('#weight')).toHaveValue('1.5');
-  await page.locator('#screenSizeMode_SELECT').check();
-  await page.locator('#screenSize_14').check();
-  await page.locator('#useCase_OFFICE_STUDY').check();
-  await page.getByRole('button',{name:'추천받기',exact:true}).click();
-  await page.getByRole('button',{name:'저렴한 순',exact:true}).click();
-  await page.getByRole('button',{name:'다음 페이지',exact:true}).click();
-  await expect(page.locator('#next-page input[name="screenSizes"]')).toHaveValue('14');
-  await expect(page.locator('#next-page input[name="useCase"]')).toHaveValue('OFFICE_STUDY');
-  await page.getByRole('button',{name:'조건 수정',exact:true}).click();
-  await expect(page.locator('#screenSizeMode_SELECT')).toBeChecked();
-  await expect(page.locator('#screenSize_14')).toBeChecked();
-  await expect(page.locator('#useCase_OFFICE_STUDY')).toBeChecked();
-  await page.getByRole('button',{name:'추천받기',exact:true}).click();
-  await page.locator('.tile-title').first().click();
-  await expect(page).toHaveURL(/\/laptops\/\d+$/);
-  await expect(page.getByRole('heading',{name:'핵심 사양'})).toBeVisible();
-});
-
-test('detail: long product name, specifications and actions', async ({page}) => {
-  await page.goto('/laptops/1');
-  await expect(page.locator('h1')).toContainText('EnglishLongProductNameWithoutSpaces');
-  await expect(page.locator('.detail-price')).toHaveText('810,000원');
-  await expect(page.getByRole('link',{name:'다나와에서 보기'})).toHaveAttribute('rel','noopener noreferrer');
-  await layout(page);
-});
-
-test('detail: price trend', async ({page}) => {
-  await page.goto('/laptops/29');
-  const trend=page.locator('.price-trend');
-  // The previous link's 500,000 won record must not leak into this offer.
-  await expect(trend.locator('.metric-value')).toHaveText(['1,000,000원','950,000원','1,200,000원']);
-  await expect(trend.getByRole('img',{name:/2026-09-01부터 2026-10-01까지/})).toBeVisible();
-  await expect(trend.locator('.price-chart-hit')).toHaveCount(4);
-  const lineBox=await trend.locator('.price-chart-line').boundingBox();
-  expect(lineBox.width).toBeGreaterThan(150);
-  expect(lineBox.height).toBeGreaterThan(150);
-  await trend.locator('summary').focus();
-  await page.keyboard.press('Enter');
-  await expect(trend.locator('tbody tr')).toHaveText([/2026-09-28\s*1,000,000원\s*50,000원 상승/,/2026-09-20\s*950,000원\s*150,000원 하락/,/2026-09-10\s*1,100,000원\s*100,000원 하락/,/2026-09-01\s*1,200,000원\s*첫 기록/]);
-  await layout(page);
-  await page.goto('/laptops/28');
-  await expect(trend).toContainText('2026-09-20부터 가격을 기록하고 있습니다. 아직 변동이 없습니다.');
-  await expect(trend.locator('svg')).toHaveCount(0);
-  await page.goto('/laptops/1');
-  await expect(trend).toHaveCount(0);
-});
-
-test('missing: missing image, price and specifications', async ({page}) => {
-  await page.goto('/laptops/26');
-  await expect(page.locator('.detail-price')).toHaveText('가격 확인 불가');
-  await expect(page.locator('[data-product-image]')).toHaveAttribute('src','/image-placeholder.svg');
-  await expect(page.locator('.metric-value').first()).toHaveText('확인 불가');
-  await layout(page);
-  await page.goto('/laptops/2');
-  await page.locator('[data-product-image]').evaluate(node => node.src='/ui/unavailable-image.png');
-  await expect(page.locator('[data-product-image]')).toHaveAttribute('src','/image-placeholder.svg');
-  await layout(page);
-});
-
-test('empty: no recommendation matches', async ({page}) => {
-  await submit(page, {budget:100000,weight:0.1});
-  await expect(page.locator('.laptop-tile')).toHaveCount(0);
-  await expect(page.locator('.empty-state')).toBeVisible();
-  await layout(page);
-  await page.getByRole('button',{name:'조건 다시 조정하기',exact:true}).click();
-  await expect(page.locator('#budget')).toHaveValue('100000');
-  await expect(page.locator('#weight')).toHaveValue('0.1');
-});
-
-for (const [state, path, status] of [['not-found','/laptops/999999',404],['invalid','/laptops/invalid-id',400]]) {
-  test(`error: ${state}`, async ({page}) => {
-    const response=await page.goto(path);
-    expect(response.status()).toBe(status);
-    await expect(page.locator('.eyebrow').last()).toHaveText(String(status));
-    await layout(page);
-    await page.getByRole('link',{name:'추천으로 돌아가기'}).click();
-    await expect(page.locator('#budget')).toHaveValue('1500000');
+function guardConsole(page) {
+  const errors = [];
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
   });
+  page.on('pageerror', error => errors.push(String(error)));
+  return errors;
 }
 
-test('stress: long reasons, URL, expanded comment forms and breakpoint edges', async ({page}, info) => {
-  await submit(page);
-  // Browser-only layout stress; this does not claim persisted recommendation data was replaced.
-  await page.locator('.reason-pill').first().evaluate(node => node.textContent='긴 추천 이유를 줄바꿈하여 모두 읽을 수 있어야 합니다. '.repeat(12)+'https://example.invalid/'+ 'longurl'.repeat(25));
+test.beforeEach(async ({ context }) => {
+  // Every page is real server-rendered HTML. Block unplanned external browser traffic.
+  await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
+    ? route.continue() : route.abort());
+});
+
+test('home: entry points, examples, criteria and recent items', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://laptopgg.com/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이 노트북, 사도 될까요?');
+  await expect(page.locator('.home-lead')).toHaveText(
+    '하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.');
+  const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
+  await expect(textarea).toHaveAttribute('maxlength', '500');
+  await expect(textarea).toHaveAttribute('placeholder',
+    '대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.');
+  await expect(page.getByRole('button', { name: '조건 정리하기', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '직접 고를게요', exact: true })).toHaveAttribute('href', '/recommends');
+  const examples = page.locator('[data-example-text]');
+  await expect(examples).toHaveCount(3);
+  for (const example of await examples.all()) await expect(example).toBeVisible();
+  const firstExample = await examples.first().getAttribute('data-example-text');
+  await examples.first().click();
+  await expect(textarea).toHaveValue(firstExample);
+  await expect(page.locator('.privacy-note')).toContainText(
+    '이름이나 연락처는 적지 마세요. 적은 문장은 저장하지 않아요.');
+  await expect(page.locator('.privacy-note')).not.toContainText('OpenAI');
+
+  const brand = page.locator('.site-brand');
+  await expect(brand).toContainText('Laptop.GG');
+  await expect(page.locator('.site-nav a')).toHaveText(['추천받기', '구매 전 확인', '노트북 도감']);
+  for (const link of await page.locator('.site-nav a').all()) {
+    await expect(link).toHaveAttribute('href', /\/(recommends|check|laptops)$/);
+  }
+  const navTops = await page.locator('.site-nav a').evaluateAll(nodes =>
+    nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+  expect(new Set(navTops).size).toBe(1);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.brand-tag')).backgroundColor))
+    .toBe('rgb(255, 221, 51)');
+
+  // Second entry.
+  await page.getByLabel('상품명이나 모델명').fill('테스트 노트북');
+  await page.getByRole('button', { name: '사도 되는지 확인하기', exact: true }).click();
+  await expect(page).toHaveURL(/\/check\?q=/);
+  await page.goto('/');
+  await expect(page.locator('.home-criteria li')).toHaveText([
+    '48시간 안에 가격을 확인한 제품만 추천해요.',
+    '수수료는 추천 순서에 쓰지 않아요.',
+    '확인하지 못한 사양은 모른다고 알려 드려요.',
+  ]);
+  await expect(page.getByRole('heading', { name: '가격 부담이 적은 노트북', exact: true })).toBeVisible();
+  const recent = page.locator('.recent-item');
+  await expect(recent).toHaveCount(4);
+  for (const item of await recent.all()) {
+    await expect(item.locator('[data-product-image]')).toHaveCount(1);
+    await expect(item.locator('.recent-name')).not.toBeEmpty();
+    await expect(item.locator('.price-tag-amount')).toHaveText(/원$/);
+    await expect(item.locator('.price-tag-date')).toContainText('확인');
+  }
+  const recentPrices = (await page.locator('.recent-item .price-tag-amount').allTextContents())
+    .map(text => Number(text.replace(/[^\d]/g, '')));
+  expect(recentPrices).toEqual([...recentPrices].sort((a, b) => a - b));
+  expect(await page.locator('.recent-item .price-tag').first().evaluate(node =>
+    getComputedStyle(node).backgroundColor)).toBe('rgb(255, 221, 51)');
+  await expect(page.getByRole('link', { name: '노트북 도감 보기', exact: true })).toHaveAttribute('href', '/laptops');
+  await expect(page.locator('.site-footer')).toContainText(
+    '이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
+  await expect(page.locator('.site-footer')).toContainText(
+    '가격과 재고는 바뀔 수 있으니 구매 전 판매 페이지에서 확인하세요.');
+  await expect(page.getByRole('link', { name: '인스타그램 모음', exact: true })).toHaveAttribute('href', '/instagram');
   await layout(page);
-  await page.goto('/laptops/invalid-id');
-  await page.locator('.section-lead').evaluate(node => node.textContent='긴 오류 안내도 끝까지 읽을 수 있어야 합니다. '.repeat(15)+'https://example.invalid/'+ 'longerror'.repeat(30));
+  expect(errors).toEqual([]);
+});
+
+test('flow: sentence input, interpreted confirmation and A+B result', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  const sentence = '대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.';
+  await page.getByLabel('어떤 노트북이 필요하세요?', { exact: true }).fill(sentence);
+  await page.getByRole('button', { name: '조건 정리하기', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/recommends\?/);
+  expect(page.url()).toContain('from=text');
+  expect(page.url()).not.toContain('통학');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이렇게 이해했어요');
+  await expect(page.getByText('맞는지 확인하고 고쳐 주세요.', { exact: true })).toBeVisible();
+  await expect(page.locator('.summary-list')).toContainText('문서·강의');
+  await expect(page.locator('.summary-list')).toContainText('최대 120만원');
+  await expect(page.locator('.summary-list')).toContainText('매일 휴대');
+  await expect(page.getByLabel('최대 예산 (만원)')).toHaveValue('120');
+  await expect(page.locator('input[name="purpose"][value="DOCUMENT"]')).toBeChecked();
+  await expect(page.locator('input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
+  await expect(page.locator('input[name="also"][value="VIDEO_EDIT"]')).toBeChecked();
+  await expect(page.locator('input[name="carry"][value="DAILY"]')).toBeChecked();
+  await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
+  const askBadges = page.locator('.ask-badge');
+  await expect(askBadges).toHaveCount(1);
+  await expect(askBadges).toHaveText('이 부분만 더 알려 주세요');
+  await expect(page.locator('#field-os')).toHaveClass(/needs-answer/);
+  const jump = page.locator('.ask-jump-link');
+  await expect(jump).toHaveAttribute('href', '#field-os');
+  await expect(jump).toHaveText('운영체제부터 알려 주세요');
+  await expect(page.locator('#field-os')).toHaveAttribute('tabindex', '-1');
   await layout(page);
-  if (info.project.use.viewport.width===1440) {
-    for (const state of ['form','results','detail']) {
-      if (state==='results') await submit(page);
-      else await page.goto(state==='form' ? '/recommends' : '/laptops/1');
-      for (const width of [599,600,899,900]) {
-        await page.setViewportSize({width,height:900});
+
+  await page.getByRole('button', { name: '추천 결과 보기', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  const title = page.locator('h1.result-title');
+  await expect(title).toContainText('문서·강의');
+  await expect(title).toContainText('최대 120만원');
+  await expect(title).toContainText('매일 휴대');
+  await expect(title).toContainText('윈도우 포함');
+  await expect(page.getByRole('link', { name: '조건 바꾸기', exact: true })).toHaveAttribute('href', /^\/recommends\?/);
+  await expect(page.locator('.pick-a .pick-heading')).toHaveText('조건에 맞는 가장 경제적인 선택');
+  await expect(page.locator('.pick-a .pick-name')).toContainText('EnglishLongProductNameWithoutSpaces');
+  await expect(page.locator('.pick-b .pick-name')).toHaveText('테스트 노트북 05');
+  await expect(page.locator('.pick-a .price-tag-amount')).toHaveText('840,000원');
+  await expect(page.locator('.pick-b .price-tag-amount')).toHaveText('850,000원');
+  await expect(page.locator('.pick-a .price-tag')).toContainText('가격 확인');
+  await expect(page.locator('.pick-b .product-media img')).toHaveAttribute('src', '/image-placeholder.svg');
+  await expect(page.locator('.pick-a .pick-cautions')).toContainText('감수할 점');
+  await expect(page.locator('.pick-a .pick-unknowns')).toHaveCount(0);
+  await expect(page.locator('.result-shell')).not.toContainText('확인하지 못한 점은 없어요');
+  await expect(page.locator('.result-shell')).not.toContainText('감수할 점은 없어요');
+  await expect(page.locator('.delta-band')).toContainText('10,000원 더 내면');
+  await expect(page.locator('.delta-band')).toContainText('좋아지는 점');
+  await expect(page.locator('.delta-band')).toContainText('나빠지는 점');
+  await expect(page.locator('.delta-band')).toContainText('RAM이 16GB에서 32GB로 늘어요.');
+  await expect(page.locator('.delta-band')).toContainText('본체가 100g 무거워요.');
+  await expect(page.locator('.delta-advice')).toContainText(/A/);
+  await expect(page.locator('.delta-advice')).toContainText(/B/);
+  expect(await page.locator('.delta-band').evaluate(node => getComputedStyle(node).backgroundColor))
+    .toBe('rgb(255, 221, 51)');
+
+  const buyLinks = page.locator('a[data-track-event="BUY_CLICK"]');
+  await expect(buyLinks).toHaveCount(2);
+  await expect(buyLinks).toHaveText(['쿠팡에서 가격 보기', '쿠팡에서 가격 보기']);
+  for (const link of await buyLinks.all()) {
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'nofollow sponsored noopener');
+  }
+  const note = page.locator('.affiliate-note');
+  await expect(note).toHaveCount(1);
+  await expect(note).toHaveText('이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
+  const firstBuy = await buyLinks.first().boundingBox();
+  const noteBox = await note.boundingBox();
+  expect(noteBox.y).toBeGreaterThan(firstBuy.y + firstBuy.height - 1);
+  await expect(page.locator('.pick-a .buy-row .text-link')).toHaveText('자세히 보기');
+  await expect(page.locator('.pick-a .buy-row .text-link')).toHaveAttribute('href', '/laptops/4');
+  await expect(page.locator('.pick-b .buy-row .text-link')).toHaveAttribute('href', '/laptops/5');
+
+  await expect(page.locator('.adjust-list li')).toHaveCount(5);
+  await expect(page.locator('.adjustments')).toContainText('조건을 바꿔 보면');
+  await expect(page.locator('.adjust-link').first()).toContainText('예산을 10만원 낮추면');
+  await expect(page.locator('.adjust-link').first()).toContainText(/결과가 같아요|바뀌어요/);
+  await expect(page.locator('.adjust-link').filter({ hasText: '더 가벼운 제품을 찾으면' }))
+    .not.toContainText('결과가 같아요');
+  await expect(page.locator('.adjust-link').filter({ hasText: '충전기도 들고 다니면' }))
+    .toContainText('충전기 무게가 확인된 제품이 없어 비교하지 못해요');
+  expect(await page.locator('.pick-a .product-media').first().evaluate(node => getComputedStyle(node).backgroundColor))
+    .toBe('rgb(255, 255, 255)');
+  await expect(page.locator('.pick-b .pick-heading')).toHaveText('더 낼 이유가 있는 대안');
+  await expect(page.locator('.pick-a #a-reasons-title')).toHaveText('맞는 이유');
+  const deltaCost = page.locator('.delta-cost');
+  const deltaStyle = await deltaCost.evaluate(node => ({
+    fontSize: parseFloat(getComputedStyle(node).fontSize),
+    fontWeight: Number(getComputedStyle(node).fontWeight),
+    whiteSpace: getComputedStyle(node).whiteSpace,
+  }));
+  expect(deltaStyle.fontSize).toBeGreaterThanOrEqual(25.6);
+  expect(deltaStyle.fontSize).toBeLessThanOrEqual(30.4);
+  expect(deltaStyle.fontWeight).toBeGreaterThanOrEqual(800);
+  expect(deltaStyle.whiteSpace).toBe('nowrap');
+  const deltaLongFit = await deltaCost.evaluate(node => {
+    const original = node.textContent;
+    node.textContent = '1,250,000원 더 내면';
+    const style = getComputedStyle(node);
+    const result = {
+      scrollWidth: node.scrollWidth, clientWidth: node.clientWidth,
+      height: node.getBoundingClientRect().height, lineHeight: parseFloat(style.lineHeight),
+    };
+    node.textContent = original;
+    return result;
+  });
+  expect(deltaLongFit.scrollWidth).toBeLessThanOrEqual(deltaLongFit.clientWidth + 1);
+  expect(deltaLongFit.height).toBeLessThanOrEqual(deltaLongFit.lineHeight + 1);
+  await expect(page.getByRole('button', { name: '결과 공유하기', exact: true })).toBeVisible();
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('form: presets, limits, details, keyboard and share/tracking', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 조건을 골라 주세요');
+  const budget = page.getByLabel('최대 예산 (만원)');
+  await expect(budget).toHaveValue('150');
+  const preset = page.getByRole('button', { name: '120만원', exact: true });
+  await expect(preset).toBeVisible();
+  await preset.click();
+  await expect(budget).toHaveValue('120');
+  await expect(preset).toHaveAttribute('aria-pressed', 'true');
+
+  const details = page.locator('details.more-conditions');
+  expect(await details.evaluate(node => node.open)).toBe(false);
+  await details.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  expect(await details.evaluate(node => node.open)).toBe(true);
+  await expect(page.getByRole('checkbox', { name: '최대 무게 꼭 필요해요' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '최소 메모리 꼭 필요해요' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '메모리 추가 가능 꼭 필요해요' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '최소 저장 공간 꼭 필요해요' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: '화면 크기 꼭 필요해요' })).toBeVisible();
+
+  const also = value => page.locator(`input[name="also"][value="${value}"]`);
+  await also('CODING').check();
+  await also('PHOTO_DESIGN').check();
+  await also('VIDEO_EDIT').check();
+  await expect(also('LIGHT_GAME')).toBeDisabled();
+  await also('VIDEO_EDIT').uncheck();
+  await expect(also('LIGHT_GAME')).toBeEnabled();
+
+  await page.goto('/recommends?budget=120&purpose=CODING&carry=DAILY&os=WINDOWS_PREINSTALLED&maxWeight=1.4&must=weight');
+  expect(await page.locator('details.more-conditions').evaluate(node => node.open)).toBe(true);
+  await expect(page.getByLabel('최대 예산 (만원)')).toHaveValue('120');
+  await expect(page.locator('input[name="purpose"][value="CODING"]')).toBeChecked();
+  await expect(page.getByLabel('최대 무게 (kg)')).toHaveValue('1.4');
+  await expect(page.getByRole('checkbox', { name: '최대 무게 꼭 필요해요' })).toBeChecked();
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content')).toBeFocused();
+  await page.locator('#main-content').focus();
+  for (let step = 0; step < 40; step++) {
+    await page.keyboard.press('Tab');
+    const onPurpose = await page.evaluate(() =>
+      document.activeElement?.matches('input[name="purpose"][value="CODING"]'));
+    if (onPurpose) break;
+  }
+  await expect(page.locator('input[name="purpose"][value="CODING"]')).toBeFocused();
+  expect(await page.locator('input[name="purpose"][value="CODING"]').evaluate(node =>
+    node.matches(':focus-visible') && getComputedStyle(node).outlineStyle !== 'none')).toBe(true);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('input[name="purpose"][value="PHOTO_DESIGN"]')).toBeChecked();
+  expect(await page.locator('input[name="purpose"][value="PHOTO_DESIGN"]').evaluate(node =>
+    getComputedStyle(node).outlineStyle)).not.toBe('none');
+
+  await page.goto('/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('button', { name: '결과 공유하기', exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.__shared = null;
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async data => { window.__shared = data; },
+    });
+    window.__beacons = [];
+    navigator.sendBeacon = (url, blob) => {
+      const entry = { url, type: blob.type };
+      window.__beacons.push(entry);
+      blob.text().then(text => { entry.body = JSON.parse(text); });
+      return true;
+    };
+  });
+  await page.getByRole('button', { name: '결과 공유하기', exact: true }).click();
+  await expect(page.locator('[data-share-status]')).toHaveText('공유했어요.');
+  expect(await page.evaluate(() => window.__shared && window.__shared.url)).toContain('/recommends/result?');
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async text => { window.__copied = text; } },
+    });
+  });
+  await page.getByRole('button', { name: '결과 공유하기', exact: true }).click();
+  await expect(page.locator('[data-share-status]')).toHaveText('주소를 복사했어요.');
+  expect(await page.evaluate(() => window.__copied)).toContain('/recommends/result?');
+
+  await page.locator('.pick-a a[data-track-event="BUY_CLICK"]').evaluate(node => {
+    node.addEventListener('click', event => event.preventDefault(), { once: true });
+    node.click();
+  });
+  await page.waitForFunction(() => window.__beacons.length === 1 && window.__beacons[0].body);
+  expect(await page.evaluate(() => window.__beacons[0])).toMatchObject({
+    url: '/api/events',
+    type: 'application/json',
+    body: {
+      event: 'BUY_CLICK', slot: 'A', laptopId: 4, purpose: 'DOCUMENT',
+      budget: 1500000, carry: 'SOMETIMES', os: ['WINDOWS_PREINSTALLED'],
+    },
+  });
+  await page.locator('.adjust-link').first().evaluate(node => {
+    node.addEventListener('click', event => event.preventDefault(), { once: true });
+    node.click();
+  });
+  await page.waitForFunction(() => window.__beacons.length === 2 && window.__beacons[1].body);
+  expect(await page.evaluate(() => window.__beacons[1].body)).toMatchObject({
+    event: 'ADJUST_CLICK', slot: 'A', laptopId: 4,
+  });
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('results: B absent, empty proposal link and long error screens', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends/result?budget=84&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.delta-none')).toHaveText('더 비싼 제품을 권할 뚜렷한 이유를 찾지 못했어요.');
+  await expect(page.locator('.delta-band')).toHaveCount(0);
+  await expect(page.locator('.pick')).toHaveCount(1);
+  await expect(page.locator('.pick-a .price-tag-amount')).toHaveText('840,000원');
+  const noneStyle = await page.locator('.delta-none').evaluate(node => {
+    const style = getComputedStyle(node);
+    return { background: style.backgroundColor, padding: style.paddingTop, border: style.borderTopWidth };
+  });
+  expect(noneStyle.background).toBe('rgba(0, 0, 0, 0)');
+  expect(noneStyle.padding).toBe('0px');
+  expect(noneStyle.border).toBe('0px');
+  if (info.project.use.viewport.width === 1440) {
+    const card = await page.locator('.pick-a').boundingBox();
+    const media = await page.locator('.pick-a .product-media').boundingBox();
+    const body = await page.locator('.pick-a .pick-body').boundingBox();
+    const note = await page.locator('.delta-none').boundingBox();
+    expect(card.width).toBeGreaterThan(900);
+    expect(media.width).toBeLessThanOrEqual(280.5);
+    expect(body.x).toBeGreaterThanOrEqual(media.x + media.width - 1);
+    expect(Math.abs(body.y - media.y)).toBeLessThan(40);
+    expect(note.y).toBeGreaterThanOrEqual(card.y + card.height - 1);
+    expect(media.width).toBeLessThan(body.width);
+  }
+  await layout(page);
+
+  await page.goto('/recommends/result?budget=10&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('heading', { name: '조건에 맞는 제품을 찾지 못했어요' })).toBeVisible();
+  await expect(page.locator('.adjust-link').filter({ hasText: '예산을 10만원 낮추면' })).toHaveCount(0);
+  await expect(page.locator('.adjust-link').filter({ hasText: '더 가벼운 제품을 찾으면' })).toHaveCount(0);
+  await expect(page.locator('.adjust-link').filter({ hasText: '충전기도 들고 다니면' })).toHaveCount(0);
+  await expect(page.locator('.adjust-list')).toContainText('그래도 맞는 제품이 없어요');
+  const reasons = page.locator('.reason-list li');
+  await expect(reasons).toHaveCount(2);
+  const counts = await page.locator('.reason-list .reason-count').allTextContents();
+  const numbers = counts.map(text => Number(text.replace(/[^\d]/g, '')));
+  expect(numbers).toEqual([...numbers].sort((a, b) => b - a));
+  const proposal = page.locator('.empty-result a.button-primary');
+  await expect(proposal).toHaveAttribute('href', /^\/recommends\/result\?/);
+  await expect(page.getByRole('link', { name: '노트북 도감 보기', exact: true })).toHaveAttribute('href', '/laptops');
+  await proposal.click();
+  await expect(page.locator('.pick-a .price-tag-amount')).toHaveText('840,000원');
+  await expect(page.locator('.delta-none')).toBeVisible();
+
+  for (const [path, status] of [['/laptops/999999', 404], ['/laptops/invalid-id', 400]]) {
+    const response = await page.goto(path);
+    expect(response.status()).toBe(status);
+    await expect(page.locator('.error-code')).toHaveText(String(status));
+    await layout(page);
+    await page.getByRole('link', { name: '추천으로 돌아가기' }).click();
+    await expect(page).toHaveURL(/\/recommends$/);
+  }
+  await page.goto('/recommends/result?budget=0&purpose=NOPE');
+  await expect(page.locator('.error-panel[role="alert"]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '입력한 조건을 확인해 주세요' })).toBeVisible();
+  await expect(page.locator('.error-panel')).toContainText('예산은 0원보다 커야 해요');
+  await layout(page);
+  expect(errors.filter(message => !message.includes('Failed to load resource'))).toEqual([]);
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('direct selection still produces a result and JS-only controls stay hidden', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByLabel('어떤 노트북이 필요하세요?', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-example-text]')).toHaveCount(3);
+    for (const button of await page.locator('[data-example-text]').all()) await expect(button).toBeHidden();
+
+    await page.goto('/recommends');
+    await expect(page.getByLabel('최대 예산 (만원)')).toHaveValue('150');
+    await expect(page.locator('[data-budget-preset]').first()).toBeHidden();
+    await page.getByLabel('최대 예산 (만원)').fill('84');
+    await page.getByRole('radio', { name: /문서·강의/ }).check();
+    await page.getByRole('radio', { name: /거의 집에서 써요/ }).check();
+    await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
+    await page.getByRole('button', { name: '추천 결과 보기', exact: true }).click();
+    await expect(page).toHaveURL(/\/recommends\/result\?/);
+    await expect(page.locator('.pick-a .price-tag-amount')).toHaveText('840,000원');
+    await expect(page.locator('.delta-none')).toHaveText('더 비싼 제품을 권할 뚜렷한 이유를 찾지 못했어요.');
+    await expect(page.getByRole('button', { name: '결과 공유하기', exact: true })).toBeHidden();
+    await layout(page);
+  });
+});
+
+test('stress: long text, breakpoint edges and mobile header row', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  await expect(page.locator('.site-nav a')).toHaveCount(3);
+  if (info.project.use.viewport.width === 360) {
+    const rows = await page.locator('.site-nav a').evaluateAll(nodes =>
+      nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+    expect(new Set(rows).size).toBe(1);
+  }
+  await page.goto('/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMEDAYS&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.error-panel')).toBeVisible();
+  await page.goto('/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await page.locator('.delta-advice').evaluate(node => {
+    node.textContent = '긴 안내 문장도 끝까지 읽을 수 있어야 합니다. '.repeat(12)
+      + 'https://example.invalid/' + 'longurl'.repeat(30);
+  });
+  await layout(page);
+  if (info.project.use.viewport.width === 1440) {
+    for (const state of ['home', 'form', 'result']) {
+      if (state === 'home') await page.goto('/');
+      else if (state === 'form') await page.goto('/recommends');
+      else await page.goto('/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+      for (const width of [599, 600, 899, 900]) {
+        await page.setViewportSize({ width, height: 900 });
         await layout(page);
       }
     }
   }
+  expect(errors).toEqual([]);
 });

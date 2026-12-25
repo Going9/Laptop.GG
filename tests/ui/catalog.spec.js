@@ -1,0 +1,159 @@
+const { test, expect } = require('@playwright/test');
+const { layout } = require('./layout');
+
+function guardConsole(page) {
+  const errors = [];
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', error => errors.push(String(error)));
+  return errors;
+}
+
+test.beforeEach(async ({ context }) => {
+  await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+});
+
+test('catalog: search, compare selection limit and compare table', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 도감');
+  await expect(page.getByLabel('이름 검색')).toBeVisible();
+  await expect(page.getByLabel('정렬')).toBeVisible();
+  await page.getByLabel('이름 검색').fill('도감 노트북 29');
+  await page.getByRole('button', { name: '찾기', exact: true }).click();
+  await expect(page).toHaveURL(/q=/);
+  await expect(page.locator('.catalog-card')).toHaveCount(1);
+  await expect(page.locator('.catalog-card')).toContainText('도감 노트북 29');
+  await layout(page);
+
+  await page.goto('/laptops?q=없는상품검색어');
+  await expect(page.locator('.empty-state')).toHaveText('조건에 맞는 제품이 없어요.');
+  await expect(page.locator('[data-compare-bar]')).toBeHidden();
+
+  await page.goto('/laptops?q=%ED%85%8C%EC%8A%A4%ED%8A%B8');
+  const cards = page.locator('.catalog-card');
+  const checkboxes = page.locator('[data-compare-checkbox]');
+  await expect(checkboxes.first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '2개 비교하기' })).toHaveCount(0);
+  await expect(page.locator('[data-compare-bar]')).toBeHidden();
+  await checkboxes.nth(0).check();
+  await expect(page.locator('[data-compare-bar]')).toBeHidden();
+  await checkboxes.nth(1).check();
+  await expect(page.locator('[data-compare-bar]')).toBeVisible();
+  await expect(page.getByRole('button', { name: '2개 비교하기', exact: true })).toBeVisible();
+  await checkboxes.nth(2).check();
+  await expect(page.getByRole('button', { name: '3개 비교하기', exact: true })).toBeVisible();
+  await expect(checkboxes.nth(3)).toBeDisabled();
+  await checkboxes.nth(2).uncheck();
+  await expect(checkboxes.nth(3)).toBeEnabled();
+  await expect(page.getByRole('button', { name: '2개 비교하기', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '2개 비교하기', exact: true }).click();
+  await expect(page).toHaveURL(/\/compare\?ids=/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 비교');
+  await expect(page.locator('.compare-product')).toHaveCount(2);
+  await expect(page.locator('.compare-product .price-tag')).toHaveCount(2);
+  await expect(page.locator('.compare-product .button-primary')).toHaveCount(2);
+  await expect(page.locator('.compare-summary h2')).toHaveText('첫 번째 제품과 비교하면');
+  await expect(page.locator('.compare-table tbody tr')).toHaveCount(10);
+  await expect(page.locator('.compare-table')).toContainText('확인되지 않았어요');
+  const sticky = await page.locator('.compare-table tbody th').first().evaluate(node => getComputedStyle(node).position);
+  expect(sticky).toBe('sticky');
+  const differing = page.locator('.compare-table td.is-different').first();
+  await expect(differing).toBeVisible();
+  expect(await differing.evaluate(node => Number(getComputedStyle(node).fontWeight))).toBeGreaterThanOrEqual(700);
+  const equal = page.locator('.compare-table td:not(.is-different)').first();
+  if (await equal.count()) {
+    expect(await equal.evaluate(node => Number(getComputedStyle(node).fontWeight))).toBeLessThan(700);
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('compare: two products fit 360 without table scroll; three reveal the next column', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/compare?ids=4&ids=10');
+  await layout(page);
+  const wrap = page.locator('.compare-table-wrap');
+  const two = await wrap.evaluate(node => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }));
+  expect(two.scrollWidth).toBeLessThanOrEqual(two.clientWidth);
+  const productStrip = await page.locator('.compare-scroll').evaluate(node => ({
+    scrollWidth: node.scrollWidth, clientWidth: node.clientWidth,
+  }));
+  expect(productStrip.scrollWidth).toBeLessThanOrEqual(productStrip.clientWidth);
+  const table = await page.locator('.compare-table').evaluate(node => {
+    const style = getComputedStyle(node);
+    const headers = [...node.querySelectorAll('thead th')].map(cell => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const lines = new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
+      const box = cell.getBoundingClientRect();
+      return { width: box.width, height: box.height, lines, text: cell.textContent };
+    });
+    return { fontSize: parseFloat(style.fontSize), headers };
+  });
+  if (info.project.use.viewport.width === 360) {
+    expect(table.fontSize).toBe(14);
+    expect(table.headers).toHaveLength(3);
+    expect(table.headers[0].width).toBeGreaterThanOrEqual(71);
+    expect(table.headers[0].width).toBeLessThanOrEqual(73.5);
+    expect(Math.abs(table.headers[1].width - table.headers[2].width)).toBeLessThanOrEqual(1);
+    expect(table.headers[1].lines).toBeGreaterThan(1);
+    expect(table.headers[2].lines).toBeGreaterThan(1);
+  }
+
+  await page.goto('/compare?ids=4&ids=5&ids=6');
+  await layout(page);
+  const sticky = await page.locator('.compare-table tbody th').first()
+    .evaluate(node => getComputedStyle(node).position);
+  expect(sticky).toBe('sticky');
+  if (info.project.use.viewport.width === 360) {
+    const three = await wrap.evaluate(node => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }));
+    expect(three.scrollWidth).toBeGreaterThan(three.clientWidth);
+    const peek = await wrap.evaluate(node => {
+      const cells = [...node.querySelectorAll('thead th')];
+      const box = node.getBoundingClientRect();
+      const secondProduct = cells[2].getBoundingClientRect();
+      return {
+        wrapLeft: box.left, wrapRight: box.right,
+        firstLeft: cells[0].getBoundingClientRect().left,
+        secondLeft: secondProduct.left, secondRight: secondProduct.right,
+      };
+    });
+    expect(peek.firstLeft).toBeGreaterThanOrEqual(peek.wrapLeft - 1);
+    expect(peek.secondLeft).toBeLessThan(peek.wrapRight);
+    expect(peek.secondRight).toBeGreaterThan(peek.wrapRight);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('catalog: keyboard can add products to compare', async ({ page }) => {
+  await page.goto('/laptops');
+  const checkboxes = page.locator('[data-compare-checkbox]');
+  await checkboxes.nth(0).focus();
+  await page.keyboard.press('Space');
+  await expect(checkboxes.nth(0)).toBeChecked();
+  await expect(page.locator('[data-compare-bar]')).toBeHidden();
+  await checkboxes.nth(1).focus();
+  await page.keyboard.press('Space');
+  await expect(checkboxes.nth(1)).toBeChecked();
+  const submit = page.getByRole('button', { name: '2개 비교하기', exact: true });
+  await expect(submit).toBeVisible();
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/compare\?ids=/);
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('catalog: compare form submits selected products without JavaScript', async ({ page }) => {
+    await page.goto('/laptops');
+    const checkboxes = page.locator('[data-compare-checkbox]');
+    await checkboxes.nth(0).check();
+    await checkboxes.nth(1).check();
+    await page.getByRole('button', { name: '비교하기', exact: true }).click();
+    await expect(page).toHaveURL(/\/compare\?ids=/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 비교');
+  });
+});

@@ -1,0 +1,139 @@
+package going9.laptopgg.web.view;
+
+import going9.laptopgg.advice.AdviceService;
+import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.catalog.PublicCatalog;
+import going9.laptopgg.catalog.PublicCatalogCard;
+import going9.laptopgg.recommendation.Assessment;
+import going9.laptopgg.recommendation.BuyerNeeds;
+import going9.laptopgg.recommendation.Fit;
+import going9.laptopgg.recommendation.LaptopOffer;
+import going9.laptopgg.recommendation.OfferStatus;
+import going9.laptopgg.recommendation.Pick;
+import going9.laptopgg.recommendation.Purpose;
+import going9.laptopgg.recommendation.Recommendation;
+import going9.laptopgg.recommendation.RecommendationEngine;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class RecommendationPageModelFactoryTest {
+    private final AdviceService advice = mock(AdviceService.class);
+    private final PublicCatalog catalog = mock(PublicCatalog.class);
+    private final RecommendationEngine engine = mock(RecommendationEngine.class);
+    private final RecommendationPageModelFactory factory = new RecommendationPageModelFactory(advice, catalog, engine);
+
+    @Test
+    void formPageContainsSelectableRecommendationOptions() {
+        RecommendationFormPageModel page = factory.formPage();
+
+        assertThat(page.purposeOptions()).hasSize(Purpose.values().length);
+        assertThat(page.carryOptions()).hasSize(3);
+        assertThat(page.osOptions()).hasSize(3);
+        assertThat(page.priorityOptions()).hasSize(3);
+        assertThat(page.mustOptions()).extracting(RecommendationFormPageModel.Option::value)
+                .containsExactly("weight", "ram", "ramUpgrade", "storage", "screen");
+        assertThat(page.budgetPresets()).isNotEmpty();
+        assertThat(page.weightPresets()).isNotEmpty();
+    }
+
+    @Test
+    void resultPageMapsPickAndBuildsAdjustments() {
+        LaptopOffer offer = new LaptopOffer(1L, "추천 노트북", "FAM", 800_000,
+                Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
+                "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
+                OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%");
+        Pick pick = new Pick(offer, 800_000L, false, Fit.SUFFICIENT,
+                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
+        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+                Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.empty()));
+        when(advice.eligible(offer)).thenReturn(true);
+        when(engine.assess(offer)).thenReturn(new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
+                4, 0, List.of()));
+        when(catalog.cardsByIds(List.of(1L))).thenReturn(Map.of(1L, new PublicCatalogCard(
+                1L, "추천 노트북", "/a.svg", 800_000, "Core Ultra 5 125H", 16, 512,
+                Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("1000000");
+
+        RecommendationResultPageModel page = factory.resultPage(form);
+
+        assertThat(page.errors()).isEmpty();
+        assertThat(page.a()).isNotNull();
+        assertThat(page.a().name()).isEqualTo("추천 노트북");
+        assertThat(page.a().totalCostWon()).isEqualTo(800_000L);
+        assertThat(page.a().affiliateUrl()).isEqualTo("https://link.coupang.com/a/example");
+        assertThat(page.a().resolutionLabel()).isEqualTo("FHD");
+        assertThat(page.b()).isNull();
+        assertThat(page.noResultReasons()).isEmpty();
+        assertThat(page.adjustments()).hasSize(4);
+        assertThat(page.adjustments()).allMatch(adjustment -> adjustment.resultUrl() != null);
+        assertThat(page.adjustments()).extracting(ConditionAdjustmentView::label)
+                .containsExactly("예산을 10만원 낮추면", "더 가벼운 제품을 찾으면",
+                        "윈도우를 직접 설치하면", "충전기도 들고 다니면");
+        assertThat(page.adjustments().get(0).resultUrl()).contains("budget=900000");
+        assertThat(page.conditionSummary()).anyMatch(line -> line.contains("예산 1,000,000원"));
+    }
+
+    @Test
+    void resultPageShowsValidationErrors() {
+        NeedsForm form = new NeedsForm();
+        form.setBudget("0");
+
+        RecommendationResultPageModel page = factory.resultPage(form);
+
+        assertThat(page.a()).isNull();
+        assertThat(page.errors()).anyMatch(error -> error.contains("예산"));
+    }
+
+    @Test
+    void cheaperTradeoffSentenceNamesTheProductAndPrice() {
+        LaptopOffer offer = new LaptopOffer(1L, "추천 노트북", "FAM", 1_200_000,
+                Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
+                "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
+                OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 100%");
+        LaptopOffer cheaper = new LaptopOffer(2L, "HP 14-EP0312STU", "FAM2", 877_280,
+                Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/cheap",
+                "https://www.coupang.com/vp/products/2?itemId=2&vendorItemId=3", true,
+                OfferStatus.AVAILABLE, "인텔", "i5-1334U", "Intel Graphics", 0,
+                "Windows 11 Home", 14, 300, 16, true, 256, 1, 1.4, 41.0, "sRGB 62.5%");
+        Pick pick = new Pick(offer, 1_200_000L, false, Fit.SUFFICIENT,
+                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
+        going9.laptopgg.recommendation.Relaxation tradeoff =
+                new going9.laptopgg.recommendation.Relaxation(
+                        going9.laptopgg.recommendation.Relaxation.Kind.SECONDARY_PURPOSE,
+                        "VIDEO_EDIT", 2L, 877_280L);
+        when(advice.engineOffers()).thenReturn(List.of(offer, cheaper));
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
+                Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.of(tradeoff)));
+        when(advice.eligible(offer)).thenReturn(true);
+        when(engine.assess(offer)).thenReturn(new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
+                4, 0, List.of()));
+        when(catalog.cardsByIds(List.of(1L))).thenReturn(Map.of(1L, new PublicCatalogCard(
+                1L, "추천 노트북", "/a.svg", 1_200_000, "Core Ultra 5 125H", 16, 512,
+                Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("150");
+        form.setPurpose("DOCUMENT");
+        form.setAlso(List.of("VIDEO_EDIT"));
+        form.setCarry("HOME");
+        form.setOs(List.of("WINDOWS_PREINSTALLED"));
+
+        RecommendationResultPageModel page = factory.resultPage(form);
+
+        assertThat(page.cheaperTradeoff()).isNotNull();
+        assertThat(page.cheaperTradeoff().label())
+                .isEqualTo("영상 편집을 빼면 HP 14-EP0312STU, 877,280원까지 내려가요.");
+        assertThat(page.cheaperTradeoff().resultUrl()).isNotNull();
+    }
+}

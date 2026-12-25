@@ -1,21 +1,28 @@
 <!DOCTYPE html><html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('상품 관리 | LaptopGG')}"></head><body>
+<head th:replace="~{fragments/layout :: head('상품 관리 | LaptopGG')}"></head>
+<body class="page-admin">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 <main id="main-content" tabindex="-1" class="page-shell admin-shell">
-    <div class="collection-heading"><div><p class="index-label">WORKSPACE / 카탈로그 관리</p>
-    <h1 class="hero-title">등록 상품</h1><p class="section-lead">모델을 선택하면 사양과 제휴 링크를 확인할 수 있어요.</p></div>
-    <a class="primary-button" th:href="@{/admin/laptops/new}">+ 새 상품 등록</a></div>
+    <div th:replace="~{fragments/layout :: adminNav}"></div>
+    <div class="collection-heading admin-heading">
+        <div>
+            <h1 class="hero-title">등록 상품</h1>
+            <p class="section-lead">모델을 선택하면 사양과 제휴 링크를 확인할 수 있어요.</p>
+        </div>
+        <a class="primary-button" th:href="@{/admin/laptops/new}">새 상품 등록</a>
+    </div>
     <p class="notice" th:if="${notice}" th:text="${notice}" role="status"></p>
     <section class="admin-panel" aria-label="등록된 노트북 목록">
         <form method="get" th:action="@{/admin/laptops}" class="admin-search">
-            <div><label for="q">모델명 또는 제품명</label><input id="q" name="q" type="search" th:value="${q}" placeholder="모델명으로 검색"></div>
-            <div><label for="scope">표시 범위</label><select id="scope" name="scope"><option value="active" th:selected="${scope != 'all'}">추천 노출 중</option><option value="all" th:selected="${scope == 'all'}">전체 (미연결 포함)</option></select></div>
-            <button type="submit" class="secondary-button">검색</button>
+            <div><label class="field-label" for="q">모델명 또는 제품명</label><input id="q" name="q" type="search" th:value="${q}" placeholder="모델명으로 검색"></div>
+            <div><label class="field-label" for="scope">표시 범위</label><select id="scope" name="scope"><option value="active" th:selected="${scope != 'all'}">추천 노출 중</option><option value="all" th:selected="${scope == 'all'}">전체 (미연결 포함)</option></select></div>
+            <button type="submit" class="button button-secondary">검색</button>
         </form>
         <p class="search-count" th:text="|${#lists.size(rows)}개 표시 · 최대 50개|"></p>
-        <p th:if="${#lists.isEmpty(rows)}" class="section-lead">찾은 상품이 없습니다. 검색어나 표시 범위를 바꿔보세요.</p>
+        <p th:if="${#lists.isEmpty(rows)}" class="section-lead">찾은 상품이 없어요. 검색어나 표시 범위를 바꿔 보세요.</p>
         <a class="plain-link" th:if="${!#strings.isEmpty(q) and scope != 'all'}" th:href="@{/admin/laptops(q=${q},scope='all')}">미연결 상품까지 전체에서 검색 →</a>
-        <table th:unless="${#lists.isEmpty(rows)}" class="inventory"><caption class="sr-only">상품별 이미지, 이름, 가격, 노출 상태와 관리 동작</caption>
+        <table th:unless="${#lists.isEmpty(rows)}" class="inventory">
+            <caption class="sr-only">상품별 이미지, 이름, 가격, 노출 상태와 관리 동작</caption>
             <thead><tr><th scope="col">상품</th><th scope="col">확인 가격</th><th scope="col">노출 상태</th><th scope="col">관리</th></tr></thead>
             <tbody><tr th:each="row : ${rows}">
                 <td class="product-cell"><div class="admin-product"><div class="admin-thumb"><th:block th:replace="~{fragments/layout :: productImage(${row.imageUrl}, '')}"></th:block></div>
@@ -29,4 +36,6 @@
             </tr></tbody>
         </table>
     </section>
-</main></body></html>
+</main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+</body></html>

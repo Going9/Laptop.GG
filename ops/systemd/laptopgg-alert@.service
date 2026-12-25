@@ -1,0 +1,13 @@
+[Unit]
+Description=Send LaptopGG failure alert for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/laptopgg/alert.env
+ExecStart=/usr/local/lib/laptopgg/notify.sh "LaptopGG unit failed" "Unit %i failed on %H"
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

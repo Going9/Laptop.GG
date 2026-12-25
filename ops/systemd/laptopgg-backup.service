@@ -1,6 +1,7 @@
 [Unit]
 Description=LaptopGG database backup and isolated restore verification
 After=postgresql.service
+OnFailure=laptopgg-alert@%n.service
 
 [Service]
 Type=oneshot

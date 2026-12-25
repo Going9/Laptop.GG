@@ -1,5 +1,6 @@
 [Unit]
 Description=Retain LaptopGG backup replicas and clean interrupted uploads
+OnFailure=laptopgg-alert@%n.service
 
 [Service]
 Type=oneshot
