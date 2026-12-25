@@ -74,6 +74,7 @@ class LaptopGgApplicationTests {
 			"LaptopUsage",
 			"RecommendationScore",
 			"Comment",
+			"LaptopOfferPriceHistory",
 		)
 		assertThat(entityTypes).doesNotContain(
 			"CrawlerRun",

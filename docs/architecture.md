@@ -18,8 +18,8 @@ LaptopGG는 단일 repository 안에서 Gradle 멀티모듈로 런타임 역할�
 
 - `laptop-taxonomy`: CPU/GPU/배터리/휴대성 분류 enum을 담는 Spring-free shared enum module이다.
 - `persistence-model`: web/crawler가 공유하는 노트북/추천 JPA 엔티티를 담는다.
-- `persistence-model-web`: web 런타임 전용 댓글 JPA 엔티티를 담는다.
-- `persistence-model-crawler`: crawler 런타임 전용 실행 이력/가격 이력 JPA 엔티티를 담는다.
+- `persistence-model-web`: web 런타임 전용 댓글/쿠팡 가격 이력 JPA 엔티티를 담는다.
+- `persistence-model-crawler`: crawler 런타임 전용 실행 이력/다나와 가격 이력 JPA 엔티티를 담는다.
 - persistence model 계층의 JPA 엔티티는 Kotlin `data class`를 쓰지 않고, to-one 연관관계는 `fetch = LAZY`를 명시해 영속성 객체 정체성과 저사양 운영 조회 비용을 안정적으로 유지한다.
 - 노트북 표시/식별 필드인 `name`, `image_url`, `detail_page`는 application command와 PostgreSQL check constraint가 함께 보호한다. 레거시 데이터가 남아 있을 수 있어 신규/변경 데이터부터 막는 `NOT VALID` constraint로 편입한다.
 - 노트북 usage 값은 application 저장 use case에서 trim/filter/distinct 정규화하고, DB check constraint로 신규 blank usage 저장을 차단한다.

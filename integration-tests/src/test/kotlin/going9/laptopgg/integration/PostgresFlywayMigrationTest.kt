@@ -46,6 +46,36 @@ class PostgresFlywayMigrationTest {
     }
 
     @Test
+    fun `offer price history starts from each known affiliate price`() {
+        val configuration = Flyway.configure()
+            .dataSource(PostgresIntegrationDatabase.jdbcUrl, PostgresIntegrationDatabase.username, PostgresIntegrationDatabase.password)
+            .locations("classpath:db/migration")
+            .cleanDisabled(false)
+        val previous = configuration.target("17").load()
+        previous.clean()
+        previous.migrate()
+        DriverManager.getConnection(PostgresIntegrationDatabase.jdbcUrl, PostgresIntegrationDatabase.username, PostgresIntegrationDatabase.password).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("""
+                    insert into laptop (name,image_url,detail_page,price,price_checked_at,affiliate_url,affiliate_active)
+                    values ('Active','/a.svg','/a',1100000,'2026-12-25 04:00:00+00','https://link.coupang.com/a/active',true),
+                           ('Stopped','/s.svg','/s',1200000,'2026-12-24 04:00:00+00','https://link.coupang.com/a/stopped',false),
+                           ('No price','/n.svg','/n',null,'2026-12-24 04:00:00+00','https://link.coupang.com/a/none',false),
+                           ('Danawa','/d.svg','/d',1300000,'2026-12-24 04:00:00+00',null,false);
+                """.trimIndent())
+            }
+            configuration.target("latest").load().migrate()
+            connection.createStatement().use { statement ->
+                statement.executeQuery("""select l.name, h.price, h.affiliate_url = l.affiliate_url, h.captured_at = l.price_checked_at
+                    from laptop_offer_price_history h join laptop l on l.id = h.laptop_id order by l.name""").use { rows ->
+                    val seeded = generateSequence { if (rows.next()) listOf(rows.getString(1), rows.getInt(2), rows.getBoolean(3), rows.getBoolean(4)) else null }.toList()
+                    assertThat(seeded).containsExactly(listOf("Active", 1100000, true, true), listOf("Stopped", 1200000, true, true))
+                }
+            }
+        }
+    }
+
+    @Test
     fun `flyway migrations apply to an empty postgres database`() {
         val flyway = Flyway.configure()
             .dataSource(
