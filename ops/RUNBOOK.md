@@ -1,5 +1,7 @@
 # LaptopGG 운영 Runbook
 
+신규 서버 재구축, 오프사이트 백업 복원, 앱 롤백 절차는 [RECOVERY.md](RECOVERY.md)를 본다.
+
 ## Web App Setup
 
 1. Copy `ops/env/laptopgg.env.example` to `/home/ubuntu/laptopgg/laptopgg.env` and fill DB credentials.
@@ -89,56 +91,6 @@ ls -lt releases | head
 
 The deploy workflow keeps the current release, the previous rollback target, and the newest 5 release directories. If pruning fails, the deployed release stays active and cleanup can be repeated manually after checking the symlink target.
 
-## Crawler Job
-
-Production crawling is GitHub Actions only.
-
-- Workflow profile: `postgres,crawler`
-- DB access: SSH tunnel to PostgreSQL
-- Duplicate prevention: GitHub Actions `concurrency` plus PostgreSQL advisory lock
-- Audit table: `crawler_run`
-- Build artifact: `:crawler-job:bootJar`
-- Tunable knobs: `CRAWLER_LIMIT`, `CRAWLER_START_PAGE`, `CRAWLER_MAX_LIST_PAGES`, and `CRAWLER_DETAIL_FETCH_CONCURRENCY` must be positive integers when provided. Detail fetch concurrency is capped at 12.
-- Startup validation: crawler numeric configuration is validated before advisory lock acquisition, crawling, or `crawler_run` creation.
-- Safety check: the workflow runs PostgreSQL integration tests against a local PostgreSQL service before opening the production write path.
-- DB preflight: before running the crawler jar against production, the workflow runs `ops/sql/crawler-identity-preflight.sql` through the SSH tunnel and stops if normalized `laptop.product_code` or `laptop.detail_page` contains duplicate crawler identities.
-- Env isolation: production datasource variables are scoped to DB tunnel verification and actual crawler execution, so preflight tests do not accidentally connect through the production tunnel.
-- Flyway migrations are owned by the web deploy path. The crawler runtime does not include migration resources, sets `SPRING_FLYWAY_ENABLED=false`, and should fail fast on JPA schema validation if deploy has not prepared the schema.
-
-Useful query:
-
-```sql
-select id, status, filter_profile, started_at, ended_at,
-       processed_count, created_count, updated_count,
-       detail_refresh_count, price_only_updated_count,
-       degraded_count, failed_count
-from crawler_run
-order by started_at desc
-limit 20;
-```
-
-Crawler identity preflight failure:
-
-1. Do not rerun the crawler immediately. The application crawler persistence layer intentionally fails when a crawler identity maps to multiple laptop rows.
-2. Connect to the DB through the same SSH tunnel used by the workflow.
-3. Run the diagnostic SQL and inspect duplicate groups:
-
-```bash
-psql -h 127.0.0.1 -p 5433 -U "$CRAWLER_DB_USERNAME" -d "$CRAWLER_DB_NAME" \
-  -v ON_ERROR_STOP=1 \
-  -f ops/sql/crawler-identity-diagnostics.sql
-```
-
-4. Decide the canonical row for each duplicate group from `laptop_ids`, `detail_pages`, `product_codes`, and recent price/profile/comment ownership.
-5. Back up the DB before changing rows.
-6. Merge or retire duplicate rows manually, then rerun:
-
-```bash
-psql -h 127.0.0.1 -p 5433 -U "$CRAWLER_DB_USERNAME" -d "$CRAWLER_DB_NAME" \
-  -v ON_ERROR_STOP=1 \
-  -f ops/sql/crawler-identity-preflight.sql
-```
-
 ## DB Observability
 
 Recommended 1GB PostgreSQL baseline is versioned at `ops/postgres/laptopgg-postgresql.conf`:
@@ -208,6 +160,7 @@ The journal records `LAPTOPGG_BACKUP_VERIFIED` and restored table counts, not co
 Monitor both service results. Transfers are encrypted and both copies are private at rest.
 The second VM protects against loss of the DB VM/disk. Both VMs are in the same cloud account/region;
 protection against loss of that account or region still requires an independently managed destination.
+암호화 오프사이트 백업과 신규 서버 복구 절차는 [RECOVERY.md](RECOVERY.md)를 본다.
 
 Create backup from the DB server:
 
@@ -226,5 +179,5 @@ pg_restore -U laptopgg -d laptopgg_restore --clean --if-exists /var/backups/lapt
 
 - Web not responding: `sudo systemctl status laptopgg --no-pager`, then `journalctl -u laptopgg -n 200 --no-pager`.
 - Health failing after deploy: verify symlink target, rollback, then inspect logs.
-- DB connection failures: check env file, DB security list, PostgreSQL listen address, and SSH tunnel for crawler.
-- Crawler stuck: check GitHub Actions run, then `crawler_run` latest row. A `SKIPPED_LOCKED` row means another run held the DB lock.
+- DB connection failures: check env file, DB security list, and PostgreSQL listen address.
+- Backup or restore verification failure: inspect `journalctl -u laptopgg-backup.service -n 200 --no-pager`, then follow [RECOVERY.md](RECOVERY.md).
