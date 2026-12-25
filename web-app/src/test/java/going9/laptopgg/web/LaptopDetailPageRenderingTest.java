@@ -1,0 +1,241 @@
+package going9.laptopgg.web;
+
+import going9.laptopgg.catalog.DisplayColor;
+import going9.laptopgg.catalog.LaptopDetail;
+import going9.laptopgg.catalog.LaptopDetailPageData;
+import going9.laptopgg.catalog.LaptopDetailService;
+import going9.laptopgg.catalog.LaptopSpecsView;
+import going9.laptopgg.catalog.PublicCatalogCard;
+import going9.laptopgg.comment.CommentModels;
+import going9.laptopgg.comment.CommentService;
+import going9.laptopgg.recommendation.Assessment;
+import going9.laptopgg.recommendation.Fit;
+import going9.laptopgg.recommendation.Purpose;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class LaptopDetailPageRenderingTest {
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private LaptopDetailService detailService;
+
+    @MockitoBean
+    private CommentService commentService;
+
+    @Test
+    void laptopDetailPageRendersCommentCreateListEditAndDeleteSurface() throws Exception {
+        when(detailService.getPage(10L)).thenReturn(pageData(detail(10L, 1_490_000, 0)));
+        when(commentService.listByLaptop(10L)).thenReturn(
+                List.of(new CommentModels.CommentResult(1L, "iggy", "좋아요")));
+
+        String html = mockMvc.perform(get("/laptops/10"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains(
+                "사용자 의견",
+                "댓글 남기기",
+                "좋아요",
+                "comment-action",
+                "/comments/1/edit",
+                "/comments/1/delete");
+        assertThat(countOccurrences(html, "name=\"laptopId\"")).isEqualTo(1);
+    }
+
+    @Test
+    void laptopDetailPageRendersUnknownPriceFallback() throws Exception {
+        when(detailService.getPage(11L)).thenReturn(pageData(detail(11L, null, 0)));
+        when(commentService.listByLaptop(11L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/11"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("가격 확인 불가");
+    }
+
+    @Test
+    void activeOfferShowsAffiliateDisclosureAndNeverLegacyPurchaseLink() throws Exception {
+        LaptopDetail base = detail(12L, 1_490_000, 0);
+        LaptopDetail result = new LaptopDetail(
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.detailPage(), base.price(),
+                base.cpuManufacturer(), base.cpu(), base.os(), base.screenSize(), base.resolution(),
+                base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
+                base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
+                base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
+                base.storageSlotCount(), base.weight(), base.usage(), "https://link.coupang.com/a/test123",
+                base.displayColor(), true, "2026-12-22", true);
+        when(detailService.getPage(12L)).thenReturn(pageData(result));
+        when(commentService.listByLaptop(12L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/12"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("https://link.coupang.com/a/test123", "쿠팡에서 보기", "일정액의 수수료",
+                "sponsored noopener noreferrer", "2026-12-22")
+                .doesNotContain("다나와에서 보기");
+    }
+
+    @Test
+    void disabledOfferPreservesItsDetailButHasNoPurchaseDestination() throws Exception {
+        LaptopDetail base = detail(13L, 1_490_000, 0);
+        LaptopDetail result = new LaptopDetail(
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.detailPage(), base.price(),
+                base.cpuManufacturer(), base.cpu(), base.os(), base.screenSize(), base.resolution(),
+                base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
+                base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
+                base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
+                base.storageSlotCount(), base.weight(), base.usage(), null, base.displayColor(), true,
+                null, false);
+        when(detailService.getPage(13L)).thenReturn(pageData(result));
+        when(commentService.listByLaptop(13L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/13"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("테스트 노트북").doesNotContain("쿠팡에서 보기", "다나와에서 보기");
+    }
+
+    @Test
+    void graphicsPowerLabelDistinguishesUnknownIntegratedAndDiscreteTgp() throws Exception {
+        Long[] ids = {14L, 15L, 16L};
+        Integer[] values = {null, 0, 140};
+        String[] labels = {"확인 불가", "내장 그래픽", "140W"};
+        for (int i = 0; i < ids.length; i++) {
+            when(detailService.getPage(ids[i])).thenReturn(pageData(detail(ids[i], 1_490_000, values[i])));
+            when(commentService.listByLaptop(ids[i])).thenReturn(List.of());
+        }
+        for (int i = 0; i < ids.length; i++) {
+            String html = mockMvc.perform(get("/laptops/" + ids[i]))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            String expected = labels[i].equals("확인 불가") ? "확인되지 않았어요" : labels[i];
+            assertThat(html).containsPattern(
+                    "<th scope=\"row\" class=\"spec-term\">그래픽 전력 정보</th>\\s*<td>\\s*"
+                            + "<span class=\"spec-desc\">" + expected + "</span>");
+        }
+    }
+
+    @Test
+    void detailPageShowsColorGamutWithoutAccuracyEvidenceNotesOrSources() throws Exception {
+        LaptopDetail base = detail(17L, 1_490_000, 0);
+        LaptopDetail result = new LaptopDetail(
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.detailPage(), base.price(),
+                base.cpuManufacturer(), base.cpu(), base.os(), base.screenSize(), base.resolution(),
+                base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
+                base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
+                base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
+                base.storageSlotCount(), base.weight(), base.usage(), null,
+                new DisplayColor("DCI-P3 100%", "https://example.com/spec", new BigDecimal("1"), "EQ",
+                        "리뷰 매체 실측", "https://example.com/report", "패널 대조 메모"),
+                false, null, false);
+        when(detailService.getPage(17L)).thenReturn(pageData(result));
+        when(commentService.listByLaptop(17L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/17"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("DCI-P3 100%", "프로세서 · 인텔", "60Wh")
+                .doesNotContain("패널 대조 메모", "https://example.com/spec", "색 사양 근거", "색 정확도",
+                        "미확인", "프로세서 제조사", "ΔE", "리뷰 매체 실측", "https://example.com/report");
+    }
+
+    @Test
+    void detailShowsPurposeFitsRelatedProductsAndEvidenceSources() throws Exception {
+        LaptopDetail base = detail(18L, 1_490_000, 0);
+        Assessment assessment = new Assessment(
+                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT, Purpose.CODING, Fit.POSSIBLE,
+                        Purpose.HEAVY_GAME, Fit.INSUFFICIENT),
+                4, 1, List.of());
+        PublicCatalogCard family = new PublicCatalogCard(19L, "패밀리 구성", "/a.svg", 1_590_000,
+                "Core Ultra 7", 32, 1024, Instant.parse("2026-12-25T00:00:00Z"), "1920x1200");
+        PublicCatalogCard similar = new PublicCatalogCard(20L, "비슷한 노트북", "/b.svg", 1_400_000,
+                "Ryzen 7", 16, 512, Instant.parse("2026-12-25T00:00:00Z"), "1920x1200");
+        LaptopDetailPageData data = new LaptopDetailPageData(
+                base, List.of(), Instant.parse("2026-12-25T00:00:00Z"), assessment,
+                List.of(family), List.of(similar),
+                List.of(new LaptopSpecsView.SpecEvidenceView("resolution", "1920x1200", "MANUFACTURER",
+                        "https://example.com/spec", Instant.parse("2026-12-20T03:00:00Z"))));
+        when(detailService.getPage(18L)).thenReturn(data);
+        when(commentService.listByLaptop(18L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/18"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("용도별 판정", "문서 작업", "충분", "코딩", "가능", "고사양 게임", "부족",
+                "이런 분께 맞아요", "이런 분께는 맞지 않아요",
+                "같은 모델의 다른 구성", "패밀리 구성",
+                "비슷한 제품", "비슷한 노트북", "근거와 확인 시점", "해상도 1920x1200",
+                "제조사", "https://example.com/spec", "2026-12-20T03:00:00Z")
+                .doesNotContain("감수할 점", "고사양 게임에는 성능이 부족해요.");
+    }
+
+    @Test
+    void detailCautionsUseGeneralCautionsAndHideWhenEmpty() throws Exception {
+        LaptopDetail base = detail(19L, 1_490_000, 0);
+        LaptopDetailPageData withCautions = new LaptopDetailPageData(
+                base, List.of(), Instant.parse("2026-12-25T00:00:00Z"),
+                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT, Purpose.HEAVY_GAME, Fit.INSUFFICIENT),
+                        3, 1, List.of()),
+                List.of(), List.of(), List.of(),
+                List.of(new going9.laptopgg.recommendation.Note("RAM_LOW",
+                        "RAM이 8GB라 여러 프로그램을 함께 켜면 부족할 수 있어요.")));
+        when(detailService.getPage(19L)).thenReturn(withCautions);
+        when(commentService.listByLaptop(19L)).thenReturn(List.of());
+        String html = mockMvc.perform(get("/laptops/19"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("감수할 점", "caution-mark",
+                "RAM이 8GB라 여러 프로그램을 함께 켜면 부족할 수 있어요.")
+                .doesNotContain("고사양 게임에는 성능이 부족해요.");
+    }
+
+    private static long countOccurrences(String text, String needle) {
+        long count = 0;
+        int index = 0;
+        while ((index = text.indexOf(needle, index)) >= 0) {
+            count++;
+            index += needle.length();
+        }
+        return count;
+    }
+
+    private static LaptopDetailPageData pageData(LaptopDetail detail) {
+        return new LaptopDetailPageData(detail, List.of(), null,
+                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()),
+                List.of(), List.of(), List.of());
+    }
+
+    private static LaptopDetail detail(long id, Integer price, Integer tgp) {
+        return new LaptopDetail(
+                id, "테스트 노트북", "https://example.com/laptop.jpg", "테스트",
+                "https://prod.danawa.com/info/?pcode=1&cate=112758", price, "인텔", "Core Ultra",
+                "윈도우 11 홈", 14, "1920x1200", 300, 60, 16, "LPDDR5X", false, "Intel Graphics",
+                tgp, 1, 2, 1, null, true, 60.0, 512, 1, 1.2, List.of("사무/인강용"),
+                null, new DisplayColor(), false, null, false);
+    }
+}

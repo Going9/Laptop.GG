@@ -1,0 +1,163 @@
+const { test, expect } = require('@playwright/test');
+const { layout } = require('./layout');
+
+function guardConsole(page) {
+  const errors = [];
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', error => errors.push(String(error)));
+  return errors;
+}
+
+test.beforeEach(async ({ context }) => {
+  await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+});
+
+test('check: result appears first in viewport, inputs fold, and verdict shows', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/check');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('구매 전 노트북 점검');
+  await page.locator('#q').fill('테스트 노트북 05');
+  await page.getByRole('button', { name: '검색', exact: true }).click();
+  await expect(page).toHaveURL(/\/check\?q=/);
+  await expect(page.getByRole('heading', { name: '검색 결과' })).toBeVisible();
+  const candidate = page.locator('.candidate-link').filter({ hasText: '테스트 노트북 05' });
+  await expect(candidate).toBeVisible();
+  await candidate.click();
+  await expect(page).toHaveURL(/id=5/);
+  await expect(page.locator('.verdict-title')).toBeInViewport();
+  await expect(page.locator('.verdict-mark')).toBeVisible();
+  expect(await page.locator('.verdict-panel').evaluate(node => parseFloat(getComputedStyle(node).borderLeftWidth)))
+    .toBeLessThanOrEqual(1);
+  await expect(page.locator('.check-recheck > summary')).toHaveText('다른 상품이나 조건으로 다시 확인하기');
+  expect(await page.locator('.check-recheck').evaluate(node => node.open)).toBe(false);
+  await expect(page.getByLabel('최대 예산 (만원)')).toBeHidden();
+  await page.locator('.check-recheck > summary').click();
+  await expect(page.getByLabel('최대 예산 (만원)')).toHaveValue('150');
+  await expect(page.locator('input[name="purpose"][value="DOCUMENT"]')).toBeChecked();
+  await expect(page.locator('input[name="carry"][value="SOMETIMES"]')).toBeChecked();
+  await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
+  await page.getByRole('button', { name: '구매 전 점검하기', exact: true }).click();
+  await expect(page).toHaveURL(/id=5/);
+  await expect(page.locator('.verdict-title')).toHaveText(/사도 괜찮아요|조건부로 괜찮아요|다른 옵션이 나아요|정보가 부족해 판단을 미룰게요/);
+  await expect(page.locator('.check-result')).toContainText('테스트 노트북 05');
+  await expect(page.locator('.check-note-block').filter({ hasText: '확인된 점' })).toBeVisible();
+  await expect(page.locator('.check-note-block').filter({ hasText: '확인된 점' }).locator('button')).toHaveCount(0);
+  await expect(page.locator('.check-note-block').filter({ hasText: '주의할 점' }).locator('button')).toHaveCount(0);
+  await expect(page.locator('.check-note-block').filter({ hasText: '확인하지 못한 점' }).locator('button')).toHaveCount(0);
+
+  const buy = page.locator('.check-result .buy-row a[data-track-slot="check"]');
+  if (await buy.count()) {
+    await expect(buy).toHaveAttribute('target', '_blank');
+    await expect(buy).toHaveAttribute('rel', /sponsored/);
+    await expect(buy).toHaveAttribute('rel', /noopener/);
+    await expect(buy).toHaveAttribute('rel', /noreferrer/);
+    if ((await page.locator('#check-result-title').innerText()).trim() === '사도 괜찮아요') {
+      await expect(buy).toHaveText('쿠팡에서 보기');
+      await expect(buy).toHaveClass(/button-primary/);
+    } else {
+      await expect(buy).toHaveText('그래도 쿠팡에서 보기');
+      await expect(buy).toHaveClass(/button-secondary/);
+    }
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('check: seller questions are the only copy surface', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/check?name=' + encodeURIComponent('직접 입력 점검')
+    + '&price=900000&cpu=i5-1334U&ram=16&storage=512&screen=14'
+    + '&targetOs=' + encodeURIComponent('Windows 11 Home')
+    + '&budget=150&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.verdict-title')).toBeInViewport();
+  await expect(page.locator('.check-note-block').filter({ hasText: '확인하지 못한 점' }))
+    .toContainText('화면 밝기가 확인되지 않았어요.');
+  await expect(page.locator('.check-result')).not.toContainText('GPU 모델명을 알려 주세요');
+  await expect(page.locator('.check-result')).not.toContainText('색역 커버리지');
+  await expect(page.locator('[data-copy-block-button]')).toHaveCount(1);
+  const copyAll = page.locator('[data-copy-block-button]');
+  await expect(copyAll).toBeVisible();
+  await expect(copyAll).toHaveText('질문 모두 복사');
+  const perSentence = page.locator('.question-list [data-copy-sentence]');
+  await expect(perSentence).toHaveCount(4);
+  for (const blockName of ['확인된 점', '주의할 점', '확인하지 못한 점']) {
+    await expect(page.locator('.check-note-block').filter({ hasText: blockName }).locator('button')).toHaveCount(0);
+  }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async text => { window.__copied = text; } },
+    });
+  });
+  await copyAll.click();
+  await expect(copyAll).toHaveText('복사했어요');
+  expect((await page.evaluate(() => window.__copied)).split('\n')).toHaveLength(4);
+  await perSentence.first().click();
+  await expect(perSentence.first()).toHaveText('복사했어요');
+  expect(await page.evaluate(() => window.__copied))
+    .toBe((await page.locator('.question-text').first().textContent()).trim());
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('check: non-BUY verdict uses secondary fallback purchase button', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/check?id=6&budget=150&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.verdict-title')).toContainText('조건부로 괜찮아요');
+  await expect(page.locator('.verdict-title')).toBeInViewport();
+  await expect(page.locator('.verdict-mark')).toBeVisible();
+  const buy = page.locator('.check-result .buy-row a[data-track-slot="check"]');
+  await expect(buy).toHaveText('그래도 쿠팡에서 보기');
+  await expect(buy).toHaveClass(/button-secondary/);
+  await expect(buy).not.toHaveClass(/button-primary/);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('check: direct product text interpretation fills fields without leaking raw text', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/check');
+  await page.locator('details.direct-input > summary').click();
+  const textarea = page.getByLabel('상품 문구 (최대 500자)');
+  await expect(textarea).toHaveAttribute('maxlength', '500');
+  const raw = '한정특가 재고있음 삼성 NT950XFG-KC52 i5-1334U 16GB 512GB 14인치 1.2kg 윈도우 11 80만원';
+  await textarea.fill(raw);
+  await page.getByRole('button', { name: '문구에서 입력칸 채우기', exact: true }).click();
+  await expect(page).toHaveURL(/\/check\?/);
+  const decoded = decodeURIComponent(page.url());
+  expect(decoded).not.toContain('한정특가');
+  expect(decoded).not.toContain('재고있음');
+  await expect(page.locator('.verdict-title')).toBeInViewport();
+  expect(await page.locator('.check-recheck').evaluate(node => node.open)).toBe(false);
+  await page.locator('.check-recheck > summary').click();
+  await expect(page.locator('.notice')).toContainText('상품 문구에서 읽은 값을 채웠어요');
+  await expect(page.locator('#name')).toHaveValue(/NT950XFG/);
+  await expect(page.locator('#price')).toHaveValue('800000');
+  await expect(page.locator('#cpu')).toHaveValue(/i5-1334U/);
+  await expect(page.locator('#ram')).toHaveValue('16');
+  await expect(page.locator('#storage')).toHaveValue('512');
+  await expect(page.locator('#screen')).toHaveValue('14');
+  await expect(page.locator('#weight')).toHaveValue('1.2');
+  await expect(page.locator('#targetOs')).not.toHaveValue('');
+  await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
+  await page.getByRole('button', { name: '구매 전 점검하기', exact: true }).click();
+  await expect(page.locator('.verdict-title')).toBeVisible();
+  await expect(page.locator('.verdict-title')).toBeInViewport();
+  await expect(page.locator('.check-result .buy-row a')).toHaveCount(0);
+  await expect(page.locator('.error-list')).toHaveCount(0);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('check: rejects blank, too long and cross-site interpretation', async ({ page }) => {
+  const tooLong = await page.request.post('/check/interpret', { form: { text: '가'.repeat(501) } });
+  expect(tooLong.status()).toBe(400);
+  await expect(tooLong.text()).resolves.toContain('500자');
+  const crossSite = await page.request.post('/check/interpret', {
+    form: { text: '삼성 노트북' },
+    headers: { 'Sec-Fetch-Site': 'cross-site' },
+  });
+  expect(crossSite.status()).toBe(403);
+});

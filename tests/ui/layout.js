@@ -5,10 +5,10 @@ async function ready(page) {
   await page.waitForLoadState('load');
   // An error response can display its heading before CSS registers its font faces.
   await page.evaluate(async () => {
-    await document.fonts.load('16px "LaptopGG Sans"', '노트북');
+    await document.fonts.load('16px "Pretendard Variable"', '노트북');
     await document.fonts.ready;
   });
-  expect(await page.evaluate(() => document.fonts.check('16px "LaptopGG Sans"', '노트북'))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check('16px "Pretendard Variable"', '노트북'))).toBe(true);
   for (const image of await page.locator('[data-product-image]').all()) {
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
@@ -20,30 +20,45 @@ async function layout(page) {
   const overflow = await page.evaluate(() => ({ viewport: innerWidth, width: document.documentElement.scrollWidth }));
   expect(overflow.width, JSON.stringify(overflow)).toBeLessThanOrEqual(overflow.viewport);
   const collisions = await page.evaluate(() => {
-    const groups = ['.results-stream > .laptop-tile', '.metric-band > .metric-card', '.usecase-card-grid > label',
-      '.mode-chip-grid > label', '.size-chip-grid > label', '.sort-pills > form', '.preset-dropdown-pills > button',
-      '.pagination-shell > .page-chip, .pagination-shell > .page-chip-form', '.input-grid > .field-block', '.tile-specs > .tile-spec', '.action-row > *', '.detail-actions > *', '.comment-form-grid > label'];
+    const groups = [
+      '.recent-grid > .recent-item', '.purpose-list > label', '.choice-list > label',
+      '.example-prompts > button', '.preset-list > button', '.interpret-actions > *',
+      '.result-actions > *', '.buy-row > *', '.comparison-grid > *', '.adjust-list > li',
+      '.reason-list > li', '.footer-inner > *', '.metric-band > .metric-card',
+      '.comment-form-grid > label', '.detail-actions > *', '.input-grid > .field-block',
+      '.pagination-shell > .page-chip, .pagination-shell > .page-chip-form',
+      '.sort-pills > form', '.action-row > *',
+    ];
     return groups.flatMap(selector => {
       const nodes = [...document.querySelectorAll(selector)].filter(node => node.getClientRects().length);
       const failures = [];
       for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
         if (nodes[i].parentElement !== nodes[j].parentElement) continue;
         const a = nodes[i].getBoundingClientRect(), b = nodes[j].getBoundingClientRect();
-        if (Math.min(a.right,b.right) - Math.max(a.left,b.left) > 1 && Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top) > 1)
-          failures.push({selector, a: a.toJSON(), b: b.toJSON()});
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+          && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)
+          failures.push({ selector, a: a.toJSON(), b: b.toJSON() });
       }
       return failures;
     });
   });
   expect(collisions, 'Sibling cards/controls overlap').toEqual([]);
-  const clipped = await page.locator('h1, .tile-title, .tile-price, .tile-value, .metric-value, .spec-desc, .reason-pill, button, .primary-button, .secondary-button').evaluateAll(nodes =>
-    nodes.filter(node => node.getClientRects().length && getComputedStyle(node).display !== 'inline' &&
+  const clipped = await page.locator(
+    'h1, h2, h3, .recent-name, .price-tag-amount, .delta-cost, .delta-group li, .spec-line, ' +
+    '.site-brand-mark, .site-nav a, button, .button, .primary-button, .secondary-button, .ghost-button, ' +
+    '.adjust-link, .metric-value, .spec-desc, .detail-price, .catalog-price'
+  ).evaluateAll(nodes =>
+    nodes.filter(node => node.getClientRects().length && !node.closest('.sr-only') &&
+      getComputedStyle(node).display !== 'inline' &&
       (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1))
-      .map(node => ({text: node.textContent, width: node.clientWidth, scrollWidth: node.scrollWidth, height: node.clientHeight, scrollHeight: node.scrollHeight})));
+      .map(node => ({ text: node.textContent, width: node.clientWidth, scrollWidth: node.scrollWidth, height: node.clientHeight, scrollHeight: node.scrollHeight })));
   expect(clipped, 'Text/control clipping').toEqual([]);
   const images = await page.locator('[data-product-image]').evaluateAll(nodes => nodes.map(node => {
     const box = node.getBoundingClientRect();
-    return {complete: node.complete, naturalWidth: node.naturalWidth, ratio: box.width/box.height, fit: getComputedStyle(node).objectFit};
+    return {
+      complete: node.complete, naturalWidth: node.naturalWidth, ratio: box.width / box.height,
+      fit: getComputedStyle(node).objectFit,
+    };
   }));
   for (const image of images) {
     expect(image.complete).toBe(true);
@@ -55,27 +70,25 @@ async function layout(page) {
   // WebKit may still dismiss a native validation bubble on the first animation frame
   // after Escape/Tab. Recheck the same hit target without relaxing any size or coverage assertion.
   await expect(async () => {
-    const hits = await page.locator('button:not(:disabled), a.primary-button, a.secondary-button, a.ghost-button, a.tile-title, .header-action, summary').evaluateAll(nodes =>
+    const hits = await page.locator(
+      'button:not(:disabled), a.button, a.primary-button, a.secondary-button, a.ghost-button, ' +
+      '.site-nav a, .site-brand, .sort-button, .page-chip, summary'
+    ).evaluateAll(nodes =>
       nodes.filter(node => node.checkVisibility() && getComputedStyle(node).visibility === 'visible').map(node => {
-        node.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+        node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
         const rect = node.getBoundingClientRect();
-        const target = document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2);
-        return {visible: node === target || node.contains(target), height: rect.height, text: node.textContent, title: node.classList.contains('tile-title')};
+        const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return {
+          visible: node === target || node.contains(target), height: rect.height,
+          text: node.textContent, brand: node.classList.contains('site-brand'),
+        };
       }));
     for (const hit of hits) {
       expect(hit.visible, `Covered control: ${hit.text}`).toBe(true);
-      // Product titles are text within a card; standalone actions must meet the touch target.
-      if (!hit.title) expect(hit.height).toBeGreaterThanOrEqual(44);
+      if (!hit.brand) expect(hit.height).toBeGreaterThanOrEqual(44);
     }
-  }).toPass({timeout:3500, intervals:[75,150,300]});
-  await page.evaluate(() => window.scrollTo(0,0));
+  }).toPass({ timeout: 3500, intervals: [75, 150, 300] });
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
-async function submit(page, values = {}) {
-  await page.goto('/recommends');
-  if (values.budget) await page.locator('#budget').fill(String(values.budget));
-  if (values.weight) await page.locator('#weight').fill(String(values.weight));
-  await page.getByRole('button', {name: '추천받기', exact: true}).click();
-  await expect(page).toHaveTitle('추천된 노트북 목록');
-}
-module.exports = {layout, submit};
+module.exports = { layout, ready };

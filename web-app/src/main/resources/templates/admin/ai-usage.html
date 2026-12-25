@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('AI 사용량 | LaptopGG')}"></head>
+<body class="page-admin">
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1" class="page-shell admin-shell">
+    <div th:replace="~{fragments/layout :: adminNav}"></div>
+    <div class="collection-heading admin-heading">
+        <div>
+            <h1 class="hero-title">AI 사용량</h1>
+            <p class="section-lead">문장 해석에 쓴 AI 호출 횟수와 비용을 확인해요.</p>
+        </div>
+    </div>
+
+    <section class="admin-panel" aria-labelledby="ai-today-title">
+        <h2 class="spec-panel-title" id="ai-today-title">오늘 · <span th:text="${summary.today}">2026-12-25</span></h2>
+        <p class="search-count" th:text="${'오늘 비용 합계: $' + #numbers.formatDecimal(todayCostUsd, 1, 4)}">오늘 비용 합계: $0.0000</p>
+        <p class="empty-state" th:if="${#lists.isEmpty(summary.todayByFeature)}">오늘 기록이 없어요.</p>
+        <table class="inventory" th:unless="${#lists.isEmpty(summary.todayByFeature)}">
+            <caption class="sr-only">오늘 AI 기능별 사용량</caption>
+            <thead><tr><th scope="col">기능</th><th scope="col">호출</th><th scope="col">실패</th><th scope="col">입력 토큰</th><th scope="col">출력 토큰</th><th scope="col">비용</th></tr></thead>
+            <tbody>
+            <tr th:each="item : ${summary.todayByFeature}">
+                <td data-label="기능" th:text="${item.feature}">NEEDS</td>
+                <td data-label="호출" class="money-cell" th:text="${item.calls}">0</td>
+                <td data-label="실패" class="money-cell" th:text="${item.failures}">0</td>
+                <td data-label="입력 토큰" class="money-cell" th:text="${item.inputTokens}">0</td>
+                <td data-label="출력 토큰" class="money-cell" th:text="${item.outputTokens}">0</td>
+                <td data-label="비용" class="money-cell" th:text="${'$' + #numbers.formatDecimal(item.costUsd(), 1, 4)}">$0.0000</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="ai-month-title">
+        <h2 class="spec-panel-title" id="ai-month-title">이번 달 · <span th:text="${monthRange}">2026-12-01 ~ 2026-12-31</span></h2>
+        <p class="search-count" th:text="${'이번 달 비용 합계: $' + #numbers.formatDecimal(monthCostUsd, 1, 4)}">이번 달 비용 합계: $0.0000</p>
+        <p class="empty-state" th:if="${#lists.isEmpty(summary.monthByFeature)}">이번 달 기록이 없어요.</p>
+        <table class="inventory" th:unless="${#lists.isEmpty(summary.monthByFeature)}">
+            <caption class="sr-only">이번 달 AI 기능별 사용량</caption>
+            <thead><tr><th scope="col">기능</th><th scope="col">호출</th><th scope="col">실패</th><th scope="col">입력 토큰</th><th scope="col">출력 토큰</th><th scope="col">비용</th></tr></thead>
+            <tbody>
+            <tr th:each="item : ${summary.monthByFeature}">
+                <td data-label="기능" th:text="${item.feature}">NEEDS</td>
+                <td data-label="호출" class="money-cell" th:text="${item.calls}">0</td>
+                <td data-label="실패" class="money-cell" th:text="${item.failures}">0</td>
+                <td data-label="입력 토큰" class="money-cell" th:text="${item.inputTokens}">0</td>
+                <td data-label="출력 토큰" class="money-cell" th:text="${item.outputTokens}">0</td>
+                <td data-label="비용" class="money-cell" th:text="${'$' + #numbers.formatDecimal(item.costUsd(), 1, 4)}">$0.0000</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="ai-limit-title">
+        <h2 class="spec-panel-title" id="ai-limit-title">비용 한도</h2>
+        <dl class="data-list">
+            <dt>하루 한도</dt><dd th:text="${'$' + #numbers.formatDecimal(summary.limits().dailyLimitUsd(), 1, 2)}">$1.00</dd>
+            <dt>한 달 한도</dt><dd th:text="${'$' + #numbers.formatDecimal(summary.limits().monthlyLimitUsd(), 1, 2)}">$10.00</dd>
+        </dl>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+</body>
+</html>

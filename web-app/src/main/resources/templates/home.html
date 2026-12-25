@@ -1,20 +1,74 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('LaptopGG')}"></head>
+<head th:replace="~{fragments/layout :: head('Laptop.GG · 이 노트북, 사도 될까요?')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 <main id="main-content" tabindex="-1" class="page-shell home-shell">
-    <section class="home-intro">
-        <p class="index-label"><span class="index-line"></span>LAPTOPGG / 구매 가이드</p>
-        <h1>내 조건에 맞는<br>노트북 찾기</h1>
-        <div class="intro-actions"><a class="primary-button" href="/recommends">맞춤 추천 시작 <span aria-hidden="true">→</span></a>
-        <a class="plain-link" href="/laptops">전체 모델 보기</a></div>
+    <section class="home-hero" aria-labelledby="home-title">
+        <h1 id="home-title">이 노트북, 사도 될까요?</h1>
+        <p class="home-lead">하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.</p>
+
+        <form method="post" action="/recommends/interpret" class="interpret-form">
+            <p th:if="${interpretError != null}" class="form-error" role="alert" th:text="${interpretError}">할 말을 적어 주세요.</p>
+            <label class="field-label" for="needs-text">어떤 노트북이 필요하세요?</label>
+            <textarea id="needs-text" name="text" rows="5" maxlength="500" required
+                      placeholder="대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요."
+                      th:text="${interpretText}"></textarea>
+            <div class="interpret-actions">
+                <button type="submit" class="button button-primary home-submit">조건 정리하기</button>
+                <a class="text-link" href="/recommends">직접 고를게요</a>
+            </div>
+            <div class="example-prompts" aria-label="예시 문장">
+                <button type="button" class="chip-button" th:each="example : ${examplePrompts}"
+                        th:attr="data-example-text=${example}" aria-controls="needs-text" hidden th:text="${example}"></button>
+            </div>
+            <p class="field-note privacy-note">
+                <span>이름이나 연락처는 적지 마세요. 적은 문장은 저장하지 않아요.</span>
+                <span th:if="${aiEnabled}"> AI가 조건을 정리할 때 OpenAI로 전송될 수 있어요.</span>
+            </p>
+        </form>
     </section>
-    <section class="collection" aria-labelledby="collection-title">
-        <div class="collection-heading"><div><p class="index-label">CATALOG / 모델 도감</p><h2 id="collection-title">노트북 한눈에 보기</h2></div>
-        <a class="plain-link" href="/laptops">전체 보기 →</a></div>
-        <th:block th:replace="~{fragments/catalog :: cards(${catalog.rows})}"></th:block>
+
+    <section class="home-check" aria-labelledby="home-check-title">
+        <h2 id="home-check-title">이미 봐 둔 노트북이 있나요?</h2>
+        <form method="get" action="/check" class="inline-form">
+            <label class="sr-only" for="check-q">상품명이나 모델명</label>
+            <input id="check-q" name="q" type="search" placeholder="상품명이나 모델명">
+            <button type="submit" class="button button-secondary">사도 되는지 확인하기</button>
+        </form>
+    </section>
+
+    <section class="home-criteria" aria-labelledby="home-criteria-title">
+        <h2 id="home-criteria-title">추천 기준</h2>
+        <ul>
+            <li>48시간 안에 가격을 확인한 제품만 추천해요.</li>
+            <li>수수료는 추천 순서에 쓰지 않아요.</li>
+            <li>확인하지 못한 사양은 모른다고 알려 드려요.</li>
+        </ul>
+    </section>
+
+    <section class="home-recent" aria-labelledby="home-recent-title">
+        <div class="section-heading">
+            <h2 id="home-recent-title">가격 부담이 적은 노트북</h2>
+            <a class="text-link" href="/laptops">노트북 도감 보기</a>
+        </div>
+        <ul class="recent-grid" th:if="${not #lists.isEmpty(recent)}">
+            <li class="recent-item" th:each="item : ${recent}">
+                <a class="recent-link" th:href="@{/laptops/{id}(id=${item.id})}">
+                    <span class="product-media"><th:block th:replace="~{fragments/layout :: thumbnail(${item.imageUrl}, '', false)}"></th:block></span>
+                    <span class="recent-name" th:text="${item.name}">노트북 이름</span>
+                    <span class="price-tag">
+                        <span class="price-tag-label">확인 가격</span>
+                        <span class="price-tag-amount" th:text="${item.visiblePrice == null ? '가격 확인 중' : #numbers.formatInteger(item.visiblePrice, 1, 'COMMA') + '원'}">0원</span>
+                        <span class="price-tag-date" th:if="${item.priceDate != null}" th:text="${item.priceDate} + ' 확인'">2026-12-25 확인</span>
+                    </span>
+                </a>
+            </li>
+        </ul>
+        <p class="empty-state" th:if="${#lists.isEmpty(recent)}">가격 부담이 적은 노트북이 아직 없어요.</p>
     </section>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
-</body></html>
+<script defer th:src="@{/recommendation-form.js}"></script>
+</body>
+</html>

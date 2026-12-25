@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('수요 | LaptopGG')}"></head>
+<body class="page-admin">
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1" class="page-shell admin-shell">
+    <div th:replace="~{fragments/layout :: adminNav}"></div>
+    <div class="collection-heading admin-heading">
+        <div>
+            <h1 class="hero-title">수요</h1>
+            <p class="section-lead">최근 추천 요청에서 비어 있던 조건과 용도·예산 분포를 봐요.</p>
+        </div>
+    </div>
+
+    <form method="get" action="/admin/demand" class="inline-form admin-days-form">
+        <div class="field-block">
+            <label class="field-label" for="days">기간 (일, 1~180)</label>
+            <input id="days" name="days" type="number" min="1" max="180" value="14" th:value="${days}">
+        </div>
+        <button type="submit" class="button button-secondary">기간 바꾸기</button>
+    </form>
+    <p class="form-error" th:if="${error != null}" role="alert" th:text="${error}">기간을 확인해 주세요.</p>
+
+    <th:block th:if="${report != null}">
+        <p class="search-count" th:text="|최근 ${report.days}일 · ${report.from} ~ ${report.to}|">최근 14일</p>
+
+        <section class="admin-panel" aria-labelledby="demand-empty-title">
+            <h2 class="spec-panel-title" id="demand-empty-title">결과가 비었던 조건</h2>
+            <p class="empty-state" th:if="${#lists.isEmpty(report.emptyConditions)}">기록이 없어요.</p>
+            <table class="inventory" th:unless="${#lists.isEmpty(report.emptyConditions)}">
+                <caption class="sr-only">결과가 비었던 조건</caption>
+                <thead><tr><th scope="col">용도</th><th scope="col">예산 상한</th><th scope="col">휴대</th><th scope="col">OS</th><th scope="col">횟수</th></tr></thead>
+                <tbody>
+                <tr th:each="item : ${report.emptyConditions}">
+                    <td data-label="용도" th:text="${purposeLabels[item.purpose] ?: (item.purpose == '' ? '미입력' : item.purpose)}">문서 작업</td>
+                    <td data-label="예산 상한" class="money-cell" th:text="${#numbers.formatInteger(item.budgetUpperWon, 1, 'COMMA') + '원'}">0원</td>
+                    <td data-label="휴대" th:text="${carryLabels[item.carry] ?: (item.carry == '' ? '미입력' : item.carry)}">매일 휴대</td>
+                    <td data-label="OS" th:text="${item.os == '' ? '미입력' : item.os}">WINDOWS_PREINSTALLED</td>
+                    <td data-label="횟수" class="money-cell" th:text="${item.count}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="admin-panel" aria-labelledby="demand-purpose-title">
+            <h2 class="spec-panel-title" id="demand-purpose-title">용도 분포</h2>
+            <p class="empty-state" th:if="${#lists.isEmpty(report.purposeDistribution)}">기록이 없어요.</p>
+            <table class="inventory" th:unless="${#lists.isEmpty(report.purposeDistribution)}">
+                <caption class="sr-only">용도별 요청 분포</caption>
+                <thead><tr><th scope="col">용도</th><th scope="col">횟수</th></tr></thead>
+                <tbody>
+                <tr th:each="item : ${report.purposeDistribution}">
+                    <td data-label="용도" th:text="${purposeLabels[item.purpose] ?: (item.purpose == '' ? '미입력' : item.purpose)}">문서 작업</td>
+                    <td data-label="횟수" class="money-cell" th:text="${item.count}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="admin-panel" aria-labelledby="demand-budget-title">
+            <h2 class="spec-panel-title" id="demand-budget-title">예산 분포</h2>
+            <p class="empty-state" th:if="${#lists.isEmpty(report.budgetDistribution)}">기록이 없어요.</p>
+            <table class="inventory" th:unless="${#lists.isEmpty(report.budgetDistribution)}">
+                <caption class="sr-only">예산 구간별 요청 분포</caption>
+                <thead><tr><th scope="col">예산 상한</th><th scope="col">횟수</th></tr></thead>
+                <tbody>
+                <tr th:each="item : ${report.budgetDistribution}">
+                    <td data-label="예산 상한" class="money-cell" th:text="${#numbers.formatInteger(item.budgetUpperWon, 1, 'COMMA') + '원'}">0원</td>
+                    <td data-label="횟수" class="money-cell" th:text="${item.count}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="admin-panel" aria-labelledby="demand-slot-title">
+            <h2 class="spec-panel-title" id="demand-slot-title">구매 클릭 전환</h2>
+            <p class="empty-state" th:if="${#lists.isEmpty(report.slotConversion)}">기록이 없어요.</p>
+            <table class="inventory" th:unless="${#lists.isEmpty(report.slotConversion)}">
+                <caption class="sr-only">슬롯별 노출과 구매 클릭</caption>
+                <thead><tr><th scope="col">슬롯</th><th scope="col">노출</th><th scope="col">구매 클릭</th><th scope="col">전환율</th></tr></thead>
+                <tbody>
+                <tr th:each="item : ${report.slotConversion}">
+                    <td data-label="슬롯" th:text="${item.slot == '' ? '기타' : item.slot}">A</td>
+                    <td data-label="노출" class="money-cell" th:text="${item.resultShown}">0</td>
+                    <td data-label="구매 클릭" class="money-cell" th:text="${item.buyClicks}">0</td>
+                    <td data-label="전환율" class="money-cell" th:text="${item.buyClickRate == null ? '표본 부족' : #numbers.formatDecimal(item.buyClickRate * 100, 1, 1) + '%'}">표본 부족</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="admin-panel" aria-labelledby="demand-product-title">
+            <h2 class="spec-panel-title" id="demand-product-title">상품 활동</h2>
+            <p class="empty-state" th:if="${#lists.isEmpty(report.products)}">기록이 없어요.</p>
+            <table class="inventory" th:unless="${#lists.isEmpty(report.products)}">
+                <caption class="sr-only">상품별 상세 조회와 구매 클릭</caption>
+                <thead><tr><th scope="col">상품 번호</th><th scope="col">상세 조회</th><th scope="col">구매 클릭</th></tr></thead>
+                <tbody>
+                <tr th:each="item : ${report.products}">
+                    <td data-label="상품 번호"><a th:href="@{/admin/laptops/{id}(id=${item.laptopId})}" th:text="${item.laptopId}">1</a></td>
+                    <td data-label="상세 조회" class="money-cell" th:text="${item.detailViews}">0</td>
+                    <td data-label="구매 클릭" class="money-cell" th:text="${item.buyClicks}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+    </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+</body>
+</html>

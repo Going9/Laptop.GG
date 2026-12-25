@@ -1,0 +1,32 @@
+package going9.laptopgg.web.view;
+
+import going9.laptopgg.catalog.BetterOption;
+import going9.laptopgg.catalog.PublicCatalogCard;
+import going9.laptopgg.web.CheckForm;
+
+import java.util.List;
+
+public record CheckPageModel(
+        CheckForm form,
+        boolean searched,
+        List<PublicCatalogCard> candidates,
+        CheckResultView result,
+        List<String> errors
+) {
+    public record CheckResultView(
+            String verdict,
+            String verdictLabel,
+            Long targetId,
+            String targetName,
+            Integer targetPriceWon,
+            RecommendationPickView evaluated,
+            List<NoteView> passed,
+            List<NoteView> warnings,
+            List<NoteView> unknowns,
+            List<String> sellerQuestions,
+            BetterOption betterOption,
+            boolean purchasable,
+            String purchaseUrl
+    ) {
+    }
+}

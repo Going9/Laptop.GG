@@ -1,0 +1,45 @@
+package going9.laptopgg.web;
+
+import going9.laptopgg.catalog.ApplicationInvalidStateException;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.servlet.ModelAndView;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class WebExceptionHandlerTest {
+    private final ApiExceptionHandler apiHandler = new ApiExceptionHandler();
+    private final PageExceptionHandler pageHandler = new PageExceptionHandler();
+
+    @Test
+    void webApiMapsInvalidApplicationStateTo500Response() {
+        ResponseEntity<WebErrorResponse> entity = apiHandler.handleApplicationException(
+                new ApplicationInvalidStateException("invalid projection"));
+
+        assertThat(entity.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(entity.getBody()).isEqualTo(
+                new WebErrorResponse("internal_error", "잠시 뒤 다시 시도해 주세요."));
+    }
+
+    @Test
+    void webApiMapsMalformedFrameworkRequestsTo400Response() {
+        ResponseEntity<WebErrorResponse> entity = apiHandler.handleFrameworkBadRequest();
+
+        assertThat(entity.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(entity.getBody()).isEqualTo(
+                new WebErrorResponse("bad_request", "입력값을 다시 확인한 뒤 시도해 주세요."));
+    }
+
+    @Test
+    void webPageMapsInvalidApplicationStateToHtmlErrorPage() {
+        ModelAndView modelAndView = pageHandler.handleApplicationException(
+                new ApplicationInvalidStateException("invalid projection"));
+
+        assertThat(modelAndView.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(modelAndView.getViewName()).isEqualTo("error/application-error");
+        assertThat(modelAndView.getModel()).containsEntry("statusCode", 500);
+        assertThat(modelAndView.getModel()).containsEntry("errorTitle", "일시적인 문제가 생겼어요");
+        assertThat(modelAndView.getModel()).containsEntry("errorMessage", "잠시 뒤 다시 시도해 주세요.");
+    }
+}

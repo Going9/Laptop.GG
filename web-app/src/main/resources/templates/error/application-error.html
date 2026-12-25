@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('오류')}"></head>
-<body class="app-body page-error">
+<head th:replace="~{fragments/layout :: head('오류 | Laptop.GG')}"></head>
+<body class="page-error">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
-
 <main id="main-content" tabindex="-1" class="page-shell error-shell">
-    <section class="error-panel">
-        <p class="eyebrow" th:text="${statusCode}"></p>
-        <h1 class="section-title" th:text="${errorTitle}"></h1>
-        <p class="section-lead" th:text="${errorMessage}"></p>
+    <section class="error-panel" role="alert">
+        <p class="error-code" th:text="${statusCode}">400</p>
+        <h1 th:text="${errorTitle}">요청 내용을 확인해 주세요</h1>
+        <p class="section-lead" th:text="${errorMessage}">입력값을 다시 확인한 뒤 시도해 주세요.</p>
         <div class="detail-actions">
-            <a href="/recommends" class="primary-button">추천으로 돌아가기</a>
+            <a href="/recommends" class="button button-primary">추천으로 돌아가기</a>
+            <a href="/" class="text-link">홈으로 가기</a>
         </div>
     </section>
 </main>
-
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 </body>
 </html>

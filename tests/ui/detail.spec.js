@@ -1,0 +1,138 @@
+const { test, expect } = require('@playwright/test');
+const { layout } = require('./layout');
+
+function guardConsole(page) {
+  const errors = [];
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', error => errors.push(String(error)));
+  return errors;
+}
+
+test.beforeEach(async ({ context }) => {
+  await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+});
+
+test('detail: long product name, price tag, legacy link and sections', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops/1');
+  await expect(page.locator('h1')).toContainText('EnglishLongProductNameWithoutSpaces');
+  await expect(page.locator('.detail-price')).toHaveText('810,000원');
+  await expect(page.locator('.eyebrow')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '다나와에서 보기' })).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.locator('.fit-table tbody tr')).toHaveCount(7);
+  for (const row of await page.locator('.fit-table tbody tr').all()) {
+    await expect(row.locator('.fit-badge')).toBeVisible();
+    await expect(row.locator('.fit-mark')).toHaveCount(1);
+    await expect(row.locator('.fit-badge')).toHaveText(/충분|가능|부족|확인 필요/);
+  }
+  await expect(page.locator('#detail-title')).toBeVisible();
+  expect(await page.locator('.detail-media-stage').evaluate(node => {
+    const style = getComputedStyle(node);
+    return { background: style.backgroundColor, border: style.borderTopWidth };
+  })).toEqual({ background: 'rgb(255, 255, 255)', border: '0px' });
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('detail: purchase button rel, disclosure, check link, specs and mobile sticky bar', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops/29');
+  await expect(page.locator('h1')).toHaveText('도감 노트북 29');
+  await expect(page.locator('.detail-price')).toHaveText('1,000,000원');
+  await expect(page.locator('.field-note time')).toHaveText('2026-10-01');
+  const buy = page.locator('.detail-actions a.button-primary');
+  await expect(buy).toHaveText('쿠팡에서 보기');
+  await expect(buy).toHaveAttribute('href', 'https://link.coupang.com/a/fixture-29');
+  await expect(buy).toHaveAttribute('target', '_blank');
+  await expect(buy).toHaveAttribute('rel', /nofollow/);
+  await expect(buy).toHaveAttribute('rel', /sponsored/);
+  await expect(buy).toHaveAttribute('rel', /noopener/);
+  await expect(buy).toHaveAttribute('rel', /noreferrer/);
+  await expect(buy).toHaveAttribute('data-track-event', 'BUY_CLICK');
+  await expect(buy).toHaveAttribute('data-track-slot', 'detail');
+  await expect(page.locator('.detail-copy .affiliate-note')).toContainText('일정액의 수수료를 제공받습니다');
+  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
+  await expect(checkLink).toHaveAttribute('href', '/check?id=29');
+  await expect(page.locator('.spec-table')).toContainText('확인되지 않았어요');
+  await expect(page.locator('body')).not.toContainText('공개하지 않는 내부 추천 메모');
+  await expect(page.locator('body')).not.toContainText('추천 이유');
+  await expect(page.locator('body')).not.toContainText('색 정확도');
+  await expect(page.locator('body')).not.toContainText('ΔE');
+  const sticky = page.locator('.detail-sticky-bar');
+  if (info.project.use.viewport.width < 900) {
+    await expect(sticky).toBeVisible();
+    await expect(sticky).toContainText('1,000,000원');
+    await expect(sticky.getByRole('link', { name: '구매하러 가기' })).toBeVisible();
+    const bar = await sticky.boundingBox();
+    expect(bar.y + bar.height).toBeLessThanOrEqual(info.project.use.viewport.height + 1);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const bottomSpace = await page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom));
+    expect(bottomSpace).toBeGreaterThanOrEqual(80);
+  } else {
+    await expect(sticky).toBeHidden();
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('detail: sections follow the new order', async ({ page }) => {
+  await page.goto('/laptops/4');
+  const headings = await page.locator('main h2').allTextContents();
+  const order = ['이런 분께 맞아요', '이런 분께는 맞지 않아요', '용도별 판정', '감수할 점',
+    '사양', '같은 모델의 다른 구성', '비슷한 제품', '근거와 확인 시점', '사용자 의견'];
+  let last = -1;
+  for (const expected of order) {
+    const index = headings.findIndex(text => text.includes(expected));
+    if (index < 0) continue;
+    expect(index, expected).toBeGreaterThan(last);
+    last = index;
+  }
+  await expect(page.locator('.evidence-list')).toContainText('해상도 1920x1200');
+  await expect(page.locator('.evidence-list time')).toHaveAttribute('datetime', /2026-12-19T18:00:00Z/);
+  const cautions = page.locator('.caution-list li');
+  expect(await cautions.count()).toBeGreaterThan(0);
+  expect(await page.locator('.caution-list .caution-mark').count()).toBe(await cautions.count());
+  for (const item of await cautions.all()) {
+    expect(await item.evaluate(node => parseFloat(getComputedStyle(node).borderLeftWidth))).toBe(0);
+  }
+});
+
+test('detail: price trend', async ({ page }) => {
+  await page.goto('/laptops/29');
+  const trend = page.locator('.price-trend');
+  await expect(trend.locator('.metric-value')).toHaveText(['1,000,000원', '950,000원', '1,200,000원']);
+  await expect(trend.getByRole('img', { name: /2026-09-01부터 2026-10-01까지/ })).toBeVisible();
+  await expect(trend.locator('.price-chart-hit')).toHaveCount(4);
+  const lineBox = await trend.locator('.price-chart-line').boundingBox();
+  expect(lineBox.width).toBeGreaterThan(150);
+  expect(lineBox.height).toBeGreaterThan(150);
+  await trend.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(trend.locator('tbody tr')).toHaveText([
+    /2026-09-28\s*1,000,000원\s*50,000원 상승/,
+    /2026-09-20\s*950,000원\s*150,000원 하락/,
+    /2026-09-10\s*1,100,000원\s*100,000원 하락/,
+    /2026-09-01\s*1,200,000원\s*첫 기록/,
+  ]);
+  await layout(page);
+  await page.goto('/laptops/28');
+  await expect(trend).toContainText('2026-09-20부터 가격을 기록하고 있습니다. 아직 변동이 없습니다.');
+  await expect(trend.locator('svg')).toHaveCount(0);
+  await page.goto('/laptops/1');
+  await expect(trend).toHaveCount(0);
+});
+
+test('detail: missing image, price and specifications', async ({ page }) => {
+  await page.goto('/laptops/26');
+  await expect(page.locator('.detail-price')).toHaveText('가격 확인 불가');
+  await expect(page.locator('[data-product-image]')).toHaveAttribute('src', '/image-placeholder.svg');
+  await expect(page.locator('.spec-table')).toContainText('확인되지 않았어요');
+  await expect(page.locator('.spec-table')).not.toContainText('확인 불가');
+  await layout(page);
+  await page.goto('/laptops/2');
+  await page.locator('[data-product-image]').evaluate(node => { node.src = '/ui/unavailable-image.png'; });
+  await expect(page.locator('[data-product-image]')).toHaveAttribute('src', '/image-placeholder.svg');
+  await layout(page);
+});

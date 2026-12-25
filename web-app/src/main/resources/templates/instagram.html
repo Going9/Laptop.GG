@@ -1,34 +1,48 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('인스타에서 본 노트북')}"></head>
-<body>
+<body class="page-instagram">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 <main id="main-content" tabindex="-1" class="page-shell ig-shelf">
-    <div class="ig-intro"><p class="index-label">@IT.MUNG · 게시물 모음</p>
+    <div class="ig-intro">
         <h1>인스타에서 본 노트북</h1>
+        <p class="section-lead">@IT.MUNG 게시물에서 소개한 노트북을 게시물 순서대로 모았어요.</p>
     </div>
     <p class="ig-disclosure">쿠팡 파트너스 활동으로, 링크를 통해 구매하면 일정액의 수수료를 제공받습니다.</p>
     <p class="empty-state" th:if="${#lists.isEmpty(sections)}">아직 등록된 게시물이 없습니다.</p>
-    <section class="ig-post" th:each="section : ${sections}" th:id="${section.slug}">
-        <div class="ig-heading"><div><time th:datetime="${section.date}" th:text="${section.date}"></time>
-            <h2 th:text="${section.title}"></h2></div>
-            <a class="plain-link" th:href="${section.postUrl}" rel="noreferrer">인스타 원문 ↗</a></div>
+    <section class="ig-post" th:each="section, sectionStat : ${sections}" th:id="${section.slug}">
+        <div class="ig-heading">
+            <div>
+                <time th:datetime="${section.date}" th:text="${section.date}"></time>
+                <h2 th:text="${section.title}">게시물 제목</h2>
+            </div>
+            <a class="plain-link" th:href="${section.postUrl}" rel="noreferrer">인스타 원문 ↗</a>
+        </div>
         <ol class="ig-products">
             <li th:each="card, stat : ${section.cards}">
                 <th:block th:if="${card != null}">
-                <a class="ig-product" th:href="@{/laptops/{id}(id=${card.id})}">
-                    <div class="catalog-image ig-image"><th:block th:replace="~{fragments/layout :: thumbnail(${card.imageUrl}, '', ${sectionStat.first and stat.first})}"></th:block></div>
-                    <div class="ig-copy"><span class="ig-rank" th:text="|${stat.count}번 노트북|"></span>
-                    <h3 th:text="${card.name}"></h3>
-                    <p class="catalog-specs" th:if="${!#lists.isEmpty(card.specs)}" th:text="${#strings.listJoin(card.specs,' · ')}"></p>
-                    <p class="ig-price" th:if="${card.visiblePrice != null}"><strong th:text="${#numbers.formatInteger(card.visiblePrice,1,'COMMA') + '원'}"></strong> <small th:text="|${card.priceDate} 확인|"></small></p>
-                    <span class="ig-cta">제품 상세 보기 →</span></div>
-                </a></th:block>
+                    <a class="ig-product" th:href="@{/laptops/{id}(id=${card.id})}">
+                        <div class="catalog-image ig-image">
+                            <th:block th:replace="~{fragments/layout :: thumbnail(${card.imageUrl}, '', ${sectionStat.first and stat.first})}"></th:block>
+                        </div>
+                        <div class="ig-copy">
+                            <span class="ig-rank" th:text="|${stat.count}번 노트북|"></span>
+                            <h3 th:text="${card.name}">노트북 이름</h3>
+                            <p class="catalog-specs" th:if="${!#lists.isEmpty(card.specs)}" th:text="${#strings.listJoin(card.specs, ' · ')}"></p>
+                            <p class="ig-price" th:if="${card.visiblePrice != null}">
+                                <strong th:text="${#numbers.formatInteger(card.visiblePrice, 1, 'COMMA') + '원'}">0원</strong>
+                                <small th:text="|${card.priceDate} 확인|"></small>
+                            </p>
+                            <span class="ig-cta">제품 상세 보기 →</span>
+                        </div>
+                    </a>
+                </th:block>
                 <p class="ig-unavailable" th:if="${card == null}" th:text="|${stat.count}번 제품은 현재 공개되지 않습니다.|"></p>
             </li>
         </ol>
     </section>
-    <a class="secondary-button" href="/laptops">전체 노트북 도감 보기 →</a>
+    <p class="ig-footer-link"><a class="secondary-button" href="/laptops">전체 노트북 도감 보기 →</a></p>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
-</body></html>
+</body>
+</html>

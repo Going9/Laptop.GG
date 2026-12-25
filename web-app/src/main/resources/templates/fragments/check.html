@@ -1,0 +1,155 @@
+<th:block th:fragment="checkSteps" xmlns:th="http://www.thymeleaf.org">
+    <section class="check-step" aria-labelledby="check-step1-title">
+        <h2 id="check-step1-title">1. 상품 찾기</h2>
+        <form method="get" action="/check" class="inline-form check-search">
+            <label class="sr-only" for="q">상품명이나 모델명</label>
+            <input id="q" name="q" type="search" th:value="${checkForm.q}" placeholder="상품명이나 모델명">
+            <button type="submit" class="button button-secondary">검색</button>
+        </form>
+
+        <section class="search-results" th:if="${checkPage.searched}" aria-labelledby="search-results-title">
+            <h3 id="search-results-title">검색 결과</h3>
+            <p class="empty-state" th:if="${#lists.isEmpty(checkPage.candidates)}">검색 결과가 없어요. 아래에서 상품 문구를 직접 적어 주세요.</p>
+            <ul class="candidate-list" th:unless="${#lists.isEmpty(checkPage.candidates)}">
+                <li th:each="card : ${checkPage.candidates}">
+                    <a class="candidate-link" th:href="${candidateUrls[card.id]}">
+                        <span class="candidate-name" th:text="${card.name}">상품 이름</span>
+                        <span class="candidate-meta" th:if="${!#lists.isEmpty(card.specs)}" th:text="${#strings.listJoin(card.specs, ' · ')}"></span>
+                        <span class="candidate-price" th:if="${card.visiblePrice != null}" th:text="${#numbers.formatInteger(card.visiblePrice, 1, 'COMMA') + '원'}"></span>
+                    </a>
+                </li>
+            </ul>
+        </section>
+
+        <details class="direct-input" th:attr="open=${interpreted ? 'open' : null}">
+            <summary>목록에 없어요, 직접 적을게요</summary>
+            <p class="field-note">상품 소개나 판매 옵션 문구를 붙여넣으면 이름·가격·사양 칸을 채워 드려요. 적은 문구는 저장하지 않고 주소에도 남기지 않아요.<span th:if="${aiEnabled}"> AI가 켜져 있으면 입력한 문구를 OpenAI로 전송할 수 있어요.</span></p>
+            <form method="post" action="/check/interpret" class="interpret-check-form">
+                <label class="field-label" for="product-text">상품 문구 (최대 500자)</label>
+                <textarea id="product-text" name="text" rows="4" maxlength="500" required
+                          placeholder="예: 삼성 NT750X i5-1334U 16GB 512GB 14인치 1.2kg 80만원"></textarea>
+                <button type="submit" class="button button-secondary">문구에서 입력칸 채우기</button>
+            </form>
+        </details>
+    </section>
+
+    <section class="check-step" aria-labelledby="check-step2-title">
+        <h2 id="check-step2-title">2. 상품과 내 조건 확인</h2>
+        <p class="notice" th:if="${interpreted}" role="status">상품 문구에서 읽은 값을 채웠어요. 맞는지 확인하고 고쳐 주세요.</p>
+        <form method="get" action="/check" class="check-form" data-check-form>
+            <input type="hidden" name="q" th:if="${checkForm.q != null}" th:value="${checkForm.q}">
+            <input type="hidden" name="id" th:if="${checkForm.id != null and !#strings.isEmpty(checkForm.id)}" th:value="${checkForm.id}">
+
+            <fieldset class="form-group">
+                <legend>상품 정보</legend>
+                <p class="field-note" th:if="${checkForm.id != null and !#strings.isEmpty(checkForm.id)}">등록 상품으로 점검해요. 다른 상품은 위에서 다시 검색할 수 있어요.</p>
+                <div th:if="${checkForm.id == null or #strings.isEmpty(checkForm.id)}" class="check-product-fields">
+                    <div class="input-grid">
+                        <div class="field-block">
+                            <label class="field-label" for="name">상품명</label>
+                            <input id="name" name="name" type="text" maxlength="255" th:value="${checkForm.name}">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="price">가격 (원)</label>
+                            <input id="price" name="price" type="number" min="1" inputmode="numeric" th:value="${checkForm.price}">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="cpu">CPU</label>
+                            <input id="cpu" name="cpu" type="text" maxlength="255" th:value="${checkForm.cpu}">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="gpu">GPU</label>
+                            <input id="gpu" name="gpu" type="text" maxlength="255" th:value="${checkForm.gpu}">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="ram">RAM (GB)</label>
+                            <input id="ram" name="ram" type="number" min="1" inputmode="numeric" th:value="${checkForm.ram}">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="storage">저장 공간 (GB)</label>
+                            <input id="storage" name="storage" type="number" min="1" inputmode="numeric" th:value="${checkForm.storage}">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="screen">화면 (형)</label>
+                            <input id="screen" name="screen" type="number" min="1" max="30" inputmode="numeric" th:value="${checkForm.screen}">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="weight">무게 (kg)</label>
+                            <input id="weight" name="weight" type="number" min="0.1" max="20" step="0.1" inputmode="decimal" th:value="${checkForm.weight}">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="targetOs">제품에 적힌 운영체제</label>
+                            <input id="targetOs" name="targetOs" type="text" maxlength="255" th:value="${checkForm.targetOs}" placeholder="예: Windows 11 Home, 프리도스">
+                        </div>
+                        <div class="field-block">
+                            <label class="field-label" for="ramUpgradeable">RAM 증설 가능</label>
+                            <select id="ramUpgradeable" name="ramUpgradeable">
+                                <option value="" th:selected="${checkForm.ramUpgradeable == null or checkForm.ramUpgradeable == ''}">확인되지 않았어요</option>
+                                <option value="true" th:selected="${checkForm.ramUpgradeable == 'true'}">가능</option>
+                                <option value="false" th:selected="${checkForm.ramUpgradeable == 'false'}">불가</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="form-divider" aria-hidden="true"></div>
+            <fieldset class="form-group">
+                <legend>내 조건</legend>
+                <div class="check-budget">
+                    <label class="field-label" for="budget">최대 예산 (만원)</label>
+                    <input id="budget" name="budget" type="number" min="1" step="any" inputmode="decimal" required th:value="${checkForm.budgetInputValue}">
+                </div>
+
+                <div class="check-choice-block">
+                    <h3 class="field-label">주로 하는 일</h3>
+                    <div class="choice-list purpose-list">
+                        <label class="choice-card" th:each="option : ${formPage.purposeOptions}">
+                            <input type="radio" name="purpose" th:value="${option.value}"
+                                   th:checked="${checkForm.purpose == option.value}" required>
+                            <span class="choice-copy">
+                                <strong th:text="${option.label}"></strong>
+                                <span th:text="${option.description}"></span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="check-choice-block">
+                    <h3 class="field-label">얼마나 들고 다니세요</h3>
+                    <div class="choice-list">
+                        <label class="choice-inline" th:each="option : ${formPage.carryOptions}">
+                            <input type="radio" name="carry" th:value="${option.value}"
+                                   th:checked="${checkForm.carry == option.value}" required>
+                            <span class="choice-copy">
+                                <strong th:text="${option.label}"></strong>
+                                <span th:text="${option.description}"></span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="check-choice-block">
+                    <h3 class="field-label">운영체제</h3>
+                    <div class="choice-list">
+                        <label class="choice-inline" th:each="option : ${formPage.osOptions}">
+                            <input type="checkbox" name="os" th:value="${option.value}"
+                                   th:checked="${checkForm.os.contains(option.value)}">
+                            <span class="choice-copy">
+                                <strong th:text="${option.label}"></strong>
+                                <span th:text="${option.description}"></span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </fieldset>
+
+            <ul class="error-list" th:if="${not #lists.isEmpty(checkPage.errors)}" role="alert">
+                <li th:each="error : ${checkPage.errors}" th:text="${error}"></li>
+            </ul>
+            <div class="form-actions">
+                <button type="submit" class="button button-primary form-submit">구매 전 점검하기</button>
+            </div>
+        </form>
+    </section>
+</th:block>

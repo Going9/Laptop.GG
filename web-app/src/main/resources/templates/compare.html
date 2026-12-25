@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('노트북 비교')}"></head>
+<body class="app-body page-compare">
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1" class="page-shell compare-shell">
+    <div class="page-heading">
+        <div>
+            <h1>노트북 비교</h1>
+            <p class="section-lead">고른 제품의 가격과 사양을 나란히 놓고 달라지는 값만 굵게 표시했어요.</p>
+        </div>
+        <a class="secondary-button" href="/laptops">도감으로 돌아가기</a>
+    </div>
+
+    <div class="form-error" th:if="${not #lists.isEmpty(comparePage.errors)}" role="alert">
+        <p th:each="error : ${comparePage.errors}" th:text="${error}">비교할 상품은 2~3개를 선택해 주세요.</p>
+    </div>
+
+    <th:block th:if="${not #lists.isEmpty(comparePage.products)}">
+        <div class="compare-scroll">
+            <div class="compare-products-grid" th:classappend="${#lists.size(comparePage.products) == 3 ? 'cols-3' : 'cols-2'}">
+                <article class="compare-product" th:each="product : ${comparePage.products}">
+                    <div class="catalog-image">
+                        <th:block th:replace="~{fragments/layout :: thumbnail(${product.imageUrl}, ${product.name}, true)}"></th:block>
+                    </div>
+                    <h2 class="compare-name"><a th:href="${product.detailUrl}" th:text="${product.name}">제품 이름</a></h2>
+                    <div class="price-tag" th:if="${product.priceWon != null}">
+                        <span class="price-tag-label">확인 가격</span>
+                        <strong class="price-tag-amount" th:text="${#numbers.formatInteger(product.priceWon, 1, 'COMMA') + '원'}">0원</strong>
+                        <span class="price-tag-date" th:if="${product.priceDate != null}" th:text="${product.priceDate} + ' 확인'"></span>
+                    </div>
+                    <p class="field-note" th:if="${product.priceWon == null}">가격을 확인하지 못했어요.</p>
+                    <a th:if="${product.affiliateUrl != null}" th:href="${product.affiliateUrl}"
+                       class="button button-primary" target="_blank"
+                       rel="nofollow sponsored noopener noreferrer"
+                       data-track-event="BUY_CLICK" data-track-slot="compare"
+                       th:attr="data-track-laptop-id=${product.id}">쿠팡에서 보기</a>
+                </article>
+            </div>
+        </div>
+
+        <p class="affiliate-note">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+
+        <section class="compare-summary" aria-labelledby="compare-summary-title">
+            <h2 id="compare-summary-title">첫 번째 제품과 비교하면</h2>
+            <div class="compare-diff-group" th:each="group : ${comparePage.differenceGroups}">
+                <h3 th:text="${group.otherName + '와의 차이'}">B와의 차이</h3>
+                <ul class="diff-list" th:if="${not #lists.isEmpty(group.differences)}">
+                    <li th:each="diff : ${group.differences}" th:text="${diff.text}">차이 문장</li>
+                </ul>
+                <p class="field-note" th:if="${#lists.isEmpty(group.differences)}">큰 차이가 없어요.</p>
+            </div>
+        </section>
+
+        <p class="field-note compare-table-hint" th:if="${#lists.size(comparePage.products) == 3}">표를 옆으로 넘기면 세 제품을 모두 볼 수 있어요.</p>
+        <div class="compare-table-wrap" tabindex="0" role="region" aria-label="제품 비교표, 가로로 스크롤할 수 있어요">
+            <table class="compare-table" th:classappend="${#lists.size(comparePage.products) == 3 ? 'is-three' : 'is-two'}">
+                <caption class="sr-only">항목별 제품 비교</caption>
+                <thead>
+                <tr>
+                    <th scope="col">항목</th>
+                    <th scope="col" th:each="product : ${comparePage.products}" th:text="${product.name}">제품</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${comparePage.rows}" th:classappend="${row.different ? 'is-different' : ''}">
+                    <th scope="row" th:text="${row.label}">가격</th>
+                    <td th:each="cell : ${row.cells}" th:classappend="${cell.different ? 'is-different' : ''}" th:text="${cell.value}">확인되지 않았어요</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+</main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+</body>
+</html>

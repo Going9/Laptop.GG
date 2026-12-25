@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { layout, submit } = require('./layout');
+const { layout } = require('./layout');
 
 test.use({trace:'off'});
 
@@ -20,6 +20,12 @@ test('comments: actual isolated DB create, wrong password, edit and delete', asy
   await page.reload();
   await expect(page.locator('.comment-item')).toHaveCount(0);
   const form=page.locator('.comment-form');
+  if (info.project.use.viewport.width === 1440) {
+    const formBox=await form.boundingBox();
+    const submitBox=await form.getByRole('button',{name:'댓글 남기기',exact:true}).boundingBox();
+    expect(submitBox.width).toBeLessThan(formBox.width * 0.5);
+    expect(submitBox.width).toBeLessThan(180);
+  }
   await form.getByLabel('작성자',{exact:true}).fill(author);
   await form.getByLabel('비밀번호',{exact:true}).fill(secret);
   await form.getByLabel('내용 (최대 255자)',{exact:true}).fill(initialContent+'초과');
@@ -44,7 +50,7 @@ test('comments: actual isolated DB create, wrong password, edit and delete', asy
   await comment.getByLabel('수정할 내용').fill(updatedContent);
   await comment.locator('.comment-inline-form').getByLabel('댓글 비밀번호').fill(secret+'wrong');
   await comment.getByRole('button',{name:'수정 저장'}).click();
-  await expect(page.locator('.eyebrow').last()).toHaveText('403');
+  await expect(page.locator('.error-code')).toHaveText('403');
   await layout(page);
   await page.goto(`/laptops/${id}`);
   await expect(comment.locator('.comment-copy')).toContainText('사용 경험을');

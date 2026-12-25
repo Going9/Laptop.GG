@@ -2,6 +2,26 @@ logging:
   level:
     org.hibernate.SQL: OFF
     org.hibernate.type.descriptor.sql.BasicBinder: OFF
+    org.springframework.ai: WARN
+    com.openai: WARN
+
+laptopgg:
+  price:
+    max-age: ${LAPTOPGG_PRICE_MAX_AGE:48h}
+  ai:
+    enabled: ${LAPTOPGG_AI_ENABLED:false}
+    model: ${LAPTOPGG_AI_MODEL:gpt-6-luna}
+    daily-limit-usd: ${LAPTOPGG_AI_DAILY_LIMIT_USD:1}
+    monthly-limit-usd: ${LAPTOPGG_AI_MONTHLY_LIMIT_USD:10}
+    input-usd-per-million: 0.10
+    cached-input-usd-per-million: 0.01
+    output-usd-per-million: 0.50
+    timeout: ${LAPTOPGG_AI_TIMEOUT:8s}
+    max-completion-tokens: ${LAPTOPGG_AI_MAX_COMPLETION_TOKENS:400}
+    reasoning-effort: ${LAPTOPGG_AI_REASONING_EFFORT:none}
+    store: ${LAPTOPGG_AI_STORE:false}
+  cost:
+    windows-license-won: ${LAPTOPGG_WINDOWS_LICENSE_WON:}
 
 app:
   security:
@@ -11,6 +31,28 @@ app:
 spring:
   config:
     import: classpath:/laptopgg-persistence.yml
+
+  ai:
+    model:
+      chat: openai
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+      decision: none
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      timeout: ${LAPTOPGG_AI_TIMEOUT:8s}
+      chat:
+        model: ${LAPTOPGG_AI_MODEL:gpt-6-luna}
+        max-completion-tokens: ${LAPTOPGG_AI_MAX_COMPLETION_TOKENS:400}
+        reasoning-effort: ${LAPTOPGG_AI_REASONING_EFFORT:none}
+        store: ${LAPTOPGG_AI_STORE:false}
+
+  jackson:
+    use-jackson2-defaults: true
 
   web:
     resources:
@@ -29,7 +71,10 @@ spring:
 
 server:
   shutdown: graceful
-  forward-headers-strategy: framework
+  request:
+    header:
+      forwarded:
+        strategy: framework
   tomcat:
     threads:
       max: ${SERVER_TOMCAT_THREADS_MAX:32}

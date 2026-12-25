@@ -4,7 +4,7 @@
 
 ## 설치와 서버
 
-JDK 17, Node 24/npm, Ubuntu 24.04 기준. 다른 OS에서도 실행할 수 있다.
+JDK 21, Node 24/npm, Ubuntu 24.04 기준. 다른 OS에서도 실행할 수 있다.
 
 ```bash
 npm ci
@@ -16,7 +16,7 @@ npm run test:ui:server
 
 수동 서버는 `http://127.0.0.1:18080`에서 동작한다. 준비 확인은 `curl -fsS http://127.0.0.1:18080/actuator/health/readiness`. 종료는 실행 터미널의 Ctrl+C. 종료 후 같은 curl이 연결 실패해야 한다. 서버 래퍼가 Gradle/JVM 프로세스 그룹에 종료 신호를 전달한다.
 
-`npm run test:ui`는 서버 실행·readiness 확인·종료를 자동 처리한다. 수동 서버를 종료한 뒤 실행한다. 다른 서버를 재사용하지 않으며 18080이 이미 사용 중이면 실패한다. DB는 기동 시 생성되고 프로세스 종료 시 사라진다. 같은 작업 디렉터리에서 UI 서버 시작과 별도 Gradle 빌드를 동시에 실행하지 않는다. 서로 생성 중인 Kotlin 클래스/JAR를 읽어 컴파일 실패가 발생할 수 있다.
+`npm run test:ui`는 서버 실행·readiness 확인·종료를 자동 처리한다. 수동 서버를 종료한 뒤 실행한다. 다른 서버를 재사용하지 않으며 18080이 이미 사용 중이면 실패한다. DB는 기동 시 생성되고 프로세스 종료 시 사라진다. 같은 작업 디렉터리에서 UI 서버 시작과 별도 Gradle 빌드를 동시에 실행하지 않는다. 서로 생성 중인 Java 클래스/JAR를 읽어 컴파일 실패가 발생할 수 있다.
 
 ## 실행
 
@@ -54,9 +54,9 @@ Chromium 1440×900과 WebKit 360×800에서 배치·상호작용 26개를 실행
 
 ## 격리와 통합 범위
 
-`web-app/src/test/kotlin/going9/laptopgg/ui/UiTestServer.kt`는 테스트 클래스패스에서만 실행된다. 기존 `application-test.yml`을 재사용하며 JVM 인자로 loopback/port/H2 driver/url/계정/create-drop/Flyway off를 강제한다. DataSource URL도 fixture 삽입 전에 검사한다. 앱의 web 전용 클래스패스에 크롤러가 없다. 운영 환경변수와 JVM 주입 변수를 래퍼에서 제거한다.
+`web-app/src/test/java/going9/laptopgg/ui/UiTestServer.java`는 테스트 클래스패스에서만 실행된다. 기존 `application-test.yml`을 재사용하며 JVM 인자로 loopback/port/H2 driver/url/계정/create-drop/Flyway off를 강제한다. DataSource URL도 fixture 삽입 전에 검사한다. 앱은 web 전용 클래스패스만 쓴다. 운영 환경변수와 JVM 주입 변수를 래퍼에서 제거한다.
 
-26개 합성 노트북·profile·recommendation_score를 서버 측 JDBC로 생성한다. 실제 추천 서비스·JPA query·Thymeleaf를 사용한다. DB 스키마를 UI 작업에 변경하지 않는다. 이미지와 구매 링크는 loopback fixture, 폰트는 저장소의 로컬 OFL 폰트다. 브라우저의 loopback 외 요청은 차단한다. 메일/유료 API/외부 쓰기/크롤러 호출이 없다.
+29개 합성 노트북과 가격 이력·사양 근거·인스타 컬렉션을 서버 측 JDBC로 생성한다. 실제 추천 서비스·JPA query·Thymeleaf를 사용한다. DB 스키마를 UI 작업에 변경하지 않는다. 이미지와 구매 링크는 loopback fixture, 폰트는 저장소의 로컬 OFL 폰트다. 브라우저의 loopback 외 요청은 차단한다. 메일/유료 API/외부 쓰기 호출이 없다.
 
 댓글은 프로젝트별 다른 노트북 ID로 충돌을 피하고 기존 실제 컨트롤러·Bcrypt·DB 저장 로직을 사용한다. 기존 저장 한도 255자를 입력창과 공통 생성/수정 validator에 맞추고 경계값을 실제 저장하여 확인한다. 매번 생성한 비밀번호를 코드/로그/Git에 저장하지 않는다. HTTP 본문이 남는 trace는 댓글 파일에서만 끈다.
 
@@ -69,7 +69,7 @@ npx playwright show-report output/ui/report
 npx playwright show-trace output/ui/results/<실패한-테스트>/trace.zip
 ```
 
-`output/ui/results.json`, HTML report, 실패 screenshot, error-context, trace가 생성된다. 별도 실행 전에 보존하려면 해당 디렉터리를 `output/ui/<실행명>` 아래 복사한다. trace가 없는 댓글 실패는 screenshot/DOM 상태/서버 로그로 분석한다. 실행 기록과 이전 실패 증거의 경로는 `docs/ui-verification.md`에 있다.
+`output/ui/results.json`, HTML report, 실패 screenshot, error-context, trace가 생성된다. 별도 실행 전에 보존하려면 해당 디렉터리를 `output/ui/<실행명>` 아래 복사한다. trace가 없는 댓글 실패는 screenshot/DOM 상태/서버 로그로 분석한다. 이전 실행 증거도 `output/ui/` 아래에 수동 보관한다.
 
 스크린샷과 DOM 좌표로 실제 가림/넘침 원인을 찾고, trace에서 URL·제출 파라미터·응답 상태를 확인한다. 원인을 수정한 후 영향 검사를 먼저 다시 실행한다. 새 변경·실패·미해결 우려 없이 성공한 전체 검사를 반복하지 않는다. assertions 삭제·skip으로 실패를 숨기지 않는다. 네이티브 검증 말풍선처럼 의도된 중첩은 먼저 해당 상태를 확인한 뒤 Escape 및 Tab으로 다음 컨트롤에 초점을 옮겨 닫는다.
 
@@ -81,4 +81,4 @@ npx playwright show-trace output/ui/results/<실패한-테스트>/trace.zip
 
 웹 JAR는 job 간 전달에만 사용하고 배포가 끝나거나 실패·생략되면 `cleanup` job이 같은 run의 임시 JAR artifact를 삭제한다. 정리가 실행되지 못한 경우에도 1일 후 만료된다. 배포를 재시도할 때는 삭제된 JAR를 내려받는 deploy job만 재실행하지 말고 CI 전체를 다시 실행한다. 서버에 보관된 릴리스와 롤백 파일에는 영향을 주지 않는다.
 
-2026-10-14 GitHub API 조회에서 main branch protection은 `Branch not protected`(404), rulesets는 `[]`였다. PR 병합 차단을 보장하지 않는다. 관리자가 이 변경으로 실행되는 `UI Checks / UI Checks` 체크(새 설정의 예상 이름, 원격 실행으로 확인)와 기존 `test` 체크를 required로 지정하고, 우회/관리자 정책을 검토해야 한다. 실제 Actions 실행의 체크 이름을 확인한 뒤 지정한다. 후속 요청으로 원격 push·병합·배포를 실행했다. 보호 설정은 변경하지 않았다. 실행 결과는 `docs/ui-verification.md` 및 `output/deploy/record.md`에 기록한다.
+2026-10-14 GitHub API 조회에서 main branch protection은 `Branch not protected`(404), rulesets는 `[]`였다. PR 병합 차단을 보장하지 않는다. 관리자가 이 변경으로 실행되는 `UI Checks / UI Checks` 체크(새 설정의 예상 이름, 원격 실행으로 확인)와 기존 `test` 체크를 required로 지정하고, 우회/관리자 정책을 검토해야 한다. 실제 Actions 실행의 체크 이름을 확인한 뒤 지정한다. 후속 요청으로 원격 push·병합·배포를 실행했다. 보호 설정은 변경하지 않았다. 실행 결과는 CI run과 `output/ui/` 증거로 확인한다.

@@ -1,20 +1,24 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('상품 편집 | LaptopGG')}"></head>
-<body>
+<body class="page-admin">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
-<main id="main-content" tabindex="-1" class="page-shell recommend-shell admin-shell">
-    <a class="crumb" th:href="@{/admin/laptops}">← 등록 상품</a><p class="index-label">WORKSPACE / 상품 편집</p>
+<main id="main-content" tabindex="-1" class="page-shell admin-shell">
+    <div th:replace="~{fragments/layout :: adminNav}"></div>
+    <a class="crumb" th:href="@{/admin/laptops}">← 등록 상품</a>
     <h1 class="hero-title" th:text="${laptopId == null ? '새 노트북 등록' : '노트북 수정·링크 연결'}"></h1>
     <p class="section-lead">모델명과 옵션이 쿠팡 상품과 일치하는지 확인하세요. 저장하면 추천 대상이 됩니다.</p>
-    <a class="plain-link" th:if="${laptopId != null}" th:href="@{/admin/laptops/{id}/display-color(id=${laptopId})}">가격을 바꾸지 않고 화면 색 사양만 수정 →</a>
-    <p th:if="${notice}" th:text="${notice}" role="status"></p>
+    <p th:if="${laptopId != null}"><a class="plain-link" th:href="@{/admin/laptops/{id}/display-color(id=${laptopId})}">가격을 바꾸지 않고 화면 색 사양만 수정 →</a></p>
+    <p class="notice" th:if="${notice}" th:text="${notice}" role="status"></p>
     <form method="post" th:action="@{${submitPath}}" th:object="${form}" class="curation-panel curation-form">
-        <div th:if="${#fields.hasAnyErrors()}" role="alert">
+        <div th:if="${#fields.hasAnyErrors()}" role="alert" class="form-error">
             <strong>저장하지 못했습니다. 입력한 값을 확인해 주세요.</strong>
             <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
         </div>
-        <div class="edit-preview"><div class="admin-thumb"><th:block th:replace="~{fragments/layout :: productImage(${form.imageUrl}, '')}"></th:block></div><div><strong>상품 이미지</strong><p class="field-note">이미지 주소를 입력하면 저장 전에 미리 볼 수 있어요.</p></div></div>
+        <div class="edit-preview">
+            <div class="admin-thumb"><th:block th:replace="~{fragments/layout :: productImage(${form.imageUrl}, '')}"></th:block></div>
+            <div><strong>상품 이미지</strong><p class="field-note">이미지 주소를 입력하면 저장 전에 미리 볼 수 있어요.</p></div>
+        </div>
         <div class="input-grid">
             <div class="field-block">
                 <label class="field-label" for="name">모델명 (필수)</label>
@@ -85,5 +89,6 @@
         <button class="primary-button" type="submit">저장하고 추천에 노출</button>
     </form>
 </main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 </body>
 </html>

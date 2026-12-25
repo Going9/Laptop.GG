@@ -1,0 +1,55 @@
+package going9.laptopgg.catalog;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class LaptopDisplayTextPolicyTest {
+    @Test
+    void manufacturerNameIsDerivedConsistentlyFromTrimmedDisplayName() {
+        assertThat(LaptopDisplayTextPolicy.manufacturerName("  LG   그램 Pro  ")).isEqualTo("LG");
+        assertThat(LaptopDisplayTextPolicy.manufacturerName("   ")).isEqualTo("브랜드 확인 불가");
+    }
+
+    @Test
+    void resolutionLabelNormalizesCommonTextAndPixelFormats() {
+        assertThat(LaptopDisplayTextPolicy.resolutionLabel("2560x1600")).isEqualTo("QHD");
+        assertThat(LaptopDisplayTextPolicy.resolutionLabel("3840 X 2160")).isEqualTo("UHD");
+        assertThat(LaptopDisplayTextPolicy.resolutionLabel("1920x1080")).isEqualTo("FHD");
+        assertThat(LaptopDisplayTextPolicy.resolutionLabel(null)).isNull();
+    }
+
+    @Test
+    void osDisplayTextIsNormalizedWithoutLeakingEmptyStrings() {
+        assertThat(LaptopDisplayTextPolicy.humanizeOs("freedos")).isEqualTo("프리도스");
+        assertThat(LaptopDisplayTextPolicy.humanizeOs("Windows 11 Home")).isEqualTo("윈도우 11 홈");
+        assertThat(LaptopDisplayTextPolicy.humanizeOs("윈도우11홈")).isEqualTo("윈도우 11 홈");
+        assertThat(LaptopDisplayTextPolicy.humanizeOs("윈도우 11 홈")).isEqualTo("윈도우 11 홈");
+        assertThat(LaptopDisplayTextPolicy.humanizeOs("Windows11Home")).isEqualTo("윈도우 11 홈");
+        assertThat(LaptopDisplayTextPolicy.humanizeOs("윈도우11프로")).isEqualTo("윈도우 11 프로");
+        assertThat(LaptopDisplayTextPolicy.humanizeOs("  ")).isNull();
+    }
+
+    @Test
+    void cpuLabelAddsManufacturerOnlyWhenCpuHasNoManufacturerMarker() {
+        assertThat(LaptopDisplayTextPolicy.cpuLabel("AMD", "340")).isEqualTo("AMD 340");
+        assertThat(LaptopDisplayTextPolicy.cpuLabel("인텔", "356H")).isEqualTo("인텔 356H");
+        assertThat(LaptopDisplayTextPolicy.cpuLabel("AMD", " 340 ")).isEqualTo("AMD 340");
+        assertThat(LaptopDisplayTextPolicy.cpuLabel(null, "340")).isEqualTo("340");
+        assertThat(LaptopDisplayTextPolicy.cpuLabel("AMD", "  ")).isNull();
+
+        for (String marked : new String[]{
+                "Intel Core Ultra 7 356H", "인텔 356H", "Core i5-1334U", "AMD Ryzen 7 170",
+                "Ryzen AI 7 445", "Apple M4", "애플 M5", "M1 Pro", "Snapdragon X", "퀄컴 X1-26-100",
+                "i3-1315U", "i9-14900HX"}) {
+            assertThat(LaptopDisplayTextPolicy.cpuLabel("다른제조사", marked)).as(marked).isEqualTo(marked);
+        }
+    }
+
+    @Test
+    void catalogCardSpecsUseDisplayCpuLabel() {
+        PublicCatalogCard card = new PublicCatalogCard(
+                1L, "테스트", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔");
+        assertThat(card.getSpecs()).containsExactly("인텔 356H", "메모리 16GB", "저장공간 512GB");
+    }
+}
