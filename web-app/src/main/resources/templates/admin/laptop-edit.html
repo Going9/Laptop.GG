@@ -38,7 +38,7 @@
                 <span th:if="${#fields.hasErrors('price')}" role="alert">입력 형식을 확인해 주세요.</span>
             </div>
             <div class="field-block">
-                <label class="field-label" for="recommendationReason">추천 이유</label>
+                <label class="field-label" for="recommendationReason">추천 이유 (관리자용)</label>
                 <input type="text" th:field="*{recommendationReason}" maxlength="1000">
                 <span th:if="${#fields.hasErrors('recommendationReason')}" role="alert">입력 형식을 확인해 주세요.</span>
             </div>

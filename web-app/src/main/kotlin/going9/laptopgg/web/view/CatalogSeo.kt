@@ -13,7 +13,7 @@ internal data class CatalogSeo(val title: String, val description: String, val u
         fun product(item: LaptopDetailResponse): CatalogSeo {
             val url = "$SITE_ORIGIN/laptops/${item.id}"
             val facts = listOfNotNull(item.cpu, item.ramSize?.let { "메모리 ${it}GB" }, item.storageCapacity?.let { "저장공간 ${it}GB" })
-            val description = (listOf(item.name) + facts + listOfNotNull(item.recommendationReason)).joinToString(" · ").take(175)
+            val description = (listOf(item.name) + facts).joinToString(" · ").take(175)
             val image = item.imageUrl.takeIf { runCatching { URI(it) }.getOrNull()?.let { u -> u.scheme == "https" && u.host != null } == true }
             val data = linkedMapOf<String, Any>("@context" to "https://schema.org", "@type" to "Product",
                 "name" to item.name, "url" to url, "description" to description)

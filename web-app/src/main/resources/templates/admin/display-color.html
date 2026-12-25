@@ -21,7 +21,7 @@
                 <input th:field="*{deltaEMethod}" maxlength="255" placeholder="예: 공장 보정, 평균 ΔE2000"></div>
             <div class="field-block"><label for="accuracySourceUrl">색 정확도 근거 URL</label>
                 <input type="url" th:field="*{accuracySourceUrl}" maxlength="2048" placeholder="https://…"></div>
-            <div class="field-block"><label for="evidenceNote">사양 근거 메모 (공개)</label>
+            <div class="field-block"><label for="evidenceNote">사양 근거 메모 (관리자용)</label>
                 <textarea th:field="*{evidenceNote}" maxlength="1000" rows="3" placeholder="일치한 모델·해상도·패널 옵션 등"></textarea></div>
         </div><button class="primary-button" type="submit">화면 색 사양만 저장</button>
     </form>

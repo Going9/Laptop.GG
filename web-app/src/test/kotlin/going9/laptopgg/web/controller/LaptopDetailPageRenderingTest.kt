@@ -1,5 +1,6 @@
 package going9.laptopgg.web.controller
 
+import going9.laptopgg.application.catalog.DisplayColor
 import going9.laptopgg.application.comment.CommentResult
 import going9.laptopgg.application.laptop.GetLaptopDetailPageUseCase
 import going9.laptopgg.application.laptop.LaptopDetailPageResult
@@ -78,7 +79,6 @@ class LaptopDetailPageRenderingTest {
             affiliateUrl = "https://link.coupang.com/a/test123",
             affiliateManaged = true,
             affiliatePriceDate = "2026-12-22",
-            recommendationReason = "가벼운 문서 작업용",
         )
         Mockito.`when`(getLaptopDetailPageUseCase.get(12L))
             .thenReturn(LaptopDetailPageResult(result, emptyList()))
@@ -86,7 +86,7 @@ class LaptopDetailPageRenderingTest {
             .andReturn().response.contentAsString
 
         assertThat(html).contains("https://link.coupang.com/a/test123", "쿠팡에서 보기", "일정액의 수수료",
-            "sponsored noopener noreferrer", "2026-12-22", "가벼운 문서 작업용")
+            "sponsored noopener noreferrer", "2026-12-22")
             .doesNotContain("다나와에서 보기")
     }
 
@@ -121,6 +121,24 @@ class LaptopDetailPageRenderingTest {
             val pattern = Regex("""<span class="spec-term">그래픽 전력 정보</span>\s*<span class="spec-desc">${Regex.escape(label)}</span>""")
             assertThat(pattern.containsMatchIn(html)).isTrue()
         }
+    }
+
+    @Test
+    fun `detail page shows only confirmed color specs without evidence notes or sources`() {
+        val result = laptopDetailResult(id = 17L).copy(
+            displayColor = DisplayColor(
+                colorGamut = "DCI-P3 100%",
+                gamutSourceUrl = "https://example.com/spec",
+                evidenceNote = "패널 대조 메모",
+            ),
+        )
+        Mockito.`when`(getLaptopDetailPageUseCase.get(17L))
+            .thenReturn(LaptopDetailPageResult(result, emptyList()))
+        val html = mockMvc.perform(get("/laptops/17")).andExpect(status().isOk)
+            .andReturn().response.contentAsString
+
+        assertThat(html).contains("DCI-P3 100%", "프로세서 · 인텔", "60Wh")
+            .doesNotContain("패널 대조 메모", "https://example.com/spec", "색 사양 근거", "색 정확도", "미확인", "프로세서 제조사")
     }
 
     private fun laptopDetailResult(id: Long, price: Int? = 1_490_000, tgp: Int? = 0): LaptopDetailResult {

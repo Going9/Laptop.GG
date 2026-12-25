@@ -91,7 +91,8 @@ class AdminLaptopApiIntegrationTest(@Autowired private val mvc: MockMvc, @Autowi
             .andExpect(status().isOk)
         val colorUrl = "$url/$id/display-color"
         val input = """{"colorGamut":"sRGB 100%, DCI-P3 ≥95%","gamutSourceUrl":"https://example.com/spec",
-            "deltaE":2,"deltaEQualifier":"LT","deltaEMethod":"평균 ΔE2000","accuracySourceUrl":"https://example.com/report"}"""
+            "deltaE":2,"deltaEQualifier":"LT","deltaEMethod":"평균 ΔE2000","accuracySourceUrl":"https://example.com/report",
+            "evidenceNote":"패널 대조 메모"}"""
         fun readPriceState() = dataSource.connection.use { conn ->
             conn.prepareStatement("select price,price_checked_at,affiliate_url,affiliate_active from laptop where id=?").use { st ->
                 st.setLong(1, id)
@@ -118,8 +119,10 @@ class AdminLaptopApiIntegrationTest(@Autowired private val mvc: MockMvc, @Autowi
         assertThat(readPriceState()).isEqualTo(before)
         mvc.perform(get("/api/laptops").param("id", id.toString()))
             .andExpect(jsonPath("$.displayColor.colorGamut").value("sRGB 100%, DCI-P3 ≥95%"))
+            .andExpect(jsonPath("$.displayColor.evidenceNote").doesNotExist())
         val rendered = mvc.perform(get("/laptops/$id")).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8)
-        assertThat(rendered).contains("ΔE &lt; 2 (평균 ΔE2000)", "https://example.com/report", "DCI-P3 ≥95%")
+        assertThat(rendered).contains("ΔE &lt; 2 (평균 ΔE2000)", "DCI-P3 ≥95%")
+            .doesNotContain("https://example.com/report", "패널 대조 메모")
         mvc.perform(delete("$url/$id").header("Authorization",auth)).andExpect(status().isNoContent)
         val inactive = readPriceState()
         mvc.perform(putColor("""{"colorGamut":"Display P3","gamutSourceUrl":"https://example.com/p3"}"""))
