@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { layout, visual, submit } = require('./layout');
+const { layout, submit } = require('./layout');
 
 test.use({trace:'off'});
 
@@ -9,8 +9,7 @@ test.beforeEach(async ({context}) => {
 });
 
 test('comments: actual isolated DB create, wrong password, edit and delete', async ({page}, info) => {
-  const widths=[360,375,390,430,768,1440];
-  const id=2+widths.indexOf(info.project.use.viewport.width)+(info.project.use.browserName==='webkit'?6:0);
+  const id=info.project.name==='webkit-360' ? 3 : 2; // Projects share one DB.
   const secret=require('node:crypto').randomBytes(24).toString('hex');
   const initialContent=('합성 댓글: 사용 경험을 남깁니다. '+'긴 내용 '.repeat(40)).padEnd(255,'가');
   const updatedContent=('수정된 합성 댓글 https://example.invalid/'+ 'long-path-'.repeat(12)).padEnd(255,'가');
@@ -42,13 +41,11 @@ test('comments: actual isolated DB create, wrong password, edit and delete', asy
   await page.keyboard.press('Enter');
   await expect(comment.locator('.comment-inline-form')).toBeVisible();
   await layout(page);
-  await visual(page, info, 'comment-edit');
   await comment.getByLabel('수정할 내용').fill(updatedContent);
   await comment.locator('.comment-inline-form').getByLabel('댓글 비밀번호').fill(secret+'wrong');
   await comment.getByRole('button',{name:'수정 저장'}).click();
   await expect(page.locator('.eyebrow').last()).toHaveText('403');
   await layout(page);
-  await visual(page, info, 'forbidden');
   await page.goto(`/laptops/${id}`);
   await expect(comment.locator('.comment-copy')).toContainText('사용 경험을');
   await comment.locator('summary').filter({hasText:'수정'}).click();

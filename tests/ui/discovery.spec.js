@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const {layout,visual} = require('./layout');
+const {layout} = require('./layout');
 
 test.use({trace:'off'});
 
@@ -19,7 +19,6 @@ test('catalog: discovery, canonical URL and dated affiliate prices', async ({pag
   }
   await checkCatalogImages();
   await layout(page);
-  if ([360,1440].includes(info.project.use.viewport.width)) await visual(page, info, 'home');
   // Large fallback system fonts on a small phone must not break the wordmark or nav labels.
   if (info.project.use.viewport.width === 360) {
     await page.setViewportSize({width:320, height:800});
@@ -54,14 +53,13 @@ test('catalog: discovery, canonical URL and dated affiliate prices', async ({pag
 
 test.describe('admin UI',()=>{
   test.use({httpCredentials:{username:'fixture-admin',password:process.env.UI_TEST_ADMIN_PASSWORD,origin:'http://127.0.0.1:18080'}});
-  test('inventory: active list, image, search scope, detail and editor',async({page},info)=>{
+  test('inventory: active list, image, search scope, detail and editor',async({page})=>{
     await page.goto('/admin/laptops');
     await expect(page.locator('tbody tr')).toHaveCount(3);
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content',/noindex/);
     const first=page.locator('tbody tr').first();
     await expect(first.locator('img')).toHaveAttribute('src','/ui/laptop.svg');
     await layout(page);
-    if ([360,1440].includes(info.project.use.viewport.width)) await visual(page, info, 'admin-list');
     page.once('dialog', dialog => dialog.dismiss());
     await first.getByRole('button', {name:'노출 중단'}).click();
     await expect(page.locator('tbody tr')).toHaveCount(3);

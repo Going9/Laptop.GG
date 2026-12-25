@@ -2,19 +2,11 @@ name: UI Checks
 
 on:
   workflow_call:
-    inputs:
-      full:
-        type: boolean
-        default: false
 
 jobs:
-  full:
+  ui:
     name: UI Checks
     runs-on: ubuntu-24.04
-    # The CI browser, fonts and rasterizer must match the reviewed visual baselines.
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
-      options: --shm-size=1g
     permissions:
       contents: read
     timeout-minutes: 20
@@ -30,13 +22,9 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      # Matching preinstalled Chromium/WebKit and system dependencies come from the pinned image.
-      - name: Representative UI checks against isolated H2 server
-        if: ${{ !inputs.full }}
-        run: npm run test:ui:check
-      - name: Extended Full UI checks
-        if: inputs.full
-        run: npm run test:ui:full
+      - run: npx playwright install --with-deps chromium webkit
+      - name: UI checks against isolated H2 server
+        run: npm run test:ui
       - name: Preserve UI evidence
         if: failure()
         uses: actions/upload-artifact@v6

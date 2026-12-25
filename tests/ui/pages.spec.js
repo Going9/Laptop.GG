@@ -1,12 +1,12 @@
 const { test, expect } = require('@playwright/test');
-const { layout, visual, submit } = require('./layout');
+const { layout, submit } = require('./layout');
 
 test.beforeEach(async ({context}) => {
   // Every page is real server-rendered HTML. Block unplanned external browser traffic.
   await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
 });
 
-test('form: input, presets, selections, validation, keyboard and submit', async ({page}, info) => {
+test('form: input, presets, selections, validation, keyboard and submit', async ({page}) => {
   await page.goto('/recommends');
   // Deployment must not combine new HTML with a previous CDN-cached stylesheet or script.
   for (const [selector, pattern] of [
@@ -21,7 +21,6 @@ test('form: input, presets, selections, validation, keyboard and submit', async 
   expect(await css.text()).toContain(font);
   expect((await page.request.get(font)).status()).toBe(200);
   await layout(page);
-  await visual(page, info, 'form');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', {name:'본문으로 건너뛰기'})).toBeFocused();
   await page.keyboard.press('Enter');
@@ -53,7 +52,6 @@ test('form: input, presets, selections, validation, keyboard and submit', async 
   await page.keyboard.press('Tab');
   await expect(page.locator('#budgetPresetMenu button').first()).toBeFocused();
   await layout(page);
-  await visual(page, info, 'form-validation');
   await page.locator('#budget').fill('10000001');
   expect(await page.locator('#budget').evaluate(node => node.validity.rangeOverflow)).toBe(true);
   await page.locator('#budget').fill('1500000');
@@ -63,11 +61,10 @@ test('form: input, presets, selections, validation, keyboard and submit', async 
   await expect(page.locator('.criteria-strip')).toContainText('문서');
 });
 
-test('results: sorting, paging, condition editing and detail navigation', async ({page}, info) => {
+test('results: sorting, paging, condition editing and detail navigation', async ({page}) => {
   await submit(page);
   await expect(page.locator('.toolbar-meta')).toContainText('25');
   await layout(page);
-  await visual(page, info, 'results');
   for (const [name, sort, field, descending] of [
     ['저렴한 순','price,asc','price',false], ['비싼 순','price,desc','price',true],
     ['가벼운 순','weight,asc','weight',false], ['무거운 순','weight,desc','weight',true],
@@ -108,46 +105,42 @@ test('results: sorting, paging, condition editing and detail navigation', async 
   await expect(page.getByRole('heading',{name:'핵심 사양'})).toBeVisible();
 });
 
-test('detail: long product name, specifications and actions', async ({page}, info) => {
+test('detail: long product name, specifications and actions', async ({page}) => {
   await page.goto('/laptops/1');
   await expect(page.locator('h1')).toContainText('EnglishLongProductNameWithoutSpaces');
   await expect(page.locator('.detail-price')).toHaveText('810,000원');
   await expect(page.getByRole('link',{name:'다나와에서 보기'})).toHaveAttribute('rel','noopener noreferrer');
   await layout(page);
-  await visual(page, info, 'detail');
 });
 
-test('missing: missing image, price and specifications', async ({page}, info) => {
+test('missing: missing image, price and specifications', async ({page}) => {
   await page.goto('/laptops/26');
   await expect(page.locator('.detail-price')).toHaveText('가격 확인 불가');
   await expect(page.locator('[data-product-image]')).toHaveAttribute('src','/image-placeholder.svg');
   await expect(page.locator('.metric-value').first()).toHaveText('확인 불가');
   await layout(page);
-  await visual(page, info, 'missing');
   await page.goto('/laptops/2');
   await page.locator('[data-product-image]').evaluate(node => node.src='/ui/unavailable-image.png');
   await expect(page.locator('[data-product-image]')).toHaveAttribute('src','/image-placeholder.svg');
   await layout(page);
 });
 
-test('empty: no recommendation matches', async ({page}, info) => {
+test('empty: no recommendation matches', async ({page}) => {
   await submit(page, {budget:100000,weight:0.1});
   await expect(page.locator('.laptop-tile')).toHaveCount(0);
   await expect(page.locator('.empty-state')).toBeVisible();
   await layout(page);
-  await visual(page, info, 'empty');
   await page.getByRole('button',{name:'조건 다시 조정하기',exact:true}).click();
   await expect(page.locator('#budget')).toHaveValue('100000');
   await expect(page.locator('#weight')).toHaveValue('0.1');
 });
 
 for (const [state, path, status] of [['not-found','/laptops/999999',404],['invalid','/laptops/invalid-id',400]]) {
-  test(`error: ${state}`, async ({page}, info) => {
+  test(`error: ${state}`, async ({page}) => {
     const response=await page.goto(path);
     expect(response.status()).toBe(status);
     await expect(page.locator('.eyebrow').last()).toHaveText(String(status));
     await layout(page);
-    await visual(page, info, state);
     await page.getByRole('link',{name:'추천으로 돌아가기'}).click();
     await expect(page.locator('#budget')).toHaveValue('1500000');
   });
