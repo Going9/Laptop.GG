@@ -55,16 +55,16 @@ public class LaptopDetailService {
     public LaptopDetailPageData getPage(Long laptopId) {
         Laptop laptop = publicLaptop(laptopId);
         LaptopDetail detail = toDetail(laptop);
+        LaptopOffer offer = LaptopOfferMapper.toOffer(laptop);
         List<PriceRecord> history = new ArrayList<>();
-        if (detail.affiliateUrl() != null) {
+        if (PurchaseEligibility.linkable(offer)) {
             history.addAll(offerPrices
-                    .findTop100ByLaptopIdAndAffiliateUrlOrderByCapturedAtDescIdDesc(laptopId, detail.affiliateUrl())
+                    .findTop100ByLaptopIdAndAffiliateUrlOrderByCapturedAtDescIdDesc(laptopId, laptop.getAffiliateUrl())
                     .stream()
                     .map(row -> new PriceRecord(row.getPrice(), row.getCapturedAt()))
                     .toList()
                     .reversed());
         }
-        LaptopOffer offer = LaptopOfferMapper.toOffer(laptop);
         Assessment assessment = engine.assess(offer);
         List<Laptop> published = laptops.findPublishedForEngine();
         List<PublicCatalogCard> sameFamily = new ArrayList<>();
@@ -143,17 +143,19 @@ public class LaptopDetailService {
         Instant minimum = priceFreshness.minimumCheckedAt();
         Instant checkedAt = laptop.getPriceCheckedAt();
         LaptopOffer detailOffer = LaptopOfferMapper.toOffer(laptop);
-        String activeAffiliateUrl = PurchaseEligibility.linkable(detailOffer)
+        String linkableUrl = PurchaseEligibility.linkable(detailOffer)
                 ? laptop.getAffiliateUrl() : null;
         boolean priceFresh = checkedAt != null && !checkedAt.isBefore(minimum);
-        Integer freshPrice = activeAffiliateUrl != null || priceFresh ? laptop.getPrice() : null;
-        boolean affiliateFresh = activeAffiliateUrl != null && priceFresh;
-        String affiliatePriceDate = activeAffiliateUrl != null && freshPrice != null
+        Integer freshPrice = linkableUrl != null || priceFresh ? laptop.getPrice() : null;
+        boolean affiliateFresh = linkableUrl != null && priceFresh;
+        String affiliatePriceDate = linkableUrl != null && freshPrice != null && checkedAt != null
                 ? checkedAt.atZone(SEOUL).toLocalDate().toString()
                 : null;
         boolean priceStale = PurchaseEligibility.priceStale(detailOffer, priceFreshness.maxAge(),
                 priceFreshness.now());
-        String blockedReason = PurchaseEligibility.purchaseBlockedReason(detailOffer, engine);
+        String blockedReason = PurchaseEligibility.purchaseBlockedReason(
+                detailOffer, engine, priceFreshness.maxAge(), priceFreshness.now());
+        String affiliateUrl = blockedReason == null ? laptop.getAffiliateUrl() : null;
         List<String> usage = new ArrayList<>(laptop.getUsage());
         return new LaptopDetail(
                 laptop.getId(),
@@ -184,7 +186,7 @@ public class LaptopDetailService {
                 laptop.getStorageSlotCount(),
                 laptop.getWeight(),
                 usage,
-                activeAffiliateUrl,
+                affiliateUrl,
                 laptop.displayColor(),
                 laptop.getAffiliateUrl() != null,
                 affiliatePriceDate,

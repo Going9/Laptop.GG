@@ -93,7 +93,14 @@ class ChipTableTest {
                 Arguments.of("애플(ARM)", "M5 PRO", 5),
                 Arguments.of("애플(ARM)", "M5 Pro", 5),
                 Arguments.of("애플(ARM)", "M4 MAX", 5),
-                Arguments.of("Apple", "Apple M5 Pro", 5));
+                Arguments.of("애플(ARM)", "M4 Pro", 5),
+                Arguments.of("Apple", "Apple M5 Pro", 5),
+                Arguments.of("애플(ARM)", "A18 Pro", 2),
+                Arguments.of("Apple", "Apple A18 Pro", 2),
+                Arguments.of("애플(ARM)", "A18 프로", 2),
+                Arguments.of("Apple", "A18Pro", 2),
+                Arguments.of(null, "A18 Pro", 2),
+                Arguments.of("", "A18 Pro", 2));
     }
 
     @ParameterizedTest
@@ -111,6 +118,12 @@ class ChipTableTest {
                 Arguments.of("AMD", "999"),
                 Arguments.of("퀄컴", "Snapdragon 8cx"),
                 Arguments.of("애플(ARM)", "M9"),
+                Arguments.of("애플(ARM)", "A18"),
+                Arguments.of("Apple", "A17 Pro"),
+                Arguments.of("Apple", "A19 Pro"),
+                Arguments.of(null, "A18"),
+                Arguments.of(null, "A17 Pro"),
+                Arguments.of(null, "A19 Pro"),
                 Arguments.of("인텔", null),
                 Arguments.of("인텔", ""));
     }
@@ -196,10 +209,46 @@ class ChipTableTest {
                 .cpu("M5 PRO").gpu("20코어").build()).gpuTier()).isEqualTo(2);
         assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer("Apple")
                 .cpu("Apple M5").gpu("16core").build()).gpuTier()).isEqualTo(1);
+        assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer("Apple")
+                .cpu("Apple M4 Pro").gpu("Apple M4 Pro 20코어 GPU").build()).gpuTier()).isEqualTo(2);
         assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer("애플(ARM)")
                 .cpu(null).gpu("5코어").build()).gpuTier()).isNull();
         assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer("AMD")
                 .cpu("350").gpu("10코어").build()).gpuTier()).isNull();
+    }
+
+    @Test
+    void appleA18ProGpuIsTierOneAcrossGpuWording() {
+        for (String gpu : List.of("5코어 GPU", "Apple A18 Pro 5코어 GPU", "Apple 5-core GPU")) {
+            assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer("Apple")
+                    .cpu("Apple A18 Pro").gpu(gpu).build()).gpuTier())
+                    .as(gpu).isEqualTo(1);
+            assertThat(engine.assess(TestSupport.offer(2).cpuManufacturer(null)
+                    .cpu("A18 Pro").gpu(gpu).build()).gpuTier())
+                    .as("missing maker / " + gpu).isEqualTo(1);
+            assertThat(engine.assess(TestSupport.offer(3).cpuManufacturer("애플(ARM)")
+                    .cpu("A18 프로").gpu(gpu).build()).gpuTier())
+                    .as("korean suffix / " + gpu).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void appleA18ProFitIsDocumentPossibleAndOthersInsufficient() {
+        for (int storage : List.of(256, 512)) {
+            LaptopOffer offer = TestSupport.offer(1).cpuManufacturer("Apple")
+                    .cpu("Apple A18 Pro").gpu("5코어 GPU").os("macOS Tahoe")
+                    .ram(8).storage(storage).weight(1.23).screen(13).build();
+            Assessment assessment = engine.assess(offer);
+            assertThat(assessment.cpuTier()).isEqualTo(2);
+            assertThat(assessment.gpuTier()).isEqualTo(1);
+            assertThat(assessment.fits().get(Purpose.DOCUMENT)).isEqualTo(Fit.POSSIBLE);
+            for (Purpose purpose : List.of(Purpose.CODING, Purpose.PHOTO_DESIGN,
+                    Purpose.VIDEO_EDIT, Purpose.LIGHT_GAME, Purpose.HEAVY_GAME, Purpose.CAD_3D)) {
+                assertThat(assessment.fits().get(purpose))
+                        .as(purpose + " / storage " + storage)
+                        .isEqualTo(Fit.INSUFFICIENT);
+            }
+        }
     }
 
     @Test

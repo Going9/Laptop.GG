@@ -54,6 +54,26 @@ public class LaptopSpecService {
             laptop.setCpuManufacturer(value);
             if (value == null) clearedFields.add("cpuManufacturer");
         }
+        if (payload.containsKey("cpu")) {
+            String value = stringValue(payload.get("cpu"), "CPU", 255);
+            laptop.setCpu(value);
+            if (value == null) clearedFields.add("cpu");
+        }
+        if (payload.containsKey("graphicsType")) {
+            String value = stringValue(payload.get("graphicsType"), "그래픽", 255);
+            laptop.setGraphicsType(value);
+            if (value == null) clearedFields.add("graphicsType");
+        }
+        if (payload.containsKey("weight")) {
+            Double value = doubleValue(payload.get("weight"), "무게", 0.1, 20.0);
+            laptop.setWeight(value);
+            if (value == null) clearedFields.add("weight");
+        }
+        if (payload.containsKey("recommendationReason")) {
+            String value = stringValue(payload.get("recommendationReason"), "추천 이유", 1000);
+            laptop.setRecommendationReason(value);
+            if (value == null) clearedFields.add("recommendationReason");
+        }
         if (payload.containsKey("resolution")) {
             String value = stringValue(payload.get("resolution"), "해상도", 255);
             laptop.setResolution(value);
@@ -351,20 +371,24 @@ public class LaptopSpecService {
         return new LaptopSpecsView(
                 laptop.getId(),
                 laptop.getCpuManufacturer(),
+                laptop.getCpu(),
                 laptop.getResolution(),
                 laptop.getBrightness(),
                 laptop.getRefreshRate(),
                 laptop.getRamType(),
                 laptop.getIsRamReplaceable(),
                 laptop.getTgp(),
+                laptop.getGraphicsType(),
                 laptop.getThunderboltCount(),
                 laptop.getUsbCCount(),
                 laptop.getUsbACount(),
                 laptop.getSdCard(),
                 laptop.getIsSupportsPdCharging(),
                 laptop.getBatteryCapacity(),
+                laptop.getWeight(),
                 laptop.getStorageSlotCount(),
                 laptop.getModelFamily(),
+                laptop.getRecommendationReason(),
                 laptop.getOfferStatus() == null ? going9.laptopgg.recommendation.OfferStatus.AVAILABLE
                         : laptop.getOfferStatus(),
                 laptop.getOfferStatusNote(),

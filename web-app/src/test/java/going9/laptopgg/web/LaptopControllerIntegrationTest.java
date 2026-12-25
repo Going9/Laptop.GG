@@ -11,6 +11,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import javax.sql.DataSource;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -48,7 +51,7 @@ class LaptopControllerIntegrationTest {
                 null,
                 14,
                 "Windows 11 Home",
-                null)).id();
+                "https://www.coupang.com/vp/products/122?itemId=4&vendorItemId=5")).id();
         try (var connection = dataSource.getConnection()) {
             try (var statement = connection.prepareStatement(
                     "update laptop set is_ram_replaceable = false, is_supports_pd_charging = true, "
@@ -122,5 +125,79 @@ class LaptopControllerIntegrationTest {
                         .value(org.hamcrest.Matchers.containsString("품절")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(json).doesNotContain("내부 메모");
+    }
+
+    @Test
+    void staleDetailHidesAffiliateLinksAndKeepsPriceWhileFreshDetailHasTwoLinks() throws Exception {
+        String staleReason = "최근에 확인한 가격이 없어 다시 확인하는 중이에요.";
+        Long freshId = catalog.create(new CatalogInput(
+                "신선 상세 상품",
+                "https://link.coupang.com/a/detail-fresh",
+                1_200_000,
+                "https://example.com/laptop.jpg",
+                "Core Ultra 5 125H",
+                16,
+                512,
+                1.2,
+                "Intel Graphics",
+                null,
+                14,
+                "Windows 11 Home",
+                "https://www.coupang.com/vp/products/201?itemId=4&vendorItemId=5")).id();
+        Long staleId = catalog.create(new CatalogInput(
+                "만료 상세 상품",
+                "https://link.coupang.com/a/detail-stale",
+                1_300_000,
+                "https://example.com/laptop.jpg",
+                "Core Ultra 5 125H",
+                16,
+                512,
+                1.2,
+                "Intel Graphics",
+                null,
+                14,
+                "Windows 11 Home",
+                "https://www.coupang.com/vp/products/202?itemId=4&vendorItemId=5")).id();
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(
+                     "update laptop set price_checked_at = ? where id = ?")) {
+            statement.setTimestamp(1, Timestamp.from(Instant.now().minus(Duration.ofHours(49))));
+            statement.setLong(2, staleId);
+            assertThat(statement.executeUpdate()).isEqualTo(1);
+        }
+
+        String staleHtml = mvc.perform(get("/laptops/" + staleId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(count(staleHtml, "href=\"https://link.coupang.com")).isZero();
+        assertThat(count(staleHtml, staleReason)).isEqualTo(2);
+        mvc.perform(get("/api/laptops").param("id", staleId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.affiliateUrl").doesNotExist())
+                .andExpect(jsonPath("$.purchaseBlockedReason").value(staleReason))
+                .andExpect(jsonPath("$.price").value(1_300_000))
+                .andExpect(jsonPath("$.affiliatePriceDate").isNotEmpty())
+                .andExpect(jsonPath("$.affiliatePriceFresh").value(false))
+                .andExpect(jsonPath("$.priceStale").value(true));
+
+        String freshHtml = mvc.perform(get("/laptops/" + freshId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(count(freshHtml, "href=\"https://link.coupang.com/a/detail-fresh\"")).isEqualTo(2);
+        assertThat(freshHtml).doesNotContain(staleReason);
+        mvc.perform(get("/api/laptops").param("id", freshId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.affiliateUrl").value("https://link.coupang.com/a/detail-fresh"))
+                .andExpect(jsonPath("$.purchaseBlockedReason").doesNotExist());
+    }
+
+    private static int count(String text, String needle) {
+        int count = 0;
+        int index = 0;
+        while ((index = text.indexOf(needle, index)) >= 0) {
+            count++;
+            index += needle.length();
+        }
+        return count;
     }
 }

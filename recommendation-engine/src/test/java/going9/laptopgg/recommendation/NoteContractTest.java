@@ -122,9 +122,16 @@ class NoteContractTest {
         Pick pick = recommendPick(documentHome, bare);
         assertThat(pick.unknowns()).isEmpty();
 
-        Pick dailyPick = recommendPick(fullNeeds(Purpose.DOCUMENT, Set.of(), Carry.DAILY), bare);
+        Pick dailyPick = recommendPick(fullNeeds(Purpose.DOCUMENT, Set.of(), Carry.DAILY),
+                TestSupport.offer(2).cpu("125U").ram(16).storage(null).weight(1.4)
+                        .battery(null).brightness(null).screen(null).gpu(null)
+                        .ramUpgradeable(null).gamut(null).build());
         assertThat(dailyPick.unknowns()).extracting(Note::code)
-                .containsExactly("WEIGHT_UNKNOWN", "BATTERY_UNKNOWN");
+                .containsExactly("BATTERY_UNKNOWN");
+
+        Pick sometimesPick = recommendPick(fullNeeds(Purpose.DOCUMENT, Set.of(), Carry.SOMETIMES), bare);
+        assertThat(sometimesPick.unknowns()).extracting(Note::code)
+                .containsExactly("WEIGHT_UNKNOWN");
 
         Pick codingPick = recommendPick(fullNeeds(Purpose.CODING, Set.of(), Carry.HOME), bare);
         assertThat(codingPick.unknowns()).extracting(Note::code)
@@ -139,7 +146,7 @@ class NoteContractTest {
     @Test
     void pickUnknownsIncludeTgpUpgradeScreenChargerAndWindowsCostOnlyWhenRelevant() {
         BuyerNeeds heavy = fullNeeds(Purpose.HEAVY_GAME, Set.of(), Carry.HOME);
-        LaptopOffer heavyOffer = TestSupport.offer(1).cpu(null).gpu("RTX5060").tgp(null)
+        LaptopOffer heavyOffer = TestSupport.offer(1).cpu("255H").gpu("RTX5060").tgp(null)
                 .ram(16).storage(512).weight(null).build();
         Pick heavyPick = recommendPick(heavy, heavyOffer);
         assertThat(heavyPick.unknowns()).extracting(Note::code)
@@ -156,6 +163,16 @@ class NoteContractTest {
                 .contains("RAM_UPGRADE_UNKNOWN", "SCREEN_UNKNOWN", "CHARGER_WEIGHT_UNKNOWN",
                         "WINDOWS_COST_UNKNOWN")
                 .doesNotContain("WEIGHT_UNKNOWN", "BATTERY_UNKNOWN");
+    }
+
+    @Test
+    void heavyGameCheckReportsUnknownCpuAndTgpAsRelevant() {
+        BuyerNeeds heavy = fullNeeds(Purpose.HEAVY_GAME, Set.of(), Carry.HOME);
+        LaptopOffer offer = TestSupport.offer(0).price(900_000).cpu(null).gpu("RTX5060").tgp(null)
+                .ram(16).storage(512).weight(1.4).os("Windows 11 Home").build();
+        PurchaseCheck check = engine.check(heavy, offer, List.of(), TestSupport.NOW);
+        assertThat(check.unknowns()).extracting(Note::code)
+                .contains("CPU_UNKNOWN", "TGP_UNKNOWN", "PRIMARY_FIT_UNKNOWN");
     }
 
     @Test

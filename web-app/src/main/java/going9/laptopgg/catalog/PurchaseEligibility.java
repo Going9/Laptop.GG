@@ -68,7 +68,12 @@ public final class PurchaseEligibility {
     /**
      * User-facing reason why a detail page cannot offer purchase. Internal status notes are never copied here.
      */
-    public static String purchaseBlockedReason(LaptopOffer offer, RecommendationEngine engine) {
+    public static String purchaseBlockedReason(
+            LaptopOffer offer,
+            RecommendationEngine engine,
+            Duration maxAge,
+            Instant now
+    ) {
         if (offer == null) {
             return null;
         }
@@ -94,6 +99,9 @@ public final class PurchaseEligibility {
             if (assessment != null && !assessment.specIssues().isEmpty()) {
                 return "사양 정보를 확인하는 중이에요.";
             }
+        }
+        if (!priceFresh(offer, maxAge, now)) {
+            return "최근에 확인한 가격이 없어 다시 확인하는 중이에요.";
         }
         return null;
     }

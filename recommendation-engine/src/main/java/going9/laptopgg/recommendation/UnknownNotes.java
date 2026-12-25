@@ -168,6 +168,7 @@ final class UnknownNotes {
                     needsGpu = true;
                 }
                 case HEAVY_GAME -> {
+                    needsCpu = true;
                     needsGpu = true;
                     needsTgp = true;
                 }

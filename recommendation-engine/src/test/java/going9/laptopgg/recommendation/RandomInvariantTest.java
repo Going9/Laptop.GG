@@ -76,6 +76,9 @@ class RandomInvariantTest {
         assertThat(Duration.between(offer.priceCheckedAt(), now)).isLessThanOrEqualTo(MAX_AGE);
         Assessment assessment = ENGINE.assess(offer);
         assertThat(assessment.specIssues()).isEmpty();
+        if (needs.carry() == Carry.DAILY) {
+            assertThat(offer.weightKg()).isNotNull();
+        }
         assertRequiredSatisfied(needs.required(), offer);
         assertThat(osAccepted(offer.os(), needs.allowedOs())).isTrue();
         long expectedCost = expectedTotalCost(needs, offer);

@@ -13,9 +13,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -128,6 +132,173 @@ class AdminLaptopSpecAndQualityIntegrationTest {
         mvc.perform(get("/api/admin/laptops/" + invalidId + "/specs").header("Authorization", auth))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resolution").doesNotExist());
+    }
+
+    @Test
+    void clearingWeightClearsSpecIssueAndReportsMissingWeightWithoutTouchingOffer() throws Exception {
+        long id = create("무게 보류 해제", 900_000,
+                "https://www.coupang.com/vp/products/301?itemId=4&vendorItemId=5", false,
+                "Core Ultra 5 125H", "Intel Graphics", 16, 512, 0.512, 14, "Windows 11 Home");
+        insertEvidence(id, "weight", "0.512", "https://example.com/weight");
+        insertEvidence(id, "resolution", "1920x1200", "https://example.com/resolution");
+        OfferSnapshot offerBefore = offerSnapshot(id);
+        int historyBefore = priceHistoryCount(id);
+        EvidenceSnapshot resolutionBefore = evidenceRow(id, "resolution");
+        assertThat(issuesFor(qualityReport(), id)).extracting(issue -> issue.get("code").asText())
+                .contains("SPEC_ISSUE");
+        int dailyRequiredUnknownBefore = excludedCount(dailyRecommendations(), "REQUIRED_UNKNOWN");
+
+        mvc.perform(put("/api/admin/laptops/" + id + "/specs")
+                        .header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"weight\":null,\"recommendationReason\":\"새 문구\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weight").doesNotExist())
+                .andExpect(jsonPath("$.recommendationReason").value("새 문구"))
+                .andExpect(jsonPath("$.evidence.length()").value(1))
+                .andExpect(jsonPath("$.evidence[0].field").value("resolution"));
+        mvc.perform(get("/api/admin/laptops/" + id + "/specs").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weight").doesNotExist())
+                .andExpect(jsonPath("$.recommendationReason").value("새 문구"))
+                .andExpect(jsonPath("$.evidence.length()").value(1));
+
+        List<JsonNode> issues = issuesFor(qualityReport(), id);
+        assertThat(issues).extracting(issue -> issue.get("code").asText())
+                .doesNotContain("SPEC_ISSUE");
+        JsonNode missing = issueWithCode(issues, "MISSING_REQUIRED_SPEC");
+        assertThat(missing).isNotNull();
+        assertThat(missing.get("description").asText()).contains("무게");
+
+        mvc.perform(get("/laptops/" + id))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().string(org.hamcrest.Matchers.containsString("쿠팡에서 보기")));
+        mvc.perform(get("/api/laptops").param("id", Long.toString(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.affiliateUrl")
+                        .value(org.hamcrest.Matchers.startsWith("https://link.coupang.com/a/")))
+                .andExpect(jsonPath("$.purchaseBlockedReason").doesNotExist())
+                .andExpect(jsonPath("$.weight").doesNotExist());
+        JsonNode daily = dailyRecommendations();
+        assertThat(containsRecommendationId(daily, id)).isFalse();
+        assertThat(excludedCount(daily, "REQUIRED_UNKNOWN"))
+                .isGreaterThan(dailyRequiredUnknownBefore);
+
+        assertThat(offerSnapshot(id)).isEqualTo(offerBefore);
+        assertThat(priceHistoryCount(id)).isEqualTo(historyBefore);
+        assertThat(evidenceRow(id, "resolution")).isEqualTo(resolutionBefore);
+        assertThat(evidenceCount(id)).isEqualTo(1);
+        mvc.perform(delete("/api/admin/laptops/" + id).header("Authorization", auth))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void qualityRecognizesA18ProAndValidIntelGraphicsCombination() throws Exception {
+        long apple = create("A18 Pro 품질", 900_000,
+                "https://www.coupang.com/vp/products/304?itemId=4&vendorItemId=5", false,
+                "Apple A18 Pro", "5코어 GPU", 8, 256, 1.23, 13, "macOS Tahoe");
+        long intel = create("Intel 그래픽 조합 품질", 900_000,
+                "https://www.coupang.com/vp/products/305?itemId=4&vendorItemId=5", false,
+                "Core Ultra 7 356H", "Intel Graphics", 16, 512, 1.2, 14, "Windows 11 Home");
+        JsonNode report = qualityReport();
+        assertThat(issuesFor(report, apple)).extracting(issue -> issue.get("code").asText())
+                .doesNotContain("UNKNOWN_CHIP");
+        assertThat(issuesFor(report, intel)).extracting(issue -> issue.get("code").asText())
+                .doesNotContain("SPEC_ISSUE", "UNKNOWN_CHIP");
+        mvc.perform(delete("/api/admin/laptops/" + apple).header("Authorization", auth))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/admin/laptops/" + intel).header("Authorization", auth))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void graphicsUpdateFixesCpuGpuCombinationWithoutReactivatingOrTouchingOffer() throws Exception {
+        long id = create("그래픽 조합 수정", 900_000,
+                "https://www.coupang.com/vp/products/302?itemId=4&vendorItemId=5", false,
+                "Core Ultra 7 356H", "Intel Arc B390", 16, 512, 1.2, 14, "Windows 11 Home");
+        mvc.perform(delete("/api/admin/laptops/" + id).header("Authorization", auth))
+                .andExpect(status().isNoContent());
+        insertEvidence(id, "resolution", "1920x1200", "https://example.com/resolution");
+        OfferSnapshot offerBefore = offerSnapshot(id);
+        assertThat(offerBefore.affiliateActive()).isFalse();
+        int historyBefore = priceHistoryCount(id);
+        EvidenceSnapshot resolutionBefore = evidenceRow(id, "resolution");
+
+        String updated = mvc.perform(put("/api/admin/laptops/" + id + "/specs")
+                        .header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"graphicsType":"Intel Graphics",
+                                 "evidence":[{"field":"graphicsType","value":"Intel Graphics",
+                                  "sourceType":"MANUFACTURER","sourceUrl":"https://example.com/gpu",
+                                  "verifiedAt":"2026-12-20T03:00:00Z"}]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.graphicsType").value("Intel Graphics"))
+                .andExpect(jsonPath("$.evidence.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(updated).contains("\"field\":\"graphicsType\"", "\"field\":\"resolution\"",
+                "https://example.com/gpu");
+
+        assertThat(offerSnapshot(id)).isEqualTo(offerBefore);
+        assertThat(offerSnapshot(id).affiliateActive()).isFalse();
+        assertThat(priceHistoryCount(id)).isEqualTo(historyBefore);
+        assertThat(evidenceRow(id, "resolution")).isEqualTo(resolutionBefore);
+        assertThat(evidenceRow(id, "graphicsType").value()).isEqualTo("Intel Graphics");
+        assertThat(evidenceCount(id)).isEqualTo(2);
+    }
+
+    @Test
+    void invalidNewSpecValuesAndConflictingCombinationAreRejectedAtomically() throws Exception {
+        long id = create("새 사양 검증", 900_000,
+                "https://www.coupang.com/vp/products/303?itemId=4&vendorItemId=5", false,
+                "Core Ultra 5 125H", "Intel Graphics", 16, 512, 1.2, 14, "Windows 11 Home");
+        mvc.perform(put("/api/admin/laptops/" + id + "/specs")
+                        .header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cpu":"Core Ultra 5 125H","graphicsType":"Intel Graphics",
+                                 "weight":1.25,"recommendationReason":"기존 문구","resolution":"1920x1200",
+                                 "evidence":[{"field":"resolution","value":"1920x1200",
+                                  "sourceType":"MANUFACTURER","sourceUrl":"https://example.com/spec",
+                                  "verifiedAt":"2026-12-20T03:00:00Z"}]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weight").value(1.25))
+                .andExpect(jsonPath("$.recommendationReason").value("기존 문구"));
+        String specsBefore = mvc.perform(get("/api/admin/laptops/" + id + "/specs")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        OfferSnapshot offerBefore = offerSnapshot(id);
+        int historyBefore = priceHistoryCount(id);
+        EvidenceSnapshot resolutionBefore = evidenceRow(id, "resolution");
+        List<String> invalidBodies = List.of(
+                "{\"weight\":0}",
+                "{\"weight\":21}",
+                "{\"weight\":\"1.2\"}",
+                "{\"cpu\":\"" + "가".repeat(256) + "\"}",
+                "{\"graphicsType\":\"" + "가".repeat(256) + "\"}",
+                "{\"recommendationReason\":\"" + "가".repeat(1001) + "\"}",
+                "{\"recommendationReason\":\"바뀌면 안 됨\",\"weight\":0}",
+                mapper.writeValueAsString(Map.of("recommendationReason", "bad\u0007reason")),
+                mapper.writeValueAsString(Map.of("cpu", "bad\u0007cpu")),
+                "{\"cpu\":\"Core Ultra 7 356H\",\"graphicsType\":\"Intel Arc B390\"}");
+        for (String body : invalidBodies) {
+            mvc.perform(put("/api/admin/laptops/" + id + "/specs")
+                            .header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+            assertThat(offerSnapshot(id)).as(body).isEqualTo(offerBefore);
+            assertThat(priceHistoryCount(id)).as(body).isEqualTo(historyBefore);
+            assertThat(evidenceRow(id, "resolution")).as(body).isEqualTo(resolutionBefore);
+            assertThat(evidenceCount(id)).as(body).isEqualTo(1);
+        }
+        String specsAfter = mvc.perform(get("/api/admin/laptops/" + id + "/specs")
+                        .header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(mapper.readTree(specsAfter)).isEqualTo(mapper.readTree(specsBefore));
+        mvc.perform(delete("/api/admin/laptops/" + id).header("Authorization", auth))
+                .andExpect(status().isNoContent());
     }
 
     @Test
@@ -335,6 +506,113 @@ class AdminLaptopSpecAndQualityIntegrationTest {
                 .header("Authorization", auth)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"price\":" + price + ",\"affiliateUrl\":\"" + link + "\"}");
+    }
+
+    private record OfferSnapshot(Integer price, Object priceCheckedAt, String affiliateUrl,
+                                 String sourceProductUrl, Boolean affiliateActive, String offerStatus) {
+    }
+
+    private record EvidenceSnapshot(String field, String value, String sourceType, String sourceUrl,
+                                    Object verifiedAt) {
+    }
+
+    private OfferSnapshot offerSnapshot(long id) {
+        return jdbc.queryForObject("""
+                select price, price_checked_at, affiliate_url, source_product_url,
+                       affiliate_active, offer_status
+                from laptop where id = ?
+                """, (rs, rowNum) -> new OfferSnapshot(
+                rs.getObject("price", Integer.class),
+                rs.getObject("price_checked_at"),
+                rs.getString("affiliate_url"),
+                rs.getString("source_product_url"),
+                rs.getBoolean("affiliate_active"),
+                rs.getString("offer_status")), id);
+    }
+
+    private int priceHistoryCount(long id) {
+        Integer count = jdbc.queryForObject(
+                "select count(*) from laptop_offer_price_history where laptop_id = ?", Integer.class, id);
+        return count == null ? 0 : count;
+    }
+
+    private EvidenceSnapshot evidenceRow(long id, String field) {
+        return jdbc.queryForObject("""
+                select field, "value" as evidence_value, source_type, source_url, verified_at
+                from laptop_spec_evidence where laptop_id = ? and field = ?
+                """, (rs, rowNum) -> new EvidenceSnapshot(
+                rs.getString("field"),
+                rs.getString("evidence_value"),
+                rs.getString("source_type"),
+                rs.getString("source_url"),
+                rs.getObject("verified_at")), id, field);
+    }
+
+    private int evidenceCount(long id) {
+        Integer count = jdbc.queryForObject(
+                "select count(*) from laptop_spec_evidence where laptop_id = ?", Integer.class, id);
+        return count == null ? 0 : count;
+    }
+
+    private void insertEvidence(long id, String field, String value, String sourceUrl) {
+        jdbc.update("""
+                insert into laptop_spec_evidence (laptop_id, field, "value", source_type, source_url, verified_at)
+                values (?, ?, ?, 'MANUFACTURER', ?, timestamp with time zone '2026-12-20 03:00:00+00')
+                """, id, field, value, sourceUrl);
+    }
+
+    private JsonNode qualityReport() throws Exception {
+        String body = mvc.perform(get("/api/admin/laptops/quality").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return mapper.readTree(body);
+    }
+
+    private JsonNode dailyRecommendations() throws Exception {
+        String body = mvc.perform(get("/api/recommendations")
+                        .param("budget", "1000000")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "DAILY"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return mapper.readTree(body);
+    }
+
+    private static int excludedCount(JsonNode report, String code) {
+        for (JsonNode excluded : report.get("excluded")) {
+            if (code.equals(excluded.get("code").asText())) {
+                return excluded.get("count").asInt();
+            }
+        }
+        return 0;
+    }
+
+    private static boolean containsRecommendationId(JsonNode report, long id) {
+        for (JsonNode recommendation : report.get("recommendations")) {
+            if (recommendation.get("id").asLong() == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<JsonNode> issuesFor(JsonNode report, long laptopId) {
+        List<JsonNode> issues = new ArrayList<>();
+        for (JsonNode issue : report.get("issues")) {
+            if (issue.get("laptopId").asLong() == laptopId) {
+                issues.add(issue);
+            }
+        }
+        return issues;
+    }
+
+    private static JsonNode issueWithCode(List<JsonNode> issues, String code) {
+        for (JsonNode issue : issues) {
+            if (code.equals(issue.get("code").asText())) {
+                return issue;
+            }
+        }
+        return null;
     }
 
     private long create(String name, int price, String sourceUrl, boolean unused,

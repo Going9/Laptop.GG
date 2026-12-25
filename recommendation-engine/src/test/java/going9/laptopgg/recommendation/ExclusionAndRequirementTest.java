@@ -224,6 +224,27 @@ class ExclusionAndRequirementTest {
     }
 
     @Test
+    void dailyCarryRequiresKnownWeightWhileOtherCarryModesStayUnchanged() {
+        BuyerNeeds daily = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.DAILY);
+        LaptopOffer noWeight = TestSupport.offer(1).weight(null).build();
+        assertThat(onlyExclusion(daily, noWeight)).isEqualTo(Exclusion.REQUIRED_UNKNOWN);
+
+        BuyerNeeds sometimes = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.SOMETIMES);
+        Recommendation sometimesRecommendation = recommend(sometimes, noWeight);
+        assertThat(sometimesRecommendation.excluded()).isEmpty();
+        assertThat(sometimesRecommendation.economical()).isPresent();
+        Pick sometimesPick = sometimesRecommendation.economical().get();
+        assertThat(sometimesPick.unknowns()).extracting(Note::code).contains("WEIGHT_UNKNOWN");
+
+        BuyerNeeds home = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.HOME);
+        Recommendation homeRecommendation = recommend(home, noWeight);
+        assertThat(homeRecommendation.excluded()).isEmpty();
+        assertThat(homeRecommendation.economical()).isPresent();
+        assertThat(homeRecommendation.economical().get().unknowns())
+                .extracting(Note::code).doesNotContain("WEIGHT_UNKNOWN");
+    }
+
+    @Test
     void homeHasNoCarryWeightPreference() {
         BuyerNeeds needs = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.HOME);
         LaptopOffer offer = TestSupport.offer(1).weight(2.9).screen(16).build();

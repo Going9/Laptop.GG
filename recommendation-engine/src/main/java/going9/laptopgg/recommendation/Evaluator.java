@@ -114,6 +114,9 @@ final class Evaluator {
         if (required != null) {
             return required;
         }
+        if (needs.carry() == Carry.DAILY && offer.weightKg() == null) {
+            return Exclusion.REQUIRED_UNKNOWN;
+        }
         if (!OsKind.accepts(profile.os(), needs.allowedOs())) {
             return Exclusion.OS_MISMATCH;
         }

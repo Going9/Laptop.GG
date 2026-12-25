@@ -146,6 +146,27 @@ class FitAndSpecBoundaryTest {
     }
 
     @Test
+    void heavyGameRequiresKnownCpuTier() {
+        LaptopOffer unknownCpu = TestSupport.offer(1).cpu(null).gpu("RTX5060")
+                .tgp(90).ram(16).build();
+        assertThat(engine.assess(unknownCpu).fits().get(Purpose.HEAVY_GAME)).isEqualTo(Fit.UNKNOWN);
+        LaptopOffer unknownChip = TestSupport.offer(2).cpu("MadeUpChip 9").gpu("RTX5060")
+                .tgp(90).ram(16).build();
+        assertThat(engine.assess(unknownChip).fits().get(Purpose.HEAVY_GAME)).isEqualTo(Fit.UNKNOWN);
+        LaptopOffer knownCpu = TestSupport.offer(3).cpu("N100").gpu("RTX5060")
+                .tgp(90).ram(16).build();
+        assertThat(engine.assess(knownCpu).fits().get(Purpose.HEAVY_GAME)).isEqualTo(Fit.SUFFICIENT);
+        LaptopOffer weakGpu = TestSupport.offer(4).cpu(null).gpu("Intel Graphics").ram(8).build();
+        assertThat(engine.assess(weakGpu).fits().get(Purpose.HEAVY_GAME))
+                .isEqualTo(Fit.INSUFFICIENT);
+
+        BuyerNeeds heavy = TestSupport.needs(2_000_000, Purpose.HEAVY_GAME);
+        Recommendation recommendation = engine.recommend(heavy, List.of(unknownCpu), TestSupport.NOW);
+        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.excluded()).containsEntry(Exclusion.PURPOSE_UNKNOWN, 1);
+    }
+
+    @Test
     void highEndOffersAreSufficientAcrossPurposeSet() {
         LaptopOffer offer = TestSupport.offer(1).cpu("285H").gpu("RTX 5070 Ti").tgp(115)
                 .ram(32).storage(1024).weight(2.4).screen(16).battery(99.0).build();

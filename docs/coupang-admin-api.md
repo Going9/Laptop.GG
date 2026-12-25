@@ -56,7 +56,7 @@ PATCH:
 
 PATCH는 링크·가격·추천 이유를 교체한다(추천 이유를 생략하면 비움). `sourceProductUrl`을 보내면 그 값으로 바꾸고, 같은 파트너 링크인데 생략하면 기존 원본을 유지하며 링크가 바뀌면 자동으로 이어 붙이지 않는다. 추천 이유는 관리자 화면에만 표시된다. 저장 시점은 **가격을 확인한 시점**으로 기록된다. POST·PUT·PATCH에서 가격이나 제휴 링크가 바뀌면 같은 트랜잭션에서 `laptop_offer_price_history`에 한 줄을 남기고, 둘 다 같으면 이력은 추가하지 않는다. 호출자가 이력을 따로 보내지 않는다. 재고·가격을 직접 확인하지 않고 날짜만 연장하지 않는다. 비활성 상품에 일반 상품 PUT 또는 offer PATCH를 하면 추천 후보로 다시 활성화된다. offer PATCH는 판매 상태가 `SOLD_OUT`·`MISMATCH`이면 `AVAILABLE`로 되돌리지만 `HELD`는 유지한다.
 
-구매 링크 노출과 추천 자격은 다르다. 공개 구매 링크는 활성(`affiliateActive`) + 유효한 `link.coupang.com` 파트너 링크 + `offerStatus = AVAILABLE`일 때만 노출한다. 추천과 구매 전 검증의 구매 버튼은 여기에 48시간 이내 가격 확인, 원본 주소의 `itemId`·`vendorItemId` 옵션 식별, 사양 이상 검사 통과까지 더 필요하다. 활성 상태만으로 추천되지는 않는다.
+구매 링크 노출은 추천 자격과 같다. 상세·비교·도감·추천과 구매 전 검증의 구매 링크/버튼은 활성(`affiliateActive`), 유효한 `link.coupang.com` 파트너 링크, `offerStatus = AVAILABLE`, 48시간 이내 가격 확인, 원본 주소의 `itemId`·`vendorItemId` 옵션 식별, 사양 이상 검사 통과를 모두 만족할 때만 노출한다. 가격 확인이 만료된 상품은 금액과 확인 날짜만 보여주고 구매 링크는 숨긴다("최근에 확인한 가격이 없어 다시 확인하는 중이에요."). 활성 상태만으로 추천되거나 구매 링크가 노출되지 않는다.
 
 ## 사양(`specs`)과 근거
 
@@ -65,18 +65,22 @@ PATCH는 링크·가격·추천 이유를 교체한다(추천 이유를 생략�
 | 필드 | 형식 |
 |---|---|
 | `cpuManufacturer` | 문자열 255자 이하 |
+| `cpu` | 문자열 255자 이하 |
 | `resolution` | 문자열 255자 이하 |
 | `brightness` | 정수 150~2000 (니트) |
 | `refreshRate` | 정수 1~1000 (Hz) |
 | `ramType` | 문자열 255자 이하 |
 | `ramReplaceable` | boolean |
 | `tgp` | 정수 0~1000 (W) |
+| `graphicsType` | 문자열 255자 이하 |
 | `thunderboltCount`, `usbCCount`, `usbACount` | 정수 0~20 |
 | `sdCard` | 문자열 255자 이하 |
 | `supportsPdCharging` | boolean |
 | `batteryCapacity` | 숫자 20~100 (Wh) |
+| `weight` | 숫자 0.1~20 (kg) |
 | `storageSlotCount` | 정수 0~20 |
 | `modelFamily` | 문자열 128자 이하 |
+| `recommendationReason` | 문자열 1000자 이하 |
 | `evidence` | 근거 객체의 배열 |
 
 응답에는 위 필드와 함께 `id`, `offerStatus`, `offerStatusNote`, `offerStatusAt`, `evidence`가 포함된다.
@@ -104,7 +108,7 @@ PATCH는 링크·가격·추천 이유를 교체한다(추천 이유를 생략�
 }
 ```
 
-- `evidence`를 보내면 해당 상품의 근거 전체를 그 배열로 교체한다. 기존 근거를 보존하려면 `GET`으로 받은 목록에 새 근거를 합쳐서 다시 보낸다. 보낸 배열에 없는 필드의 기존 근거는 삭제된다. 같은 `field`를 두 번 보내면 400이다. `evidence`를 생략하면 기존 근거를 유지하되 값이 `null`로 지워진 필드의 근거만 삭제한다.
+- `evidence`를 보내면 보낸 `field`의 근거만 추가·교체한다. 보내지 않은 필드의 기존 근거는 그대로 유지된다. 같은 `field`를 두 번 보내면 400이다. 값이 `null`로 지워진 필드의 근거는 `evidence`를 함께 보내든 생략하든 삭제된다.
 - 근거 항목: `field`(필수, 40자 이하), `value`(255자 이하), `sourceType`(`MANUFACTURER`, `RETAILER`, `REVIEW` 중 하나), `sourceUrl`(필수, HTTPS, 2048자 이하, 사용자 정보 없음), `verifiedAt`(필수, ISO-8601 시각).
 - 이 PUT은 판매 상태와 가격 확인일을 바꾸지 않는다. 판매 상태는 아래 전용 경로로 바꾼다.
 

@@ -136,6 +136,9 @@ public final class Labels {
     public static String field(String field) {
         return switch (field == null ? "" : field) {
             case "cpuManufacturer" -> "CPU 제조사";
+            case "cpu" -> "CPU";
+            case "graphicsType" -> "그래픽";
+            case "weight" -> "무게";
             case "resolution" -> "해상도";
             case "brightness" -> "밝기";
             case "refreshRate" -> "화면 주사율";
