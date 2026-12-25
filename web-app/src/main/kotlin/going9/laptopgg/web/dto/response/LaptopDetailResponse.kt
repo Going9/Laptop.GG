@@ -69,7 +69,7 @@ data class LaptopDetailResponse(
                 weight = result.weight,
                 usage = result.usage,
                 affiliateUrl = result.affiliateUrl,
-                displayColor = result.displayColor.copy(evidenceNote = null),
+                displayColor = going9.laptopgg.application.catalog.DisplayColor(colorGamut = result.displayColor.colorGamut),
                 affiliateManaged = result.affiliateManaged,
                 affiliatePriceDate = result.affiliatePriceDate,
                 affiliatePriceFresh = result.affiliatePriceFresh,

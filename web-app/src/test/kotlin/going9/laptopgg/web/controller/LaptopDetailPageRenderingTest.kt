@@ -5,6 +5,7 @@ import going9.laptopgg.application.comment.CommentResult
 import going9.laptopgg.application.laptop.GetLaptopDetailPageUseCase
 import going9.laptopgg.application.laptop.LaptopDetailPageResult
 import going9.laptopgg.application.laptop.LaptopDetailResult
+import java.math.BigDecimal
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -124,11 +125,15 @@ class LaptopDetailPageRenderingTest {
     }
 
     @Test
-    fun `detail page shows only confirmed color specs without evidence notes or sources`() {
+    fun `detail page shows color gamut without accuracy evidence notes or sources`() {
         val result = laptopDetailResult(id = 17L).copy(
             displayColor = DisplayColor(
                 colorGamut = "DCI-P3 100%",
                 gamutSourceUrl = "https://example.com/spec",
+                deltaE = BigDecimal("1"),
+                deltaEQualifier = "EQ",
+                deltaEMethod = "리뷰 매체 실측",
+                accuracySourceUrl = "https://example.com/report",
                 evidenceNote = "패널 대조 메모",
             ),
         )
@@ -138,7 +143,7 @@ class LaptopDetailPageRenderingTest {
             .andReturn().response.contentAsString
 
         assertThat(html).contains("DCI-P3 100%", "프로세서 · 인텔", "60Wh")
-            .doesNotContain("패널 대조 메모", "https://example.com/spec", "색 사양 근거", "색 정확도", "미확인", "프로세서 제조사")
+            .doesNotContain("패널 대조 메모", "https://example.com/spec", "색 사양 근거", "색 정확도", "미확인", "프로세서 제조사", "ΔE", "리뷰 매체 실측", "https://example.com/report")
     }
 
     private fun laptopDetailResult(id: Long, price: Int? = 1_490_000, tgp: Int? = 0): LaptopDetailResult {
