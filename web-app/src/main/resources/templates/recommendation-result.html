@@ -27,8 +27,10 @@
                 <article class="pick pick-a" th:with="pick=${result.a}" aria-labelledby="pick-a-title">
                     <div class="pick-title">
                         <h2 class="pick-heading" id="pick-a-title">
-                            <span class="pick-letter" aria-hidden="true">A</span>
-                            <span class="sr-only">A, </span>
+                            <th:block th:if="${result.b != null}">
+                                <span class="pick-letter" aria-hidden="true">A</span>
+                                <span class="sr-only">A, </span>
+                            </th:block>
                             <span th:text="${pick.primaryFit == 'POSSIBLE' ? '조건에 가장 가까운 선택' : '가장 경제적인 선택'}">가장 경제적인 선택</span>
                         </h2>
                         <h3 class="pick-name" th:text="${pick.name}">추천 노트북</h3>

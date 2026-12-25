@@ -99,11 +99,11 @@ public final class UiTestServer {
                                         is_supports_pd_charging, battery_capacity, storage_capacity, storage_slot_count,
                                         weight, price_checked_at, affiliate_url, affiliate_active, source_product_url,
                                         offer_status, model_family)
-                                    values (?, ?, ?, ?, ?, ?, '인텔', ?, 14, '1920x1200', 300, 60, ?, 'LPDDR5X', ?,
+                                    values (?, ?, ?, ?, ?, ?, '인텔', ?, ?, '1920x1200', 300, 60, ?, 'LPDDR5X', ?,
                                         ?, 0, 1, 2, 1, true, 55.0, ?, 1, ?, current_timestamp, ?, true, ?,
                                         'AVAILABLE', ?)
                                     """, id, name, imageUrl, "/laptops/" + id, 800000 + id * 10000,
-                                    cpu, "Windows 11 Home", ram, id != 4 && id != 5, graphics, storage, weight,
+                                    cpu, "Windows 11 Home", id == 5 ? 16 : 14, ram, id != 4 && id != 5, graphics, storage, weight,
                                     "https://link.coupang.com/a/ui-" + id,
                                     "https://www.coupang.com/vp/products/" + (1000 + id) + "?itemId=4&vendorItemId=5",
                                     "UI-FAM-" + id);

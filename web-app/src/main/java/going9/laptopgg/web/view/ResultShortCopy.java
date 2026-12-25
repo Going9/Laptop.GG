@@ -124,7 +124,7 @@ final class ResultShortCopy {
         if (!"포함".equals(other) && !"미포함".equals(other)) {
             return fallback;
         }
-        return "포함".equals(other) ? "윈도우 포함" : "윈도우 미포함";
+        return "포함".equals(other) ? "운영체제 포함" : "운영체제 미포함";
     }
 
     private static Integer parseInt(String value) {

@@ -122,15 +122,21 @@ class ResultShortCopyTest {
                 "그래픽 성능이 크게 낮아요."), "그래픽 성능이 크게 낮아요."))
                 .isEqualTo("그래픽 크게 낮아요");
         assertThat(ResultShortCopy.difference(difference("os", "미포함", "포함", Difference.Direction.BETTER,
-                "운영체제가 포함돼요."), "운영체제가 포함돼요.")).isEqualTo("윈도우 포함");
+                "운영체제가 포함돼요."), "운영체제가 포함돼요.")).isEqualTo("운영체제 포함");
         assertThat(ResultShortCopy.difference(difference("os", "포함", "미포함", Difference.Direction.WORSE,
-                "운영체제가 포함되지 않아요."), "운영체제가 포함되지 않아요.")).isEqualTo("윈도우 미포함");
+                "운영체제가 포함되지 않아요."), "운영체제가 포함되지 않아요.")).isEqualTo("운영체제 미포함");
         String missing = "RAM 정보가 확인되지 않아 비교할 수 없어요.";
         assertThat(ResultShortCopy.difference(difference("ram", null, "32", Difference.Direction.NEUTRAL, missing), missing))
                 .isEqualTo(missing);
         String unknownField = "새 항목 정보가 확인되지 않아 비교할 수 없어요.";
         assertThat(ResultShortCopy.difference(difference("newField", "a", "b", Difference.Direction.BETTER, unknownField),
                 unknownField)).isEqualTo(unknownField);
+    }
+
+    @Test
+    void freedosToMacOsDifferenceSaysOperatingSystemIncludedNotWindows() {
+        Difference difference = difference("os", "미포함", "포함", Difference.Direction.BETTER, "운영체제가 포함돼요.");
+        assertThat(ResultShortCopy.difference(difference, difference.text())).isEqualTo("운영체제 포함");
     }
 
     @Test
