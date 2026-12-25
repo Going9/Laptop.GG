@@ -85,7 +85,7 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('flow: sentence input, interpreted confirmation and A+B result', async ({ page }) => {
+test('flow: sentence input, interpreted confirmation and A+B result', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/');
   const sentence = '대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.';
@@ -118,11 +118,12 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
 
   await page.getByRole('button', { name: '추천 결과 보기', exact: true }).click();
   await expect(page).toHaveURL(/\/recommends\/result\?/);
-  const title = page.locator('h1.result-title');
-  await expect(title).toContainText('문서·강의');
-  await expect(title).toContainText('최대 120만원');
-  await expect(title).toContainText('매일 휴대');
-  await expect(title).toContainText('윈도우 포함');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+  const condition = page.locator('.condition-line');
+  await expect(condition).toContainText('문서·강의');
+  await expect(condition).toContainText('최대 120만원');
+  await expect(condition).toContainText('매일 휴대');
+  await expect(condition).toContainText('윈도우 포함');
   await expect(page.getByRole('link', { name: '조건 바꾸기', exact: true })).toHaveAttribute('href', /^\/recommends\?/);
   await expect(page.locator('.pick-a .pick-heading')).toHaveText('조건에 맞는 가장 경제적인 선택');
   await expect(page.locator('.pick-a .pick-name')).toContainText('EnglishLongProductNameWithoutSpaces');
@@ -131,10 +132,34 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   await expect(page.locator('.pick-b .price-tag-amount')).toHaveText('850,000원');
   await expect(page.locator('.pick-a .price-tag')).toContainText('가격 확인');
   await expect(page.locator('.pick-b .product-media img')).toHaveAttribute('src', '/image-placeholder.svg');
+  for (const pick of ['.pick-a', '.pick-b']) {
+    const fits = page.locator(`${pick} .fit-line li`);
+    await expect(fits).toHaveCount(3);
+    const fitTexts = (await fits.allTextContents()).map(text => text.trim().replace(/\s+/g, ' '));
+    const parsedFits = fitTexts.map(text => {
+      const match = text.match(/^(.+) (확인 필요|충분|가능|부족)$/);
+      expect(match, text).not.toBeNull();
+      return { label: match[1], verdict: match[2] };
+    });
+    expect(new Set(parsedFits.map(fit => fit.label))).toEqual(
+      new Set(['문서·강의', '영상 편집', '롤·발로란트']));
+    await expect(page.locator(`${pick} .fit-line .fit-mark`)).toHaveCount(3);
+    await expect(page.locator(`${pick} .fit-line`)).not.toContainText('사진·디자인');
+    await expect(page.locator(`${pick} .fit-line`)).not.toContainText('고사양 게임');
+  }
   await expect(page.locator('.pick-a .pick-cautions')).toContainText('감수할 점');
   await expect(page.locator('.pick-a .pick-unknowns')).toHaveCount(0);
   await expect(page.locator('.result-shell')).not.toContainText('확인하지 못한 점은 없어요');
   await expect(page.locator('.result-shell')).not.toContainText('감수할 점은 없어요');
+  await expect(page.locator('.result-shell')).not.toContainText('윈도우가 포함되어 있어 바로 사용할 수 있어요');
+  const reasonCount = await page.locator('.pick-a .pick-reasons li').count();
+  expect(reasonCount).toBeGreaterThanOrEqual(1);
+  expect(reasonCount).toBeLessThanOrEqual(2);
+  await expect(page.locator('.pick-a .pick-reasons')).not.toContainText('윈도우가 포함되어 있어');
+  await expect(page.locator('.pick-a .pick-reasons')).not.toContainText('충분해요');
+  await expect(page.locator('.pick-b .pick-reasons')).toHaveCount(0);
+  await expect(page.locator('.pick-b .delta-band')).toHaveCount(1);
+  await expect(page.locator('.comparison-grid > .delta-band')).toHaveCount(0);
   await expect(page.locator('.delta-band')).toContainText('10,000원 더 내면');
   await expect(page.locator('.delta-band')).toContainText('좋아지는 점');
   await expect(page.locator('.delta-band')).toContainText('나빠지는 점');
@@ -152,24 +177,21 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'nofollow sponsored noopener');
   }
-  const note = page.locator('.affiliate-note');
-  await expect(note).toHaveCount(1);
-  await expect(note).toHaveText('이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
-  const firstBuy = await buyLinks.first().boundingBox();
-  const noteBox = await note.boundingBox();
-  expect(noteBox.y).toBeGreaterThan(firstBuy.y + firstBuy.height - 1);
+  await expect(page.locator('.affiliate-note')).toHaveCount(2);
+  for (const [card, slot] of [['.pick-a', 'A'], ['.pick-b', 'B']]) {
+    const note = page.locator(`${card} .affiliate-note`);
+    await expect(note).toHaveText('이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
+    const buy = page.locator(`${card} a[data-track-event="BUY_CLICK"]`);
+    await expect(buy).toHaveAttribute('data-track-slot', slot);
+    const buyBox = await buy.boundingBox();
+    const noteBox = await note.boundingBox();
+    expect(noteBox.y).toBeGreaterThan(buyBox.y + buyBox.height - 1);
+  }
   await expect(page.locator('.pick-a .buy-row .text-link')).toHaveText('자세히 보기');
   await expect(page.locator('.pick-a .buy-row .text-link')).toHaveAttribute('href', '/laptops/4');
   await expect(page.locator('.pick-b .buy-row .text-link')).toHaveAttribute('href', '/laptops/5');
 
-  await expect(page.locator('.adjust-list li')).toHaveCount(5);
-  await expect(page.locator('.adjustments')).toContainText('조건을 바꿔 보면');
-  await expect(page.locator('.adjust-link').first()).toContainText('예산을 10만원 낮추면');
-  await expect(page.locator('.adjust-link').first()).toContainText(/결과가 같아요|바뀌어요/);
-  await expect(page.locator('.adjust-link').filter({ hasText: '더 가벼운 제품을 찾으면' }))
-    .not.toContainText('결과가 같아요');
-  await expect(page.locator('.adjust-link').filter({ hasText: '충전기도 들고 다니면' }))
-    .toContainText('충전기 무게가 확인된 제품이 없어 비교하지 못해요');
+  await expect(page.locator('.adjustments')).toHaveCount(0);
   expect(await page.locator('.pick-a .product-media').first().evaluate(node => getComputedStyle(node).backgroundColor))
     .toBe('rgb(255, 255, 255)');
   await expect(page.locator('.pick-b .pick-heading')).toHaveText('더 낼 이유가 있는 대안');
@@ -198,6 +220,35 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   expect(deltaLongFit.scrollWidth).toBeLessThanOrEqual(deltaLongFit.clientWidth + 1);
   expect(deltaLongFit.height).toBeLessThanOrEqual(deltaLongFit.lineHeight + 1);
   await expect(page.getByRole('button', { name: '결과 공유하기', exact: true })).toBeVisible();
+  await expect(page.locator('.result-top [data-share-result]')).toHaveCount(0);
+  const shareBox = await page.getByRole('button', { name: '결과 공유하기', exact: true }).boundingBox();
+  const gridBox = await page.locator('.comparison-grid').boundingBox();
+  expect(shareBox.y).toBeGreaterThanOrEqual(gridBox.y + gridBox.height - 1);
+  if (info.project.use.viewport.width === 360) {
+    const firstScreen = await page.evaluate(() => {
+      const selectors = [
+        '.pick-a .pick-name', '.pick-a .price-tag-amount',
+        '.pick-a .fit-line', '.pick-a .buy-row a[data-track-event="BUY_CLICK"]',
+      ];
+      return {
+        scrollY: window.scrollY,
+        boxes: selectors.map(selector => {
+          const rect = document.querySelector(selector).getBoundingClientRect();
+          return { selector, top: rect.top, bottom: rect.bottom };
+        }),
+      };
+    });
+    expect(firstScreen.scrollY).toBe(0);
+    for (const box of firstScreen.boxes) {
+      expect(box.top, box.selector).toBeGreaterThanOrEqual(0);
+      expect(box.bottom, box.selector).toBeLessThanOrEqual(800);
+    }
+  } else {
+    const a = await page.locator('.pick-a').boundingBox();
+    const b = await page.locator('.pick-b').boundingBox();
+    expect(Math.abs(a.y - b.y)).toBeLessThan(5);
+    expect(b.x).toBeGreaterThanOrEqual(a.x + a.width - 1);
+  }
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -303,14 +354,39 @@ test('form: presets, limits, details, keyboard and share/tracking', async ({ pag
       budget: 1500000, carry: 'SOMETIMES', os: ['WINDOWS_PREINSTALLED'],
     },
   });
-  await page.locator('.adjust-link').first().evaluate(node => {
+  await page.goto('/recommends/result?budget=150&purpose=HEAVY_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED');
+  const adjust = page.locator('.adjust-link').first();
+  await expect(adjust).toContainText('게임을 하지 않으면');
+  await expect(adjust).toContainText('바뀌어요');
+  await expect(page.locator('.adjust-link')).not.toContainText('결과가 같아요');
+  await expect(page.locator('.adjust-link')).not.toContainText('비교하지 못해요');
+  await expect(adjust).toHaveAttribute('data-track-event', 'ADJUST_CLICK');
+  await expect(adjust).toHaveAttribute('data-track-slot', 'A');
+  await expect(adjust).toHaveAttribute('data-track-purpose', 'HEAVY_GAME');
+  await expect(adjust).toHaveAttribute('data-track-budget', '1500000');
+  await expect(adjust).toHaveAttribute('data-track-carry', 'DAILY');
+  await expect(adjust).toHaveAttribute('data-track-os', 'WINDOWS_PREINSTALLED');
+  await expect(adjust).not.toHaveAttribute('data-track-laptop-id', /\d+/);
+  await page.evaluate(() => {
+    window.__beacons = [];
+    navigator.sendBeacon = (url, blob) => {
+      const entry = { url, type: blob.type };
+      window.__beacons.push(entry);
+      blob.text().then(text => { entry.body = JSON.parse(text); });
+      return true;
+    };
+  });
+  await adjust.evaluate(node => {
     node.addEventListener('click', event => event.preventDefault(), { once: true });
     node.click();
   });
-  await page.waitForFunction(() => window.__beacons.length === 2 && window.__beacons[1].body);
-  expect(await page.evaluate(() => window.__beacons[1].body)).toMatchObject({
-    event: 'ADJUST_CLICK', slot: 'A', laptopId: 4,
+  await page.waitForFunction(() => window.__beacons.length === 1 && window.__beacons[0].body);
+  const adjustBeacon = await page.evaluate(() => window.__beacons[0].body);
+  expect(adjustBeacon).toMatchObject({
+    event: 'ADJUST_CLICK', slot: 'A', purpose: 'HEAVY_GAME',
+    budget: 1500000, carry: 'DAILY', os: ['WINDOWS_PREINSTALLED'],
   });
+  expect(adjustBeacon.laptopId).toBeUndefined();
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -332,23 +408,27 @@ test('results: B absent, empty proposal link and long error screens', async ({ p
   if (info.project.use.viewport.width === 1440) {
     const card = await page.locator('.pick-a').boundingBox();
     const media = await page.locator('.pick-a .product-media').boundingBox();
+    const summary = await page.locator('.pick-a .pick-summary').boundingBox();
     const body = await page.locator('.pick-a .pick-body').boundingBox();
     const note = await page.locator('.delta-none').boundingBox();
     expect(card.width).toBeGreaterThan(900);
     expect(media.width).toBeLessThanOrEqual(280.5);
+    expect(summary.x).toBeGreaterThanOrEqual(media.x + media.width - 1);
     expect(body.x).toBeGreaterThanOrEqual(media.x + media.width - 1);
-    expect(Math.abs(body.y - media.y)).toBeLessThan(40);
+    expect(summary.y).toBeGreaterThanOrEqual(media.y - 1);
+    expect(body.y).toBeGreaterThanOrEqual(summary.y + summary.height - 1);
     expect(note.y).toBeGreaterThanOrEqual(card.y + card.height - 1);
     expect(media.width).toBeLessThan(body.width);
   }
   await layout(page);
 
   await page.goto('/recommends/result?budget=10&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+  await expect(page.locator('.condition-line')).toContainText('최대 10만원');
   await expect(page.getByRole('heading', { name: '조건에 맞는 제품을 찾지 못했어요' })).toBeVisible();
-  await expect(page.locator('.adjust-link').filter({ hasText: '예산을 10만원 낮추면' })).toHaveCount(0);
-  await expect(page.locator('.adjust-link').filter({ hasText: '더 가벼운 제품을 찾으면' })).toHaveCount(0);
-  await expect(page.locator('.adjust-link').filter({ hasText: '충전기도 들고 다니면' })).toHaveCount(0);
-  await expect(page.locator('.adjust-list')).toContainText('그래도 맞는 제품이 없어요');
+  await expect(page.locator('.adjustments')).toHaveCount(0);
+  await expect(page.locator('.result-shell')).not.toContainText('조건을 바꿔 보면');
+  await expect(page.locator('.result-shell')).not.toContainText('그래도 맞는 제품이 없어요');
   const reasons = page.locator('.reason-list li');
   await expect(reasons).toHaveCount(2);
   const counts = await page.locator('.reason-list .reason-count').allTextContents();

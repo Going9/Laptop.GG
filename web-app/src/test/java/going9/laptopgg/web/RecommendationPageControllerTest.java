@@ -72,7 +72,7 @@ class RecommendationPageControllerTest {
         RecommendationResultPageModel result = new RecommendationResultPageModel(
                 needsForm, List.of(), "문서·강의 · 최대 150만원 · 가끔 휴대 · 윈도우 포함",
                 "/recommends?budget=150", "DOCUMENT", 1_500_000, "SOMETIMES", "WINDOWS_PREINSTALLED",
-                null, null, null, null, List.of(), List.of(), null, List.of(), List.of());
+                null, null, null, null, List.of(), List.of(), null, List.of(), List.of(), List.of());
         when(factory.resultPage(needsForm)).thenReturn(result);
         ExtendedModelMap model = new ExtendedModelMap();
 

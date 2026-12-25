@@ -21,6 +21,7 @@ public record RecommendationResultPageModel(
         List<RelaxationSuggestionView> relaxations,
         RelaxationSuggestionView cheaperTradeoff,
         List<ConditionAdjustmentView> adjustments,
+        List<String> selectedPurposes,
         List<String> errors
 ) {
     public record DifferenceBandView(

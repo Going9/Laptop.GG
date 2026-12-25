@@ -39,6 +39,8 @@ import java.util.stream.Collectors;
 
 @Component
 public class RecommendationPageModelFactory {
+    private static final Set<String> REDUNDANT_REASON_CODES =
+            Set.of("PRIMARY_FIT_OK", "SECONDARY_FIT_OK", "OS_INCLUDED");
     private final AdviceService advice;
     private final PublicCatalog catalog;
     private final RecommendationEngine engine;
@@ -83,7 +85,7 @@ public class RecommendationPageModelFactory {
         if (!errors.isEmpty()) {
             return new RecommendationResultPageModel(form, List.of(), null, formUrl(effective),
                     null, null, null, null, null, null, null, null,
-                    List.of(), List.of(), null, List.of(), errors);
+                    List.of(), List.of(), null, List.of(), List.of(), errors);
         }
         BuyerNeeds needs = effective.toBuyerNeeds();
         List<LaptopOffer> offers = advice.engineOffers();
@@ -134,7 +136,9 @@ public class RecommendationPageModelFactory {
                 .map(relaxation -> cheaperTradeoffView(effective, needs, windowsLicenseWon,
                         relaxation, offers))
                 .orElse(null);
-        List<ConditionAdjustmentView> adjustments = adjustments(effective, recommendation, offers);
+        List<ConditionAdjustmentView> adjustments = adjustments(effective, recommendation, offers).stream()
+                .filter(adjustment -> adjustment.changed() && adjustment.adjustedAName() != null)
+                .toList();
         if (adjustments.size() > 5) adjustments = adjustments.subList(0, 5);
         String osKey = needs.allowedOs().stream()
                 .sorted(Comparator.comparingInt(Enum::ordinal))
@@ -157,7 +161,18 @@ public class RecommendationPageModelFactory {
                 List.copyOf(relaxations),
                 cheaperTradeoff,
                 adjustments,
+                selectedPurposes(needs),
                 List.of());
+    }
+
+    private static List<String> selectedPurposes(BuyerNeeds needs) {
+        List<Purpose> purposes = new ArrayList<>();
+        purposes.add(needs.primaryPurpose());
+        needs.secondaryPurposes().stream()
+                .sorted(Comparator.comparingInt(Enum::ordinal))
+                .filter(purpose -> !purposes.contains(purpose))
+                .forEach(purposes::add);
+        return purposes.stream().map(Enum::name).toList();
     }
 
     private static List<ExclusionReasonView> topExclusions(Recommendation recommendation) {
@@ -333,7 +348,11 @@ public class RecommendationPageModelFactory {
                 assessment.cpuTier(),
                 assessment.gpuTier(),
                 fits,
-                pick.reasons().stream().limit(4).map(NoteView::from).toList(),
+                pick.reasons().stream()
+                        .filter(reason -> !REDUNDANT_REASON_CODES.contains(reason.code()))
+                        .limit(2)
+                        .map(NoteView::from)
+                        .toList(),
                 pick.cautions().stream().map(NoteView::from).toList(),
                 pick.unknowns().stream().map(NoteView::from).toList(),
                 pick.differences().stream()
@@ -566,9 +585,7 @@ public class RecommendationPageModelFactory {
             adjusted = null;
         }
         Pick originalA = original.economical().orElse(null);
-        Pick originalB = original.alternative().orElse(null);
         Pick adjustedA = adjusted == null ? null : adjusted.economical().orElse(null);
-        Pick adjustedB = adjusted == null ? null : adjusted.alternative().orElse(null);
         String url = resultUrl(changed);
         if ("include-charger".equals(key)) {
             return new ConditionAdjustmentView(
@@ -580,7 +597,7 @@ public class RecommendationPageModelFactory {
                     key, label, url, false, "없음", null, null,
                     "그래도 맞는 제품이 없어요");
         }
-        boolean changedResult = !samePick(originalA, adjustedA) || !samePick(originalB, adjustedB);
+        boolean changedResult = !samePick(originalA, adjustedA);
         if (!changedResult) {
             return new ConditionAdjustmentView(
                     key, label, url, false, "같음",

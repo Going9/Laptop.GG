@@ -96,32 +96,31 @@ class RecommendationIntegrationTest {
         assertThat(b.id()).isEqualTo(bId);
         assertThat(b.totalCostWon()).isEqualTo(900_000L);
         assertThat(page.priceDifferenceWon()).isEqualTo(200_000L);
-        assertThat(a.reasons()).isNotEmpty();
+        assertThat(a.reasons()).isNotEmpty()
+                .hasSizeLessThanOrEqualTo(2)
+                .noneMatch(note -> note.code().equals("PRIMARY_FIT_OK")
+                        || note.code().equals("SECONDARY_FIT_OK")
+                        || note.code().equals("OS_INCLUDED"));
         assertThat(b.differences()).isNotEmpty();
         assertThat(page.conditionSummary()).anyMatch(line -> line.contains("예산"));
-        assertThat(page.adjustments()).extracting(ConditionAdjustmentView::label)
-                .containsExactly("예산을 10만원 낮추면", "더 가벼운 제품을 찾으면",
-                        "윈도우를 직접 설치하면", "충전기도 들고 다니면");
-        ConditionAdjustmentView lowerBudget = page.adjustments().get(0);
-        assertThat(lowerBudget.resultUrl()).contains("/recommends/result?").contains("budget=850000");
-        assertThat(lowerBudget.changed()).isTrue();
-        assertThat(lowerBudget.statusLabel()).isEqualTo("바뀜");
-        assertThat(lowerBudget.adjustedAName()).isEqualTo("A 노트북");
-        assertThat(lowerBudget.adjustedATotalCostWon()).isEqualTo(700_000L);
-        assertThat(page.adjustments().get(1).resultUrl()).contains("maxWeight=");
-        assertThat(page.adjustments().get(2).resultUrl()).contains("WINDOWS_SELF_INSTALL");
-        assertThat(page.adjustments().get(3).resultUrl()).contains("charger=true");
-        assertThat(page.adjustments()).noneMatch(adjustment -> adjustment.resultUrl() == null);
+        assertThat(page.selectedPurposes()).containsExactly("DOCUMENT");
+        assertThat(page.adjustments()).isEmpty();
         assertThat(page.conditionLine()).contains("문서·강의", "최대 95만원", "거의 집에서", "윈도우 포함");
         assertThat(page.differenceBand()).isNotNull();
         assertThat(page.differenceBand().extraCostLabel()).contains("200,000원 더 내면");
         assertThat(page.differenceBand().advice()).contains("A", "B");
         assertThat(page.a().specLine()).contains("i5-1334U", "RAM 16GB", "256GB");
+        String documentFit = page.a().fits().stream()
+                .filter(fit -> fit.purpose().equals("DOCUMENT"))
+                .map(fit -> fit.choiceLabel() + " " + fit.fitLabel())
+                .findFirst().orElseThrow();
         String html = result.getResponse().getContentAsString();
-        assertThat(html).contains("조건에 맞는 가장 경제적인 선택", "쿠팡에서 가격 보기", "자세히 보기",
-                "조건을 바꿔 보면", "rel=\"nofollow sponsored noopener\"", "target=\"_blank\"",
-                "이 사이트는 쿠팡 파트너스 활동의 일환으로", "A 노트북", "B 노트북", "200,000원 더 내면")
-                .doesNotContain("추천 A", "추천 B", "조건 조정");
+        assertThat(html).contains("추천 결과", "조건 바꾸기", "문서·강의 · 최대 95만원",
+                        "조건에 맞는 가장 경제적인 선택", documentFit, "쿠팡에서 가격 보기", "자세히 보기",
+                        "rel=\"nofollow sponsored noopener\"", "target=\"_blank\"",
+                        "이 사이트는 쿠팡 파트너스 활동의 일환으로", "A 노트북", "B 노트북", "200,000원 더 내면")
+                .doesNotContain("추천 A", "추천 B", "조건 조정", "조건을 바꿔 보면",
+                        "윈도우가 포함되어 있어 바로 사용할 수 있어요");
         verify(insightRecorder).record(eq(InsightEvent.RESULT_SHOWN), eq("A"), eq(aId), any());
     }
 
@@ -662,17 +661,15 @@ class RecommendationIntegrationTest {
         assertThat(selfInstall.adjustedATotalCostWon()).isEqualTo(1_300_000L);
         assertThat(selfInstall.resultText()).contains("프리도스 게임 노트북", "1,300,000원")
                 .doesNotContain("결과가 같아요");
-        ConditionAdjustmentView charger = page.adjustments().stream()
-                .filter(item -> item.key().equals("include-charger"))
-                .findFirst().orElseThrow();
-        assertThat(charger.resultText()).isEqualTo("충전기 무게가 확인된 제품이 없어 비교하지 못해요");
-        assertThat(result.getResponse().getContentAsString())
-                .contains("프리도스 게임 노트북", "1,300,000원으로 바뀌어요",
-                        "충전기 무게가 확인된 제품이 없어 비교하지 못해요");
+        assertThat(page.adjustments()).extracting(ConditionAdjustmentView::key)
+                .doesNotContain("include-charger");
+        String html = result.getResponse().getContentAsString();
+        assertThat(html).contains("프리도스 게임 노트북", "1,300,000원으로 바뀌어요")
+                .doesNotContain("충전기 무게가 확인된 제품이 없어 비교하지 못해요", "결과가 같아요");
     }
 
     @Test
-    void noResultAdjustmentsOnlyKeepRepresentableChanges() throws Exception {
+    void noResultHidesAdjustmentsWithoutAChangedProductAndKeepsRelaxations() throws Exception {
         MvcResult result = mvc.perform(get("/recommends/result")
                         .param("budget", "100000")
                         .param("purpose", "DOCUMENT")
@@ -683,11 +680,10 @@ class RecommendationIntegrationTest {
         RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
                 .getModel().get("result");
         assertThat(page.a()).isNull();
-        assertThat(page.adjustments()).extracting(ConditionAdjustmentView::label)
-                .noneMatch(label -> label.contains("예산") || label.contains("가벼") || label.contains("충전기"))
-                .contains("윈도우를 직접 설치하면");
-        assertThat(page.adjustments()).allMatch(item -> item.resultText().equals("그래도 맞는 제품이 없어요"));
-        assertThat(result.getResponse().getContentAsString()).contains("그래도 맞는 제품이 없어요");
+        assertThat(page.adjustments()).isEmpty();
+        String html = result.getResponse().getContentAsString();
+        assertThat(html).contains("추천 결과", "조건에 맞는 제품을 찾지 못했어요", "예산을 넘어요", "노트북 도감 보기")
+                .doesNotContain("조건을 바꿔 보면", "그래도 맞는 제품이 없어요");
     }
 
     @Test

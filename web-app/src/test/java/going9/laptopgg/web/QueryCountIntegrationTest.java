@@ -73,7 +73,7 @@ class QueryCountIntegrationTest {
 
         assertThat(result.errors()).isEmpty();
         assertThat(result.a()).isNotNull();
-        assertThat(result.adjustments()).hasSize(4);
+        assertThat(result.adjustments()).isEmpty();
         assertThat(stats.getPrepareStatementCount()).isEqualTo(2L);
     }
 
