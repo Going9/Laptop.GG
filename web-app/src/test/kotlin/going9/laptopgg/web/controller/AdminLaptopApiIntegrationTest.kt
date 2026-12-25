@@ -51,6 +51,22 @@ class AdminLaptopApiIntegrationTest(@Autowired private val mvc: MockMvc, @Autowi
             .content("""{"price":960000,"affiliateUrl":"https://link.coupang.com/a/revised"}"""))
             .andExpect(status().isOk).andExpect(jsonPath("$.price").value(960000))
             .andExpect(jsonPath("$.ramSize").value(16)).andExpect(jsonPath("$.screenSize").value(14))
+        fun offerHistory() = dataSource.connection.use { conn ->
+            conn.prepareStatement("select price, affiliate_url from laptop_offer_price_history where laptop_id=? order by id").use { st ->
+                st.setLong(1, id)
+                st.executeQuery().use { rs -> generateSequence { if (rs.next()) rs.getInt(1) to rs.getString(2).substringAfterLast('/') else null }.toList() }
+            }
+        }
+        fun offer(price: Int, link: String) = patch("$url/$id/offer").header("Authorization", auth).contentType(APPLICATION_JSON)
+            .content("""{"price":$price,"affiliateUrl":"https://link.coupang.com/a/$link"}""")
+        val changes = listOf(980000 to "fixture", 970000 to "fixture", 960000 to "revised")
+        assertThat(offerHistory()).isEqualTo(changes)
+        mvc.perform(offer(960000, "revised")).andExpect(status().isOk)
+        mvc.perform(offer(0, "revised")).andExpect(status().isBadRequest)
+        assertThat(offerHistory()).isEqualTo(changes)
+        mvc.perform(offer(960000, "relinked")).andExpect(status().isOk)
+        mvc.perform(offer(960000, "revised")).andExpect(status().isOk)
+        assertThat(offerHistory()).isEqualTo(changes + (960000 to "relinked") + (960000 to "revised"))
         fun recommendedIds(): List<Long> {
             val json = mvc.perform(post("/api/recommends").contentType(APPLICATION_JSON)
                 .content("""{"budget":1500000,"maxWeightKg":1.5,"screenSizes":[14],"useCase":"NOT_SURE"}"""))

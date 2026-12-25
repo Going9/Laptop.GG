@@ -71,19 +71,6 @@ async function layout(page) {
   await page.evaluate(() => window.scrollTo(0,0));
 }
 
-async function visual(page, testInfo, name) {
-  await page.mouse.move(0, 0);
-  if (process.env.UI_CAPTURE === '1') {
-    const path = require('node:path');
-    const fs = require('node:fs');
-    const folder = path.resolve('output/ui/candidates', testInfo.project.name);
-    fs.mkdirSync(folder, {recursive: true});
-    await page.screenshot({path: path.join(folder, `${name}.png`), fullPage: true, animations: 'disabled'});
-  }
-  if (process.env.UI_FULL === '1' && process.env.UI_LAYOUT_ONLY !== '1')
-    await expect(page).toHaveScreenshot(`${name}.png`, {fullPage: true, animations: 'disabled'});
-}
-
 async function submit(page, values = {}) {
   await page.goto('/recommends');
   if (values.budget) await page.locator('#budget').fill(String(values.budget));
@@ -91,4 +78,4 @@ async function submit(page, values = {}) {
   await page.getByRole('button', {name: '추천받기', exact: true}).click();
   await expect(page).toHaveTitle('추천된 노트북 목록');
 }
-module.exports = {layout, visual, submit};
+module.exports = {layout, submit};

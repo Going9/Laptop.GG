@@ -1,8 +1,10 @@
 package going9.laptopgg.infrastructure.jpa.adapter.web
 
 import going9.laptopgg.application.catalog.*
+import going9.laptopgg.infrastructure.jpa.repository.web.LaptopOfferPriceHistoryRepository
 import going9.laptopgg.infrastructure.jpa.repository.web.WebLaptopRepository
 import going9.laptopgg.persistence.model.laptop.Laptop
+import going9.laptopgg.persistence.model.web.LaptopOfferPriceHistory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -12,6 +14,7 @@ import java.time.Instant
 internal class AdminLaptopCatalogJpaAdapter(
     private val laptops: WebLaptopRepository,
     private val projection: CatalogProjection,
+    private val offerPrices: LaptopOfferPriceHistoryRepository,
 ) : AdminLaptopCatalog {
     @Transactional(readOnly = true)
     override fun search(query: String): List<CatalogLaptop> =
@@ -78,15 +81,15 @@ internal class AdminLaptopCatalogJpaAdapter(
             weight = data.weight
             graphicsType = data.graphicsType
         }
-        val offerChanged = laptop.id == null || laptop.price != data.price || laptop.affiliateUrl != data.affiliateUrl
-        return saveOffer(laptop, data, confirmPrice = offerChanged)
+        return saveOffer(laptop, data, priceConfirmed = false)
     }
 
-    private fun saveOffer(laptop: Laptop, data: CatalogInput, confirmPrice: Boolean = true): CatalogLaptop {
+    private fun saveOffer(laptop: Laptop, data: CatalogInput, priceConfirmed: Boolean = true): CatalogLaptop {
         val other = laptops.findFirstByAffiliateUrl(data.affiliateUrl)
         if (other != null && other.id != laptop.id) throw CatalogConflictException()
+        val offerChanged = laptop.price != data.price || laptop.affiliateUrl != data.affiliateUrl
         laptop.price = data.price
-        if (confirmPrice) laptop.priceCheckedAt = Instant.now()
+        if (priceConfirmed || offerChanged) laptop.priceCheckedAt = Instant.now()
         laptop.sourceProductUrl = data.sourceProductUrl
         laptop.affiliateUrl = data.affiliateUrl
         laptop.affiliateActive = true
@@ -100,6 +103,7 @@ internal class AdminLaptopCatalogJpaAdapter(
             throw ex
         }
         if (laptop.detailPage.startsWith("/#affiliate-")) saved.detailPage = "/laptops/${saved.id}"
+        if (offerChanged) offerPrices.save(LaptopOfferPriceHistory(saved, data.affiliateUrl, data.price, saved.priceCheckedAt))
         projection.refresh(checkNotNull(saved.id))
         return saved.view()
     }

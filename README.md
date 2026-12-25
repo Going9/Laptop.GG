@@ -36,8 +36,8 @@ flowchart LR
 
 - `laptop-taxonomy`: CPU/GPU/배터리/휴대성 분류 enum
 - `persistence-model`: web/crawler가 공유하는 노트북/추천 JPA entity
-- `persistence-model-web`: web 전용 댓글 JPA entity
-- `persistence-model-crawler`: crawler 전용 실행 이력/가격 이력 JPA entity
+- `persistence-model-web`: web 전용 댓글/쿠팡 가격 이력 JPA entity
+- `persistence-model-crawler`: crawler 전용 실행 이력/다나와 가격 이력 JPA entity
 - JPA entity는 Kotlin `data class`를 쓰지 않고, to-one 연관관계는 `fetch = LAZY`를 명시합니다.
 - 댓글 테이블은 application 계약에 맞춰 laptop, author, content, password hash를 필수로 관리하고, 레거시 nullable 댓글은 `comment_invalid_legacy`에 보관합니다.
 - `recommendation-contract`: web/crawler/application이 공유하는 추천 use-case enum
@@ -144,7 +144,7 @@ CI에서는 `POSTGRES_INTEGRATION_TESTS=true`로 PostgreSQL/Flyway 마이그레�
 `main` push 또는 CI workflow 수동 실행(`gh workflow run ci.yml --ref main`) 시 CI에서 검사한 뒤 `.github/workflows/deploy-web.yml`을 호출합니다.
 
 배포 순서:
-1. CI가 기본 대표 UI 검사(Full은 수동 선택)와 JDK 17·PostgreSQL 16 서버 검사를 병렬 실행하고 검증한 web JAR를 artifact로 보관합니다. 두 job이 모두 성공해야 배포가 시작됩니다. 배포 단계는 검사와 빌드를 반복하지 않습니다.
+1. CI가 UI 검사와 JDK 17·PostgreSQL 16 서버 검사를 병렬 실행하고 검증한 web JAR를 artifact로 보관합니다. 두 job이 모두 성공해야 배포가 시작됩니다. 배포 단계는 검사와 빌드를 반복하지 않습니다.
 2. 생성된 jar를 `/home/ubuntu/laptopgg/releases/<sha>/`에 업로드합니다.
 3. 앱 서버에서 `/home/ubuntu/laptopgg/app.jar` symlink를 새 release로 전환합니다.
 4. `laptopgg.service`를 재시작하고 `/actuator/health/readiness`를 확인합니다.
