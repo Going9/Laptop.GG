@@ -655,7 +655,7 @@ legend { padding: 0; font-weight: 700; }
     text-decoration: none;
 }
 .adjust-link:hover .adjust-label { color: var(--link); }
-.adjust-label { font-weight: 700; text-decoration: underline; text-underline-offset: 0.18em; }
+.adjust-label, .relaxation-label { font-weight: 700; text-decoration: underline; text-underline-offset: 0.18em; }
 .adjust-result { color: var(--sub); font-size: 0.9rem; }
 .adjust-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .empty-result { display: grid; gap: var(--space-4); }
@@ -678,7 +678,6 @@ legend { padding: 0; font-weight: 700; }
     text-decoration: none;
 }
 .relaxation-link:hover .relaxation-label { color: var(--link); }
-.relaxation-label { font-weight: 700; }
 .relaxation-amount { flex: 0 0 auto; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .empty-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .empty-footer p { margin: 0; }
@@ -732,6 +731,7 @@ legend { padding: 0; font-weight: 700; }
         padding-top: 0;
         border-top: 0;
     }
+    .empty-result .reason-list, .empty-result .relaxation-panel { max-width: 530px; }
 }
 
 /* Errors */

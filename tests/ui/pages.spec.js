@@ -530,6 +530,15 @@ test('results: B absent, empty proposal link and long error screens', async ({ p
   await expect(page.locator('.top-note')).toHaveCount(0);
   await expect(page.locator('.adjustments')).toHaveCount(0);
   await expect(page.locator('.result-shell')).not.toContainText('조건을 바꿔 보면');
+  if (info.project.use.viewport.width === 1440) {
+    const reasonList = await page.locator('.reason-list').boundingBox();
+    const relaxationPanel = await page.locator('.relaxation-panel').boundingBox();
+    const emptyTitle = await page.locator('#empty-title').boundingBox();
+    expect(Math.abs(reasonList.width - 530)).toBeLessThanOrEqual(1);
+    expect(Math.abs(relaxationPanel.width - 530)).toBeLessThanOrEqual(1);
+    expect(Math.abs(reasonList.x - emptyTitle.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(relaxationPanel.x - emptyTitle.x)).toBeLessThanOrEqual(1);
+  }
   await layout(page);
 
   for (const [path, status] of [['/laptops/999999', 404], ['/laptops/invalid-id', 400]]) {
@@ -585,6 +594,7 @@ test('empty result suggestions: three single-line links with aligned amounts at 
       height: rect.height,
       labelLeft: label.getBoundingClientRect().left,
       labelWeight: Number(labelStyle.fontWeight),
+      labelDecoration: labelStyle.textDecorationLine,
       labelLines: new Set([...labelRange.getClientRects()].map(item => Math.round(item.top))).size,
       amountLines: new Set([...amountRange.getClientRects()].map(item => Math.round(item.top))).size,
       amountRight: amount.getBoundingClientRect().right,
@@ -595,6 +605,7 @@ test('empty result suggestions: three single-line links with aligned amounts at 
   for (const row of metrics) {
     expect(row.height).toBeGreaterThanOrEqual(48);
     expect(row.labelWeight).toBeGreaterThanOrEqual(700);
+    expect(row.labelDecoration).toBe('underline');
     expect(row.labelLines).toBe(1);
     expect(row.amountLines).toBe(1);
     expect(row.amountWhiteSpace).toBe('nowrap');

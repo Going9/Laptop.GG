@@ -176,7 +176,9 @@ class ResultShortCopyTest {
         assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.SECONDARY_PURPOSE, "HEAVY_GAME", 840_000)))
                 .isEqualTo("고사양 게임 빼기");
         assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.SECONDARY_PURPOSE, "LIGHT_GAME", 840_000)))
-                .isEqualTo("가벼운 게임 빼기");
+                .isEqualTo("롤·발로란트 빼기");
+        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.SECONDARY_PURPOSE, "DOCUMENT", 840_000)))
+                .isEqualTo("문서·강의 빼기");
         assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.RAISE_BUDGET, "1050000", 1_050_000)))
                 .isEqualTo("예산 올리기");
         assertThat(ResultShortCopy.relaxationLabel(

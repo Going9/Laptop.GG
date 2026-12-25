@@ -198,7 +198,7 @@ final class ResultShortCopy {
             case ALLOW_SELF_INSTALL -> "윈도우 직접 설치하기";
             case SECONDARY_PURPOSE -> {
                 Purpose purpose = parsePurpose(relaxation.value());
-                yield (purpose == null ? relaxation.value() : Labels.purpose(purpose)) + " 빼기";
+                yield (purpose == null ? relaxation.value() : Labels.needsPurpose(purpose)) + " 빼기";
             }
             case RAISE_BUDGET -> "예산 올리기";
             case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET -> "직접 설치하고 예산 올리기";
