@@ -82,7 +82,8 @@ public final class UiTestServer {
                                 : String.format("테스트 노트북 %02d", id);
                         if (publicFixture) {
                             boolean better = id == 5;
-                            String cpu = id >= 6 ? "N100" : "i5-1334U";
+                            String cpu = id >= 6 ? "N100" : "338H";
+                            String graphics = id >= 6 ? "Intel Graphics" : "Arc B370";
                             int ram = better ? 32 : id >= 6 ? 8 : 16;
                             int storage = better ? 512 : 256;
                             double weight = id == 4 ? 1.2 : id == 5 ? 1.3 : 1.25;
@@ -95,10 +96,10 @@ public final class UiTestServer {
                                         weight, price_checked_at, affiliate_url, affiliate_active, source_product_url,
                                         offer_status, model_family)
                                     values (?, ?, ?, ?, ?, ?, '인텔', ?, 14, '1920x1200', 300, 60, ?, 'LPDDR5X', true,
-                                        'Intel Graphics', 0, 1, 2, 1, true, 55.0, ?, 1, ?, current_timestamp, ?, true, ?,
+                                        ?, 0, 1, 2, 1, true, 55.0, ?, 1, ?, current_timestamp, ?, true, ?,
                                         'AVAILABLE', ?)
                                     """, id, name, imageUrl, "/laptops/" + id, 800000 + id * 10000,
-                                    cpu, "Windows 11 Home", ram, storage, weight,
+                                    cpu, "Windows 11 Home", ram, graphics, storage, weight,
                                     "https://link.coupang.com/a/ui-" + id,
                                     "https://www.coupang.com/vp/products/" + (1000 + id) + "?itemId=4&vendorItemId=5",
                                     "UI-FAM-" + id);
