@@ -18,11 +18,11 @@ test('check: result appears first in viewport, inputs fold, and verdict shows', 
   const errors = guardConsole(page);
   await page.goto('/check');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('구매 전 노트북 점검');
-  await page.locator('#q').fill('테스트 노트북 05');
+  await page.locator('#q').fill('HP 옴니북 7 Aero');
   await page.getByRole('button', { name: '검색', exact: true }).click();
   await expect(page).toHaveURL(/\/check\?q=/);
   await expect(page.getByRole('heading', { name: '검색 결과' })).toBeVisible();
-  const candidate = page.locator('.candidate-link').filter({ hasText: '테스트 노트북 05' });
+  const candidate = page.locator('.candidate-link').filter({ hasText: 'HP 옴니북 7 Aero 13-bg1043AU' });
   await expect(candidate).toBeVisible();
   await candidate.click();
   await expect(page).toHaveURL(/id=5/);
@@ -41,7 +41,7 @@ test('check: result appears first in viewport, inputs fold, and verdict shows', 
   await page.getByRole('button', { name: '구매 전 점검하기', exact: true }).click();
   await expect(page).toHaveURL(/id=5/);
   await expect(page.locator('.verdict-title')).toHaveText(/사도 괜찮아요|조건부로 괜찮아요|다른 옵션이 나아요|정보가 부족해 판단을 미룰게요/);
-  await expect(page.locator('.check-result')).toContainText('테스트 노트북 05');
+  await expect(page.locator('.check-result')).toContainText('HP 옴니북 7 Aero 13-bg1043AU');
   await expect(page.locator('.check-note-block').filter({ hasText: '확인된 점' })).toBeVisible();
   await expect(page.locator('.check-note-block').filter({ hasText: '확인된 점' }).locator('button')).toHaveCount(0);
   await expect(page.locator('.check-note-block').filter({ hasText: '주의할 점' }).locator('button')).toHaveCount(0);

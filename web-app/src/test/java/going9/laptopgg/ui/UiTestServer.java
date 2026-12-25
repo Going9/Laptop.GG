@@ -77,7 +77,11 @@ public final class UiTestServer {
                         boolean publicFixture = id >= 4 && id <= 10;
                         String name = id == 1
                                 ? longName
-                                : id == 4 || id == 10
+                                : id == 4
+                                ? "MSI 모던 A16 LE J1M-R7 WIN11 (16GB/512GB)"
+                                : id == 5
+                                ? "HP 옴니북 7 Aero 13-bg1043AU"
+                                : id == 10
                                 ? longName + " " + id
                                 : String.format("테스트 노트북 %02d", id);
                         if (publicFixture) {
@@ -119,7 +123,7 @@ public final class UiTestServer {
                         }
                     }
                     // ids 4..10 are fresh public fixtures:
-                    // - default DOCUMENT / 1,500,000 (or budget=150) yields A=4 (long name, 840,000원)
+                    // - default DOCUMENT / 1,500,000 (or budget=150) yields A=4 (840,000원)
                     //   and B=5 (missing image, 32GB/512GB, 850,000원).
                     // - budget=84 (840,000원) yields A=4 only, so the B-absent line is shown.
                     // - budget=10 (100,000원) yields no result.
