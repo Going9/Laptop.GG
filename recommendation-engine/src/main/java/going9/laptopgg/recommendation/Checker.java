@@ -23,12 +23,25 @@ final class Checker {
         Assessor.Profile profile = Assessor.profile(target);
         Assessment assessment = profile.assessment();
         Fit primaryFit = assessment.fits().getOrDefault(needs.primaryPurpose(), Fit.UNKNOWN);
+        List<Purpose> secondary = needs.secondaryPurposes().stream()
+                .sorted(Comparator.comparingInt(Enum::ordinal)).toList();
+        boolean secondaryUnknown = false;
+        boolean secondaryInsufficient = false;
+        for (Purpose purpose : secondary) {
+            Fit fit = assessment.fits().getOrDefault(purpose, Fit.UNKNOWN);
+            if (fit == Fit.UNKNOWN) {
+                secondaryUnknown = true;
+            } else if (fit == Fit.INSUFFICIENT) {
+                secondaryInsufficient = true;
+            }
+        }
         boolean pricePresent = target.priceWon() != null && target.priceWon() > 0;
         List<Requirements.FieldCheck> requiredChecks = Requirements.check(needs.required(), target);
         boolean requiredUnknown = requiredChecks.stream().anyMatch(c -> !c.satisfied() && c.unknown());
         boolean requiredViolated = requiredChecks.stream().anyMatch(c -> !c.satisfied() && !c.unknown());
         boolean specIssue = !assessment.specIssues().isEmpty();
-        boolean insufficient = !pricePresent || primaryFit == Fit.UNKNOWN || requiredUnknown || specIssue;
+        boolean insufficient = !pricePresent || primaryFit == Fit.UNKNOWN || secondaryUnknown
+                || requiredUnknown || specIssue;
 
         Candidate targetCandidate = pricePresent
                 ? Evaluator.toCandidate(needs, target, profile, policy) : null;
@@ -83,8 +96,6 @@ final class Checker {
                 }
             }
         }
-        List<Purpose> secondary = needs.secondaryPurposes().stream()
-                .sorted(Comparator.comparingInt(Enum::ordinal)).toList();
         for (Purpose purpose : secondary) {
             Fit fit = assessment.fits().getOrDefault(purpose, Fit.UNKNOWN);
             if (fit == Fit.INSUFFICIENT) {
@@ -134,7 +145,8 @@ final class Checker {
             verdict = PurchaseCheck.Verdict.INSUFFICIENT_INFO;
         } else if (requiredViolated || !osOk
                 || targetCandidate.totalCostWon() > needs.budgetWon()
-                || primaryFit == Fit.INSUFFICIENT) {
+                || primaryFit == Fit.INSUFFICIENT
+                || secondaryInsufficient) {
             verdict = PurchaseCheck.Verdict.OTHER_OPTION;
         } else if (better.isPresent()) {
             verdict = PurchaseCheck.Verdict.OTHER_OPTION;
@@ -194,8 +206,7 @@ final class Checker {
             if (sameTarget) {
                 continue;
             }
-            int candidateFit = Evaluator.fitOrdinal(candidate, needs.primaryPurpose());
-            if (candidateFit < Evaluator.fitStrength(targetCandidate.primaryFit())) {
+            if (!Evaluator.fitsNoWorse(needs, targetCandidate, candidate)) {
                 continue;
             }
             long difference = targetCandidate.totalCostWon() - candidate.totalCostWon();

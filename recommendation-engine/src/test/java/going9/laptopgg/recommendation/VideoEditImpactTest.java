@@ -26,6 +26,7 @@ class VideoEditImpactTest {
 
         Recommendation recommendation = engine.recommend(
                 needs, List.of(videoPossible, videoInsufficient), TestSupport.NOW);
+        assertThat(recommendation.excluded()).containsEntry(Exclusion.PURPOSE_INSUFFICIENT, 1);
         Pick economical = recommendation.economical().orElseThrow();
         assertThat(economical.offer().id()).isEqualTo(1L);
         assertThat(economical.reasons()).extracting(Note::text)
@@ -41,19 +42,21 @@ class VideoEditImpactTest {
     }
 
     @Test
-    void gpuTierOneVideoEditSecondaryProducesInsufficientCautionNotPossibleReason() {
+    void gpuTierOneVideoEditSecondaryIsExcludedAndOfferedAsDropSuggestion() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.VIDEO_EDIT),
                 Carry.HOME, Set.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED, false,
                 Constraints.none(), Constraints.none());
         LaptopOffer offer = TestSupport.offer(1).price(900_000).cpu("125U").gpu("Radeon 840M")
                 .ram(16).storage(512).weight(1.5).os("Windows 11 Home").build();
 
-        Pick pick = engine.recommend(needs, List.of(offer), TestSupport.NOW)
-                .economical().orElseThrow();
-        assertThat(pick.primaryFit()).isEqualTo(Fit.SUFFICIENT);
-        assertThat(pick.reasons()).extracting(Note::code).doesNotContain("SECONDARY_FIT_OK");
-        assertThat(pick.cautions()).extracting(Note::code).contains("SECONDARY_FIT_INSUFFICIENT");
-        assertThat(pick.cautions()).extracting(Note::text)
-                .contains("영상 편집도 함께 하기에는 성능이 부족해요.");
+        Recommendation recommendation = engine.recommend(needs, List.of(offer), TestSupport.NOW);
+        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.excluded()).containsEntry(Exclusion.PURPOSE_INSUFFICIENT, 1);
+        Relaxation drop = recommendation.relaxations().stream()
+                .filter(item -> item.kind() == Relaxation.Kind.SECONDARY_PURPOSE)
+                .findFirst().orElseThrow();
+        assertThat(drop.value()).isEqualTo("VIDEO_EDIT");
+        assertThat(drop.exampleLaptopId()).isEqualTo(1L);
+        assertThat(drop.exampleTotalCostWon()).isEqualTo(900_000L);
     }
 }

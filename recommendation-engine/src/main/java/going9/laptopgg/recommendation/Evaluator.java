@@ -123,14 +123,35 @@ final class Evaluator {
         if (totalCost(needs, offer, profile.os(), policy) > needs.budgetWon()) {
             return Exclusion.OVER_BUDGET;
         }
-        Fit primary = profile.assessment().fits().getOrDefault(needs.primaryPurpose(), Fit.UNKNOWN);
-        if (primary == Fit.UNKNOWN) {
-            return Exclusion.PURPOSE_UNKNOWN;
+        return purposeExclusion(needs, profile);
+    }
+
+    static boolean allPurposesFit(BuyerNeeds needs, Assessor.Profile profile) {
+        return purposeExclusion(needs, profile) == null;
+    }
+
+    private static Exclusion purposeExclusion(BuyerNeeds needs, Assessor.Profile profile) {
+        Exclusion primary = purposeExclusion(profile, needs.primaryPurpose());
+        if (primary != null) {
+            return primary;
         }
-        if (primary == Fit.INSUFFICIENT) {
-            return Exclusion.PURPOSE_INSUFFICIENT;
+        for (Purpose purpose : needs.secondaryPurposes().stream()
+                .sorted(Comparator.comparingInt(Enum::ordinal)).toList()) {
+            Exclusion secondary = purposeExclusion(profile, purpose);
+            if (secondary != null) {
+                return secondary;
+            }
         }
         return null;
+    }
+
+    private static Exclusion purposeExclusion(Assessor.Profile profile, Purpose purpose) {
+        Fit fit = profile.assessment().fits().getOrDefault(purpose, Fit.UNKNOWN);
+        return switch (fit) {
+            case UNKNOWN -> Exclusion.PURPOSE_UNKNOWN;
+            case INSUFFICIENT -> Exclusion.PURPOSE_INSUFFICIENT;
+            case POSSIBLE, SUFFICIENT -> null;
+        };
     }
 
     static boolean eligible(LaptopOffer offer, Instant now, EnginePolicy policy, Assessor.Profile profile) {
