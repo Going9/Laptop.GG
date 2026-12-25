@@ -105,21 +105,26 @@ class RecommendationIntegrationTest {
         assertThat(page.conditionSummary()).anyMatch(line -> line.contains("예산"));
         assertThat(page.selectedPurposes()).containsExactly("DOCUMENT");
         assertThat(page.adjustments()).isEmpty();
-        assertThat(page.conditionLine()).contains("문서·강의", "최대 95만원", "거의 집에서", "윈도우 포함");
+        assertThat(page.conditionLine()).contains("문서·강의", "95만원", "거의 집에서", "윈도우")
+                .doesNotContain("최대", "포함");
         assertThat(page.differenceBand()).isNotNull();
-        assertThat(page.differenceBand().extraCostLabel()).contains("200,000원 더 내면");
-        assertThat(page.differenceBand().advice()).contains("A", "B");
-        assertThat(page.a().specLine()).contains("i5-1334U", "RAM 16GB", "256GB");
+        assertThat(page.differenceBand().extraCostLabel()).isEqualTo("B는 200,000원 더 내면");
+        assertThat(page.differenceBand().advice()).contains("A", "B").doesNotContain("200,000원");
+        assertThat(page.a().performanceLine()).contains("i5-1334U");
+        assertThat(page.a().capacityLine()).contains("RAM 16GB", "SSD 256GB");
+        assertThat(page.a().bodyLine()).contains("14형", "1.2kg", "윈도우 11 홈");
         String documentFit = page.a().fits().stream()
                 .filter(fit -> fit.purpose().equals("DOCUMENT"))
                 .map(fit -> fit.choiceLabel() + " " + fit.fitLabel())
                 .findFirst().orElseThrow();
         String html = result.getResponse().getContentAsString();
-        assertThat(html).contains("추천 결과", "조건 바꾸기", "문서·강의 · 최대 95만원",
-                        "조건에 맞는 가장 경제적인 선택", documentFit, "쿠팡에서 가격 보기", "자세히 보기",
+        assertThat(html).contains("추천 결과", "조건 바꾸기", "문서·강의 · 95만원",
+                        "가장 경제적인 선택", documentFit, "쿠팡에서 가격 보기", "자세히 보기",
                         "rel=\"nofollow sponsored noopener\"", "target=\"_blank\"",
-                        "이 사이트는 쿠팡 파트너스 활동의 일환으로", "A 노트북", "B 노트북", "200,000원 더 내면")
+                        "이 사이트는 쿠팡 파트너스 활동의 일환으로", "A 노트북", "B 노트북",
+                        "B는 200,000원 더 내면", "좋아져요", "나빠져요")
                 .doesNotContain("추천 A", "추천 B", "조건 조정", "조건을 바꿔 보면",
+                        "좋아지는 점", "나빠지는 점",
                         "윈도우가 포함되어 있어 바로 사용할 수 있어요");
         verify(insightRecorder).record(eq(InsightEvent.RESULT_SHOWN), eq("A"), eq(aId), any());
     }
@@ -134,7 +139,7 @@ class RecommendationIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(html).contains("더 비싼 제품을 권할 뚜렷한 이유를 찾지 못했어요.")
-                .doesNotContain("delta-band", "좋아지는 점");
+                .doesNotContain("delta-band", "좋아져요", "나빠져요");
     }
 
     @Test
@@ -372,7 +377,8 @@ class RecommendationIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         String resultHtml = result.getResponse().getContentAsString();
-        assertThat(resultHtml).contains("AMD 340", "인텔 356H", "AMD 340 → 인텔 356H");
+        assertThat(resultHtml).contains("AMD 340", "356H")
+                .doesNotContain("인텔 356H", "AMD 340 → 인텔 356H");
 
         MvcResult compare = mvc.perform(get("/compare")
                         .param("ids", String.valueOf(aId))
@@ -699,9 +705,9 @@ class RecommendationIntegrationTest {
                 .getModel().get("result");
         assertThat(page.conditionSummary()).contains("운영체제 윈도우 직접 설치 가능");
         assertThat(page.conditionSummary()).noneMatch(line -> line.contains("윈도우 포함"));
-        assertThat(page.conditionLine()).contains("윈도우 직접 설치 가능").doesNotContain("윈도우 포함");
+        assertThat(page.conditionLine()).contains("윈도우 직접 설치").doesNotContain("윈도우 포함", "윈도우 직접 설치 가능");
         assertThat(result.getResponse().getContentAsString())
-                .contains("윈도우 직접 설치 가능").doesNotContain("윈도우 포함");
+                .contains("윈도우 직접 설치").doesNotContain("윈도우 포함", "윈도우 직접 설치 가능");
     }
 
     @Test

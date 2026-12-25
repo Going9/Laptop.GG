@@ -99,9 +99,9 @@ public class RecommendationPageModelFactory {
         if (a != null) ids.add(a.offer().id());
         if (b != null) ids.add(b.offer().id());
         Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(ids);
-        RecommendationPickView aView = a == null ? null : pickView(a, cards, null);
+        RecommendationPickView aView = a == null ? null : pickView(a, cards, null, needs);
         RecommendationPickView bView = b == null ? null
-                : pickView(b, cards, a == null ? null : a.offer());
+                : pickView(b, cards, a == null ? null : a.offer(), needs);
         Long priceDifference = a != null && b != null ? b.totalCostWon() - a.totalCostWon() : null;
 
         RecommendationResultPageModel.DifferenceBandView band = null;
@@ -111,18 +111,18 @@ public class RecommendationPageModelFactory {
                     .toList();
             List<DifferenceView> better = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.BETTER)
-                    .map(difference -> DifferenceView.from(difference, a.offer(), b.offer())).toList();
+                    .map(difference -> shortDifferenceView(difference, a.offer(), b.offer())).toList();
             List<DifferenceView> worse = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.WORSE)
-                    .map(difference -> DifferenceView.from(difference, a.offer(), b.offer())).toList();
+                    .map(difference -> shortDifferenceView(difference, a.offer(), b.offer())).toList();
             List<DifferenceView> neutral = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.NEUTRAL)
-                    .map(difference -> DifferenceView.from(difference, a.offer(), b.offer())).toList();
+                    .map(difference -> shortDifferenceView(difference, a.offer(), b.offer())).toList();
             long delta = b.totalCostWon() - a.totalCostWon();
             band = new RecommendationResultPageModel.DifferenceBandView(
-                    String.format(Locale.KOREA, "%,d원", delta) + " 더 내면",
+                    "B는 " + String.format(Locale.KOREA, "%,d원", delta) + " 더 내면",
                     better, worse, neutral,
-                    differenceAdvice(needs, delta, rawDifferences,
+                    differenceAdvice(needs, rawDifferences,
                             recommendation.alternativeBenefit().orElse(null)));
         }
 
@@ -195,10 +195,32 @@ public class RecommendationPageModelFactory {
                 .map(Labels::needsPurpose)
                 .forEach(purposes::add);
         parts.add(String.join(", ", purposes));
-        parts.add("최대 " + Labels.wonShort(needs.budgetWon()));
+        parts.add(Labels.wonShort(needs.budgetWon()));
         parts.add(Labels.carry(needs.carry()));
-        parts.add(String.join(", ", osSummaryLabels(needs)));
+        List<String> os = new ArrayList<>();
+        if (needs.allowedOs().contains(OsChoice.WINDOWS_SELF_INSTALL)) {
+            os.add("윈도우 직접 설치");
+        } else if (needs.allowedOs().contains(OsChoice.WINDOWS_PREINSTALLED)) {
+            os.add("윈도우");
+        }
+        if (needs.allowedOs().contains(OsChoice.MACOS)) {
+            os.add("맥");
+        }
+        if (!os.isEmpty()) {
+            parts.add(String.join(", ", os));
+        }
         return String.join(" · ", parts);
+    }
+
+    private static DifferenceView shortDifferenceView(Difference difference, LaptopOffer base, LaptopOffer other) {
+        DifferenceView original = DifferenceView.from(difference, base, other);
+        return new DifferenceView(
+                original.field(),
+                original.baseValue(),
+                original.otherValue(),
+                original.direction(),
+                original.directionLabel(),
+                ResultShortCopy.difference(difference, original.text()));
     }
 
     private static List<String> osSummaryLabels(BuyerNeeds needs) {
@@ -216,37 +238,27 @@ public class RecommendationPageModelFactory {
 
     private static String differenceAdvice(
             BuyerNeeds needs,
-            long delta,
             List<Difference> differences,
             BenefitKind benefit
     ) {
-        String saving = String.format(Locale.KOREA, "%,d원", delta);
         if (benefit != null) {
             return switch (benefit) {
-                case GPU -> graphicsAdvice(needs, saving);
-                case WEIGHT -> weightAdvice(needs, saving);
-                case WINDOWS -> "윈도우를 따로 설치하기 싫다면 B, 지금 성능으로 충분하다면 A로 "
-                        + saving + "을 아낼 수 있어요.";
-                case PRIMARY_FIT -> "주 용도에 더 맞는 제품을 원한다면 B, 지금 성능으로 충분하다면 A로 "
-                        + saving + "을 아낼 수 있어요.";
-                case SECONDARY_PURPOSE -> "함께 쓰는 용도에 더 맞는 제품을 원한다면 B, 지금 성능으로 충분하다면 A로 "
-                        + saving + "을 아낼 수 있어요.";
-                case CPU -> "처리 속도가 더 빠른 제품을 원한다면 B, 지금 성능으로 충분하다면 A로 "
-                        + saving + "을 아낼 수 있어요.";
-                case RAM -> "RAM이 더 넉넉한 제품을 원한다면 B, 지금 사양으로 충분하다면 A로 "
-                        + saving + "을 아낼 수 있어요.";
-                case STORAGE -> "저장 공간이 더 넉넉한 제품을 원한다면 B, 지금 사양으로 충분하다면 A로 "
-                        + saving + "을 아낼 수 있어요.";
-                case PREFERENCE -> "조건에 더 잘 맞는 제품을 원한다면 B, 지금 조건으로 충분하다면 A로 "
-                        + saving + "을 아낼 수 있어요.";
-                case BATTERY -> "배터리가 더 오래가는 제품을 원한다면 B, 지금 성능으로 충분하다면 A로 "
-                        + saving + "을 아낼 수 있어요.";
+                case GPU -> graphicsAdvice(needs);
+                case WEIGHT -> weightAdvice(needs);
+                case WINDOWS -> "윈도우를 따로 설치하기 싫으면 B, 아니면 A가 맞아요.";
+                case PRIMARY_FIT -> "주 용도에 더 맞는 제품을 원하면 B, 아니면 A가 맞아요.";
+                case SECONDARY_PURPOSE -> "함께 쓰는 용도에 더 맞는 제품을 원하면 B, 아니면 A가 맞아요.";
+                case CPU -> "더 빠른 처리를 원하면 B, 아니면 A가 맞아요.";
+                case RAM -> "넉넉한 RAM을 원하면 B, 아니면 A가 맞아요.";
+                case STORAGE -> "저장 공간이 더 넉넉하면 B, 아니면 A가 맞아요.";
+                case PREFERENCE -> "조건에 더 잘 맞는 제품을 원하면 B, 아니면 A가 맞아요.";
+                case BATTERY -> "배터리가 더 오래가면 좋으면 B, 아니면 A가 맞아요.";
             };
         }
-        return fallbackAdvice(needs, saving, differences);
+        return fallbackAdvice(needs, differences);
     }
 
-    private static String graphicsAdvice(BuyerNeeds needs, String saving) {
+    private static String graphicsAdvice(BuyerNeeds needs) {
         List<Purpose> purposes = new ArrayList<>();
         purposes.add(needs.primaryPurpose());
         needs.secondaryPurposes().stream()
@@ -257,29 +269,28 @@ public class RecommendationPageModelFactory {
                         || p == Purpose.VIDEO_EDIT || p == Purpose.CAD_3D)
                 .findFirst()
                 .orElse(needs.primaryPurpose());
-        String wish = switch (graphics) {
-            case LIGHT_GAME, HEAVY_GAME -> "더 높은 그래픽 설정으로 게임하고 싶다면";
-            case VIDEO_EDIT -> "더 높은 그래픽 성능으로 영상 편집을 하고 싶다면";
-            case CAD_3D -> "더 높은 그래픽 성능으로 CAD·3D 작업을 하고 싶다면";
-            default -> "더 높은 그래픽 성능이 필요하다면";
+        return switch (graphics) {
+            case LIGHT_GAME, HEAVY_GAME -> "높은 그래픽 설정으로 게임하려면 B, 아니면 A가 맞아요.";
+            case VIDEO_EDIT -> "영상 편집에 더 좋은 그래픽을 원하면 B, 아니면 A가 맞아요.";
+            case CAD_3D -> "CAD·3D 작업에 더 좋은 그래픽을 원하면 B, 아니면 A가 맞아요.";
+            default -> "더 높은 그래픽 성능이 필요하면 B, 아니면 A가 맞아요.";
         };
-        return wish + " B, 지금 성능으로 충분하다면 A로 " + saving + "을 아낼 수 있어요.";
     }
 
-    private static String weightAdvice(BuyerNeeds needs, String saving) {
+    private static String weightAdvice(BuyerNeeds needs) {
         if (needs.carry() == Carry.DAILY) {
-            return "매일 들고 다닌다면 B, 주로 집에서 쓴다면 A로 " + saving + "을 아낼 수 있어요.";
+            return "매일 들고 다니면 B, 주로 집이면 A가 맞아요.";
         }
         if (needs.carry() == Carry.SOMETIMES) {
             if (needs.priority() == Priority.PORTABILITY) {
-                return "가볍게 들고 다니고 싶다면 B, 가격을 아끼고 싶다면 A로 " + saving + "을 아낼 수 있어요.";
+                return "가볍게 들고 다니면 B, 가격을 아끼려면 A가 맞아요.";
             }
-            return "자주 들고 다닌다면 B, 가끔 쓴다면 A로 " + saving + "을 아낼 수 있어요.";
+            return "자주 들고 다니면 B, 가끔이면 A가 맞아요.";
         }
-        return "더 가벼운 제품을 원한다면 B, 가격을 아끼고 싶다면 A로 " + saving + "을 아낼 수 있어요.";
+        return "더 가벼운 제품을 원하면 B, 가격을 아끼려면 A가 맞아요.";
     }
 
-    private static String fallbackAdvice(BuyerNeeds needs, String saving, List<Difference> differences) {
+    private static String fallbackAdvice(BuyerNeeds needs, List<Difference> differences) {
         boolean bLighter = differences.stream().anyMatch(
                 d -> "weight".equals(d.field()) && d.direction() == Difference.Direction.BETTER);
         boolean bHeavier = differences.stream().anyMatch(
@@ -290,43 +301,43 @@ public class RecommendationPageModelFactory {
         boolean hasWorse = differences.stream().anyMatch(d -> d.direction() == Difference.Direction.WORSE);
         if (needs.carry() == Carry.DAILY) {
             if (bLighter) {
-                return "매일 들고 다닌다면 B, 주로 집에서 쓴다면 A로 " + saving + "을 아낼 수 있어요.";
+                return "매일 들고 다니면 B, 주로 집이면 A가 맞아요.";
             }
             if (bHeavier) {
-                return "매일 들고 다닌다면 A, 주로 집에서 쓴다면 B를 고를 수 있어요.";
+                return "매일 들고 다니면 A, 주로 집이면 B가 맞아요.";
             }
         }
         if (needs.carry() == Carry.HOME) {
             if (hasBetter) {
-                return "주로 집에서 쓴다면 B, 가끔 들고 다닌다면 A로 " + saving + "을 아낼 수 있어요.";
+                return "주로 집이면 B, 가끔 들고 다니면 A가 맞아요.";
             }
-            return "주로 집에서 쓴다면 A로 " + saving + "을 아낼 수 있어요.";
+            return "주로 집이면 A가 맞아요.";
         }
         if (bLighter && hasOtherBetter) {
-            return "자주 들고 다닌다면 B, 가끔 쓴다면 A로 " + saving + "을 아낼 수 있어요.";
+            return "자주 들고 다니면 B, 가끔이면 A가 맞아요.";
         }
         if (needs.priority() == Priority.PORTABILITY && (bLighter || bHeavier)) {
             if (bLighter) {
-                return "가볍게 들고 다니고 싶다면 B, 가격을 아끼고 싶다면 A로 " + saving + "을 아낼 수 있어요.";
+                return "가볍게 들고 다니면 B, 가격을 아끼려면 A가 맞아요.";
             }
-            return "가볍게 들고 다니고 싶다면 A, 조금 더 쓰더라도 다른 점이 필요하다면 B를 고를 수 있어요.";
+            return "가볍게 들고 다니면 A, 다른 점이 필요하면 B가 맞아요.";
         }
         if (hasBetter) {
-            return "더 나은 사양이 필요하다면 B, 가격이 중요하다면 A로 " + saving + "을 아낼 수 있어요.";
+            return "더 나은 사양을 원하면 B, 가격이 중요하면 A가 맞아요.";
         }
         if (hasWorse) {
-            return "B의 달라진 점이 필요 없다면 A로 " + saving + "을 아낼 수 있어요.";
+            return "B의 달라진 점이 필요 없으면 A가 맞아요.";
         }
-        return "예산을 아끼고 싶다면 A, 조금 더 쓰고 싶다면 B를 고를 수 있어요.";
+        return "예산을 아끼려면 A, 조금 더 쓰려면 B가 맞아요.";
     }
 
     public RecommendationPickView pickView(Pick pick) {
         Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(List.of(pick.offer().id()));
-        return pickView(pick, cards, null);
+        return pickView(pick, cards, null, null);
     }
 
     private RecommendationPickView pickView(Pick pick, Map<Long, PublicCatalogCard> cards,
-                                            LaptopOffer baseOffer) {
+                                            LaptopOffer baseOffer, BuyerNeeds needs) {
         LaptopOffer offer = pick.offer();
         PublicCatalogCard card = cards.get(offer.id());
         Assessment assessment = engine.assess(offer);
@@ -336,9 +347,20 @@ public class RecommendationPageModelFactory {
         String affiliateUrl = advice.eligible(offer) ? offer.affiliateUrl() : null;
         String os = LaptopDisplayTextPolicy.humanizeOs(offer.os());
         String cpu = LaptopDisplayTextPolicy.cpuLabel(offer.cpuManufacturer(), offer.cpu());
+        String performanceLine = ResultShortCopy.performanceLine(cpu, offer.gpu());
+        String capacityLine = ResultShortCopy.capacityLine(offer.ramGb(), offer.storageGb());
+        String bodyLine = ResultShortCopy.bodyLine(offer.screenInch(), offer.weightKg(), os);
+        String displayName = ResultShortCopy.displayName(
+                offer.name(), offer.ramGb(), offer.storageGb(), bodyLine);
+        boolean hasWindowsLicense = needs != null && needs.hasWindowsLicense();
+        Carry carry = needs == null ? null : needs.carry();
+        List<NoteView> unknowns = pick.unknowns().stream()
+                .map(unknown -> new NoteView(unknown.code(), ResultShortCopy.unknownLabel(unknown)))
+                .toList();
+        String unknownSummary = unknowns.stream().map(NoteView::text).collect(Collectors.joining(" · "));
         return new RecommendationPickView(
                 offer.id(),
-                offer.name(),
+                displayName,
                 offer.modelFamily(),
                 offer.priceWon(),
                 pick.totalCostWon(),
@@ -351,10 +373,13 @@ public class RecommendationPageModelFactory {
                 pick.reasons().stream()
                         .filter(reason -> !REDUNDANT_REASON_CODES.contains(reason.code()))
                         .limit(2)
-                        .map(NoteView::from)
+                        .map(reason -> new NoteView(reason.code(), ResultShortCopy.reason(reason, carry)))
                         .toList(),
-                pick.cautions().stream().map(NoteView::from).toList(),
-                pick.unknowns().stream().map(NoteView::from).toList(),
+                pick.cautions().stream()
+                        .map(caution -> new NoteView(caution.code(),
+                                ResultShortCopy.caution(caution, offer.ramGb(), offer.storageGb(), hasWindowsLicense)))
+                        .toList(),
+                unknowns,
                 pick.differences().stream()
                         .map(difference -> DifferenceView.from(difference, baseOffer, offer)).toList(),
                 affiliateUrl,
@@ -369,19 +394,10 @@ public class RecommendationPageModelFactory {
                 card == null ? null : LaptopDisplayTextPolicy.resolutionLabel(card.resolution()),
                 card == null ? null : card.getPriceDateText(),
                 "/laptops/" + offer.id(),
-                specLine(offer, os, cpu));
-    }
-
-    private static String specLine(LaptopOffer offer, String os, String cpu) {
-        List<String> parts = new ArrayList<>();
-        if (cpu != null && !cpu.isBlank()) parts.add(cpu);
-        if (offer.gpu() != null && !offer.gpu().isBlank()) parts.add(offer.gpu());
-        if (offer.ramGb() != null) parts.add("RAM " + offer.ramGb() + "GB");
-        if (offer.storageGb() != null) parts.add(offer.storageGb() + "GB");
-        if (offer.screenInch() != null) parts.add(offer.screenInch() + "형");
-        if (offer.weightKg() != null) parts.add(compact(offer.weightKg()) + "kg");
-        if (os != null && !os.isBlank()) parts.add(os);
-        return parts.isEmpty() ? "사양 정보를 확인하지 못했어요." : String.join(" · ", parts);
+                performanceLine,
+                capacityLine,
+                bodyLine,
+                unknownSummary);
     }
 
     private List<String> conditionSummary(BuyerNeeds needs) {
