@@ -59,7 +59,6 @@ internal class LaptopDetailJpaAdapter(
             displayColor = displayColor(),
             affiliateManaged = affiliateUrl != null,
             affiliateUrl = affiliateUrl.takeIf { affiliateActive },
-            recommendationReason = recommendationReason.takeIf { affiliateActive },
         )
     }
 }

@@ -14,7 +14,7 @@
             <p class="eyebrow" th:text="${laptopPage.laptopDetail.manufacturer}"></p>
             <h1 class="detail-title" th:text="${laptopPage.laptopDetail.name}"></h1>
 
-            <div class="usage-strip">
+            <div class="usage-strip" th:if="${!#lists.isEmpty(laptopPage.laptopDetail.usage)}">
                 <span class="usage-chip" th:each="usage : ${laptopPage.laptopDetail.usage}" th:text="${usage}"></span>
             </div>
 
@@ -22,9 +22,8 @@
 
             <p class="field-note" th:if="${laptopPage.laptopDetail.affiliatePriceDate != null}">
                 <time th:datetime="${laptopPage.laptopDetail.affiliatePriceDate}" th:text="${laptopPage.laptopDetail.affiliatePriceDate}"></time>
-                쿠팡 가격 확인 기준 · 실제 가격과 재고는 판매 페이지에서 확인하세요.
+                쿠팡 가격 기준
             </p>
-            <p th:if="${laptopPage.laptopDetail.recommendationReason != null}" th:text="${laptopPage.laptopDetail.recommendationReason}"></p>
             <p class="field-note" th:if="${laptopPage.laptopDetail.affiliateUrl != null}">
                 이 페이지는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.
             </p>
@@ -34,14 +33,14 @@
                    th:href="${laptopPage.laptopDetail.affiliateUrl}" class="primary-button"
                    target="_blank" rel="sponsored noopener noreferrer">쿠팡에서 보기</a>
                 <a th:if="${!laptopPage.laptopDetail.affiliateManaged}" th:href="${laptopPage.laptopDetail.detailPage}" class="primary-button" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
-                <a href="/recommends" class="secondary-button">추천 다시 보기</a>
+                <a href="/recommends" class="secondary-button">맞춤 추천 받기</a>
             </div>
         </div>
     </section>
 
     <section class="metric-band">
         <div class="metric-card">
-            <span class="metric-label">프로세서</span>
+            <span class="metric-label" th:text="${laptopPage.laptopDetail.cpuManufacturer != null ? '프로세서 · ' + laptopPage.laptopDetail.cpuManufacturer : '프로세서'}"></span>
             <span class="metric-value" th:text="${laptopPage.laptopDetail.cpu ?: '확인 불가'}"></span>
         </div>
         <div class="metric-card">
@@ -50,11 +49,11 @@
         </div>
         <div class="metric-card">
             <span class="metric-label">무게</span>
-            <span class="metric-value" th:text="${laptopPage.laptopDetail.weight != null ? laptopPage.laptopDetail.weight + 'kg' : '확인 불가'}"></span>
+            <span class="metric-value" th:text="${laptopPage.laptopDetail.weight != null ? #strings.replace(laptopPage.laptopDetail.weight + 'kg', '.0kg', 'kg') : '확인 불가'}"></span>
         </div>
         <div class="metric-card">
             <span class="metric-label">배터리</span>
-            <span class="metric-value" th:text="${laptopPage.laptopDetail.batteryCapacity != null ? laptopPage.laptopDetail.batteryCapacity + 'Wh' : '확인 불가'}"></span>
+            <span class="metric-value" th:text="${laptopPage.laptopDetail.batteryCapacity != null ? #strings.replace(laptopPage.laptopDetail.batteryCapacity + 'Wh', '.0Wh', 'Wh') : '확인 불가'}"></span>
         </div>
     </section>
 
@@ -106,10 +105,6 @@
             <h2 class="spec-panel-title">핵심 사양</h2>
             <div class="spec-list">
                 <div class="spec-row">
-                    <span class="spec-term">프로세서 제조사</span>
-                    <span class="spec-desc" th:text="${laptopPage.laptopDetail.cpuManufacturer ?: '확인 불가'}"></span>
-                </div>
-                <div class="spec-row">
                     <span class="spec-term">운영체제</span>
                     <span class="spec-desc" th:text="${laptopPage.laptopDetail.os ?: '확인 불가'}"></span>
                 </div>
@@ -129,13 +124,14 @@
                     <span class="spec-term">화면 주사율</span>
                     <span class="spec-desc" th:text="${laptopPage.laptopDetail.refreshRate != null ? laptopPage.laptopDetail.refreshRate + 'Hz' : '확인 불가'}"></span>
                 </div>
-                <th:block th:with="c=${laptopPage.laptopDetail.displayColor}" th:if="${laptopPage.laptopDetail.affiliateManaged or laptopPage.laptopDetail.displayColor.colorGamut != null or laptopPage.laptopDetail.displayColor.deltaE != null}">
-                    <div class="spec-row"><span class="spec-term">색역</span>
-                        <span class="spec-desc"><span th:text="${c.colorGamut ?: '미확인'}"></span> <a th:if="${c.gamutSourceUrl}" th:href="${c.gamutSourceUrl}" rel="noreferrer" aria-label="색역 사양 출처">출처</a></span></div>
-                    <div class="spec-row"><span class="spec-term">색 정확도 (ΔE)</span>
-                        <span class="spec-desc"><span th:text="${c.accuracyLabel() ?: '미확인'}"></span> <a th:if="${c.accuracySourceUrl}" th:href="${c.accuracySourceUrl}" rel="noreferrer" aria-label="색 정확도 출처">출처</a></span></div>
-                    <div class="spec-row" th:if="${c.evidenceNote}"><span class="spec-term">색 사양 근거</span><span class="spec-desc" th:text="${c.evidenceNote}"></span></div>
-                </th:block>
+                <div class="spec-row" th:if="${laptopPage.laptopDetail.displayColor.colorGamut != null}">
+                    <span class="spec-term">색역</span>
+                    <span class="spec-desc" th:text="${laptopPage.laptopDetail.displayColor.colorGamut}"></span>
+                </div>
+                <div class="spec-row" th:if="${laptopPage.laptopDetail.displayColor.accuracyLabel() != null}">
+                    <span class="spec-term">색 정확도 (ΔE)</span>
+                    <span class="spec-desc" th:text="${laptopPage.laptopDetail.displayColor.accuracyLabel()}"></span>
+                </div>
                 <div class="spec-row">
                     <span class="spec-term">메모리</span>
                     <span class="spec-desc" th:text="${laptopPage.laptopDetail.ramSize != null ? laptopPage.laptopDetail.ramSize + 'GB · ' + (laptopPage.laptopDetail.ramType ?: '종류 확인 불가') : '확인 불가'}"></span>

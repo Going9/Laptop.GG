@@ -39,7 +39,6 @@ internal fun LaptopDetailRecord.toLaptopDetailResult(): LaptopDetailResult {
         affiliateUrl = affiliateUrl,
         displayColor = displayColor,
         affiliateManaged = affiliateManaged,
-        recommendationReason = recommendationReason,
         affiliatePriceFresh = affiliateUrl != null && !priceCheckedAt.isBefore(LaptopPriceFreshnessPolicy.minimumCheckedAt()),
         affiliatePriceDate = if (affiliateUrl != null && freshPrice != null) {
             priceCheckedAt.atZone(ZoneId.of("Asia/Seoul")).toLocalDate().toString()
