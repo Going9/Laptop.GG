@@ -81,6 +81,41 @@ class FitAndSpecBoundaryTest {
         LaptopOffer possible = TestSupport.offer(1).cpuManufacturer("애플(ARM)").cpu("M5")
                 .gpu("10코어").os("macOS Tahoe").ram(23).storage(256).build();
         assertThat(engine.assess(possible).fits().get(Purpose.VIDEO_EDIT)).isEqualTo(Fit.POSSIBLE);
+
+        LaptopOffer possible16 = TestSupport.offer(1).cpuManufacturer("애플(ARM)").cpu("M5")
+                .gpu("10코어").os("macOS Tahoe").ram(16).storage(256).build();
+        assertThat(engine.assess(possible16).fits().get(Purpose.VIDEO_EDIT)).isEqualTo(Fit.POSSIBLE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Radeon 840M", "Radeon 890M", "Arc 140V", "Adreno"})
+    void nonMacVideoEditRequiresGpuTierTwoEvenWithEnoughCpuAndRam(String gpu) {
+        LaptopOffer offer = "Adreno".equals(gpu)
+                ? TestSupport.offer(1).cpuManufacturer("퀄컴").cpu("Snapdragon X").gpu(gpu)
+                .ram(32).storage(1024).build()
+                : TestSupport.offer(1).cpu("255H").gpu(gpu).ram(32).storage(1024).build();
+        assertThat(engine.assess(offer).fits().get(Purpose.VIDEO_EDIT)).isEqualTo(Fit.INSUFFICIENT);
+    }
+
+    @Test
+    void nonMacVideoEditAllowsGpuTierTwoAsPossible() {
+        LaptopOffer arc = TestSupport.offer(1).cpu("358H").gpu("Arc B390")
+                .ram(16).storage(512).build();
+        assertThat(engine.assess(arc).fits().get(Purpose.VIDEO_EDIT)).isEqualTo(Fit.POSSIBLE);
+
+        LaptopOffer rtx3050 = TestSupport.offer(2).cpu("255H").gpu("RTX3050")
+                .ram(16).storage(512).build();
+        assertThat(engine.assess(rtx3050).fits().get(Purpose.VIDEO_EDIT)).isEqualTo(Fit.POSSIBLE);
+    }
+
+    @Test
+    void videoEditWithUnknownGpuIsUnknown() {
+        LaptopOffer missing = TestSupport.offer(1).cpu("255H").gpu(null).ram(32).storage(1024).build();
+        assertThat(engine.assess(missing).fits().get(Purpose.VIDEO_EDIT)).isEqualTo(Fit.UNKNOWN);
+
+        LaptopOffer unknown = TestSupport.offer(1).cpu("255H").gpu("Mystery GPU")
+                .ram(32).storage(1024).build();
+        assertThat(engine.assess(unknown).fits().get(Purpose.VIDEO_EDIT)).isEqualTo(Fit.UNKNOWN);
     }
 
     @ParameterizedTest

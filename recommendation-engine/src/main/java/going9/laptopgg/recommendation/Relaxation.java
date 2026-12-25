@@ -3,6 +3,7 @@ package going9.laptopgg.recommendation;
 public record Relaxation(Kind kind, String value, long exampleLaptopId, long exampleTotalCostWon) {
     public enum Kind {
         RAISE_BUDGET,
+        ALLOW_SELF_INSTALL_AND_RAISE_BUDGET,
         ALLOW_SELF_INSTALL,
         ALLOW_MACOS,
         RAISE_WEIGHT,

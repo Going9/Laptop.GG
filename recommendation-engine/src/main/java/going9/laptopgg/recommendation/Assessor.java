@@ -76,6 +76,7 @@ final class Assessor {
         State storage1000 = atLeast(storage, 1000);
         State gpu0 = atLeast(gpuTier, 0);
         State gpu1 = atLeast(gpuTier, 1);
+        State gpu2 = atLeast(gpuTier, 2);
         State gpu3 = atLeast(gpuTier, 3);
         State gpu4 = atLeast(gpuTier, 4);
         State color = colorState(gamut);
@@ -92,7 +93,7 @@ final class Assessor {
                     new State[]{cpu3, ram16});
             case VIDEO_EDIT -> mac
                     ? evaluate(new State[]{cpu4, ram24}, new State[]{cpu3, ram16, gpu1})
-                    : evaluate(new State[]{cpu4, ram32, gpu3, storage1000}, new State[]{cpu3, ram16, gpu1});
+                    : evaluate(new State[]{cpu4, ram32, gpu3, storage1000}, new State[]{cpu3, ram16, gpu2});
             case LIGHT_GAME -> evaluate(
                     new State[]{gpu1, cpu3, ram16},
                     new State[]{gpu0, cpu2, ram8});

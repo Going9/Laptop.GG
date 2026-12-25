@@ -139,6 +139,66 @@ class RecommendationIntegrationTest {
     }
 
     @Test
+    void selfInstallAndRaiseBudgetSuggestionLinkProducesResultAndApiExposesKind() throws Exception {
+        long windowsId = insertLaptop("윈도우 영상 노트북", 1_300_000, "255H", "RTX5060", 32, 1024, 14, 1.6,
+                "Windows 11 Home", "AVAILABLE", "FAM-VID-W", true, null);
+        long freedosId = insertLaptop("프리도스 영상 노트북", 1_100_000, "255H", "RTX3050", 16, 512, 14, 1.6,
+                "freedos", "AVAILABLE", "FAM-VID-F", true, null);
+
+        MvcResult result = mvc.perform(get("/recommends/result")
+                        .param("budget", "1000000")
+                        .param("purpose", "VIDEO_EDIT")
+                        .param("carry", "HOME")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn();
+        RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
+                .getModel().get("result");
+        assertThat(page.a()).isNull();
+        assertThat(page.relaxations()).extracting(RelaxationSuggestionView::kind)
+                .containsExactly("RAISE_BUDGET", "ALLOW_SELF_INSTALL_AND_RAISE_BUDGET");
+        RelaxationSuggestionView combined = page.relaxations().get(1);
+        assertThat(combined.label())
+                .isEqualTo("윈도우를 직접 설치하면 1,100,000원부터 있어요. 윈도우 구입비는 별도예요.");
+        assertThat(combined.exampleLaptopId()).isEqualTo(freedosId);
+        assertThat(combined.exampleTotalCostWon()).isEqualTo(1_100_000L);
+        assertThat(combined.resultUrl())
+                .contains("budget=1100000", "os=WINDOWS_PREINSTALLED", "os=WINDOWS_SELF_INSTALL");
+        String noResultHtml = result.getResponse().getContentAsString();
+        assertThat(noResultHtml)
+                .contains("윈도우를 직접 설치하면 1,100,000원부터 있어요. 윈도우 구입비는 별도예요.")
+                .doesNotContain("그래도 맞는 제품이 없어요");
+
+        MvcResult followed = mvc.perform(get(java.net.URI.create(combined.resultUrl())))
+                .andExpect(status().isOk())
+                .andReturn();
+        RecommendationResultPageModel followedPage = (RecommendationResultPageModel) followed
+                .getModelAndView().getModel().get("result");
+        assertThat(followedPage.a()).isNotNull();
+        assertThat(followedPage.a().id()).isEqualTo(freedosId);
+        assertThat(followedPage.a().name()).isEqualTo("프리도스 영상 노트북");
+        assertThat(followedPage.a().totalCostWon()).isEqualTo(1_100_000L);
+        assertThat(followed.getResponse().getContentAsString()).contains("프리도스 영상 노트북");
+
+        String api = mvc.perform(get("/api/recommendations")
+                        .param("budget", "1000000")
+                        .param("purpose", "VIDEO_EDIT")
+                        .param("carry", "HOME")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.relaxations[0].kind").value("RAISE_BUDGET"))
+                .andExpect(jsonPath("$.relaxations[1].kind")
+                        .value("ALLOW_SELF_INSTALL_AND_RAISE_BUDGET"))
+                .andExpect(jsonPath("$.relaxations[1].value").value("1100000"))
+                .andExpect(jsonPath("$.relaxations[1].exampleLaptopId").value(freedosId))
+                .andExpect(jsonPath("$.relaxations[1].exampleTotalCostWon").value(1_100_000))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(api).contains("ALLOW_SELF_INSTALL_AND_RAISE_BUDGET",
+                "budget=1100000", "WINDOWS_SELF_INSTALL");
+        assertThat(windowsId).isNotEqualTo(freedosId);
+    }
+
+    @Test
     void resultPageExplainsNoResultWithRelaxationUrls() throws Exception {
         MvcResult result = mvc.perform(get("/recommends/result")
                         .param("budget", "100000")

@@ -24,7 +24,7 @@ class NoteContractTest {
     @Test
     void reasonsAreLimitedToFourAndFollowPriorityOrder() {
         BuyerNeeds needs = fullNeeds(Purpose.LIGHT_GAME, Set.of(Purpose.VIDEO_EDIT), Carry.DAILY);
-        LaptopOffer offer = TestSupport.offer(1).cpu("125U").gpu("Radeon 680M").ram(16)
+        LaptopOffer offer = TestSupport.offer(1).cpu("125U").gpu("RTX3050").ram(16)
                 .storage(512).weight(1.4).battery(70.0).os("Windows 11 Home").build();
         Pick pick = recommendPick(needs, offer);
 

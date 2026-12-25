@@ -6,6 +6,7 @@ import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.recommendation.Assessment;
 import going9.laptopgg.recommendation.BuyerNeeds;
+import going9.laptopgg.recommendation.EnginePolicy;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.recommendation.OfferStatus;
@@ -13,8 +14,10 @@ import going9.laptopgg.recommendation.Pick;
 import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.recommendation.Recommendation;
 import going9.laptopgg.recommendation.RecommendationEngine;
+import going9.laptopgg.recommendation.Relaxation;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -135,5 +138,39 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.cheaperTradeoff().label())
                 .isEqualTo("영상 편집을 빼면 HP 14-EP0312STU, 877,280원까지 내려가요.");
         assertThat(page.cheaperTradeoff().resultUrl()).isNotNull();
+    }
+
+    @Test
+    void selfInstallAndRaiseBudgetRelaxationAppliesBothConditionsAndUsesActualAmountWithContext() {
+        Relaxation relaxation = new Relaxation(
+                Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET, "1599000", 8367L, 1_599_000L);
+        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+                Optional.empty(), Optional.empty(), Map.of(), List.of(relaxation), Optional.empty()));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("150");
+        form.setPurpose("VIDEO_EDIT");
+        form.setCarry("HOME");
+        form.setOs(List.of("WINDOWS_PREINSTALLED"));
+
+        RecommendationResultPageModel page = factory.resultPage(form);
+
+        assertThat(page.errors()).isEmpty();
+        RelaxationSuggestionView suggestion = page.relaxations().get(0);
+        assertThat(suggestion.kind()).isEqualTo("ALLOW_SELF_INSTALL_AND_RAISE_BUDGET");
+        assertThat(suggestion.label())
+                .isEqualTo("윈도우를 직접 설치하면 1,599,000원부터 있어요. 윈도우 구입비는 별도예요.");
+        assertThat(suggestion.resultUrl())
+                .contains("budget=1599000", "os=WINDOWS_PREINSTALLED", "os=WINDOWS_SELF_INSTALL");
+
+        form.setLicense("true");
+        page = factory.resultPage(form);
+        assertThat(page.relaxations().get(0).label())
+                .isEqualTo("윈도우를 직접 설치하면 1,599,000원부터 있어요.");
+
+        form.setLicense("false");
+        when(advice.policy()).thenReturn(new EnginePolicy(Duration.ofHours(48), 100_000, 100_000));
+        page = factory.resultPage(form);
+        assertThat(page.relaxations().get(0).label())
+                .isEqualTo("윈도우를 직접 설치하면 윈도우 구입비를 더해 1,599,000원부터 있어요.");
     }
 }

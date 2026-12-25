@@ -99,9 +99,16 @@ public final class Labels {
     }
 
     public static String relaxation(Relaxation relaxation) {
+        return relaxation(relaxation, false, null);
+    }
+
+    public static String relaxation(
+            Relaxation relaxation, boolean hasWindowsLicense, Integer windowsLicenseWon) {
         String value = relaxation.value();
         return switch (relaxation.kind()) {
             case RAISE_BUDGET -> "예산을 " + won(value) + "까지 올리기";
+            case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET ->
+                    selfInstallAndRaiseBudget(value, hasWindowsLicense, windowsLicenseWon);
             case ALLOW_SELF_INSTALL -> "윈도우 직접 설치도 허용하기";
             case ALLOW_MACOS -> "macOS도 허용하기";
             case RAISE_WEIGHT -> "최대 무게를 " + value + "kg까지 늘리기";
@@ -113,6 +120,24 @@ public final class Labels {
             case SECONDARY_PURPOSE -> "부가 용도 " + purposeOrRaw(value) + " 빼기";
             case PREFERRED_CONDITION -> "선호 조건 " + value + " 양보하기";
         };
+    }
+
+    private static String selfInstallAndRaiseBudget(
+            String raw, boolean hasWindowsLicense, Integer windowsLicenseWon) {
+        String amount = wonFull(raw);
+        if (!hasWindowsLicense && windowsLicenseWon != null) {
+            return "윈도우를 직접 설치하면 윈도우 구입비를 더해 " + amount + "부터 있어요.";
+        }
+        String base = "윈도우를 직접 설치하면 " + amount + "부터 있어요.";
+        return hasWindowsLicense ? base : base + " 윈도우 구입비는 별도예요.";
+    }
+
+    private static String wonFull(String raw) {
+        try {
+            return String.format(Locale.KOREA, "%,d원", Long.parseLong(raw));
+        } catch (NumberFormatException ex) {
+            return raw + "원";
+        }
     }
 
     public static String verdict(PurchaseCheck.Verdict verdict) {

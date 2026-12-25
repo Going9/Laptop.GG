@@ -46,11 +46,17 @@
         </div>
     </section>
 
-    <section class="fit-summary" th:if="${!#lists.isEmpty(laptopPage.recommendedFor) or !#lists.isEmpty(laptopPage.notRecommendedFor)}" aria-label="판정 요약">
+    <section class="fit-summary" th:if="${!#lists.isEmpty(laptopPage.recommendedFor) or !#lists.isEmpty(laptopPage.possibleFor) or !#lists.isEmpty(laptopPage.notRecommendedFor)}" aria-label="판정 요약">
         <div class="fit-column fit-good" th:if="${!#lists.isEmpty(laptopPage.recommendedFor)}">
             <h2>이런 분께 맞아요</h2>
             <ul class="fit-purpose-list">
                 <li th:each="fit : ${laptopPage.recommendedFor}" th:text="${fit.purposeLabel}"></li>
+            </ul>
+        </div>
+        <div class="fit-column fit-possible" th:if="${!#lists.isEmpty(laptopPage.possibleFor)}">
+            <h2>할 수는 있지만 여유가 적어요</h2>
+            <ul class="fit-purpose-list">
+                <li th:each="fit : ${laptopPage.possibleFor}" th:text="${fit.purposeLabel}"></li>
             </ul>
         </div>
         <div class="fit-column fit-bad" th:if="${!#lists.isEmpty(laptopPage.notRecommendedFor)}">

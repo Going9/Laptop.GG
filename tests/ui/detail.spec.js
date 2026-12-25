@@ -110,7 +110,7 @@ test('detail: fresh product exposes purchase buttons with rel and disclosure', a
 test('detail: sections follow the new order', async ({ page }) => {
   await page.goto('/laptops/4');
   const headings = await page.locator('main h2').allTextContents();
-  const order = ['이런 분께 맞아요', '이런 분께는 맞지 않아요', '용도별 판정', '감수할 점',
+  const order = ['이런 분께 맞아요', '할 수는 있지만 여유가 적어요', '이런 분께는 맞지 않아요', '용도별 판정', '감수할 점',
     '사양', '같은 모델의 다른 구성', '비슷한 제품', '근거와 확인 시점', '사용자 의견'];
   let last = -1;
   for (const expected of order) {
