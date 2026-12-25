@@ -260,7 +260,7 @@
                 <span class="evidence-meta">
                     <span th:text="${row.sourceTypeLabel}">제조사</span>
                     <a th:if="${row.sourceUrl != null}" th:href="${row.sourceUrl}" rel="noreferrer">출처</a>
-                    <time th:datetime="${row.verifiedAt}" th:text="${row.verifiedAt}">2026-12-20T03:00:00Z</time>
+                    <time th:datetime="${row.verifiedAt}" th:text="${row.verifiedDate + ' 확인'}">2026-12-20 확인</time>
                 </span>
             </li>
         </ul>

@@ -41,7 +41,8 @@ public record LaptopDetailPageModel(
             String sourceType,
             String sourceTypeLabel,
             String sourceUrl,
-            Instant verifiedAt
+            Instant verifiedAt,
+            String verifiedDate
     ) {
     }
 }

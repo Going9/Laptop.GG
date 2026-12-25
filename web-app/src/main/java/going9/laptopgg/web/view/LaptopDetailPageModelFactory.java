@@ -9,11 +9,14 @@ import going9.laptopgg.web.dto.request.CommentRequest;
 import going9.laptopgg.web.dto.response.CommentResponse;
 import org.springframework.stereotype.Component;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
 @Component
 public class LaptopDetailPageModelFactory {
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
     public LaptopDetailPageModel create(Long laptopId, LaptopDetailPageData data,
                                         List<CommentResponse> comments) {
         LaptopDetailResponse detail = LaptopDetailResponse.from(data.detail());
@@ -41,7 +44,8 @@ public class LaptopDetailPageModelFactory {
                         row.sourceType(),
                         Labels.sourceType(row.sourceType()),
                         row.sourceUrl(),
-                        row.verifiedAt()))
+                        row.verifiedAt(),
+                        row.verifiedAt().atZone(SEOUL).toLocalDate().toString()))
                 .toList();
         CommentRequest commentRequest = new CommentRequest();
         commentRequest.setLaptopId(laptopId);

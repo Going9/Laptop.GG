@@ -10,8 +10,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.Timestamp;
-import java.time.LocalDateTime;
 
 // Test classpath only: production jars contain neither fixtures nor this entry point.
 public final class UiTestServer {
@@ -129,8 +127,9 @@ public final class UiTestServer {
                     for (int id = 4; id <= 5; id++) {
                         insert(connection, """
                                 insert into laptop_spec_evidence (laptop_id, field, "value", source_type, source_url, verified_at)
-                                values (?, 'resolution', '1920x1200', 'MANUFACTURER', 'https://example.com/ui-spec', ?)
-                                """, id, Timestamp.valueOf(LocalDateTime.of(2026, 12, 20, 3, 0)));
+                                values (?, 'resolution', '1920x1200', 'MANUFACTURER', 'https://example.com/ui-spec',
+                                    timestamp with time zone '2026-12-20 03:00:00+00')
+                                """, id);
                     }
                     // Fixed visible dates keep directory/detail screenshots reproducible; these stale fixtures
                     // remain public in the directory but are not recommendation candidates.
@@ -140,7 +139,7 @@ public final class UiTestServer {
                                     storage_capacity, price_checked_at, affiliate_active, affiliate_url, offer_status,
                                     source_product_url)
                                 values (?, ?, '/ui/laptop.svg', ?, ?, 'Core Ultra 5', 16, 512,
-                                    timestamp '2026-10-01 04:00:00', true, ?, 'AVAILABLE', ?)
+                                    timestamp with time zone '2026-10-01 04:00:00+00', true, ?, 'AVAILABLE', ?)
                                 """, id, "도감 노트북 " + id, "/laptops/" + id, 710000 + id * 10000,
                                 "https://link.coupang.com/a/fixture-" + id,
                                 "https://www.coupang.com/vp/products/" + (2000 + id) + "?itemId=4&vendorItemId=5");

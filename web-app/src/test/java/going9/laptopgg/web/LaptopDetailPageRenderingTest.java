@@ -190,8 +190,28 @@ class LaptopDetailPageRenderingTest {
                 "이런 분께 맞아요", "이런 분께는 맞지 않아요",
                 "같은 모델의 다른 구성", "패밀리 구성",
                 "비슷한 제품", "비슷한 노트북", "근거와 확인 시점", "해상도 1920x1200",
-                "제조사", "https://example.com/spec", "2026-12-20T03:00:00Z")
+                "제조사", "https://example.com/spec", "2026-12-20T03:00:00Z", "2026-12-20 확인")
                 .doesNotContain("감수할 점", "고사양 게임에는 성능이 부족해요.");
+    }
+
+    @Test
+    void evidenceVerifiedDateUsesSeoulMidnightBoundary() throws Exception {
+        LaptopDetail base = detail(20L, 1_490_000, 0);
+        LaptopDetailPageData data = new LaptopDetailPageData(
+                base, List.of(), Instant.parse("2026-12-25T00:00:00Z"),
+                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()),
+                List.of(), List.of(),
+                List.of(new LaptopSpecsView.SpecEvidenceView("resolution", "1920x1200", "MANUFACTURER",
+                        "https://example.com/spec", Instant.parse("2026-12-19T18:00:00Z"))));
+        when(detailService.getPage(20L)).thenReturn(data);
+        when(commentService.listByLaptop(20L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/20"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains(
+                "datetime=\"2026-12-19T18:00:00Z\">2026-12-20 확인</time>");
     }
 
     @Test

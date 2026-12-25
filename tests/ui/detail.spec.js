@@ -90,7 +90,8 @@ test('detail: sections follow the new order', async ({ page }) => {
     last = index;
   }
   await expect(page.locator('.evidence-list')).toContainText('해상도 1920x1200');
-  await expect(page.locator('.evidence-list time')).toHaveAttribute('datetime', /2026-12-19T18:00:00Z/);
+  await expect(page.locator('.evidence-list time')).toHaveAttribute('datetime', '2026-12-20T03:00:00Z');
+  await expect(page.locator('.evidence-list time')).toHaveText('2026-12-20 확인');
   const cautions = page.locator('.caution-list li');
   expect(await cautions.count()).toBeGreaterThan(0);
   expect(await page.locator('.caution-list .caution-mark').count()).toBe(await cautions.count());
