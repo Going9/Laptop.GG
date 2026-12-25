@@ -23,7 +23,7 @@
                 <span class="price-tag-label">확인 가격</span>
                 <strong class="price-tag-amount detail-price" th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
             </div>
-            <p class="field-note price-stale-note" th:if="${detail.priceStale}">가격을 확인한 지 48시간이 넘었어요. 판매 페이지에서 현재 가격을 확인하세요.</p>
+            <p class="field-note price-stale-note" th:if="${detail.priceStale}">가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.</p>
             <p class="field-note" th:if="${detail.affiliatePriceDate != null}">
                 <time th:datetime="${detail.affiliatePriceDate}" th:text="${detail.affiliatePriceDate}"></time>
                 쿠팡 가격 기준

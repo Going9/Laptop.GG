@@ -36,23 +36,19 @@ test('detail: long product name, price tag, legacy link and sections', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('detail: purchase button rel, disclosure, check link, specs and mobile sticky bar', async ({ page }, info) => {
+test('detail: stale price hides purchase buttons and shows reason in top and bottom', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/laptops/29');
+  const reason = '최근에 확인한 가격이 없어 다시 확인하는 중이에요.';
   await expect(page.locator('h1')).toHaveText('도감 노트북 29');
   await expect(page.locator('.detail-price')).toHaveText('1,000,000원');
   await expect(page.locator('.field-note time')).toHaveText('2026-10-01');
-  const buy = page.locator('.detail-actions a.button-primary');
-  await expect(buy).toHaveText('쿠팡에서 보기');
-  await expect(buy).toHaveAttribute('href', 'https://link.coupang.com/a/fixture-29');
-  await expect(buy).toHaveAttribute('target', '_blank');
-  await expect(buy).toHaveAttribute('rel', /nofollow/);
-  await expect(buy).toHaveAttribute('rel', /sponsored/);
-  await expect(buy).toHaveAttribute('rel', /noopener/);
-  await expect(buy).toHaveAttribute('rel', /noreferrer/);
-  await expect(buy).toHaveAttribute('data-track-event', 'BUY_CLICK');
-  await expect(buy).toHaveAttribute('data-track-slot', 'detail');
-  await expect(page.locator('.detail-copy .affiliate-note')).toContainText('일정액의 수수료를 제공받습니다');
+  await expect(page.locator('.price-stale-note'))
+    .toHaveText('가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.');
+  await expect(page.locator('a[href*="link.coupang.com"]')).toHaveCount(0);
+  await expect(page.locator('.detail-actions .unavailable-reason')).toHaveText(reason);
+  await expect(page.locator('.sticky-reason')).toHaveText(reason);
+  await expect(page.locator('.detail-copy .affiliate-note')).toHaveCount(0);
   const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
   await expect(checkLink).toHaveAttribute('href', '/check?id=29');
   await expect(page.locator('.spec-table')).toContainText('확인되지 않았어요');
@@ -64,12 +60,46 @@ test('detail: purchase button rel, disclosure, check link, specs and mobile stic
   if (info.project.use.viewport.width < 900) {
     await expect(sticky).toBeVisible();
     await expect(sticky).toContainText('1,000,000원');
-    await expect(sticky.getByRole('link', { name: '구매하러 가기' })).toBeVisible();
+    await expect(sticky.getByRole('link', { name: '구매하러 가기' })).toHaveCount(0);
+    await expect(sticky.locator('.sticky-reason')).toBeVisible();
+    await expect(sticky.locator('.sticky-reason')).toHaveText(reason);
     const bar = await sticky.boundingBox();
     expect(bar.y + bar.height).toBeLessThanOrEqual(info.project.use.viewport.height + 1);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const bottomSpace = await page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom));
     expect(bottomSpace).toBeGreaterThanOrEqual(80);
+  } else {
+    await expect(sticky).toBeHidden();
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('detail: fresh product exposes purchase buttons with rel and disclosure', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops/4');
+  await expect(page.locator('h1')).toContainText('EnglishLongProductNameWithoutSpaces 4');
+  await expect(page.locator('.detail-price')).toHaveText('840,000원');
+  await expect(page.locator('.price-stale-note')).toHaveCount(0);
+  const buy = page.locator('.detail-actions a.button-primary');
+  await expect(buy).toHaveText('쿠팡에서 보기');
+  await expect(buy).toHaveAttribute('href', 'https://link.coupang.com/a/ui-4');
+  await expect(buy).toHaveAttribute('target', '_blank');
+  await expect(buy).toHaveAttribute('rel', /nofollow/);
+  await expect(buy).toHaveAttribute('rel', /sponsored/);
+  await expect(buy).toHaveAttribute('rel', /noopener/);
+  await expect(buy).toHaveAttribute('rel', /noreferrer/);
+  await expect(buy).toHaveAttribute('data-track-event', 'BUY_CLICK');
+  await expect(buy).toHaveAttribute('data-track-slot', 'detail');
+  await expect(page.locator('.detail-copy .affiliate-note')).toContainText('일정액의 수수료를 제공받습니다');
+  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
+  await expect(checkLink).toHaveAttribute('href', '/check?id=4');
+  const sticky = page.locator('.detail-sticky-bar');
+  if (info.project.use.viewport.width < 900) {
+    await expect(sticky).toBeVisible();
+    await expect(sticky).toContainText('840,000원');
+    await expect(sticky.getByRole('link', { name: '구매하러 가기' }))
+      .toHaveAttribute('href', 'https://link.coupang.com/a/ui-4');
   } else {
     await expect(sticky).toBeHidden();
   }

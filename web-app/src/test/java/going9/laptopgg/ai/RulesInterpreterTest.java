@@ -208,6 +208,13 @@ class RulesInterpreterTest {
     }
 
     @Test
+    void extractsAppleA18ProCpuToken() {
+        InterpretedProduct product = ProductRules.interpret("맥북 네오 A18 Pro 8GB");
+        assertThat(product.cpu()).isEqualTo("A18 Pro");
+        assertThat(product.ramGb()).isEqualTo(8);
+    }
+
+    @Test
     void productWithOneTbStorageAndNoRamDoesNotInferMissingValues() {
         InterpretedProduct product = ProductRules.interpret("LG전자 16Z90R-GA5BK 1TB SSD 2.1kg");
         assertThat(product.modelCode()).isEqualTo("16Z90R-GA5BK");

@@ -1,7 +1,9 @@
 package going9.laptopgg.catalog;
 
+import going9.laptopgg.pricing.LaptopOfferPriceHistory;
 import going9.laptopgg.pricing.LaptopOfferPriceHistoryRepository;
 import going9.laptopgg.pricing.LaptopPriceFreshnessPolicy;
+import going9.laptopgg.pricing.PriceRecord;
 import going9.laptopgg.recommendation.Assessment;
 import going9.laptopgg.recommendation.OfferStatus;
 import going9.laptopgg.recommendation.RecommendationEngine;
@@ -12,12 +14,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -63,7 +67,12 @@ class LaptopDetailServiceTest {
         when(repository.findById(2L)).thenReturn(Optional.of(stale));
         LaptopDetail staleDetail = service.get(2L);
         assertThat(staleDetail.priceStale()).isTrue();
-        assertThat(staleDetail.affiliateUrl()).isEqualTo("https://link.coupang.com/a/example");
+        assertThat(staleDetail.affiliateUrl()).isNull();
+        assertThat(staleDetail.purchaseBlockedReason())
+                .isEqualTo("최근에 확인한 가격이 없어 다시 확인하는 중이에요.");
+        assertThat(staleDetail.price()).isEqualTo(1_490_000);
+        assertThat(staleDetail.affiliatePriceDate()).isEqualTo("2026-12-23");
+        assertThat(staleDetail.affiliatePriceFresh()).isFalse();
 
         Laptop soldOut = linkedLaptop(3L, NOW);
         soldOut.setOfferStatus(OfferStatus.SOLD_OUT);
@@ -99,6 +108,54 @@ class LaptopDetailServiceTest {
         when(repository.findById(7L)).thenReturn(Optional.of(noOption));
         LaptopDetail noOptionDetail = service.get(7L);
         assertThat(noOptionDetail.purchaseBlockedReason()).contains("옵션");
+        assertThat(noOptionDetail.affiliateUrl()).isNull();
+
+        Laptop unchecked = linkedLaptop(8L, null);
+        when(repository.findById(8L)).thenReturn(Optional.of(unchecked));
+        LaptopDetail uncheckedDetail = service.get(8L);
+        assertThat(uncheckedDetail.affiliateUrl()).isNull();
+        assertThat(uncheckedDetail.affiliatePriceDate()).isNull();
+        assertThat(uncheckedDetail.purchaseBlockedReason())
+                .isEqualTo("최근에 확인한 가격이 없어 다시 확인하는 중이에요.");
+        assertThat(uncheckedDetail.priceStale()).isTrue();
+    }
+
+    @Test
+    void staleAffiliatePriceKeepsPriceDateAndHistoryWhileHidingLink() {
+        LaptopRepository repository = mock(LaptopRepository.class);
+        LaptopOfferPriceHistoryRepository offerPrices = mock(LaptopOfferPriceHistoryRepository.class);
+        LaptopSpecEvidenceRepository specEvidence = mock(LaptopSpecEvidenceRepository.class);
+        RecommendationEngine engine = mock(RecommendationEngine.class);
+        when(engine.assess(any())).thenReturn(new Assessment(Map.of(), 3, 1, List.of()));
+        Laptop stale = linkedLaptop(2L, NOW.minusSeconds(49 * 3600));
+        when(repository.findById(2L)).thenReturn(Optional.of(stale));
+        when(repository.findPublishedForEngine()).thenReturn(List.of());
+        when(specEvidence.findByLaptopIdOrderByFieldAsc(2L)).thenReturn(List.of());
+        Instant capturedAt = NOW.minusSeconds(3600);
+        when(offerPrices.findTop100ByLaptopIdAndAffiliateUrlOrderByCapturedAtDescIdDesc(
+                2L, "https://link.coupang.com/a/example"))
+                .thenReturn(List.of(new LaptopOfferPriceHistory(
+                        stale, "https://link.coupang.com/a/example", 1_400_000, capturedAt)));
+        LaptopDetailService service = new LaptopDetailService(
+                repository,
+                new LaptopPriceFreshnessPolicy(clock, Duration.ofHours(48)),
+                offerPrices,
+                specEvidence,
+                engine,
+                false);
+
+        LaptopDetailPageData page = service.getPage(2L);
+
+        assertThat(page.detail().affiliateUrl()).isNull();
+        assertThat(page.detail().purchaseBlockedReason())
+                .isEqualTo("최근에 확인한 가격이 없어 다시 확인하는 중이에요.");
+        assertThat(page.detail().price()).isEqualTo(1_490_000);
+        assertThat(page.detail().affiliatePriceDate()).isEqualTo("2026-12-23");
+        assertThat(page.detail().affiliatePriceFresh()).isFalse();
+        assertThat(page.detail().priceStale()).isTrue();
+        assertThat(page.priceHistory()).containsExactly(new PriceRecord(1_400_000, capturedAt));
+        verify(offerPrices).findTop100ByLaptopIdAndAffiliateUrlOrderByCapturedAtDescIdDesc(
+                2L, "https://link.coupang.com/a/example");
     }
 
     @Test

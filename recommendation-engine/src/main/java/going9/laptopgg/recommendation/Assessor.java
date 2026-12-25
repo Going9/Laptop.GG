@@ -97,8 +97,8 @@ final class Assessor {
                     new State[]{gpu1, cpu3, ram16},
                     new State[]{gpu0, cpu2, ram8});
             case HEAVY_GAME -> evaluate(
-                    new State[]{gpu4, ram16},
-                    new State[]{gpu3, ram16});
+                    new State[]{gpu4, ram16, cpu1},
+                    new State[]{gpu3, ram16, cpu1});
             case CAD_3D -> evaluate(
                     new State[]{gpu4, cpu4, ram32},
                     new State[]{gpu3, cpu3, ram16});

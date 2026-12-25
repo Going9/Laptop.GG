@@ -19,6 +19,7 @@ final class ProductRules {
             Pattern.compile("(?<![A-Za-z0-9])라이젠\\s*(?:AI\\s*)?(?:Max\\s*)?(?:[3579]\\s*)?(?:HX\\s*)?\\d{3,4}[A-Z]{0,2}(?![A-Za-z0-9])", FLAGS),
             Pattern.compile("(?<![A-Za-z0-9])(?:Snapdragon\\s*X|스냅드래곤\\s*X)(?:\\s*(?:Elite|Plus))?(?![A-Za-z0-9])", FLAGS),
             Pattern.compile("(?<![A-Za-z0-9])M[1-5](?:\\s*(?:Pro|Max|Ultra))?(?![A-Za-z0-9])", FLAGS),
+            Pattern.compile("(?<![A-Za-z0-9])A18\\s*Pro(?![A-Za-z0-9])", FLAGS),
             Pattern.compile("(?<![A-Za-z0-9])N\\d{3}(?![A-Za-z0-9])", FLAGS),
             Pattern.compile("코어\\s*울트라\\s*[3579]\\s*\\d{3,4}[A-Z]{0,2}", FLAGS));
 

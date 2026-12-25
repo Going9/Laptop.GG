@@ -57,7 +57,7 @@
 3) 주어진 조건(용도 purpose, 예산 상한 budgetUpperWon, 휴대 빈도 carry, OS os)에 맞는 쿠팡 파트너스 판매 옵션을 조사한다.
 4) 가격·판매 상태·원본 옵션(itemId, vendorItemId)·사양을 확인한 제품만 다룬다. 확인하지 못한 값은 만들지 않는다.
 5) 중복은 GET /api/admin/laptops?q=검색어로 확인한다. 기존 상품이 있으면 새로 등록하지 않는다.
-6) 신규 상품은 POST /api/admin/laptops로 등록한 뒤, 받은 id로 PUT /api/admin/laptops/{id}/specs를 호출해 확인한 추가 사양과 evidence(출처 URL, sourceType, verifiedAt)를 저장한다. evidence를 보낼 때는 기존 근거를 보존하도록 GET /{id}/specs의 목록에 새 근거를 합쳐 보낸다.
+6) 신규 상품은 POST /api/admin/laptops로 등록한 뒤, 받은 id로 PUT /api/admin/laptops/{id}/specs를 호출해 확인한 추가 사양과 evidence(출처 URL, sourceType, verifiedAt)를 저장한다. PUT /{id}/specs는 보낸 field의 근거만 추가·교체하고 보내지 않은 field의 기존 근거는 유지하므로, 바꾸거나 새로 확인한 field의 근거만 보낸다.
 7) 하루 최대 10개만 등록한다. 적합한 제품이 없으면 0개로 끝낸다.
 8) psql이나 다른 DB 직접 쓰기를 하지 않는다. 가격 갱신, 기존 상품 수정, 링크 생성은 하지 않는다.
 9) 2xx가 아닌 응답은 실패로 기록한다. 마지막에 "## 상품 발굴 YYYY-MM-DD" 형식으로 참고한 gaps, 등록 id/제품명/가격/맞춘 조건/근거 URL, 건너뜀 사유, 실패 항목, 최종 성공·실패를 보고한다.
@@ -71,14 +71,14 @@
 - **입력(API)**: `GET /api/admin/laptops/quality`, 문제 상품별 `GET /api/admin/laptops/{id}`, `GET /api/admin/laptops/{id}/specs`. 외부 확인은 제조사 공식 자료만 사용한다.
 - **하는 일**:
   1. `issues`를 코드별로 나눠 확인한다. `SPEC_ISSUE`, `UNKNOWN_CHIP`, `STALE_PRICE`, `OPTION_UNVERIFIED`, `OFFER_STATUS`, `NAME_SPEC_MISMATCH`, `PRICE_VOLATILITY`, `MISSING_REQUIRED_SPEC`, `MISSING_EVIDENCE`.
-  2. 제조사 공식 자료로 사양·모델·옵션이 확인되면 `PUT /api/admin/laptops/{id}/specs`로 해당 필드와 근거를 수정한다. 이 API는 `evidence`를 보내면 기존 근거 전체를 교체하므로 먼저 `GET /{id}/specs`로 기존 목록을 읽어 보존할 근거와 새 근거를 합쳐 보낸다.
+  2. 제조사 공식 자료로 사양·모델·옵션이 확인되면 `PUT /api/admin/laptops/{id}/specs`로 해당 필드와 근거를 수정한다. 기본 사양(`cpu`, `graphicsType`, `weight`, `recommendationReason`)도 전체 PUT이 아닌 이 specs API로 고친다. 이 API는 `evidence`를 보내면 보낸 field의 근거만 추가·교체하고 보내지 않은 field의 기존 근거는 유지하며, 값이 `null`로 지워진 field의 근거는 삭제한다.
   3. 공식 자료로 확인할 수 없으면 `PUT /api/admin/laptops/{id}/offer-status`로 `{"status":"HELD","note":"<확인 못한 사유>"}`를 저장한다.
   4. 최근 24시간 가격 변동이 25% 이상(`PRICE_VOLATILITY`)이면 가격·판매 상태·옵션을 승인된 출처로 다시 확인한다. 확인하지 못하면 `HELD`로 두고 가격을 추측하지 않는다.
   5. 이전에 이 사유로 `HELD`였던 상품은 공식 자료로 사양이 확인되고 판매 상태가 `AVAILABLE`임도 확인된 경우에만 `offer-status`를 `AVAILABLE`로 되돌린다.
 - **하지 않는 일**: `psql` 직접 쓰기, 가격 변경(`offer` PATCH·가격이 포함된 PUT), 출처 없는 수정, 기존 근거를 지우는 `PUT specs`, 확인 없이 `AVAILABLE` 복구, 상품 삭제, 파트너 링크 변경.
 - **성공·실패 기준**:
   - 성공: 목록의 각 항목을 처리하거나 사유와 함께 "확인 불가→HELD"로 남겼고, 수정 시 `200` 응답과 재조회에서 필드·근거가 일치한다.
-  - 실패: API 오류 미해결, 근거 없이 수정, `evidence` 교체로 기존 근거 유실, 확인 없이 상태 변경. 실패 항목을 보고하고 0이 아닌 종료 코드로 끝낸다.
+  - 실패: API 오류 미해결, 근거 없이 수정, 의도치 않은 기존 근거 유실, 확인 없이 상태 변경. 실패 항목을 보고하고 0이 아닌 종료 코드로 끝낸다.
 - **보고 형식**:
 
 ```markdown
@@ -99,7 +99,7 @@
 1) GET /api/admin/laptops/quality로 오늘의 issues와 counts를 읽는다.
 2) 각 문제 상품에 대해 GET /api/admin/laptops/{id}와 GET /api/admin/laptops/{id}/specs를 읽는다.
 3) 제조사 공식 자료로만 사양·모델·옵션·판매 상태를 확인한다. 출처가 불분명한 블로그·판매자 문구만으로 수정하지 않는다.
-4) 공식 자료로 확인되면 PUT /api/admin/laptops/{id}/specs로 해당 필드와 evidence를 저장한다. evidence를 보낼 때는 먼저 GET /{id}/specs에서 읽은 기존 근거를 모두 보존하고 새 근거를 합쳐 보낸다. 출처는 HTTPS URL, sourceType MANUFACTURER, verifiedAt ISO-8601 시각이어야 한다.
+4) 공식 자료로 확인되면 PUT /api/admin/laptops/{id}/specs로 해당 필드와 evidence를 저장한다. 기본 사양(cpu, graphicsType, weight, recommendationReason)도 전체 PUT이 아닌 specs로 수정한다. evidence는 보낸 field의 근거만 추가·교체하며 보내지 않은 field의 기존 근거는 유지하므로, 바꾸거나 새로 확인한 field의 근거만 보낸다. 출처는 HTTPS URL, sourceType MANUFACTURER, verifiedAt ISO-8601 시각이어야 한다.
 5) 공식 자료로 확인할 수 없으면 PUT /api/admin/laptops/{id}/offer-status로 {"status":"HELD","note":"확인 못한 사유"}를 저장한다.
 6) 최근 24시간 가격 변동이 25% 이상인 상품은 가격·판매 상태·옵션을 승인된 출처로 다시 확인한다. 확인할 수 없으면 HELD로 두고 가격을 만들거나 바꾸지 않는다.
 7) HELD 상품은 공식 자료로 사양이 확인되고 판매 상태 AVAILABLE도 확인된 경우에만 AVAILABLE로 복구한다.

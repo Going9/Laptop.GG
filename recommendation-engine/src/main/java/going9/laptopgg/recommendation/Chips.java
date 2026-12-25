@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 final class Chips {
     private static final String RESOURCE = "/going9/laptopgg/recommendation/chips.csv";
     private static final Pattern APPLE_CPU = Pattern.compile("(?<![A-Z0-9])M([1-9])(?:\\s*(PRO|MAX|ULTRA))?(?![A-Z])");
+    private static final Pattern A18_PRO = Pattern.compile("(?<![A-Z0-9])A18\\s*PRO(?![A-Z0-9])");
     private static final Pattern INTEL_MARKER = Pattern.compile(
             "INTEL|(?<![A-Z0-9])(?:I[3579][-\\s]|CORE\\s+(?:ULTRA|I[3579]|[3579](?![0-9]))"
                     + "|ULTRA\\s+X?[3579](?![0-9])|CELERON|PENTIUM"
@@ -20,7 +21,8 @@ final class Chips {
     private static final Pattern AMD_MARKER = Pattern.compile(
             "(?<![A-Z0-9])(?:AMD|RYZEN|ATHLON|AI\\s+(?:[579](?![0-9])|MAX))(?![A-Z0-9])");
     private static final Pattern APPLE_MARKER = Pattern.compile(
-            "APPLE|(?<![A-Z0-9])M[1-9](?:\\s*(?:PRO|MAX|ULTRA))?(?![A-Z])");
+            "APPLE|(?<![A-Z0-9])M[1-9](?:\\s*(?:PRO|MAX|ULTRA))?(?![A-Z])"
+                    + "|(?<![A-Z0-9])A18\\s*PRO(?![A-Z0-9])");
     private static final Pattern QUALCOMM_MARKER = Pattern.compile(
             "QUALCOMM|SNAPDRAGON|(?<![A-Z0-9])X1(?:E|P)?(?![A-Z0-9])"
                     + "|(?<![A-Z0-9])X2E(?![A-Z])|(?<![A-Z0-9])X2\\s*ELITE"
@@ -82,6 +84,9 @@ final class Chips {
         boolean apple = "APPLE".equals(maker)
                 || normalizedGpu.contains("APPLE") || gpu.contains("애플");
         if (apple) {
+            if (A18_PRO.matcher(normalizeCpu(cpu)).find()) {
+                return 1;
+            }
             AppleCpu appleCpu = parseAppleCpu(cpu);
             if (appleCpu == null) {
                 return null;
