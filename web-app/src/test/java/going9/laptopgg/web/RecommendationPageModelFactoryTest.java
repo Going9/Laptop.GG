@@ -153,6 +153,32 @@ class RecommendationPageModelFactoryTest {
     }
 
     @Test
+    void secondaryPurposeDropSuggestionUsesExistingLabelAndRemovesOnlyThatAlso() {
+        Relaxation relaxation = new Relaxation(
+                Relaxation.Kind.SECONDARY_PURPOSE, "HEAVY_GAME", 8612L, 1_169_000L);
+        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+                Optional.empty(), Optional.empty(), Map.of(), List.of(relaxation), Optional.empty()));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("1700000");
+        form.setPurpose("CODING");
+        form.setAlso(List.of("PHOTO_DESIGN", "HEAVY_GAME"));
+        form.setCarry("SOMETIMES");
+        form.setOs(List.of("WINDOWS_PREINSTALLED"));
+
+        RecommendationResultPageModel page = factory.resultPage(form);
+
+        assertThat(page.errors()).isEmpty();
+        assertThat(page.a()).isNull();
+        assertThat(page.relaxations()).hasSize(1);
+        RelaxationSuggestionView suggestion = page.relaxations().get(0);
+        assertThat(suggestion.kind()).isEqualTo("SECONDARY_PURPOSE");
+        assertThat(suggestion.label()).isEqualTo("부가 용도 고사양 게임 빼기");
+        assertThat(suggestion.resultUrl())
+                .contains("also=PHOTO_DESIGN")
+                .doesNotContain("also=HEAVY_GAME");
+    }
+
+    @Test
     void selfInstallAndRaiseBudgetRelaxationAppliesBothConditionsAndUsesActualAmountWithContext() {
         Relaxation relaxation = new Relaxation(
                 Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET, "1599000", 8367L, 1_599_000L);

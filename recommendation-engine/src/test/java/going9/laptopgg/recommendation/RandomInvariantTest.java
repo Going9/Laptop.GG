@@ -87,6 +87,11 @@ class RandomInvariantTest {
         assertThat(pick.windowsCostUnknown()).isEqualTo(expectedWindowsUnknown(needs, offer));
         assertThat(pick.primaryFit()).isEqualTo(assessment.fits().get(needs.primaryPurpose()));
         assertThat(pick.primaryFit()).isIn(Fit.POSSIBLE, Fit.SUFFICIENT);
+        for (Purpose purpose : needs.secondaryPurposes()) {
+            assertThat(pick.fits().getOrDefault(purpose, Fit.UNKNOWN))
+                    .as("secondary purpose fit " + purpose.name())
+                    .isIn(Fit.POSSIBLE, Fit.SUFFICIENT);
+        }
         assertThat(pick.fits()).isEqualTo(assessment.fits());
     }
 

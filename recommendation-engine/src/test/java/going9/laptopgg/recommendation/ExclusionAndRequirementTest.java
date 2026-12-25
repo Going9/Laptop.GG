@@ -253,8 +253,8 @@ class ExclusionAndRequirementTest {
     }
 
     @Test
-    void preferredConditionsAndSecondaryPurposesOnlyCountAsMismatches() {
-        BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.HEAVY_GAME),
+    void preferredConditionsOnlyCountAsMismatches() {
+        BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.CODING),
                 Carry.HOME, EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
                 Constraints.none(),
                 new Constraints(1.2, 32, null, null, null, null));
@@ -263,21 +263,26 @@ class ExclusionAndRequirementTest {
         assertThat(recommendation.economical()).isPresent();
         Pick pick = recommendation.economical().get();
         assertThat(pick.cautions()).extracting(Note::code)
-                .contains("PREFERRED_WEIGHT", "PREFERRED_RAM", "SECONDARY_FIT_INSUFFICIENT");
+                .contains("PREFERRED_WEIGHT", "PREFERRED_RAM")
+                .doesNotContain("SECONDARY_FIT_INSUFFICIENT");
+        assertThat(pick.reasons()).extracting(Note::code).contains("SECONDARY_FIT_OK");
     }
 
     @Test
-    void unknownSecondaryPurposeCountsAsMismatchWithoutExcluding() {
+    void insufficientSecondaryPurposeIsExcluded() {
+        BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.HEAVY_GAME),
+                Carry.HOME, EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
+                Constraints.none(), Constraints.none());
+        LaptopOffer offer = TestSupport.offer(1).weight(1.4).ram(16).screen(14).build();
+        assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.PURPOSE_INSUFFICIENT);
+    }
+
+    @Test
+    void unknownSecondaryPurposeIsExcluded() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.LIGHT_GAME),
                 Carry.HOME, EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
                 Constraints.none(), Constraints.none());
         LaptopOffer offer = TestSupport.offer(1).cpu("120U").ram(16).gpu(null).build();
-        Recommendation recommendation = recommend(needs, offer);
-        assertThat(recommendation.economical()).isPresent();
-        assertThat(recommendation.economical().get().fits().get(Purpose.LIGHT_GAME))
-                .isEqualTo(Fit.UNKNOWN);
-        assertThat(recommendation.economical().get().unknowns()).extracting(Note::code)
-                .contains("GPU_UNKNOWN")
-                .doesNotContain("PURPOSE_UNKNOWN", "CPU_UNKNOWN", "RAM_UNKNOWN");
+        assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.PURPOSE_UNKNOWN);
     }
 }

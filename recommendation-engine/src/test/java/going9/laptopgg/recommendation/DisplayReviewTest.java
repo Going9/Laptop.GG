@@ -80,7 +80,7 @@ class DisplayReviewTest {
         assertThat(video.reasons()).extracting(Note::code).contains("COLOR_GAMUT_OK");
 
         BuyerNeeds documentWithVideo = needs(Purpose.DOCUMENT, Set.of(Purpose.VIDEO_EDIT), Carry.HOME, false);
-        LaptopOffer videoPossible = TestSupport.offer(2).cpu("125U").gpu("Radeon 680M").ram(16)
+        LaptopOffer videoPossible = TestSupport.offer(2).cpu("125U").gpu("RTX3050").ram(16)
                 .storage(null).weight(1.4).battery(60.0).os("freedos").gamut("sRGB 100%").build();
         Pick secondaryVideo = engine.recommend(documentWithVideo, List.of(videoPossible), TestSupport.NOW)
                 .economical().orElseThrow();

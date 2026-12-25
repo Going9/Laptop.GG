@@ -93,8 +93,8 @@ public final class Labels {
             case REQUIRED_UNKNOWN -> "꼭 필요한 사양을 확인하지 못했어요";
             case OS_MISMATCH -> "원하는 운영체제가 아니에요";
             case OVER_BUDGET -> "예산을 넘어요";
-            case PURPOSE_INSUFFICIENT -> "주 용도에 성능이 부족해요";
-            case PURPOSE_UNKNOWN -> "주 용도 성능을 확인하지 못했어요";
+            case PURPOSE_INSUFFICIENT -> "고른 용도에 성능이 부족해요";
+            case PURPOSE_UNKNOWN -> "고른 용도 성능을 확인하지 못했어요";
         };
     }
 
