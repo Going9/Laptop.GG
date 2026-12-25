@@ -17,6 +17,7 @@ public record LaptopDetailPageModel(
         PriceTrend priceTrend,
         List<PurposeFitView> purposeFits,
         List<PurposeFitView> recommendedFor,
+        List<PurposeFitView> possibleFor,
         List<PurposeFitView> notRecommendedFor,
         List<PurposeFitView> unknownFor,
         Integer cpuTier,

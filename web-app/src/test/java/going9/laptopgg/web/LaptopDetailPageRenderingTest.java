@@ -187,11 +187,58 @@ class LaptopDetailPageRenderingTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(html).contains("용도별 판정", "문서 작업", "충분", "코딩", "가능", "고사양 게임", "부족",
-                "이런 분께 맞아요", "이런 분께는 맞지 않아요",
+                "이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
                 "같은 모델의 다른 구성", "패밀리 구성",
                 "비슷한 제품", "비슷한 노트북", "근거와 확인 시점", "해상도 1920x1200",
                 "제조사", "https://example.com/spec", "2026-12-20T03:00:00Z", "2026-12-20 확인")
                 .doesNotContain("감수할 점", "고사양 게임에는 성능이 부족해요.");
+        int good = html.indexOf("fit-column fit-good");
+        int possible = html.indexOf("fit-column fit-possible");
+        int bad = html.indexOf("fit-column fit-bad");
+        assertThat(good).isGreaterThanOrEqualTo(0);
+        assertThat(possible).isGreaterThan(good);
+        assertThat(bad).isGreaterThan(possible);
+        assertThat(html.substring(good, possible)).contains("문서 작업").doesNotContain("코딩");
+        assertThat(html.substring(possible, bad)).contains("코딩").doesNotContain("문서 작업");
+        assertThat(html.substring(bad)).contains("고사양 게임");
+    }
+
+    @Test
+    void fitSummaryShowsOnlyNonEmptyGroupsAndSeparatesPossibleFromSufficient() throws Exception {
+        when(detailService.getPage(21L)).thenReturn(pageData(detail(21L, 1_490_000, 0),
+                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of())));
+        when(detailService.getPage(22L)).thenReturn(pageData(detail(22L, 1_490_000, 0),
+                new Assessment(Map.of(Purpose.DOCUMENT, Fit.POSSIBLE), 4, 1, List.of())));
+        when(detailService.getPage(23L)).thenReturn(pageData(detail(23L, 1_490_000, 0),
+                new Assessment(Map.of(Purpose.DOCUMENT, Fit.INSUFFICIENT), 4, 1, List.of())));
+        when(detailService.getPage(24L)).thenReturn(pageData(detail(24L, 1_490_000, 0),
+                new Assessment(Map.of(), 4, 1, List.of())));
+        for (long id = 21L; id <= 24L; id++) {
+            when(commentService.listByLaptop(id)).thenReturn(List.of());
+        }
+
+        String sufficient = mockMvc.perform(get("/laptops/21"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(sufficient).contains("이런 분께 맞아요", "문서 작업", "fit-column fit-good")
+                .doesNotContain("할 수는 있지만 여유가 적어요", "fit-column fit-possible",
+                        "이런 분께는 맞지 않아요", "fit-column fit-bad");
+
+        String possible = mockMvc.perform(get("/laptops/22"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(possible).contains("할 수는 있지만 여유가 적어요", "문서 작업", "fit-column fit-possible")
+                .doesNotContain("이런 분께 맞아요", "fit-column fit-good",
+                        "이런 분께는 맞지 않아요", "fit-column fit-bad");
+
+        String insufficient = mockMvc.perform(get("/laptops/23"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(insufficient).contains("이런 분께는 맞지 않아요", "문서 작업", "fit-column fit-bad")
+                .doesNotContain("이런 분께 맞아요", "fit-column fit-good",
+                        "할 수는 있지만 여유가 적어요", "fit-column fit-possible");
+
+        String empty = mockMvc.perform(get("/laptops/24"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(empty).doesNotContain("fit-summary", "fit-column fit-good",
+                "fit-column fit-possible", "fit-column fit-bad");
     }
 
     @Test
@@ -245,8 +292,11 @@ class LaptopDetailPageRenderingTest {
     }
 
     private static LaptopDetailPageData pageData(LaptopDetail detail) {
-        return new LaptopDetailPageData(detail, List.of(), null,
-                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()),
+        return pageData(detail, new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()));
+    }
+
+    private static LaptopDetailPageData pageData(LaptopDetail detail, Assessment assessment) {
+        return new LaptopDetailPageData(detail, List.of(), null, assessment,
                 List.of(), List.of(), List.of());
     }
 

@@ -22,14 +22,17 @@ public class LaptopDetailPageModelFactory {
         LaptopDetailResponse detail = LaptopDetailResponse.from(data.detail());
         List<PurposeFitView> fits = new ArrayList<>();
         List<PurposeFitView> recommended = new ArrayList<>();
+        List<PurposeFitView> possible = new ArrayList<>();
         List<PurposeFitView> notRecommended = new ArrayList<>();
         List<PurposeFitView> unknown = new ArrayList<>();
         for (Purpose purpose : Purpose.values()) {
             Fit fit = data.assessment().fits().getOrDefault(purpose, Fit.UNKNOWN);
             PurposeFitView view = PurposeFitView.of(purpose, fit);
             fits.add(view);
-            if (fit == Fit.SUFFICIENT || fit == Fit.POSSIBLE) {
+            if (fit == Fit.SUFFICIENT) {
                 recommended.add(view);
+            } else if (fit == Fit.POSSIBLE) {
+                possible.add(view);
             } else if (fit == Fit.INSUFFICIENT) {
                 notRecommended.add(view);
             } else {
@@ -70,6 +73,7 @@ public class LaptopDetailPageModelFactory {
                 PriceTrend.of(data.priceHistory(), data.priceCheckedAt()),
                 List.copyOf(fits),
                 List.copyOf(recommended),
+                List.copyOf(possible),
                 List.copyOf(notRecommended),
                 List.copyOf(unknown),
                 data.assessment().cpuTier(),

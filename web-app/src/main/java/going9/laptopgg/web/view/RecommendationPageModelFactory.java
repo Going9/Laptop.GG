@@ -125,12 +125,14 @@ public class RecommendationPageModelFactory {
         }
 
         List<ExclusionReasonView> noResultReasons = a == null ? topExclusions(recommendation) : List.of();
+        Integer windowsLicenseWon = advice.policy() == null ? null : advice.policy().windowsLicenseWon();
         List<RelaxationSuggestionView> relaxations = new ArrayList<>();
         for (Relaxation relaxation : recommendation.relaxations()) {
-            relaxations.add(relaxationView(effective, relaxation));
+            relaxations.add(relaxationView(effective, needs, windowsLicenseWon, relaxation));
         }
         RelaxationSuggestionView cheaperTradeoff = recommendation.cheaperTradeoff()
-                .map(relaxation -> cheaperTradeoffView(effective, relaxation, offers))
+                .map(relaxation -> cheaperTradeoffView(effective, needs, windowsLicenseWon,
+                        relaxation, offers))
                 .orElse(null);
         List<ConditionAdjustmentView> adjustments = adjustments(effective, recommendation, offers);
         if (adjustments.size() > 5) adjustments = adjustments.subList(0, 5);
@@ -400,12 +402,13 @@ public class RecommendationPageModelFactory {
         if (!items.isEmpty()) summary.add(prefix + " 조건 " + String.join(", ", items));
     }
 
-    private RelaxationSuggestionView relaxationView(NeedsForm original, Relaxation relaxation) {
+    private RelaxationSuggestionView relaxationView(
+            NeedsForm original, BuyerNeeds needs, Integer windowsLicenseWon, Relaxation relaxation) {
         NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
         String url = changed == null ? null : resultUrl(changed);
         return new RelaxationSuggestionView(
                 relaxation.kind().name(),
-                Labels.relaxation(relaxation),
+                Labels.relaxation(relaxation, needs.hasWindowsLicense(), windowsLicenseWon),
                 url,
                 relaxation.value(),
                 relaxation.exampleLaptopId(),
@@ -413,8 +416,9 @@ public class RecommendationPageModelFactory {
     }
 
     private RelaxationSuggestionView cheaperTradeoffView(
-            NeedsForm original, Relaxation relaxation, List<LaptopOffer> offers) {
-        RelaxationSuggestionView base = relaxationView(original, relaxation);
+            NeedsForm original, BuyerNeeds needs, Integer windowsLicenseWon,
+            Relaxation relaxation, List<LaptopOffer> offers) {
+        RelaxationSuggestionView base = relaxationView(original, needs, windowsLicenseWon, relaxation);
         String name = laptopName(relaxation.exampleLaptopId(), offers);
         String label = tradeoffSentence(relaxation, name, relaxation.exampleTotalCostWon());
         return new RelaxationSuggestionView(
@@ -507,7 +511,11 @@ public class RecommendationPageModelFactory {
             }
             views.add(adjustment("remove-games", "게임을 하지 않으면", changed, original, offers));
         }
-        if (!form.effectiveOsChoices().contains(OsChoice.WINDOWS_SELF_INSTALL)) {
+        boolean hasSelfInstallAndRaiseBudget = original.relaxations().stream()
+                .anyMatch(relaxation -> relaxation.kind()
+                        == Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET);
+        if (!form.effectiveOsChoices().contains(OsChoice.WINDOWS_SELF_INSTALL)
+                && !hasSelfInstallAndRaiseBudget) {
             NeedsForm changed = form.copy();
             List<String> os = new ArrayList<>(changed.getOs());
             if (!os.contains("WINDOWS_SELF_INSTALL")) os.add("WINDOWS_SELF_INSTALL");
@@ -603,6 +611,10 @@ public class RecommendationPageModelFactory {
     private NeedsForm applyRelaxation(NeedsForm changed, Relaxation.Kind kind, String value) {
         switch (kind) {
             case RAISE_BUDGET -> changed.setBudget(value);
+            case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET -> {
+                addOs(changed, "WINDOWS_SELF_INSTALL");
+                changed.setBudget(value);
+            }
             case ALLOW_SELF_INSTALL -> addOs(changed, "WINDOWS_SELF_INSTALL");
             case ALLOW_MACOS -> addOs(changed, "MACOS");
             case RAISE_WEIGHT -> {

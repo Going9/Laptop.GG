@@ -21,6 +21,7 @@ final class Relaxations {
         List<LaptopOffer> safeOffers = offers == null ? List.of() : offers;
 
         addBudget(needs, safeOffers, now, policy, result);
+        addSelfInstallAndRaiseBudget(needs, safeOffers, now, policy, result);
         addAllowedOs(needs, safeOffers, now, policy, result, OsChoice.WINDOWS_SELF_INSTALL,
                 Relaxation.Kind.ALLOW_SELF_INSTALL);
         addAllowedOs(needs, safeOffers, now, policy, result, OsChoice.MACOS,
@@ -41,7 +42,61 @@ final class Relaxations {
             EnginePolicy policy,
             List<Relaxation> out
     ) {
-        Long cheapest = null;
+        OfferCost cheapest = cheapestOverBudget(needs, offers, now, policy);
+        if (cheapest == null || cheapest.costWon() > Integer.MAX_VALUE
+                || cheapest.costWon() <= needs.budgetWon()) {
+            return;
+        }
+        long raisedBudget = cheapest.costWon();
+        BuyerNeeds modified = copy(needs, (int) raisedBudget, needs.carry(),
+                needs.allowedOs(), needs.required(), needs.preferred(), needs.secondaryPurposes());
+        bestCandidate(modified, offers, now, policy).ifPresent(best ->
+                out.add(new Relaxation(Relaxation.Kind.RAISE_BUDGET,
+                        String.valueOf(raisedBudget), best.offer().id(), best.totalCostWon())));
+    }
+
+    private static void addSelfInstallAndRaiseBudget(
+            BuyerNeeds needs,
+            List<LaptopOffer> offers,
+            Instant now,
+            EnginePolicy policy,
+            List<Relaxation> out
+    ) {
+        if (!needs.allowedOs().contains(OsChoice.WINDOWS_PREINSTALLED)
+                || needs.allowedOs().contains(OsChoice.WINDOWS_SELF_INSTALL)) {
+            return;
+        }
+        Set<OsChoice> allowed = EnumSet.noneOf(OsChoice.class);
+        allowed.addAll(needs.allowedOs());
+        allowed.add(OsChoice.WINDOWS_SELF_INSTALL);
+        BuyerNeeds withSelfInstall = copy(needs, needs.budgetWon(), needs.carry(), allowed,
+                needs.required(), needs.preferred(), needs.secondaryPurposes());
+        if (bestCandidate(withSelfInstall, offers, now, policy).isPresent()) {
+            return;
+        }
+        OfferCost cheapest = cheapestOverBudget(withSelfInstall, offers, now, policy);
+        if (cheapest == null || cheapest.costWon() > Integer.MAX_VALUE
+                || Assessor.profile(cheapest.offer()).os() != OsKind.NONE) {
+            return;
+        }
+        Relaxation raiseBudget = out.stream()
+                .filter(item -> item.kind() == Relaxation.Kind.RAISE_BUDGET)
+                .findFirst()
+                .orElse(null);
+        if (raiseBudget != null && cheapest.costWon() >= raiseBudget.exampleTotalCostWon()) {
+            return;
+        }
+        out.add(new Relaxation(Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET,
+                String.valueOf(cheapest.costWon()), cheapest.offer().id(), cheapest.costWon()));
+    }
+
+    private static OfferCost cheapestOverBudget(
+            BuyerNeeds needs,
+            List<LaptopOffer> offers,
+            Instant now,
+            EnginePolicy policy
+    ) {
+        OfferCost cheapest = null;
         for (LaptopOffer offer : offers) {
             if (offer == null) {
                 continue;
@@ -52,20 +107,13 @@ final class Relaxations {
             if (exclusion == Exclusion.OVER_BUDGET
                     && (primary == Fit.POSSIBLE || primary == Fit.SUFFICIENT)) {
                 long cost = Evaluator.totalCost(needs, offer, profile.os(), policy);
-                if (cheapest == null || cost < cheapest) {
-                    cheapest = cost;
+                if (cheapest == null || cost < cheapest.costWon()
+                        || (cost == cheapest.costWon() && offer.id() < cheapest.offer().id())) {
+                    cheapest = new OfferCost(offer, cost);
                 }
             }
         }
-        if (cheapest == null || cheapest > Integer.MAX_VALUE || cheapest <= needs.budgetWon()) {
-            return;
-        }
-        long raisedBudget = cheapest;
-        BuyerNeeds modified = copy(needs, (int) raisedBudget, needs.carry(),
-                needs.allowedOs(), needs.required(), needs.preferred(), needs.secondaryPurposes());
-        bestCandidate(modified, offers, now, policy).ifPresent(best ->
-                out.add(new Relaxation(Relaxation.Kind.RAISE_BUDGET,
-                        String.valueOf(raisedBudget), best.offer().id(), best.totalCostWon())));
+        return cheapest;
     }
 
     private static void addAllowedOs(
@@ -371,5 +419,8 @@ final class Relaxations {
     }
 
     private record ScreenChoice(double delta, Relaxation relaxation) {
+    }
+
+    private record OfferCost(LaptopOffer offer, long costWon) {
     }
 }
