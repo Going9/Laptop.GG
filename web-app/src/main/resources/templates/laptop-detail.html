@@ -58,6 +58,49 @@
         </div>
     </section>
 
+    <section class="spec-panel price-trend" aria-labelledby="price-trend-title" th:if="${laptopPage.priceTrend != null}" th:with="trend=${laptopPage.priceTrend}">
+        <h2 class="spec-panel-title" id="price-trend-title">가격 변동</h2>
+        <p class="field-note" th:if="${#lists.size(trend.steps) == 1}" th:text="${trend.first.date + '부터 가격을 기록하고 있습니다. 아직 변동이 없습니다.'}"></p>
+        <th:block th:if="${#lists.size(trend.steps) > 1}">
+            <div class="price-trend-summary">
+                <div><span class="metric-label">현재 가격</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.current.price, 1, 'COMMA') + '원'}"></span></div>
+                <div><span class="metric-label">최저 가격</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.lowest, 1, 'COMMA') + '원'}"></span></div>
+                <div><span class="metric-label">최고 가격</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.highest, 1, 'COMMA') + '원'}"></span></div>
+            </div>
+            <div class="price-chart">
+                <div class="price-chart-scale" aria-hidden="true">
+                    <span th:text="${#numbers.formatInteger(trend.highest, 1, 'COMMA')}"></span>
+                    <span th:text="${#numbers.formatInteger(trend.lowest, 1, 'COMMA')}"></span>
+                </div>
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
+                     th:attr="aria-label=${trend.first.date + '부터 ' + trend.lastDate + '까지의 가격 변동 그래프. 자세한 값은 아래 변동 내역에 있습니다.'}">
+                    <path class="price-chart-grid" d="M0 0H100M0 100H100"></path>
+                    <path class="price-chart-line" th:attr="d=${trend.line}"></path>
+                    <path class="price-chart-dot" th:attr="d=${trend.endDot}"></path>
+                    <rect class="price-chart-hit" th:each="step : ${trend.steps}" y="0" height="100" th:attr="x=${step.x},width=${step.width}">
+                        <title th:text="${step.date + '부터 ' + #numbers.formatInteger(step.price, 1, 'COMMA') + '원'}"></title>
+                    </rect>
+                </svg>
+                <div class="price-chart-dates" aria-hidden="true">
+                    <span th:text="${trend.first.date}"></span><span th:text="${trend.lastDate}"></span>
+                </div>
+            </div>
+            <details class="price-trend-details">
+                <summary th:text="${'변동 내역 ' + (#lists.size(trend.steps) - 1) + '건'}"></summary>
+                <table>
+                    <thead><tr><th scope="col">날짜</th><th scope="col">가격</th><th scope="col">변동</th></tr></thead>
+                    <tbody>
+                        <tr th:each="i : ${#numbers.sequence(#lists.size(trend.steps) - 1, 0, -1)}" th:with="step=${trend.steps[i]}">
+                            <td th:text="${step.date}"></td>
+                            <td th:text="${#numbers.formatInteger(step.price, 1, 'COMMA') + '원'}"></td>
+                            <td th:text="${step.change == null ? '첫 기록' : #numbers.formatInteger(step.change < 0 ? -step.change : step.change, 1, 'COMMA') + (step.change < 0 ? '원 하락' : '원 상승')}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </details>
+        </th:block>
+    </section>
+
     <section class="detail-spec-grid">
         <section class="spec-panel">
             <h2 class="spec-panel-title">핵심 사양</h2>

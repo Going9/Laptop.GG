@@ -72,7 +72,7 @@ legend { padding: 0; }
 .field-note { margin-top: var(--space-2); }
 .size-chip-grid, .sort-pills, .criteria-strip, .reason-list, .usage-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .preset-dropdown-pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
-.primary-button, .secondary-button, .ghost-button, .header-action, .sort-button, .page-chip, .preset-dropdown-pill, .comment-action > summary { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-height); padding: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); text-align: center; font-weight: 500; line-height: 1.4; }
+.primary-button, .secondary-button, .ghost-button, .header-action, .sort-button, .page-chip, .preset-dropdown-pill, .comment-action > summary, .price-trend-details > summary { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-height); padding: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); text-align: center; font-weight: 500; line-height: 1.4; }
 .preset-dropdown-pill { padding-inline: var(--space-2); font-size: var(--text-small); white-space: nowrap; }
 .primary-button { background: var(--accent); border-color: var(--accent); color: white; }
 .primary-button:hover { background: var(--accent-hover); }
@@ -128,6 +128,22 @@ legend { padding: 0; }
 .metric-card { padding: var(--space-3); }
 .metric-value { display: block; margin-top: var(--space-1); }
 .detail-spec-grid { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.price-trend { margin-top: var(--space-4); font-variant-numeric: tabular-nums; }
+.price-trend-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
+.price-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: var(--space-6) var(--space-1) var(--space-4) 0; color: var(--muted); font-size: var(--text-small); }
+.price-chart-scale { display: flex; flex-direction: column; justify-content: space-between; text-align: right; line-height: 1; }
+.price-chart svg { width: 100%; height: 160px; overflow: visible; }
+.price-chart path { fill: none; vector-effect: non-scaling-stroke; }
+.price-chart-grid { stroke: var(--border); stroke-width: 1px; }
+.price-chart-line { stroke: var(--accent); stroke-width: 2px; stroke-linejoin: round; }
+.price-chart-dot { stroke: var(--accent); stroke-width: 9px; stroke-linecap: round; }
+.price-chart-hit { fill: transparent; }
+.price-chart-hit:hover { fill: var(--accent); fill-opacity: .06; }
+.price-chart-dates { grid-column: 2; display: flex; justify-content: space-between; }
+.price-trend-details table { width: 100%; margin-top: var(--space-3); border-collapse: collapse; font-size: var(--text-small); }
+.price-trend-details th { color: var(--muted); font-weight: 400; }
+.price-trend-details th, .price-trend-details td { padding: var(--space-2) 0; border-bottom: 1px solid var(--border); text-align: right; }
+.price-trend-details th:first-child, .price-trend-details td:first-child { text-align: left; }
 .spec-list { margin-top: var(--space-3); }
 .spec-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--border); font-size: var(--text-small); }
 .spec-row:last-child { border: 0; }

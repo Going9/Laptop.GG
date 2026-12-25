@@ -56,7 +56,7 @@ sudo tail -f /var/log/nginx/laptopgg.error.log
 
 ## Deploy Flow
 
-CI runs UI checks (24 cases) and server/PostgreSQL tests in parallel. Its deploy job needs both jobs to succeed, then calls the reusable Deploy Web workflow with the tested JAR artifact from the same run. PRs cannot deploy. Manual deploy uses `gh workflow run ci.yml --ref main`.
+CI runs UI checks (26 cases) and server/PostgreSQL tests in parallel. Its deploy job needs both jobs to succeed, then calls the reusable Deploy Web workflow with the tested JAR artifact from the same run. PRs cannot deploy. Manual deploy uses `gh workflow run ci.yml --ref main`.
 
 1. CI runs `test` and builds `:web-app:bootJar` once
 2. Deploy downloads `web-release-<sha>`; it does not repeat tests or builds

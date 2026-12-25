@@ -6,6 +6,8 @@ import going9.laptopgg.application.common.InvalidCommandException
 import going9.laptopgg.application.common.ResourceNotFoundException
 import going9.laptopgg.application.common.port.ApplicationTransactionPort
 import going9.laptopgg.application.laptop.port.LaptopPort
+import going9.laptopgg.application.laptop.port.PriceRecord
+import java.time.Instant
 
 interface GetLaptopDetailPageUseCase {
     fun get(laptopId: Long): LaptopDetailPageResult
@@ -29,6 +31,8 @@ internal class DefaultGetLaptopDetailPageUseCase(
                         content = comment.content,
                     )
                 },
+                priceHistory = laptop.affiliateUrl?.let { laptopPort.findPriceHistory(laptopId, it) }.orEmpty(),
+                priceCheckedAt = laptop.priceCheckedAt,
             )
         }
     }
@@ -43,4 +47,6 @@ internal class DefaultGetLaptopDetailPageUseCase(
 data class LaptopDetailPageResult(
     val laptopDetail: LaptopDetailResult,
     val comments: List<CommentResult>,
+    val priceHistory: List<PriceRecord> = emptyList(),
+    val priceCheckedAt: Instant? = null,
 )

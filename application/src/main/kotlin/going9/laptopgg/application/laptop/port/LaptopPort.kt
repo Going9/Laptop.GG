@@ -4,7 +4,12 @@ import java.time.Instant
 
 interface LaptopPort {
     fun findDetailById(laptopId: Long): LaptopDetailRecord?
+
+    /** Oldest first, for one affiliate link only: another link may be another seller. */
+    fun findPriceHistory(laptopId: Long, affiliateUrl: String): List<PriceRecord>
 }
+
+data class PriceRecord(val price: Int, val capturedAt: Instant)
 
 data class LaptopDetailRecord(
     val id: Long,
