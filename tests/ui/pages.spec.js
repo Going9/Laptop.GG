@@ -26,7 +26,7 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
   await expect(textarea).toHaveAttribute('maxlength', '500');
   await expect(textarea).toHaveAttribute('placeholder',
-    '대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.');
+    '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.');
   await expect(page.getByRole('button', { name: '조건 정리하기', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: '직접 고를게요', exact: true })).toHaveAttribute('href', '/recommends');
   const examples = page.locator('[data-example-text]');

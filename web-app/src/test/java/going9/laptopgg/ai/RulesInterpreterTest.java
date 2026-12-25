@@ -147,6 +147,23 @@ class RulesInterpreterTest {
     }
 
     @Test
+    void interpretsHomeExamplePrompts() {
+        InterpretedNeeds documentAndGame = NeedsRules.interpret(
+                "대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.");
+        assertThat(documentAndGame.primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(documentAndGame.secondaryPurposes()).containsExactly(Purpose.LIGHT_GAME);
+        assertThat(documentAndGame.carry()).isEqualTo(Carry.DAILY);
+        assertThat(documentAndGame.budgetWon()).isEqualTo(1_200_000);
+
+        InterpretedNeeds photoDesign = NeedsRules.interpret(
+                "사진 보정을 자주 해요. 가끔 들고 다녀요. 예산은 150만원이에요.");
+        assertThat(photoDesign.primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(photoDesign.secondaryPurposes()).isEmpty();
+        assertThat(photoDesign.carry()).isEqualTo(Carry.SOMETIMES);
+        assertThat(photoDesign.budgetWon()).isEqualTo(1_500_000);
+    }
+
+    @Test
     void asksOnlyForMissingFields() {
         InterpretedNeeds none = NeedsRules.interpret("");
         assertThat(none.questions()).containsExactly(
