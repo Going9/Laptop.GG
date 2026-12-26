@@ -1,6 +1,8 @@
 package going9.laptopgg.web.view;
 
+import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.catalog.LaptopDetailPageData;
+import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
 import going9.laptopgg.pricing.PriceTrend;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.Purpose;
@@ -19,6 +21,11 @@ public class LaptopDetailPageModelFactory {
 
     public LaptopDetailPageModel create(Long laptopId, LaptopDetailPageData data,
                                         List<CommentResponse> comments) {
+        return create(laptopId, data, comments, null);
+    }
+
+    public LaptopDetailPageModel create(Long laptopId, LaptopDetailPageData data,
+                                        List<CommentResponse> comments, NeedsForm conditions) {
         LaptopDetailResponse detail = LaptopDetailResponse.from(data.detail());
         List<PurposeFitView> fits = new ArrayList<>();
         List<PurposeFitView> recommended = new ArrayList<>();
@@ -85,6 +92,9 @@ public class LaptopDetailPageModelFactory {
                 List.copyOf(cautions),
                 purchasable,
                 unavailableReason,
-                "/check?id=" + laptopId);
+                conditions == null ? "/check?id=" + laptopId
+                        : ConditionUrls.withIdAndConditions("/check", laptopId, conditions),
+                conditions == null ? null : ConditionUrls.withConditions("/recommends/result", conditions),
+                LaptopDisplayTextPolicy.isWindowsNotIncluded(detail.os()));
     }
 }

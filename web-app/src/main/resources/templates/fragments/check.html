@@ -1,7 +1,7 @@
 <th:block th:fragment="checkSteps" xmlns:th="http://www.thymeleaf.org">
     <section class="check-step" aria-labelledby="check-step1-title">
         <h2 id="check-step1-title">1. 상품 찾기</h2>
-        <form method="get" action="/check" class="inline-form check-search">
+        <form method="get" action="/check" class="inline-form check-search" data-check-search>
             <label class="sr-only" for="q">상품명이나 모델명</label>
             <input id="q" name="q" type="search" th:value="${checkForm.q}" placeholder="상품명이나 모델명">
             <button type="submit" class="button button-secondary">검색</button>
@@ -39,6 +39,9 @@
         <form method="get" action="/check" class="check-form" data-check-form>
             <input type="hidden" name="q" th:if="${checkForm.q != null}" th:value="${checkForm.q}">
             <input type="hidden" name="id" th:if="${checkForm.id != null and !#strings.isEmpty(checkForm.id)}" th:value="${checkForm.id}">
+            <th:block th:each="entry : ${checkExtraConditionParams}">
+                <input type="hidden" th:each="value : ${entry.value}" th:name="${entry.key}" th:value="${value}">
+            </th:block>
 
             <fieldset class="form-group">
                 <legend>상품 정보</legend>
@@ -111,6 +114,18 @@
                                 <strong th:text="${option.label}"></strong>
                                 <span th:text="${option.description}"></span>
                             </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="check-choice-block">
+                    <h3 class="field-label">함께 하는 일</h3>
+                    <p class="field-note">3개까지 고를 수 있어요. 주로 하는 일은 빼고 보여 드려요.</p>
+                    <div class="compact-list">
+                        <label th:each="option : ${formPage.purposeOptions}" th:attr="data-also-label=${option.value}">
+                            <input type="checkbox" name="also" th:value="${option.value}"
+                                   th:checked="${checkForm.also.contains(option.value)}" data-also-input>
+                            <span th:text="${option.label}">코딩</span>
                         </label>
                     </div>
                 </div>

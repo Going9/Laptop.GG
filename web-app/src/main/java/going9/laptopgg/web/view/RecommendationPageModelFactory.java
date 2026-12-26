@@ -99,9 +99,9 @@ public class RecommendationPageModelFactory {
         if (a != null) ids.add(a.offer().id());
         if (b != null) ids.add(b.offer().id());
         Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(ids);
-        RecommendationPickView aView = a == null ? null : pickView(a, cards, null, needs);
+        RecommendationPickView aView = a == null ? null : pickView(a, cards, null, needs, effective);
         RecommendationPickView bView = b == null ? null
-                : pickView(b, cards, a == null ? null : a.offer(), needs);
+                : pickView(b, cards, a == null ? null : a.offer(), needs, effective);
         Long priceDifference = a != null && b != null ? b.totalCostWon() - a.totalCostWon() : null;
 
         RecommendationResultPageModel.DifferenceBandView band = null;
@@ -187,7 +187,7 @@ public class RecommendationPageModelFactory {
                 .toList();
     }
 
-    private static String conditionLine(BuyerNeeds needs) {
+    public static String conditionLine(BuyerNeeds needs) {
         List<String> parts = new ArrayList<>();
         List<String> purposes = new ArrayList<>();
         purposes.add(Labels.needsPurpose(needs.primaryPurpose()));
@@ -334,11 +334,12 @@ public class RecommendationPageModelFactory {
 
     public RecommendationPickView pickView(Pick pick) {
         Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(List.of(pick.offer().id()));
-        return pickView(pick, cards, null, null);
+        return pickView(pick, cards, null, null, null);
     }
 
     private RecommendationPickView pickView(Pick pick, Map<Long, PublicCatalogCard> cards,
-                                            LaptopOffer baseOffer, BuyerNeeds needs) {
+                                            LaptopOffer baseOffer, BuyerNeeds needs,
+                                            NeedsForm detailConditions) {
         LaptopOffer offer = pick.offer();
         PublicCatalogCard card = cards.get(offer.id());
         Assessment assessment = engine.assess(offer);
@@ -394,11 +395,18 @@ public class RecommendationPageModelFactory {
                 os,
                 card == null ? null : LaptopDisplayTextPolicy.resolutionLabel(card.resolution()),
                 card == null ? null : card.getPriceDateText(),
-                "/laptops/" + offer.id(),
+                detailUrl(offer.id(), detailConditions),
                 performanceLine,
                 capacityLine,
                 bodyLine,
                 unknownSummary);
+    }
+
+    private static String detailUrl(long id, NeedsForm conditions) {
+        if (conditions == null) {
+            return "/laptops/" + id;
+        }
+        return ConditionUrls.withConditions("/laptops/" + id, conditions);
     }
 
     private List<String> conditionSummary(BuyerNeeds needs) {

@@ -130,6 +130,72 @@ test('detail: sections follow the new order', async ({ page }) => {
   }
 });
 
+test('detail: freedos shows separate windows cost note in top price and mobile purchase bar', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops/2');
+  await expect(page.locator('.detail-price')).toHaveText('700,000원');
+  await expect(page.locator('.detail-price-tag .price-tag-note')).toHaveText('윈도우 구입비 별도');
+  const sticky = page.locator('.detail-sticky-bar');
+  if (info.project.use.viewport.width < 900) {
+    await expect(sticky).toBeVisible();
+    await expect(sticky).toContainText('700,000원');
+    const stickyNote = sticky.locator('.sticky-note');
+    await expect(stickyNote).toHaveText('윈도우 구입비 별도');
+    const bar = await sticky.boundingBox();
+    const note = await stickyNote.boundingBox();
+    const buy = await sticky.getByRole('link', { name: '구매하러 가기' }).boundingBox();
+    expect(note.x).toBeGreaterThanOrEqual(bar.x);
+    expect(note.y).toBeGreaterThanOrEqual(bar.y);
+    expect(note.y + note.height).toBeLessThanOrEqual(bar.y + bar.height + 1);
+    const overlaps = Math.min(note.x + note.width, buy.x + buy.width) - Math.max(note.x, buy.x) > 1
+      && Math.min(note.y + note.height, buy.y + buy.height) - Math.max(note.y, buy.y) > 1;
+    expect(overlaps).toBe(false);
+    expect(await stickyNote.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  } else {
+    await expect(sticky).toBeHidden();
+  }
+  await layout(page);
+
+  await page.goto('/laptops/3');
+  await expect(page.locator('.price-tag-note, .sticky-note')).toHaveCount(0);
+  await page.goto('/laptops/29');
+  await expect(page.locator('.price-tag-note, .sticky-note')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('detail: valid recommendation conditions connect back to the result and purchase check', async ({ page }) => {
+  const errors = guardConsole(page);
+  const query = 'budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&priority=PORTABILITY';
+  await page.goto('/laptops/4?' + query);
+  await expect(page.getByRole('link', { name: '추천 결과로 돌아가기', exact: true }))
+    .toHaveAttribute('href', '/recommends/result?' + query);
+  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
+  await expect(checkLink).toHaveAttribute('href', '/check?id=4&' + query);
+  await checkLink.click();
+  const checkUrl = new URL(page.url());
+  expect(checkUrl.pathname).toBe('/check');
+  expect(checkUrl.searchParams.getAll('id')).toEqual(['4']);
+  expect(checkUrl.searchParams.getAll('budget')).toEqual(['120']);
+  expect(checkUrl.searchParams.getAll('also')).toEqual(['LIGHT_GAME']);
+  expect(checkUrl.searchParams.getAll('carry')).toEqual(['DAILY']);
+  expect(checkUrl.searchParams.getAll('os')).toEqual(['WINDOWS_PREINSTALLED']);
+  await expect(page.locator('.check-condition-line'))
+    .toContainText('문서·강의, 롤·발로란트 · 120만원 · 매일 휴대 · 윈도우');
+  await page.locator('.check-recheck > summary').click();
+  await expect(page.locator('.check-form input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
+
+  await page.goto('/laptops/4');
+  await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true }))
+    .toHaveAttribute('href', '/check?id=4');
+  await page.goto('/laptops/4?budget=abc&purpose=DOCUMENT');
+  await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true }))
+    .toHaveAttribute('href', '/check?id=4');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('detail: price trend', async ({ page }) => {
   await page.goto('/laptops/29');
   const trend = page.locator('.price-trend');

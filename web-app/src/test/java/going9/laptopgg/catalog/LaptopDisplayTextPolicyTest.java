@@ -31,6 +31,16 @@ class LaptopDisplayTextPolicyTest {
     }
 
     @Test
+    void detectsOnlyConfirmedProductsWithoutWindowsForSeparateCostNote() {
+        for (String raw : new String[]{"freedos", "Free DOS", "프리도스", "리눅스", "Windows 미포함"}) {
+            assertThat(LaptopDisplayTextPolicy.isWindowsNotIncluded(raw)).as(raw).isTrue();
+        }
+        for (String raw : new String[]{"Windows 11 Home", "윈도우 11 홈", "macOS Tahoe", "ChromeOS", null, "  "}) {
+            assertThat(LaptopDisplayTextPolicy.isWindowsNotIncluded(raw)).as(raw).isFalse();
+        }
+    }
+
+    @Test
     void cpuLabelAddsManufacturerOnlyWhenCpuHasNoManufacturerMarker() {
         assertThat(LaptopDisplayTextPolicy.cpuLabel("AMD", "340")).isEqualTo("AMD 340");
         assertThat(LaptopDisplayTextPolicy.cpuLabel("인텔", "356H")).isEqualTo("인텔 356H");

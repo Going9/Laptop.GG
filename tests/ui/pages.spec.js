@@ -220,9 +220,11 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
     expect(noteBox.y).toBeLessThan(buyBox.y);
   }
   await expect(page.locator('.pick-a .buy-row .button-secondary')).toHaveText('자세히 보기');
-  await expect(page.locator('.pick-a .buy-row .button-secondary')).toHaveAttribute('href', '/laptops/4');
+  await expect(page.locator('.pick-a .buy-row .button-secondary')).toHaveAttribute('href',
+    '/laptops/4?budget=120&purpose=DOCUMENT&also=VIDEO_EDIT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&priority=BALANCED');
   await expect(page.locator('.pick-b .buy-row .button-secondary')).toHaveText('자세히 보기');
-  await expect(page.locator('.pick-b .buy-row .button-secondary')).toHaveAttribute('href', '/laptops/5');
+  await expect(page.locator('.pick-b .buy-row .button-secondary')).toHaveAttribute('href',
+    '/laptops/5?budget=120&purpose=DOCUMENT&also=VIDEO_EDIT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&priority=BALANCED');
 
   await expect(page.locator('.adjustments')).toHaveCount(0);
   expect(await page.locator('.pick-a .product-media').first().evaluate(node => getComputedStyle(node).backgroundColor))

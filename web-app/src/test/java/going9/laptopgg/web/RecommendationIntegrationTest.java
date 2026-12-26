@@ -24,6 +24,7 @@ import java.net.URI;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -763,6 +764,255 @@ class RecommendationIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(conditional).contains("조건부로 괜찮아요", "class=\"button button-secondary\"")
                 .contains(">그래도 쿠팡에서 보기</a>");
+    }
+
+    @Test
+    void recommendationDetailLinksCarryAllConditionsAndDetailConnectsBackToResultAndCheck() throws Exception {
+        MvcResult result = mvc.perform(get("/recommends/result")
+                        .param("budget", "950000")
+                        .param("purpose", "DOCUMENT")
+                        .param("also", "LIGHT_GAME")
+                        .param("carry", "HOME")
+                        .param("os", "WINDOWS_PREINSTALLED", "MACOS")
+                        .param("priority", "PORTABILITY")
+                        .param("license", "true")
+                        .param("charger", "true")
+                        .param("maxWeight", "1.5")
+                        .param("minRam", "16")
+                        .param("ramUpgrade", "true")
+                        .param("minStorage", "256")
+                        .param("minScreen", "14")
+                        .param("maxScreen", "16")
+                        .param("must", "weight", "ram"))
+                .andExpect(status().isOk())
+                .andReturn();
+        RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
+                .getModel().get("result");
+        assertThat(page.errors()).isEmpty();
+        assertThat(page.a()).isNotNull();
+        String detailUrl = page.a().detailUrl();
+        assertThat(detailUrl).startsWith("/laptops/" + page.a().id() + "?");
+        String expectedQuery = "budget=950000&purpose=DOCUMENT&also=LIGHT_GAME&carry=HOME"
+                + "&os=WINDOWS_PREINSTALLED&os=MACOS&license=true&priority=PORTABILITY&charger=true"
+                + "&maxWeight=1.5&minRam=16&ramUpgrade=true&minStorage=256&minScreen=14&maxScreen=16"
+                + "&must=weight&must=ram";
+        assertThat(detailUrl).isEqualTo("/laptops/" + page.a().id() + "?" + expectedQuery);
+
+        MvcResult detailResult = mvc.perform(get(URI.create(detailUrl)))
+                .andExpect(status().isOk())
+                .andReturn();
+        String detailHtml = detailResult.getResponse().getContentAsString().replace("&amp;", "&");
+        assertThat(detailHtml)
+                .contains("<link rel=\"canonical\" href=\"https://laptopgg.com/laptops/" + page.a().id() + "\">")
+                .contains("추천 결과로 돌아가기")
+                .contains("href=\"/recommends/result?" + expectedQuery + "\"")
+                .contains("href=\"/check?id=" + page.a().id() + "&" + expectedQuery + "\"");
+        assertThat(detailHtml).doesNotContain("from=text", "ask=", "q=", "returnUrl");
+
+        MvcResult checkResult = mvc.perform(get(URI.create(
+                        "/check?id=" + page.a().id() + "&" + expectedQuery)))
+                .andExpect(status().isOk())
+                .andReturn();
+        CheckPageModel checkPage = (CheckPageModel) checkResult.getModelAndView().getModel().get("checkPage");
+        assertThat(checkPage.errors()).isEmpty();
+        assertThat(checkPage.result()).isNotNull();
+        assertThat(checkPage.form().getAlso()).containsExactly("LIGHT_GAME");
+        assertThat(checkPage.form().getCarry()).isEqualTo("HOME");
+        assertThat(checkPage.form().getPriority()).isEqualTo("PORTABILITY");
+        assertThat(checkPage.form().getLicense()).isEqualTo("true");
+        assertThat(checkPage.form().getCharger()).isEqualTo("true");
+        assertThat(checkPage.result().conditionLine())
+                .contains("문서·강의, 롤·발로란트", "95만원", "거의 집에서", "윈도우, 맥");
+        assertThat(checkResult.getResponse().getContentAsString())
+                .contains("name=\"also\"", "data-also-label=\"LIGHT_GAME\"",
+                        "name=\"priority\"", "value=\"PORTABILITY\"",
+                        "name=\"maxWeight\"", "value=\"1.5\"",
+                        "name=\"must\"", "value=\"weight\"");
+
+        MvcResult returned = mvc.perform(get(URI.create("/recommends/result?" + expectedQuery)))
+                .andExpect(status().isOk())
+                .andReturn();
+        RecommendationResultPageModel returnedPage = (RecommendationResultPageModel) returned
+                .getModelAndView().getModel().get("result");
+        assertThat(returnedPage.a().id()).isEqualTo(page.a().id());
+
+        String directHtml = mvc.perform(get("/laptops/" + page.a().id()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(directHtml).doesNotContain("추천 결과로 돌아가기")
+                .contains("href=\"/check?id=" + page.a().id() + "\"");
+    }
+
+    @Test
+    void checkFormSupportsAlsoAndSearchCandidateLinksKeepEditedConditionsWithoutDuplicates() throws Exception {
+        MvcResult initial = mvc.perform(get("/check")
+                        .param("id", String.valueOf(aId))
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("also", "LIGHT_GAME")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED")
+                        .param("priority", "PERFORMANCE")
+                        .param("charger", "true"))
+                .andExpect(status().isOk())
+                .andReturn();
+        CheckPageModel initialPage = (CheckPageModel) initial.getModelAndView().getModel().get("checkPage");
+        assertThat(initialPage.form().getAlso()).containsExactly("LIGHT_GAME");
+        assertThat(initialPage.result()).isNotNull();
+        assertThat(initialPage.result().conditionLine())
+                .contains("문서·강의, 롤·발로란트", "120만원", "매일 휴대", "윈도우");
+        String initialHtml = initial.getResponse().getContentAsString();
+        assertThat(initialHtml).contains("함께 하는 일", "name=\"also\"", "data-also-label=\"LIGHT_GAME\"");
+
+        MvcResult searched = mvc.perform(get("/check")
+                        .param("q", "B")
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("also", "LIGHT_GAME")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED")
+                        .param("priority", "PERFORMANCE")
+                        .param("charger", "true"))
+                .andExpect(status().isOk())
+                .andReturn();
+        @SuppressWarnings("unchecked")
+        Map<Long, String> urls = (Map<Long, String>) searched.getModelAndView().getModel().get("candidateUrls");
+        assertThat(urls.get(bId)).isEqualTo("/check?id=" + bId
+                + "&budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED"
+                + "&priority=PERFORMANCE&charger=true&q=B");
+
+        String clearedHtml = searched.getResponse().getContentAsString();
+        assertThat(clearedHtml).contains("data-check-search", "data-check-form");
+
+        MvcResult cleared = mvc.perform(get("/check")
+                        .param("q", "B")
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn();
+        @SuppressWarnings("unchecked")
+        Map<Long, String> clearedUrls = (Map<Long, String>) cleared.getModelAndView().getModel().get("candidateUrls");
+        assertThat(clearedUrls.get(bId))
+                .doesNotContain("also=")
+                .contains("budget=120", "carry=DAILY", "q=B");
+
+        MvcResult deduped = mvc.perform(get("/check")
+                        .param("q", "B")
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED", "WINDOWS_PREINSTALLED", "MACOS"))
+                .andExpect(status().isOk())
+                .andReturn();
+        @SuppressWarnings("unchecked")
+        Map<Long, String> dedupedUrls = (Map<Long, String>) deduped.getModelAndView().getModel().get("candidateUrls");
+        String dedupedUrl = dedupedUrls.get(bId);
+        assertThat(count(dedupedUrl, "os=WINDOWS_PREINSTALLED")).isEqualTo(1);
+        assertThat(count(dedupedUrl, "os=MACOS")).isEqualTo(1);
+
+        MvcResult blankBudget = mvc.perform(get("/check")
+                        .param("q", "B")
+                        .param("budget", "")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn();
+        @SuppressWarnings("unchecked")
+        Map<Long, String> blankUrls = (Map<Long, String>) blankBudget.getModelAndView().getModel().get("candidateUrls");
+        assertThat(blankUrls.get(bId)).contains("budget=", "q=B")
+                .doesNotContain("budget=150");
+
+        MvcResult blankOs = mvc.perform(get("/check")
+                        .param("q", "B")
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "DAILY")
+                        .param("os", ""))
+                .andExpect(status().isOk())
+                .andReturn();
+        @SuppressWarnings("unchecked")
+        Map<Long, String> blankOsUrls = (Map<Long, String>) blankOs.getModelAndView().getModel().get("candidateUrls");
+        assertThat(blankOsUrls.get(bId)).contains("os=", "q=B")
+                .doesNotContain("os=WINDOWS_PREINSTALLED");
+
+        MvcResult blankOsTarget = mvc.perform(get("/check")
+                        .param("id", String.valueOf(aId))
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "DAILY")
+                        .param("os", ""))
+                .andExpect(status().isOk())
+                .andReturn();
+        CheckPageModel blankOsPage = (CheckPageModel) blankOsTarget.getModelAndView().getModel().get("checkPage");
+        assertThat(blankOsPage.result()).isNull();
+        assertThat(blankOsPage.errors()).contains("사용할 운영체제를 하나 이상 선택해 주세요.");
+    }
+
+    @Test
+    void checkAlsoValidationFollowsExistingRulesAndVideoEditChangesVerdict() throws Exception {
+        jdbc.update("delete from laptop");
+        long hpId = insertLaptop("HP 14-EP0312STU", 877_280, "i5-1334U", "Intel Graphics", 16, 256, 14, 1.4,
+                "Windows 11 Home", "AVAILABLE", "FAM-HP", true, null);
+        String buffer = mvc.perform(get("/check")
+                        .param("id", String.valueOf(hpId))
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(buffer).contains("사도 괜찮아요", "class=\"button button-primary\"");
+
+        MvcResult withVideo = mvc.perform(get("/check")
+                        .param("id", String.valueOf(hpId))
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("also", "VIDEO_EDIT")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn();
+        CheckPageModel page = (CheckPageModel) withVideo.getModelAndView().getModel().get("checkPage");
+        assertThat(page.result()).isNotNull();
+        assertThat(page.result().verdict()).isEqualTo("OTHER_OPTION");
+        assertThat(page.result().warnings()).anyMatch(note -> note.text().contains("부가 용도인 영상 편집에는 성능이 부족해요."));
+        assertThat(withVideo.getResponse().getContentAsString())
+                .contains("다른 옵션이 나아요", "부가 용도인 영상 편집에는 성능이 부족해요.", "영상 편집");
+
+        String duplicatePrimary = mvc.perform(get("/check")
+                        .param("id", String.valueOf(hpId))
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT", "LIGHT_GAME")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(duplicatePrimary).contains("주 용도를 확인해 주세요");
+
+        String tooManyAlso = mvc.perform(get("/check")
+                        .param("id", String.valueOf(hpId))
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("also", "CODING", "PHOTO_DESIGN", "VIDEO_EDIT", "LIGHT_GAME")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(tooManyAlso).contains("함께 하는 일은 3개까지 고를 수 있어요.");
+
+        String invalidAlso = mvc.perform(get("/check")
+                        .param("id", String.valueOf(hpId))
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("also", "NOPE")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(invalidAlso).contains("부가 용도를 확인해 주세요: NOPE");
     }
 
     private static int count(String text, String needle) {

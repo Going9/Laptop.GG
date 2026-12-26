@@ -83,6 +83,8 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.a().name()).isEqualTo("추천 노트북");
         assertThat(page.a().totalCostWon()).isEqualTo(800_000L);
         assertThat(page.a().affiliateUrl()).isEqualTo("https://link.coupang.com/a/example");
+        assertThat(page.a().detailUrl()).isEqualTo(
+                "/laptops/1?budget=1000000&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED&priority=BALANCED");
         assertThat(page.a().resolutionLabel()).isEqualTo("FHD");
         assertThat(page.selectedPurposes()).containsExactly("DOCUMENT");
         assertThat(page.a().fits()).filteredOn(fit -> fit.purpose().equals("DOCUMENT"))
