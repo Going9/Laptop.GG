@@ -127,39 +127,6 @@ public final class Labels {
         }
     }
 
-    public static String sourceType(String sourceType) {
-        return switch (sourceType == null ? "" : sourceType) {
-            case "MANUFACTURER" -> "제조사";
-            case "RETAILER" -> "판매처";
-            case "REVIEW" -> "리뷰";
-            default -> sourceType == null ? "" : sourceType;
-        };
-    }
-
-    public static String field(String field) {
-        return switch (field == null ? "" : field) {
-            case "cpuManufacturer" -> "CPU 제조사";
-            case "cpu" -> "CPU";
-            case "graphicsType" -> "그래픽";
-            case "weight" -> "무게";
-            case "resolution" -> "해상도";
-            case "brightness" -> "밝기";
-            case "refreshRate" -> "화면 주사율";
-            case "ramType" -> "RAM 종류";
-            case "ramReplaceable" -> "RAM 교체 가능";
-            case "tgp" -> "GPU 전력";
-            case "thunderboltCount" -> "썬더볼트 포트";
-            case "usbCCount" -> "USB-C 포트";
-            case "usbACount" -> "USB-A 포트";
-            case "sdCard" -> "SD 카드 슬롯";
-            case "supportsPdCharging" -> "USB-C 충전";
-            case "batteryCapacity" -> "배터리 용량";
-            case "storageSlotCount" -> "저장 슬롯";
-            case "modelFamily" -> "모델 계열";
-            default -> field == null ? "" : field;
-        };
-    }
-
     private static String purposeOrRaw(String value) {
         try {
             return purpose(Purpose.valueOf(value));

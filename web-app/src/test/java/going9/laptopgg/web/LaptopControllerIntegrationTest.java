@@ -170,7 +170,8 @@ class LaptopControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(count(staleHtml, "href=\"https://link.coupang.com")).isZero();
-        assertThat(count(staleHtml, staleReason)).isEqualTo(2);
+        assertThat(count(staleHtml, staleReason)).isEqualTo(1);
+        assertThat(staleHtml).doesNotContain("detail-sticky-bar");
         mvc.perform(get("/api/laptops").param("id", staleId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.affiliateUrl").doesNotExist())

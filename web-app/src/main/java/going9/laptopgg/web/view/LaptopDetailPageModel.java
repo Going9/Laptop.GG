@@ -7,7 +7,8 @@ import going9.laptopgg.web.LaptopDetailResponse;
 import going9.laptopgg.web.dto.request.CommentRequest;
 import going9.laptopgg.web.dto.response.CommentResponse;
 
-import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 public record LaptopDetailPageModel(
@@ -25,7 +26,6 @@ public record LaptopDetailPageModel(
         List<String> specIssues,
         List<PublicCatalogCard> sameFamilyConfigurations,
         List<PublicCatalogCard> similarProducts,
-        List<EvidenceView> evidence,
         List<String> cautions,
         boolean purchasable,
         String unavailableReason,
@@ -37,15 +37,21 @@ public record LaptopDetailPageModel(
         return LaptopDisplayTextPolicy.cpuLabel(laptopDetail.cpuManufacturer(), laptopDetail.cpu());
     }
 
-    public record EvidenceView(
-            String field,
-            String fieldLabel,
-            String value,
-            String sourceType,
-            String sourceTypeLabel,
-            String sourceUrl,
-            Instant verifiedAt,
-            String verifiedDate
-    ) {
+    public String getDisplayName() {
+        return LaptopDisplayTextPolicy.displayName(laptopDetail.name(), laptopDetail.ramSize(),
+                laptopDetail.storageCapacity(), laptopDetail.os());
+    }
+
+    public String getAffiliatePriceDateLabel() {
+        String raw = laptopDetail.affiliatePriceDate();
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            LocalDate date = LocalDate.parse(raw);
+            return date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 확인";
+        } catch (DateTimeParseException ex) {
+            return raw + " 확인";
+        }
     }
 }

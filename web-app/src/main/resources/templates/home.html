@@ -61,7 +61,7 @@
                         <span class="goods-name recent-name" th:text="${item.name}">노트북 이름</span>
                         <span class="goods-spec" th:text="${item.specLine}">15형 · 8GB · 256GB</span>
                         <span class="goods-price" th:text="${item.visiblePrice == null ? '가격 확인 중' : #numbers.formatInteger(item.visiblePrice, 1, 'COMMA') + '원'}">0원</span>
-                        <span class="goods-note" th:if="${item.windowsCostSeparate}">윈도우 구입비 별도</span>
+                        <span class="goods-note" th:if="${item.windowsCostSeparate}">윈도우 직접 설치 필요</span>
                         <span class="goods-date" th:if="${item.priceDateLabel != null}" th:text="${item.priceDateLabel}">12월 26일 확인</span>
                     </a>
                 </li>

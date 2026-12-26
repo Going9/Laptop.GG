@@ -96,4 +96,37 @@ class LaptopDisplayTextPolicyTest {
                 3L, "저장만", null, 1_000_000, "356H", null, 512, null, "1920x1200", "인텔");
         assertThat(storageOnly.getSpecs()).containsExactly("인텔 356H", "512GB");
     }
+
+    @Test
+    void displayNameRemovesOnlyMatchingTrailingCapacityAndWindows11Token() {
+        assertThat(LaptopDisplayTextPolicy.displayName("MSI 모던 A16 LE J1M-R7 WIN11 (16GB/512GB)",
+                16, 512, "윈도우 11 홈")).isEqualTo("MSI 모던 A16 LE J1M-R7");
+        assertThat(LaptopDisplayTextPolicy.displayName("MSI 모던 A16 LE J1M-R7 WIN11 (16GB/512GB)",
+                32, 512, "윈도우 11 홈")).isEqualTo("MSI 모던 A16 LE J1M-R7 (16GB/512GB)");
+        assertThat(LaptopDisplayTextPolicy.displayName("HP 옴니북 7 Aero 13-bg1043AU (16GB/512GB)",
+                16, 512, "프리도스")).isEqualTo("HP 옴니북 7 Aero 13-bg1043AU");
+        assertThat(LaptopDisplayTextPolicy.displayName("모델명 WIN11 (16GB/512GB)",
+                16, 512, null)).isEqualTo("모델명 WIN11");
+    }
+
+    @Test
+    void shortCpuAndGpuNamesDropVendorWrappersForComparison() {
+        assertThat(LaptopDisplayTextPolicy.shortCpuName("AMD", "AMD Ryzen 9 8940HX"))
+                .isEqualTo("Ryzen 9 8940HX");
+        assertThat(LaptopDisplayTextPolicy.shortCpuName("Intel", "Intel Core Ultra 7 155H"))
+                .isEqualTo("Core Ultra 7 155H");
+        assertThat(LaptopDisplayTextPolicy.shortCpuName("인텔", "338H")).isEqualTo("338H");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("NVIDIA GeForce RTX 5070 Laptop GPU"))
+                .isEqualTo("RTX 5070");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("NVIDIA GeForce RTX 4060 Laptop GPU"))
+                .isEqualTo("RTX 4060");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("AMD Radeon 680M"))
+                .isEqualTo("Radeon 680M");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("Intel Arc B370"))
+                .isEqualTo("Arc B370");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("Intel Iris Xe Graphics"))
+                .isEqualTo("Iris Xe");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("Intel Graphics"))
+                .isEqualTo("Intel Graphics");
+    }
 }

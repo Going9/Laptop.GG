@@ -390,14 +390,21 @@ class RecommendationIntegrationTest {
         ComparePageModel.CompareRow cpuRow = page.rows().stream()
                 .filter(row -> "CPU".equals(row.label())).findFirst().orElseThrow();
         assertThat(cpuRow.cells()).extracting(ComparePageModel.CompareCell::value)
-                .containsExactly("AMD 340", "인텔 356H");
+                .containsExactly("340", "356H");
+        assertThat(cpuRow.cells()).extracting(ComparePageModel.CompareCell::standing)
+                .containsExactly(ComparePageModel.Standing.LOSE, ComparePageModel.Standing.WIN);
+        ComparePageModel.CompareRow gpuRow = page.rows().stream()
+                .filter(row -> "그래픽".equals(row.label())).findFirst().orElseThrow();
+        assertThat(gpuRow.cells()).extracting(ComparePageModel.CompareCell::value)
+                .containsExactly("Intel Graphics", "Intel Graphics");
         ComparePageModel.CompareRow osRow = page.rows().stream()
                 .filter(row -> "운영체제".equals(row.label())).findFirst().orElseThrow();
         assertThat(osRow.cells()).extracting(ComparePageModel.CompareCell::value)
                 .containsExactly("윈도우 11 홈", "윈도우 11 홈");
-        assertThat(osRow.different()).isFalse();
-        assertThat(osRow.cells()).allMatch(cell -> !cell.different());
-        assertThat(compare.getResponse().getContentAsString()).contains("AMD 340 → 인텔 356H");
+        assertThat(osRow.cells()).allMatch(cell -> cell.standing() == ComparePageModel.Standing.NONE);
+        String compareHtml = compare.getResponse().getContentAsString();
+        assertThat(compareHtml).contains("340", "356H", "class=\"win\"", "class=\"lose\"")
+                .doesNotContain("AMD 340 → 인텔 356H", "첫 번째 제품과 비교하면", "와의 차이");
 
         String apiDetail = mvc.perform(get("/api/laptops").param("id", String.valueOf(aId)))
                 .andExpect(status().isOk())
@@ -417,8 +424,8 @@ class RecommendationIntegrationTest {
         String catalogHtml = mvc.perform(get("/laptops").param("q", "노트북"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(catalogHtml).contains("윈도우 구입비 별도");
-        assertThat(catalogHtml.split("윈도우 구입비 별도", -1).length - 1).isEqualTo(1);
+        assertThat(catalogHtml).contains("윈도우 직접 설치 필요");
+        assertThat(catalogHtml.split("윈도우 직접 설치 필요", -1).length - 1).isEqualTo(1);
 
         MvcResult compare = mvc.perform(get("/compare")
                         .param("ids", String.valueOf(aId))
@@ -431,14 +438,13 @@ class RecommendationIntegrationTest {
         ComparePageModel.CompareRow priceRow = page.rows().stream()
                 .filter(row -> "가격".equals(row.label())).findFirst().orElseThrow();
         assertThat(priceRow.cells()).extracting(ComparePageModel.CompareCell::note)
-                .containsExactly("윈도우 구입비 별도", null);
+                .containsExactly("윈도우 직접 설치 필요", null);
+        assertThat(priceRow.cells()).allMatch(cell -> cell.standing() == ComparePageModel.Standing.NONE);
         String html = compare.getResponse().getContentAsString();
         assertThat(html)
-                .contains("가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.")
-                .contains("판매가가 20만원 비싸요.")
-                .doesNotContain("가격이 20만원 비싸요.")
-                .doesNotContain("총비용");
-        assertThat(html.split("윈도우 구입비 별도", -1).length - 1).isEqualTo(2);
+                .doesNotContain("판매가 기준", "판매가가 20만원", "가격이 20만원", "총비용", "compare-summary")
+                .contains("compare-table");
+        assertThat(html.split("윈도우 직접 설치 필요", -1).length - 1).isEqualTo(2);
     }
 
     @Test
@@ -448,19 +454,19 @@ class RecommendationIntegrationTest {
             String catalogHtml = mvc.perform(get("/laptops").param("q", "노트북"))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
-            assertThat(catalogHtml).as(os).doesNotContain("윈도우 구입비 별도");
+            assertThat(catalogHtml).as(os).doesNotContain("윈도우 직접 설치 필요");
 
             String compareHtml = mvc.perform(get("/compare")
                             .param("ids", String.valueOf(aId))
                             .param("ids", String.valueOf(bId)))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
-            assertThat(compareHtml).as(os).doesNotContain("윈도우 구입비 별도");
+            assertThat(compareHtml).as(os).doesNotContain("윈도우 직접 설치 필요");
 
             String detailHtml = mvc.perform(get("/laptops/" + aId))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
-            assertThat(detailHtml).as(os).doesNotContain("윈도우 구입비 별도");
+            assertThat(detailHtml).as(os).doesNotContain("윈도우 직접 설치 필요");
         }
     }
 
@@ -475,7 +481,7 @@ class RecommendationIntegrationTest {
                         .param("os", "WINDOWS_SELF_INSTALL"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("프리도스 추천 노트북", "판매가", "윈도우 구입비 별도", "총비용")
+        assertThat(html).contains("프리도스 추천 노트북", "판매가", "윈도우 직접 설치 필요", "총비용")
                 .doesNotContain("확인 못 함");
         RecommendationResultPageModel page = (RecommendationResultPageModel) mvc.perform(get("/recommends/result")
                         .param("budget", "900000")
@@ -512,7 +518,8 @@ class RecommendationIntegrationTest {
                 .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("noindex,nofollow")))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(compare).contains("A 노트북", "B 노트북", "와의 차이");
+        assertThat(compare).contains("A 노트북", "B 노트북", "compare-table")
+                .doesNotContain("첫 번째 제품과 비교하면", "와의 차이", "compare-summary");
         mvc.perform(get("/compare").param("ids", String.valueOf(aId)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("2~3개")));

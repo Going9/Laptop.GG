@@ -4,348 +4,351 @@
 <body class="app-body page-laptop-detail" th:with="detail=${laptopPage.laptopDetail}">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 
-<main id="main-content" tabindex="-1" class="page-shell detail-shell">
-    <nav class="crumb" aria-label="현재 위치"><a href="/laptops">노트북 도감</a><span aria-hidden="true"> / </span><span>모델 상세</span></nav>
-
-    <section class="detail-hero" aria-labelledby="detail-title">
-        <div class="detail-media-stage">
-            <th:block th:replace="~{fragments/layout :: productImage(${detail.imageUrl}, ${detail.name})}"></th:block>
-        </div>
-
-        <div class="detail-copy">
-            <h1 class="detail-title" id="detail-title" th:utext="${productNameRenderer.html(detail.name)}"></h1>
-
-            <div class="usage-strip" th:if="${!#lists.isEmpty(detail.usage)}">
-                <span class="usage-chip" th:each="usage : ${detail.usage}" th:text="${usage}"></span>
+<main id="main-content" tabindex="-1" class="detail-page">
+    <div class="page detail-top">
+        <section class="show detail-hero" aria-labelledby="detail-title">
+            <div class="photo detail-media-stage">
+                <th:block th:replace="~{fragments/layout :: productImage(${detail.imageUrl}, ${laptopPage.displayName})}"></th:block>
             </div>
 
-            <div class="product-price detail-price-block">
-                <span class="price-label">확인 가격</span>
-                <strong class="price-amount detail-price" th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
-                <span class="price-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 구입비 별도</span>
-            </div>
-            <p class="field-note price-stale-note" th:if="${detail.priceStale}">가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.</p>
-            <p class="field-note" th:if="${detail.affiliatePriceDate != null}">
-                <time th:datetime="${detail.affiliatePriceDate}" th:text="${detail.affiliatePriceDate}"></time>
-                쿠팡 가격 기준
-            </p>
+            <div class="detail-copy">
+                <h1 class="pick-name detail-title" id="detail-title" th:utext="${productNameRenderer.html(laptopPage.displayName)}"></h1>
 
-            <div class="detail-actions">
-                <a th:if="${laptopPage.purchasable}"
-                   th:href="${detail.affiliateUrl}" class="button button-primary"
-                   target="_blank" rel="nofollow sponsored noopener noreferrer"
-                   data-track-event="BUY_CLICK" data-track-slot="detail"
-                   th:attr="data-track-laptop-id=${detail.id}">쿠팡에서 보기</a>
-                <p class="unavailable-reason" th:if="${!laptopPage.purchasable}" th:text="${laptopPage.unavailableReason}">지금은 구매할 수 없어요.</p>
-                <a th:if="${!detail.affiliateManaged and detail.detailPage != null}" th:href="${detail.detailPage}"
-                   class="button button-secondary" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
-                <a th:if="${laptopPage.recommendedResultUrl != null}"
-                   th:href="${laptopPage.recommendedResultUrl}" class="button button-secondary">추천 결과로 돌아가기</a>
-                <a th:href="${laptopPage.recommendsUrl}" class="button button-secondary">내 조건으로 추천받기</a>
-            </div>
-            <p class="affiliate-note" th:if="${detail.affiliateUrl != null}">
-                이 페이지는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.
-            </p>
-        </div>
-    </section>
-
-    <section class="fit-summary" th:if="${!#lists.isEmpty(laptopPage.recommendedFor) or !#lists.isEmpty(laptopPage.possibleFor) or !#lists.isEmpty(laptopPage.notRecommendedFor)}" aria-label="판정 요약">
-        <div class="fit-column fit-good" th:if="${!#lists.isEmpty(laptopPage.recommendedFor)}">
-            <h2>이런 분께 맞아요</h2>
-            <ul class="fit-purpose-list">
-                <li th:each="fit : ${laptopPage.recommendedFor}" th:text="${fit.purposeLabel}"></li>
-            </ul>
-        </div>
-        <div class="fit-column fit-possible" th:if="${!#lists.isEmpty(laptopPage.possibleFor)}">
-            <h2>할 수는 있지만 여유가 적어요</h2>
-            <ul class="fit-purpose-list">
-                <li th:each="fit : ${laptopPage.possibleFor}" th:text="${fit.purposeLabel}"></li>
-            </ul>
-        </div>
-        <div class="fit-column fit-bad" th:if="${!#lists.isEmpty(laptopPage.notRecommendedFor)}">
-            <h2>이런 분께는 맞지 않아요</h2>
-            <ul class="fit-purpose-list">
-                <li th:each="fit : ${laptopPage.notRecommendedFor}" th:text="${fit.purposeLabel}"></li>
-            </ul>
-        </div>
-    </section>
-
-    <section class="spec-panel purpose-fit-panel" aria-labelledby="purpose-fit-title">
-        <h2 class="spec-panel-title" id="purpose-fit-title">용도별 판정</h2>
-        <table class="fit-table">
-            <caption class="sr-only">용도별 성능 판정</caption>
-            <thead>
-            <tr><th scope="col">용도</th><th scope="col">판정</th></tr>
-            </thead>
-            <tbody>
-            <tr th:each="fit : ${laptopPage.purposeFits}" th:classappend="'fit-row fit-' + ${#strings.toLowerCase(fit.fit)}">
-                <th scope="row" th:text="${fit.purposeLabel}">문서 작업</th>
-                <td>
-                    <span class="fit-badge" th:classappend="'fit-' + ${#strings.toLowerCase(fit.fit)}">
-                        <span class="fit-mark" aria-hidden="true"></span>
-                        <span th:text="${fit.fitLabel}">충분</span>
-                    </span>
-                </td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-
-    <section class="spec-panel" th:if="${!#lists.isEmpty(laptopPage.cautions)}" aria-labelledby="cautions-title">
-        <h2 class="spec-panel-title" id="cautions-title">감수할 점</h2>
-        <ul class="caution-list">
-            <li th:each="caution : ${laptopPage.cautions}">
-                <span class="caution-mark" aria-hidden="true"></span>
-                <span th:text="${caution}"></span>
-            </li>
-        </ul>
-    </section>
-
-    <section class="spec-panel price-trend" aria-labelledby="price-trend-title" th:if="${laptopPage.priceTrend != null}" th:with="trend=${laptopPage.priceTrend}">
-        <h2 class="spec-panel-title" id="price-trend-title">가격 변동</h2>
-        <p class="field-note" th:if="${#lists.size(trend.steps) == 1}" th:text="${trend.first.date + '부터 가격을 기록하고 있습니다. 아직 변동이 없습니다.'}"></p>
-        <th:block th:if="${#lists.size(trend.steps) > 1}">
-            <div class="price-trend-summary">
-                <div><span class="metric-label">현재 가격</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.current.price, 1, 'COMMA') + '원'}"></span></div>
-                <div><span class="metric-label">최저 가격</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.lowest, 1, 'COMMA') + '원'}"></span></div>
-                <div><span class="metric-label">최고 가격</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.highest, 1, 'COMMA') + '원'}"></span></div>
-            </div>
-            <div class="price-chart">
-                <div class="price-chart-scale" aria-hidden="true">
-                    <span th:text="${#numbers.formatInteger(trend.highest, 1, 'COMMA')}"></span>
-                    <span th:text="${#numbers.formatInteger(trend.lowest, 1, 'COMMA')}"></span>
+                <div class="usage-strip" th:if="${!#lists.isEmpty(detail.usage)}">
+                    <span class="usage-chip" th:each="usage : ${detail.usage}" th:text="${usage}"></span>
                 </div>
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
-                     th:attr="aria-label=${trend.first.date + '부터 ' + trend.lastDate + '까지의 가격 변동 그래프. 자세한 값은 아래 변동 내역에 있습니다.'}">
-                    <path class="price-chart-grid" d="M0 0H100M0 100H100"></path>
-                    <path class="price-chart-line" th:attr="d=${trend.line}"></path>
-                    <path class="price-chart-dot" th:attr="d=${trend.endDot}"></path>
-                    <rect class="price-chart-hit" th:each="step : ${trend.steps}" y="0" height="100" th:attr="x=${step.x},width=${step.width}">
-                        <title th:text="${step.date + '부터 ' + #numbers.formatInteger(step.price, 1, 'COMMA') + '원'}"></title>
-                    </rect>
-                </svg>
-                <div class="price-chart-dates" aria-hidden="true">
-                    <span th:text="${trend.first.date}"></span><span th:text="${trend.lastDate}"></span>
+
+                <div class="price detail-price-block">
+                    <strong class="price-amount detail-price" th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
+                    <p class="field-note detail-date" th:if="${detail.affiliatePriceDate != null}">
+                        <time th:datetime="${detail.affiliatePriceDate}" th:text="${laptopPage.affiliatePriceDateLabel}">12월 27일 확인</time>
+                    </p>
+                    <span class="price-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 직접 설치 필요</span>
+                </div>
+                <p class="field-note price-stale-note" th:if="${detail.priceStale}">가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.</p>
+
+                <dl class="tiles">
+                    <div>
+                        <dt>무게</dt>
+                        <dd th:text="${detail.weight != null ? #strings.replace(detail.weight + 'kg', '.0kg', 'kg') : '확인 불가'}">1.49kg</dd>
+                    </div>
+                    <div>
+                        <dt>화면</dt>
+                        <dd th:text="${detail.screenSize != null ? detail.screenSize + '형' : '확인 불가'}">16형</dd>
+                    </div>
+                    <div>
+                        <dt>RAM</dt>
+                        <dd th:text="${detail.ramSize != null ? detail.ramSize + 'GB' : '확인 불가'}">16GB</dd>
+                    </div>
+                    <div>
+                        <dt>SSD</dt>
+                        <dd th:text="${detail.storageCapacity != null ? detail.storageCapacity + 'GB' : '확인 불가'}">512GB</dd>
+                    </div>
+                </dl>
+
+                <dl class="rows">
+                    <div>
+                        <dt>CPU</dt>
+                        <dd th:text="${laptopPage.displayCpu ?: '확인되지 않았어요'}">확인되지 않았어요</dd>
+                    </div>
+                    <div>
+                        <dt>그래픽</dt>
+                        <dd th:text="${detail.graphicsType ?: '확인되지 않았어요'}">확인되지 않았어요</dd>
+                    </div>
+                    <div>
+                        <dt>운영체제</dt>
+                        <dd th:text="${detail.os ?: '확인되지 않았어요'}">확인되지 않았어요</dd>
+                    </div>
+                </dl>
+
+                <p class="ad affiliate-note" th:if="${detail.affiliateUrl != null}">
+                    이 사이트는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.
+                </p>
+
+                <div class="detail-actions" th:classappend="${laptopPage.purchasable ? 'has-buy' : 'no-buy'}">
+                    <a th:if="${laptopPage.purchasable}"
+                       th:href="${detail.affiliateUrl}" class="button button-primary"
+                       target="_blank" rel="nofollow sponsored noopener noreferrer"
+                       data-track-event="BUY_CLICK" data-track-slot="detail"
+                       th:attr="data-track-laptop-id=${detail.id}">쿠팡에서 보기</a>
+                    <p class="unavailable-reason" th:if="${!laptopPage.purchasable}" th:text="${laptopPage.unavailableReason}">지금은 구매할 수 없어요.</p>
+                    <a th:href="${laptopPage.recommendsUrl}" class="button button-secondary detail-recommend">내 조건으로 추천받기</a>
+                    <a th:if="${laptopPage.recommendedResultUrl != null}"
+                       th:href="${laptopPage.recommendedResultUrl}" class="button button-secondary detail-extra">추천 결과로 돌아가기</a>
+                    <a th:if="${!detail.affiliateManaged and detail.detailPage != null}" th:href="${detail.detailPage}"
+                       class="button button-secondary detail-extra" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
                 </div>
             </div>
-            <details class="price-trend-details">
-                <summary th:text="${'변동 내역 ' + (#lists.size(trend.steps) - 1) + '건'}"></summary>
-                <table>
-                    <thead><tr><th scope="col">날짜</th><th scope="col">가격</th><th scope="col">변동</th></tr></thead>
-                    <tbody>
-                    <tr th:each="i : ${#numbers.sequence(#lists.size(trend.steps) - 1, 0, -1)}" th:with="step=${trend.steps[i]}">
-                        <td th:text="${step.date}"></td>
-                        <td th:text="${#numbers.formatInteger(step.price, 1, 'COMMA') + '원'}"></td>
-                        <td th:text="${step.change == null ? '첫 기록' : #numbers.formatInteger(step.change < 0 ? -step.change : step.change, 1, 'COMMA') + (step.change < 0 ? '원 하락' : '원 상승')}"></td>
-                    </tr>
-                    </tbody>
-                </table>
+        </section>
+    </div>
+
+    <div class="gray detail-lower">
+        <div class="page stack">
+            <section class="card purpose-card" th:if="${!#lists.isEmpty(laptopPage.purposeFits) or !#lists.isEmpty(laptopPage.cautions)}" aria-labelledby="purpose-fit-title">
+                <h2 class="card-h" id="purpose-fit-title">용도별 판정</h2>
+                <ul class="judge" th:if="${!#lists.isEmpty(laptopPage.purposeFits)}">
+                    <li th:each="fit : ${laptopPage.purposeFits}" th:classappend="' fit-' + ${#strings.toLowerCase(fit.fit)}">
+                        <th:block th:replace="~{fragments/layout :: fitIcon(${fit.fit})}"></th:block>
+                        <b th:text="${fit.purposeLabel}">문서 작업</b>
+                        <small th:text="${fit.fitLabel}">충분</small>
+                    </li>
+                </ul>
+                <th:block th:if="${!#lists.isEmpty(laptopPage.cautions)}">
+                    <h3 class="sub-h">감수할 점</h3>
+                    <ul class="notes caution-list">
+                        <li th:each="caution : ${laptopPage.cautions}">
+                            <th:block th:replace="~{fragments/layout :: iconWarn}"></th:block>
+                            <span th:text="${caution}"></span>
+                        </li>
+                    </ul>
+                </th:block>
+            </section>
+
+            <section class="card price-trend" aria-labelledby="price-trend-title" th:if="${laptopPage.priceTrend != null}" th:with="trend=${laptopPage.priceTrend}">
+                <h2 class="card-h" id="price-trend-title">가격 변동</h2>
+                <p class="field-note" th:if="${#lists.size(trend.steps) == 1}" th:text="${trend.first.date + '부터 가격을 기록하고 있습니다. 아직 변동이 없습니다.'}"></p>
+                <th:block th:if="${#lists.size(trend.steps) > 1}">
+                    <div class="price-trend-summary">
+                        <div><span class="metric-label">현재</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.current.price, 1, 'COMMA') + '원'}"></span></div>
+                        <div><span class="metric-label">최저</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.lowest, 1, 'COMMA') + '원'}"></span></div>
+                        <div><span class="metric-label">최고</span><span class="metric-value" th:text="${#numbers.formatInteger(trend.highest, 1, 'COMMA') + '원'}"></span></div>
+                    </div>
+                    <div class="price-chart">
+                        <div class="price-chart-scale" aria-hidden="true">
+                            <span th:text="${#numbers.formatInteger(trend.highest, 1, 'COMMA')}"></span>
+                            <span th:text="${#numbers.formatInteger(trend.lowest, 1, 'COMMA')}"></span>
+                        </div>
+                        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
+                             th:attr="aria-label=${trend.first.date + '부터 ' + trend.lastDate + '까지의 가격 변동 그래프. 자세한 값은 아래 변동 내역에 있습니다.'}">
+                            <path class="price-chart-grid" d="M0 0H100M0 100H100"></path>
+                            <path class="price-chart-line" th:attr="d=${trend.line}"></path>
+                            <path class="price-chart-dot" th:attr="d=${trend.endDot}"></path>
+                            <rect class="price-chart-hit" th:each="step : ${trend.steps}" y="0" height="100" th:attr="x=${step.x},width=${step.width}">
+                                <title th:text="${step.date + '부터 ' + #numbers.formatInteger(step.price, 1, 'COMMA') + '원'}"></title>
+                            </rect>
+                        </svg>
+                        <div class="price-chart-dates" aria-hidden="true">
+                            <span th:text="${trend.first.date}"></span><span th:text="${trend.lastDate}"></span>
+                        </div>
+                    </div>
+                    <details class="price-trend-details">
+                        <summary th:text="${'변동 내역 ' + (#lists.size(trend.steps) - 1) + '건'}"></summary>
+                        <table>
+                            <thead><tr><th scope="col">날짜</th><th scope="col">가격</th><th scope="col">변동</th></tr></thead>
+                            <tbody>
+                            <tr th:each="i : ${#numbers.sequence(#lists.size(trend.steps) - 1, 0, -1)}" th:with="step=${trend.steps[i]}">
+                                <td th:text="${step.date}"></td>
+                                <td th:text="${#numbers.formatInteger(step.price, 1, 'COMMA') + '원'}"></td>
+                                <td th:text="${step.change == null ? '첫 기록' : #numbers.formatInteger(step.change < 0 ? -step.change : step.change, 1, 'COMMA') + (step.change < 0 ? '원 하락' : '원 상승')}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </details>
+                </th:block>
+            </section>
+
+            <section class="card specs-card" aria-labelledby="specs-title">
+                <h2 class="card-h" id="specs-title">사양</h2>
+                <div class="specs spec-table">
+                    <section>
+                        <h3>성능</h3>
+                        <dl class="rows">
+                            <div>
+                                <dt class="spec-term" th:text="${detail.cpuManufacturer != null ? '프로세서 · ' + detail.cpuManufacturer : '프로세서'}">프로세서</dt>
+                                <dd><span class="spec-desc" th:text="${laptopPage.displayCpu ?: '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">그래픽</dt>
+                                <dd><span class="spec-desc" th:text="${detail.graphicsType ?: '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">그래픽 전력 정보</dt>
+                                <dd><span class="spec-desc" th:text="${detail.tgp == null ? '확인되지 않았어요' : (detail.tgp == 0 ? '내장 그래픽' : detail.tgp + 'W')}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">메모리</dt>
+                                <dd><span class="spec-desc" th:text="${detail.ramSize != null ? detail.ramSize + 'GB · ' + (detail.ramType ?: '종류 확인되지 않았어요') : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">메모리 교체</dt>
+                                <dd><span class="spec-desc" th:text="${detail.isRamReplaceable == null ? '확인되지 않았어요' : (detail.isRamReplaceable ? '가능' : '불가')}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">저장 공간</dt>
+                                <dd><span class="spec-desc" th:text="${detail.storageCapacity != null ? detail.storageCapacity + 'GB' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">추가 저장 슬롯</dt>
+                                <dd><span class="spec-desc" th:text="${detail.storageSlotCount != null ? detail.storageSlotCount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">운영체제</dt>
+                                <dd><span class="spec-desc" th:text="${detail.os ?: '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section>
+                        <h3>화면</h3>
+                        <dl class="rows">
+                            <div>
+                                <dt class="spec-term">크기</dt>
+                                <dd><span class="spec-desc" th:text="${detail.screenSize != null ? detail.screenSize + '형' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">해상도</dt>
+                                <dd><span class="spec-desc" th:text="${detail.resolution ?: '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">밝기</dt>
+                                <dd><span class="spec-desc" th:text="${detail.brightness != null ? detail.brightness + '니트' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">주사율</dt>
+                                <dd><span class="spec-desc" th:text="${detail.refreshRate != null ? detail.refreshRate + 'Hz' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div th:if="${detail.displayColor != null and detail.displayColor.colorGamut != null}">
+                                <dt class="spec-term">색역</dt>
+                                <dd><span class="spec-desc" th:text="${detail.displayColor.colorGamut}">sRGB 100%</span></dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section>
+                        <h3>크기·무게·배터리</h3>
+                        <dl class="rows">
+                            <div>
+                                <dt class="spec-term">무게</dt>
+                                <dd><span class="spec-desc" th:text="${detail.weight != null ? #strings.replace(detail.weight + 'kg', '.0kg', 'kg') : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">배터리</dt>
+                                <dd><span class="spec-desc" th:text="${detail.batteryCapacity != null ? #strings.replace(detail.batteryCapacity + 'Wh', '.0Wh', 'Wh') : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section>
+                        <h3>연결·충전</h3>
+                        <dl class="rows">
+                            <div>
+                                <dt class="spec-term">썬더볼트</dt>
+                                <dd><span class="spec-desc" th:text="${detail.thunderboltCount != null ? detail.thunderboltCount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">USB-C</dt>
+                                <dd><span class="spec-desc" th:text="${detail.usbCCount != null ? detail.usbCCount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">USB-A</dt>
+                                <dd><span class="spec-desc" th:text="${detail.usbACount != null ? detail.usbACount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">SD 카드</dt>
+                                <dd><span class="spec-desc" th:text="${detail.sdCard ?: '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                            </div>
+                            <div>
+                                <dt class="spec-term">USB-C 충전</dt>
+                                <dd><span class="spec-desc" th:text="${detail.isSupportsPdCharging == null ? '확인되지 않았어요' : (detail.isSupportsPdCharging ? '지원' : '미지원')}">확인되지 않았어요</span></dd>
+                            </div>
+                        </dl>
+                    </section>
+                </div>
+            </section>
+
+            <section class="card related-panel" th:if="${!#lists.isEmpty(laptopPage.sameFamilyConfigurations)}" aria-labelledby="family-title">
+                <h2 class="card-h" id="family-title">같은 모델의 다른 구성</h2>
+                <ul class="finds related-list">
+                    <li th:each="item : ${laptopPage.sameFamilyConfigurations}">
+                        <a th:href="@{/laptops/{id}(id=${item.id})}">
+                            <span class="photo"><th:block th:replace="~{fragments/layout :: thumbnail(${item.imageUrl}, '', false)}"></th:block></span>
+                            <b th:text="${item.displayName}">같은 모델 구성</b>
+                            <strong class="price-inline" th:if="${item.visiblePrice != null}" th:text="${#numbers.formatInteger(item.visiblePrice, 1, 'COMMA') + '원'}"></strong>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="card related-panel" th:if="${!#lists.isEmpty(laptopPage.similarProducts)}" aria-labelledby="similar-title">
+                <h2 class="card-h" id="similar-title">비슷한 제품</h2>
+                <ul class="finds related-list">
+                    <li th:each="item : ${laptopPage.similarProducts}">
+                        <a th:href="@{/laptops/{id}(id=${item.id})}">
+                            <span class="photo"><th:block th:replace="~{fragments/layout :: thumbnail(${item.imageUrl}, '', false)}"></th:block></span>
+                            <b th:text="${item.displayName}">비슷한 제품</b>
+                            <strong class="price-inline" th:if="${item.visiblePrice != null}" th:text="${#numbers.formatInteger(item.visiblePrice, 1, 'COMMA') + '원'}"></strong>
+                        </a>
+                    </li>
+                </ul>
+            </section>
+
+            <details class="card fold comment-panel" th:attr="open=${commentOpen != null and commentOpen ? 'open' : null}">
+                <summary class="card-h" id="comments-title"><span>사용자 의견 <span class="comment-count" th:text="${#lists.size(laptopPage.comments)} + '개'"></span></span></summary>
+                <p class="form-error" role="alert" th:if="${commentError != null}" th:text="${commentError}"></p>
+
+                <form th:action="@{/comments}" method="post" class="comment-form">
+                    <input type="hidden" name="laptopId" th:value="${laptopPage.commentRequest.laptopId}">
+                    <div class="comment-form-grid">
+                        <label>
+                            <span>작성자</span>
+                            <input type="text" name="author" th:value="${laptopPage.commentRequest.author}" maxlength="40" required>
+                        </label>
+                        <label>
+                            <span>비밀번호</span>
+                            <input type="password" name="passWord" maxlength="72" required>
+                        </label>
+                    </div>
+                    <label>
+                        <span>내용 (최대 255자)</span>
+                        <textarea name="content" rows="4" maxlength="255" required th:text="${laptopPage.commentRequest.content}"></textarea>
+                    </label>
+                    <button type="submit" class="button button-primary">댓글 남기기</button>
+                </form>
+
+                <div class="comment-empty" th:if="${#lists.isEmpty(laptopPage.comments)}">아직 등록된 의견이 없습니다.</div>
+
+                <div class="comment-list" th:unless="${#lists.isEmpty(laptopPage.comments)}">
+                    <article class="comment-item" th:each="comment : ${laptopPage.comments}">
+                        <div class="comment-copy">
+                            <strong th:text="${comment.author}"></strong>
+                            <p th:text="${comment.content}"></p>
+                        </div>
+                        <div class="comment-actions">
+                            <details class="comment-action">
+                                <summary>수정</summary>
+                                <form class="comment-inline-form"
+                                      method="post"
+                                      th:action="@{'/comments/' + ${comment.id} + '/edit'}">
+                                    <label><span>수정할 내용 (최대 255자)</span><textarea name="content" rows="2" maxlength="255" required th:text="${comment.content}"></textarea></label>
+                                    <label><span>댓글 비밀번호</span><input type="password" name="passWord" maxlength="72" required autocomplete="off"></label>
+                                    <button type="submit" class="button button-secondary">수정 저장</button>
+                                </form>
+                            </details>
+                            <details class="comment-action">
+                                <summary>삭제</summary>
+                                <form class="comment-delete-form"
+                                      method="post"
+                                      th:action="@{'/comments/' + ${comment.id} + '/delete'}">
+                                    <label><span>댓글 비밀번호</span><input type="password" name="passWord" maxlength="72" required autocomplete="off"></label>
+                                    <button type="submit" class="button ghost-button">삭제하기</button>
+                                </form>
+                            </details>
+                        </div>
+                    </article>
+                </div>
             </details>
-        </th:block>
-    </section>
-
-    <section class="spec-panel" aria-labelledby="specs-title">
-        <h2 class="spec-panel-title" id="specs-title">사양</h2>
-        <table class="spec-table">
-            <caption class="sr-only">분류별 사양</caption>
-            <tbody>
-            <tr class="spec-group"><th colspan="2">성능</th></tr>
-            <tr>
-                <th scope="row" class="spec-term" th:text="${detail.cpuManufacturer != null ? '프로세서 · ' + detail.cpuManufacturer : '프로세서'}">프로세서 · 인텔</th>
-                <td><span class="spec-desc" th:text="${laptopPage.displayCpu ?: '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">그래픽</th>
-                <td><span class="spec-desc" th:text="${detail.graphicsType ?: '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">그래픽 전력 정보</th>
-                <td><span class="spec-desc" th:text="${detail.tgp == null ? '확인되지 않았어요' : (detail.tgp == 0 ? '내장 그래픽' : detail.tgp + 'W')}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">메모리</th>
-                <td><span class="spec-desc" th:text="${detail.ramSize != null ? detail.ramSize + 'GB · ' + (detail.ramType ?: '종류 확인되지 않았어요') : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">메모리 교체</th>
-                <td><span class="spec-desc" th:text="${detail.isRamReplaceable == null ? '확인되지 않았어요' : (detail.isRamReplaceable ? '가능' : '불가')}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">저장 공간</th>
-                <td><span class="spec-desc" th:text="${detail.storageCapacity != null ? detail.storageCapacity + 'GB' : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">추가 저장 슬롯</th>
-                <td><span class="spec-desc" th:text="${detail.storageSlotCount != null ? detail.storageSlotCount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">운영체제</th>
-                <td><span class="spec-desc" th:text="${detail.os ?: '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr class="spec-group"><th colspan="2">화면</th></tr>
-            <tr>
-                <th scope="row" class="spec-term">화면 크기</th>
-                <td><span class="spec-desc" th:text="${detail.screenSize != null ? detail.screenSize + '형' : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">해상도</th>
-                <td><span class="spec-desc" th:text="${detail.resolution ?: '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">밝기</th>
-                <td><span class="spec-desc" th:text="${detail.brightness != null ? detail.brightness + '니트' : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">화면 주사율</th>
-                <td><span class="spec-desc" th:text="${detail.refreshRate != null ? detail.refreshRate + 'Hz' : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr th:if="${detail.displayColor != null and detail.displayColor.colorGamut != null}">
-                <th scope="row" class="spec-term">색역</th>
-                <td><span class="spec-desc" th:text="${detail.displayColor.colorGamut}">sRGB 100%</span></td>
-            </tr>
-            <tr class="spec-group"><th colspan="2">크기·무게·배터리</th></tr>
-            <tr>
-                <th scope="row" class="spec-term">무게</th>
-                <td><span class="spec-desc" th:text="${detail.weight != null ? #strings.replace(detail.weight + 'kg', '.0kg', 'kg') : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">배터리</th>
-                <td><span class="spec-desc" th:text="${detail.batteryCapacity != null ? #strings.replace(detail.batteryCapacity + 'Wh', '.0Wh', 'Wh') : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr class="spec-group"><th colspan="2">연결·충전</th></tr>
-            <tr>
-                <th scope="row" class="spec-term">썬더볼트 포트</th>
-                <td><span class="spec-desc" th:text="${detail.thunderboltCount != null ? detail.thunderboltCount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">USB-C 포트</th>
-                <td><span class="spec-desc" th:text="${detail.usbCCount != null ? detail.usbCCount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">USB-A 포트</th>
-                <td><span class="spec-desc" th:text="${detail.usbACount != null ? detail.usbACount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">SD 카드 슬롯</th>
-                <td><span class="spec-desc" th:text="${detail.sdCard ?: '확인되지 않았어요'}">확인되지 않았어요</span></td>
-            </tr>
-            <tr>
-                <th scope="row" class="spec-term">USB-C 충전</th>
-                <td><span class="spec-desc" th:text="${detail.isSupportsPdCharging == null ? '확인되지 않았어요' : (detail.isSupportsPdCharging ? '지원' : '미지원')}">확인되지 않았어요</span></td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
-
-    <section class="spec-panel related-panel" th:if="${!#lists.isEmpty(laptopPage.sameFamilyConfigurations)}" aria-labelledby="family-title">
-        <h2 class="spec-panel-title" id="family-title">같은 모델의 다른 구성</h2>
-        <ul class="related-list">
-            <li th:each="item : ${laptopPage.sameFamilyConfigurations}">
-                <a th:href="@{/laptops/{id}(id=${item.id})}">
-                    <span class="related-name" th:text="${item.name}">같은 모델 구성</span>
-                    <span class="related-price" th:if="${item.visiblePrice != null}" th:text="${#numbers.formatInteger(item.visiblePrice, 1, 'COMMA') + '원'}"></span>
-                </a>
-            </li>
-        </ul>
-    </section>
-
-    <section class="spec-panel related-panel" th:if="${!#lists.isEmpty(laptopPage.similarProducts)}" aria-labelledby="similar-title">
-        <h2 class="spec-panel-title" id="similar-title">비슷한 제품</h2>
-        <ul class="related-list">
-            <li th:each="item : ${laptopPage.similarProducts}">
-                <a th:href="@{/laptops/{id}(id=${item.id})}">
-                    <span class="related-name" th:text="${item.name}">비슷한 제품</span>
-                    <span class="related-price" th:if="${item.visiblePrice != null}" th:text="${#numbers.formatInteger(item.visiblePrice, 1, 'COMMA') + '원'}"></span>
-                </a>
-            </li>
-        </ul>
-    </section>
-
-    <section class="spec-panel" th:if="${not #lists.isEmpty(laptopPage.evidence)}" aria-labelledby="evidence-title">
-        <h2 class="spec-panel-title" id="evidence-title">근거와 확인 시점</h2>
-        <ul class="evidence-list">
-            <li th:each="row : ${laptopPage.evidence}">
-                <span class="evidence-field" th:text="${row.fieldLabel + ' ' + (row.value ?: '')}">해상도 1920x1200</span>
-                <span class="evidence-meta">
-                    <span th:text="${row.sourceTypeLabel}">제조사</span>
-                    <a th:if="${row.sourceUrl != null}" th:href="${row.sourceUrl}" rel="noreferrer">출처</a>
-                    <time th:datetime="${row.verifiedAt}" th:text="${row.verifiedDate + ' 확인'}">2026-12-20 확인</time>
-                </span>
-            </li>
-        </ul>
-    </section>
-
-    <section class="comment-panel" aria-labelledby="comments-title">
-        <div class="comment-panel-heading">
-            <h2 class="spec-panel-title" id="comments-title">사용자 의견</h2>
-            <span class="comment-count" th:text="${#lists.size(laptopPage.comments)} + '개'"></span>
         </div>
-
-        <form th:action="@{/comments}" method="post" class="comment-form">
-            <input type="hidden" name="laptopId" th:value="${laptopPage.commentRequest.laptopId}">
-            <div class="comment-form-grid">
-                <label>
-                    <span>작성자</span>
-                    <input type="text" name="author" th:value="${laptopPage.commentRequest.author}" maxlength="40" required>
-                </label>
-                <label>
-                    <span>비밀번호</span>
-                    <input type="password" name="passWord" maxlength="72" required>
-                </label>
-            </div>
-            <label>
-                <span>내용 (최대 255자)</span>
-                <textarea name="content" rows="4" maxlength="255" required th:text="${laptopPage.commentRequest.content}"></textarea>
-            </label>
-            <button type="submit" class="button button-primary">댓글 남기기</button>
-        </form>
-
-        <div class="comment-empty" th:if="${#lists.isEmpty(laptopPage.comments)}">아직 등록된 의견이 없습니다.</div>
-
-        <div class="comment-list" th:unless="${#lists.isEmpty(laptopPage.comments)}">
-            <article class="comment-item" th:each="comment : ${laptopPage.comments}">
-                <div class="comment-copy">
-                    <strong th:text="${comment.author}"></strong>
-                    <p th:text="${comment.content}"></p>
-                </div>
-                <div class="comment-actions">
-                    <details class="comment-action">
-                        <summary>수정</summary>
-                        <form class="comment-inline-form"
-                              method="post"
-                              th:action="@{'/comments/' + ${comment.id} + '/edit'}">
-                            <label><span>수정할 내용 (최대 255자)</span><textarea name="content" rows="2" maxlength="255" required th:text="${comment.content}"></textarea></label>
-                            <label><span>댓글 비밀번호</span><input type="password" name="passWord" maxlength="72" required autocomplete="off"></label>
-                            <button type="submit" class="button button-secondary">수정 저장</button>
-                        </form>
-                    </details>
-                    <details class="comment-action">
-                        <summary>삭제</summary>
-                        <form class="comment-delete-form"
-                              method="post"
-                              th:action="@{'/comments/' + ${comment.id} + '/delete'}">
-                            <label><span>댓글 비밀번호</span><input type="password" name="passWord" maxlength="72" required autocomplete="off"></label>
-                            <button type="submit" class="button ghost-button">삭제하기</button>
-                        </form>
-                    </details>
-                </div>
-            </article>
-        </div>
-    </section>
+    </div>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 
-<div class="detail-sticky-bar" aria-label="구매 바로가기">
+<div class="detail-sticky-bar" aria-label="구매 바로가기" th:if="${laptopPage.purchasable}">
     <div class="sticky-price">
         <span class="sticky-label">확인 가격</span>
         <strong th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
-        <span class="sticky-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 구입비 별도</span>
+        <span class="sticky-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 직접 설치 필요</span>
     </div>
-    <a th:if="${laptopPage.purchasable}" th:href="${detail.affiliateUrl}"
+    <a th:href="${detail.affiliateUrl}"
        class="button button-primary" target="_blank" rel="nofollow sponsored noopener noreferrer"
        data-track-event="BUY_CLICK" data-track-slot="detail"
        th:attr="data-track-laptop-id=${detail.id}">구매하러 가기</a>
-    <span class="sticky-reason" th:if="${!laptopPage.purchasable}" th:text="${laptopPage.unavailableReason}">구매할 수 없어요.</span>
 </div>
 
 </body>

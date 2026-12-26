@@ -65,7 +65,7 @@
                         <p class="price">
                             <strong th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
                             <span><th:block th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</th:block><th:block th:if="${pick.priceDateLabel != null}" th:text="' · ' + ${pick.priceDateLabel}"></th:block></span>
-                            <b th:if="${pick.windowsCostUnknown}">윈도우 구입비 별도</b>
+                            <b th:if="${pick.windowsCostUnknown}">윈도우 직접 설치 필요</b>
                         </p>
                         <ul class="fits" aria-label="용도별 판정">
                             <li th:each="fit : ${pick.fits}" th:if="${result.selectedPurposes.contains(fit.purpose)}"
@@ -117,7 +117,7 @@
                         <p class="price">
                             <strong th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
                             <span><th:block th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</th:block><th:block th:if="${pick.priceDateLabel != null}" th:text="' · ' + ${pick.priceDateLabel}"></th:block></span>
-                            <b th:if="${pick.windowsCostUnknown}">윈도우 구입비 별도</b>
+                            <b th:if="${pick.windowsCostUnknown}">윈도우 직접 설치 필요</b>
                         </p>
                         <ul class="fits" aria-label="용도별 판정">
                             <li th:each="fit : ${pick.fits}" th:if="${result.selectedPurposes.contains(fit.purpose)}"

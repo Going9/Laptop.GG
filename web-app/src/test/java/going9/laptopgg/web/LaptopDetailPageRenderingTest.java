@@ -4,7 +4,6 @@ import going9.laptopgg.catalog.DisplayColor;
 import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDetailPageData;
 import going9.laptopgg.catalog.LaptopDetailService;
-import going9.laptopgg.catalog.LaptopSpecsView;
 import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.comment.CommentModels;
 import going9.laptopgg.comment.CommentService;
@@ -95,7 +94,8 @@ class LaptopDetailPageRenderingTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(html).contains("https://link.coupang.com/a/test123", "쿠팡에서 보기", "일정액의 수수료",
-                "sponsored noopener noreferrer", "2026-12-22")
+                "sponsored noopener noreferrer", "datetime=\"2026-12-22\"", "12월 22일 확인",
+                "detail-actions has-buy")
                 .doesNotContain("다나와에서 보기");
     }
 
@@ -135,7 +135,7 @@ class LaptopDetailPageRenderingTest {
                     .andReturn().getResponse().getContentAsString();
             String expected = labels[i].equals("확인 불가") ? "확인되지 않았어요" : labels[i];
             assertThat(html).containsPattern(
-                    "<th scope=\"row\" class=\"spec-term\">그래픽 전력 정보</th>\\s*<td>\\s*"
+                    "<dt class=\"spec-term\">그래픽 전력 정보</dt>\\s*<dd>\\s*"
                             + "<span class=\"spec-desc\">" + expected + "</span>");
         }
     }
@@ -166,7 +166,7 @@ class LaptopDetailPageRenderingTest {
     }
 
     @Test
-    void detailShowsPurposeFitsRelatedProductsAndEvidenceSources() throws Exception {
+    void detailShowsPurposeFitsAndRelatedProducts() throws Exception {
         LaptopDetail base = detail(18L, 1_490_000, 0);
         Assessment assessment = new Assessment(
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT, Purpose.CODING, Fit.POSSIBLE,
@@ -178,9 +178,7 @@ class LaptopDetailPageRenderingTest {
                 "Ryzen 7", 16, 512, Instant.parse("2026-12-25T00:00:00Z"), "1920x1200");
         LaptopDetailPageData data = new LaptopDetailPageData(
                 base, List.of(), Instant.parse("2026-12-25T00:00:00Z"), assessment,
-                List.of(family), List.of(similar),
-                List.of(new LaptopSpecsView.SpecEvidenceView("resolution", "1920x1200", "MANUFACTURER",
-                        "https://example.com/spec", Instant.parse("2026-12-20T03:00:00Z"))));
+                List.of(family), List.of(similar), List.of());
         when(detailService.getPage(18L)).thenReturn(data);
         when(commentService.listByLaptop(18L)).thenReturn(List.of());
 
@@ -188,21 +186,12 @@ class LaptopDetailPageRenderingTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("용도별 판정", "문서 작업", "충분", "코딩", "가능", "고사양 게임", "부족",
-                "이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+        assertThat(html).contains("용도별 판정", "class=\"judge\"", "문서 작업", "충분", "코딩", "가능", "고사양 게임", "부족",
                 "같은 모델의 다른 구성", "패밀리 구성",
-                "비슷한 제품", "비슷한 노트북", "근거와 확인 시점", "해상도 1920x1200",
-                "제조사", "https://example.com/spec", "2026-12-20T03:00:00Z", "2026-12-20 확인")
-                .doesNotContain("감수할 점", "고사양 게임에는 성능이 부족해요.");
-        int good = html.indexOf("fit-column fit-good");
-        int possible = html.indexOf("fit-column fit-possible");
-        int bad = html.indexOf("fit-column fit-bad");
-        assertThat(good).isGreaterThanOrEqualTo(0);
-        assertThat(possible).isGreaterThan(good);
-        assertThat(bad).isGreaterThan(possible);
-        assertThat(html.substring(good, possible)).contains("문서 작업").doesNotContain("코딩");
-        assertThat(html.substring(possible, bad)).contains("코딩").doesNotContain("문서 작업");
-        assertThat(html.substring(bad)).contains("고사양 게임");
+                "비슷한 제품", "비슷한 노트북")
+                .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+                        "fit-summary", "fit-column", "감수할 점", "고사양 게임에는 성능이 부족해요.",
+                        "근거와 확인 시점", "evidence-panel", "evidence-list");
     }
 
     @Test
@@ -221,30 +210,30 @@ class LaptopDetailPageRenderingTest {
 
         String sufficient = mockMvc.perform(get("/laptops/21"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(sufficient).contains("이런 분께 맞아요", "문서 작업", "fit-column fit-good")
-                .doesNotContain("할 수는 있지만 여유가 적어요", "fit-column fit-possible",
-                        "이런 분께는 맞지 않아요", "fit-column fit-bad");
+        assertThat(sufficient).contains("용도별 판정", "class=\"judge\"", "문서 작업", "충분", "fit-sufficient")
+                .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+                        "fit-summary", "fit-column");
 
         String possible = mockMvc.perform(get("/laptops/22"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(possible).contains("할 수는 있지만 여유가 적어요", "문서 작업", "fit-column fit-possible")
-                .doesNotContain("이런 분께 맞아요", "fit-column fit-good",
-                        "이런 분께는 맞지 않아요", "fit-column fit-bad");
+        assertThat(possible).contains("용도별 판정", "class=\"judge\"", "문서 작업", "가능", "fit-possible")
+                .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+                        "fit-summary", "fit-column");
 
         String insufficient = mockMvc.perform(get("/laptops/23"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(insufficient).contains("이런 분께는 맞지 않아요", "문서 작업", "fit-column fit-bad")
-                .doesNotContain("이런 분께 맞아요", "fit-column fit-good",
-                        "할 수는 있지만 여유가 적어요", "fit-column fit-possible");
+        assertThat(insufficient).contains("용도별 판정", "class=\"judge\"", "문서 작업", "부족", "fit-insufficient")
+                .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+                        "fit-summary", "fit-column");
 
         String empty = mockMvc.perform(get("/laptops/24"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(empty).doesNotContain("fit-summary", "fit-column fit-good",
-                "fit-column fit-possible", "fit-column fit-bad");
+        assertThat(empty).contains("용도별 판정", "class=\"judge\"", "확인 필요")
+                .doesNotContain("fit-summary", "fit-column");
     }
 
     @Test
-    void freedosDetailShowsWindowsCostSeparateInTopPriceAndMobileBar() throws Exception {
+    void freedosDetailShowsWindowsCostSeparateInTopPriceAndHidesUnavailableStickyBar() throws Exception {
         when(detailService.getPage(25L)).thenReturn(pageData(detailWithOs(25L, "프리도스")));
         when(commentService.listByLaptop(25L)).thenReturn(List.of());
 
@@ -252,8 +241,9 @@ class LaptopDetailPageRenderingTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(countOccurrences(html, "윈도우 구입비 별도")).isEqualTo(2);
-        assertThat(html).contains("price-note", "sticky-note");
+        assertThat(countOccurrences(html, "윈도우 직접 설치 필요")).isEqualTo(1);
+        assertThat(html).contains("price-note").doesNotContain("sticky-note", "detail-sticky-bar",
+                "구매하러 가기");
     }
 
     @Test
@@ -275,7 +265,7 @@ class LaptopDetailPageRenderingTest {
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
 
-            assertThat(html).as("os " + os).doesNotContain("윈도우 구입비 별도");
+            assertThat(html).as("os " + os).doesNotContain("윈도우 직접 설치 필요");
         }
     }
 
@@ -347,33 +337,13 @@ class LaptopDetailPageRenderingTest {
     }
 
     @Test
-    void evidenceVerifiedDateUsesSeoulMidnightBoundary() throws Exception {
-        LaptopDetail base = detail(20L, 1_490_000, 0);
-        LaptopDetailPageData data = new LaptopDetailPageData(
-                base, List.of(), Instant.parse("2026-12-25T00:00:00Z"),
-                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()),
-                List.of(), List.of(),
-                List.of(new LaptopSpecsView.SpecEvidenceView("resolution", "1920x1200", "MANUFACTURER",
-                        "https://example.com/spec", Instant.parse("2026-12-19T18:00:00Z"))));
-        when(detailService.getPage(20L)).thenReturn(data);
-        when(commentService.listByLaptop(20L)).thenReturn(List.of());
-
-        String html = mockMvc.perform(get("/laptops/20"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains(
-                "datetime=\"2026-12-19T18:00:00Z\">2026-12-20 확인</time>");
-    }
-
-    @Test
     void detailCautionsUseGeneralCautionsAndHideWhenEmpty() throws Exception {
         LaptopDetail base = detail(19L, 1_490_000, 0);
         LaptopDetailPageData withCautions = new LaptopDetailPageData(
                 base, List.of(), Instant.parse("2026-12-25T00:00:00Z"),
                 new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT, Purpose.HEAVY_GAME, Fit.INSUFFICIENT),
                         3, 1, List.of()),
-                List.of(), List.of(), List.of(),
+                List.of(), List.of(),
                 List.of(new going9.laptopgg.recommendation.Note("RAM_LOW",
                         "RAM이 8GB라 여러 프로그램을 함께 켜면 부족할 수 있어요.")));
         when(detailService.getPage(19L)).thenReturn(withCautions);
@@ -381,9 +351,9 @@ class LaptopDetailPageRenderingTest {
         String html = mockMvc.perform(get("/laptops/19"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("감수할 점", "caution-mark",
+        assertThat(html).contains("감수할 점", "caution-list", "fill=\"#8A4B00\"",
                 "RAM이 8GB라 여러 프로그램을 함께 켜면 부족할 수 있어요.")
-                .doesNotContain("고사양 게임에는 성능이 부족해요.");
+                .doesNotContain("caution-mark", "고사양 게임에는 성능이 부족해요.");
     }
 
     private static long countOccurrences(String text, String needle) {

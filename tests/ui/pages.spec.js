@@ -110,7 +110,7 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
     .map(text => Number(text.replace(/[^\d]/g, '')));
   expect(recentPrices).toEqual([...recentPrices].sort((a, b) => a - b));
   const freedosCard = page.locator('.recent-item').filter({ hasText: 'MSI 프리도스 게이밍 15' });
-  await expect(freedosCard.locator('.goods-note')).toHaveText('윈도우 구입비 별도');
+  await expect(freedosCard.locator('.goods-note')).toHaveText('윈도우 직접 설치 필요');
   const freedosPrice = await freedosCard.locator('.goods-price').boundingBox();
   const freedosNote = await freedosCard.locator('.goods-note').boundingBox();
   expect(freedosNote.y).toBeGreaterThanOrEqual(freedosPrice.y + freedosPrice.height - 1);
@@ -1337,7 +1337,7 @@ test('result: windows cost unknown uses sale price label and hides duplicate unk
   const pick = page.locator('.pick-a');
   await expect(pick).toContainText('프리도스');
   await expect(pick.locator('.price span')).toContainText('판매가');
-  await expect(pick.locator('.price b')).toHaveText('윈도우 구입비 별도');
+  await expect(pick.locator('.price b')).toHaveText('윈도우 직접 설치 필요');
   expect((await pick.locator('.note-unknown').allTextContents()).join(' ')).not.toContain('윈도우 구입비');
   await expect(pick.locator('.price')).not.toContainText('총비용');
   await layout(page);
@@ -1361,6 +1361,13 @@ test('errors: unknown path shows Korean error screen with 404 status', async ({ 
   await expect(page.locator('body')).not.toContainText('No static resource');
   await expect(page.locator('.site-header')).toBeVisible();
   await expect(page.locator('.site-footer')).toContainText('수수료는 추천 순서에 쓰지 않아요.');
+  const homeLink = page.getByRole('link', { name: '홈으로 가기', exact: true });
+  await expect(homeLink).toHaveClass(/\bbutton\b/);
+  await expect(homeLink).toHaveClass(/button-secondary/);
+  await expect(homeLink).not.toHaveClass(/text-link/);
+  const errorDescription = page.locator('.error-panel .section-lead');
+  await expect(errorDescription).toHaveText('대상이 삭제되었거나 주소가 바뀌었을 수 있어요.');
+  expect(await errorDescription.evaluate(node => getComputedStyle(node).color)).toBe('rgb(85, 96, 110)');
   const apiError = await page.request.get('/api/not-a-route', { headers: { Accept: 'application/json' } });
   expect(apiError.status()).toBe(404);
   expect(apiError.headers()['content-type']).toContain('application/json');
@@ -1846,7 +1853,7 @@ test('layout: no 360px horizontal overflow across key pages', async ({ page }, i
     '/recommends/result?budget=84&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED',
     '/recommends/result?budget=10&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED',
     '/recommends/result?budget=0&purpose=NOPE',
-    '/laptops', '/laptops/4', '/compare?ids=4&ids=5', '/instagram',
+    '/laptops', '/laptops/4', '/compare?ids=4&ids=5', '/compare?ids=4&ids=5&ids=6', '/instagram',
   ];
   for (const path of routes) {
     await page.goto(path);
@@ -1893,7 +1900,6 @@ test('direct form shows the spinner and recovers after 15 seconds or pageshow', 
   await expect(page.locator('.needs-form')).not.toHaveAttribute('aria-busy', 'true');
   expect(errors).toEqual([]);
 });
-
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });

@@ -11,14 +11,11 @@ import going9.laptopgg.web.dto.request.CommentRequest;
 import going9.laptopgg.web.dto.response.CommentResponse;
 import org.springframework.stereotype.Component;
 
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
 @Component
 public class LaptopDetailPageModelFactory {
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-
     public LaptopDetailPageModel create(Long laptopId, LaptopDetailPageData data,
                                         List<CommentResponse> comments) {
         return create(laptopId, data, comments, null);
@@ -46,17 +43,6 @@ public class LaptopDetailPageModelFactory {
                 unknown.add(view);
             }
         }
-        List<LaptopDetailPageModel.EvidenceView> evidence = data.evidence().stream()
-                .map(row -> new LaptopDetailPageModel.EvidenceView(
-                        row.field(),
-                        Labels.field(row.field()),
-                        row.value(),
-                        row.sourceType(),
-                        Labels.sourceType(row.sourceType()),
-                        row.sourceUrl(),
-                        row.verifiedAt(),
-                        row.verifiedAt().atZone(SEOUL).toLocalDate().toString()))
-                .toList();
         CommentRequest commentRequest = new CommentRequest();
         commentRequest.setLaptopId(laptopId);
         List<String> cautions = data.generalCautions().stream()
@@ -88,7 +74,6 @@ public class LaptopDetailPageModelFactory {
                 data.assessment().specIssues(),
                 data.sameFamilyConfigurations(),
                 data.similarProducts(),
-                evidence,
                 List.copyOf(cautions),
                 purchasable,
                 unavailableReason,

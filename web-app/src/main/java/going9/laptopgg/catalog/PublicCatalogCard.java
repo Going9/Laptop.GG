@@ -48,6 +48,11 @@ public record PublicCatalogCard(
         this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, null, null, null, null);
     }
 
+    public String getDisplayName() {
+        String bodyLine = LaptopDisplayTextPolicy.humanizeOs(os);
+        return LaptopDisplayTextPolicy.displayName(name, ramSize, storageCapacity, bodyLine);
+    }
+
     public boolean isWindowsCostSeparate() {
         return LaptopDisplayTextPolicy.needsSeparateWindowsCost(os);
     }

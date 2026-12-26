@@ -152,13 +152,11 @@ class LaptopDetailServiceTest {
     void staleAffiliatePriceKeepsPriceDateAndHistoryWhileHidingLink() {
         LaptopRepository repository = mock(LaptopRepository.class);
         LaptopOfferPriceHistoryRepository offerPrices = mock(LaptopOfferPriceHistoryRepository.class);
-        LaptopSpecEvidenceRepository specEvidence = mock(LaptopSpecEvidenceRepository.class);
         RecommendationEngine engine = mock(RecommendationEngine.class);
         when(engine.assess(any())).thenReturn(new Assessment(Map.of(), 3, 1, List.of()));
         Laptop stale = linkedLaptop(2L, NOW.minusSeconds(49 * 3600));
         when(repository.findById(2L)).thenReturn(Optional.of(stale));
         when(repository.findPublishedForEngine()).thenReturn(List.of());
-        when(specEvidence.findByLaptopIdOrderByFieldAsc(2L)).thenReturn(List.of());
         Instant capturedAt = NOW.minusSeconds(3600);
         when(offerPrices.findTop100ByLaptopIdAndAffiliateUrlOrderByCapturedAtDescIdDesc(
                 2L, "https://link.coupang.com/a/example"))
@@ -168,7 +166,6 @@ class LaptopDetailServiceTest {
                 repository,
                 new LaptopPriceFreshnessPolicy(clock, Duration.ofHours(48)),
                 offerPrices,
-                specEvidence,
                 engine,
                 false);
 
@@ -203,7 +200,6 @@ class LaptopDetailServiceTest {
                 repository,
                 new LaptopPriceFreshnessPolicy(clock, Duration.ofHours(48)),
                 mock(LaptopOfferPriceHistoryRepository.class),
-                mock(LaptopSpecEvidenceRepository.class),
                 engine,
                 affiliateOnly);
     }

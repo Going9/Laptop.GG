@@ -178,8 +178,11 @@ public class CatalogDiscoveryController {
     }
 
     private static String displayName(PublicCatalogCard card) {
-        String name = card.name() == null ? "" : card.name().trim();
-        return name.isEmpty() ? "상품 " + card.id() : name;
+        String name = card.getDisplayName();
+        if (name == null || name.isBlank()) {
+            return "상품 " + card.id();
+        }
+        return name;
     }
 
     private static String normalizeSort(String sort) {

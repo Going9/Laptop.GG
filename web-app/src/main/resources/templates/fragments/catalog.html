@@ -1,20 +1,19 @@
 <!DOCTYPE html><html lang="ko" xmlns:th="http://www.thymeleaf.org"><body>
 <th:block th:fragment="cards(rows)">
-    <div class="catalog-grid" th:unless="${#lists.isEmpty(rows)}">
-        <article class="catalog-card" th:each="item : ${rows}">
-            <a class="catalog-card-link" th:href="@{/laptops/{id}(id=${item.id})}">
-                <div class="catalog-image"><th:block th:replace="~{fragments/layout :: thumbnail(${item.imageUrl}, '', ${itemStat.first})}"></th:block></div>
-                <div class="catalog-card-body">
-                    <h2 th:text="${item.name}"></h2>
-                    <p class="catalog-specs" th:if="${!#lists.isEmpty(item.specs)}" th:text="${#strings.listJoin(item.specs, ' · ')}"></p>
-                    <span class="product-price">
-                        <span class="price-amount" th:text="${item.visiblePrice == null ? '판매 페이지에서 가격 보기' : #numbers.formatInteger(item.visiblePrice,1,'COMMA') + '원'}"></span>
-                        <span class="price-date" th:if="${item.priceDate != null}" th:text="|${item.priceDate} 확인|"></span>
-                    </span>
-                </div>
+    <ul class="catalog-grid shop" th:unless="${#lists.isEmpty(rows)}">
+        <li class="catalog-card" th:each="item, itemStat : ${rows}">
+            <a class="goods catalog-card-link" th:href="@{/laptops/{id}(id=${item.id})}">
+                <span class="photo catalog-image">
+                    <th:block th:replace="~{fragments/layout :: thumbnail(${item.imageUrl}, '', ${itemStat.first})}"></th:block>
+                </span>
+                <h2 class="goods-name catalog-name" th:text="${item.displayName}">노트북 이름</h2>
+                <span class="goods-spec catalog-specs" th:if="${!#lists.isEmpty(item.specs)}" th:text="${#strings.listJoin(item.specs, ' · ')}"></span>
+                <span class="goods-price" th:text="${item.visiblePrice == null ? '판매 페이지에서 가격 보기' : #numbers.formatInteger(item.visiblePrice,1,'COMMA') + '원'}">0원</span>
+                <span class="price-note" th:if="${item.windowsCostSeparate}">윈도우 직접 설치 필요</span>
+                <span class="goods-date" th:if="${item.priceDate != null}" th:text="${item.priceDateLabel}"></span>
             </a>
-        </article>
-    </div>
+        </li>
+    </ul>
     <div class="empty-state catalog-empty" th:if="${#lists.isEmpty(rows)}">
         <p>찾는 노트북이 도감에 없어요</p>
         <a href="/recommends" class="button button-primary">내 조건으로 추천받기</a>

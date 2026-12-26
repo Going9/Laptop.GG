@@ -14,10 +14,18 @@ test('comments: actual isolated DB create, wrong password, edit and delete', asy
   const initialContent=('합성 댓글: 사용 경험을 남깁니다. '+'긴 내용 '.repeat(40)).padEnd(255,'가');
   const updatedContent=('수정된 합성 댓글 https://example.invalid/'+ 'long-path-'.repeat(12)).padEnd(255,'가');
   const author=`UI ${info.project.name}`;
+  const panel=page.locator('details.comment-panel');
+  const openComments=async()=>{
+    if(!(await panel.evaluate(node=>node.open))) await panel.locator(':scope > summary').click();
+    await expect(panel).toHaveJSProperty('open',true);
+  };
   await page.goto(`/laptops/${id}`);
+  await expect(panel).toHaveJSProperty('open',false);
+  await openComments();
   const rejected=await page.request.post('/comments', {form:{laptopId:id,author,passWord:secret,content:'가'.repeat(256)}});
   expect(rejected.status()).toBe(400);
   await page.reload();
+  await openComments();
   await expect(page.locator('.comment-item')).toHaveCount(0);
   const form=page.locator('.comment-form');
   if (info.project.use.viewport.width === 1440) {
@@ -33,11 +41,13 @@ test('comments: actual isolated DB create, wrong password, edit and delete', asy
   await form.getByRole('button',{name:'댓글 남기기'}).click();
   const comment=page.locator('.comment-item').filter({hasText:author});
   await expect(comment).toHaveCount(1);
+  await openComments();
   await expect(comment.locator('.comment-copy p')).toHaveText(initialContent);
   const editAction=await comment.locator('.comment-inline-form').getAttribute('action');
   const rejectedEdit=await page.request.post(editAction,{form:{passWord:secret,content:'나'.repeat(256)}});
   expect(rejectedEdit.status()).toBe(400);
   await page.reload();
+  await openComments();
   await expect(comment.locator('.comment-copy p')).toHaveText(initialContent);
   await comment.locator('summary').filter({hasText:'수정'}).click();
   await expect(comment.locator('.comment-inline-form')).toBeVisible();
@@ -53,13 +63,16 @@ test('comments: actual isolated DB create, wrong password, edit and delete', asy
   await expect(page.locator('.error-code')).toHaveText('403');
   await layout(page);
   await page.goto(`/laptops/${id}`);
+  await openComments();
   await expect(comment.locator('.comment-copy')).toContainText('사용 경험을');
   await comment.locator('summary').filter({hasText:'수정'}).click();
   await comment.getByLabel('수정할 내용').fill(updatedContent);
   await comment.locator('.comment-inline-form').getByLabel('댓글 비밀번호').fill(secret);
   await comment.getByRole('button',{name:'수정 저장'}).click();
+  await openComments();
   await expect(comment.locator('.comment-copy')).toContainText('수정된 합성 댓글');
   await page.reload();
+  await openComments();
   await expect(comment.locator('.comment-copy p')).toHaveText(updatedContent);
   await comment.locator('summary').filter({hasText:'삭제'}).click();
   await expect(comment.locator('.comment-delete-form')).toBeVisible();
@@ -68,5 +81,6 @@ test('comments: actual isolated DB create, wrong password, edit and delete', asy
   await comment.getByRole('button',{name:'삭제하기'}).click();
   await expect(comment).toHaveCount(0);
   await page.reload();
+  await openComments();
   await expect(page.locator('.comment-empty')).toBeVisible();
 });
