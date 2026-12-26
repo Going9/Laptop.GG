@@ -51,26 +51,13 @@ final class AiNeedsMerger {
         Priority aiPriority = parseEnum(Priority.class, draft.priority());
         Priority priority = aiPriority != null ? aiPriority : rules.priority();
 
-        Double maxWeight = rules.maxWeightKg() != null ? rules.maxWeightKg()
-                : validWeight(draft.maxWeightKg()) && TextFacts.hasWeightUnit(source, draft.maxWeightKg())
-                ? draft.maxWeightKg() : null;
-        Integer minRam = rules.minRamGb() != null ? rules.minRamGb()
-                : validRam(draft.minRamGb()) && TextFacts.hasRamUnit(source, draft.minRamGb())
-                ? draft.minRamGb() : null;
+        Double maxWeight = rules.maxWeightKg();
+        Integer minRam = rules.minRamGb();
         Boolean ramUpgradeable = draft.ramUpgradeable() != null
                 ? draft.ramUpgradeable() : rules.ramUpgradeable();
-        Integer minStorage = rules.minStorageGb() != null ? rules.minStorageGb()
-                : validStorage(draft.minStorageGb()) && TextFacts.hasStorageUnitValue(source, draft.minStorageGb())
-                ? draft.minStorageGb() : null;
-        Integer minScreen = rules.minScreenInch() != null ? rules.minScreenInch()
-                : validScreen(draft.minScreenInch()) && TextFacts.hasScreenUnit(source, draft.minScreenInch())
-                ? draft.minScreenInch() : null;
-        Integer maxScreen = rules.maxScreenInch() != null ? rules.maxScreenInch()
-                : validScreen(draft.maxScreenInch()) && TextFacts.hasScreenUnit(source, draft.maxScreenInch())
-                ? draft.maxScreenInch() : null;
-        if (minScreen != null && maxScreen != null && minScreen > maxScreen) {
-            maxScreen = null;
-        }
+        Integer minStorage = rules.minStorageGb();
+        Integer minScreen = rules.minScreenInch();
+        Integer maxScreen = rules.maxScreenInch();
 
         LinkedHashSet<String> aiMust = new LinkedHashSet<>();
         if (draft.must() != null) {
@@ -95,10 +82,7 @@ final class AiNeedsMerger {
             }
         }
 
-        List<String> programs = validPrograms(draft.programs());
-        if (programs.isEmpty()) {
-            programs = rules.programs();
-        }
+        List<String> programs = rules.programs();
 
         List<Question> questions = NeedsRules.questions(budget, primary, carry, allowedOs);
         return new InterpretedNeeds(
@@ -142,42 +126,6 @@ final class AiNeedsMerger {
 
     private static boolean validBudget(Integer value) {
         return value != null && value >= 300_000 && value <= 20_000_000;
-    }
-
-    private static boolean validWeight(Double value) {
-        return value != null && Double.isFinite(value) && value >= 0.5 && value <= 5.0;
-    }
-
-    private static boolean validRam(Integer value) {
-        return value != null && value >= 4 && value <= 256;
-    }
-
-    private static boolean validStorage(Integer value) {
-        return value != null && value >= 128 && value <= 8192;
-    }
-
-    private static boolean validScreen(Integer value) {
-        return value != null && value >= 10 && value <= 18;
-    }
-
-    private static List<String> validPrograms(List<String> values) {
-        if (values == null) {
-            return List.of();
-        }
-        LinkedHashSet<String> cleaned = new LinkedHashSet<>();
-        for (String value : values) {
-            if (value == null) {
-                continue;
-            }
-            String trimmed = value.trim();
-            if (!trimmed.isEmpty() && trimmed.length() <= 80) {
-                cleaned.add(trimmed);
-            }
-            if (cleaned.size() >= 20) {
-                break;
-            }
-        }
-        return new ArrayList<>(cleaned);
     }
 
     private static <E extends Enum<E>> E parseEnum(Class<E> type, String raw) {
