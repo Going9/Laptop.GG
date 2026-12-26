@@ -35,6 +35,7 @@ class AiKeylessContextTest {
         assertThat(productTextInterpreter).isNotNull();
         assertThat(aiUsageReport).isNotNull();
         assertThat(context.getBeanNamesForType(ChatModel.class)).isNotEmpty();
+        assertThat(context.getBeanNamesForType(AiWarmup.class)).isEmpty();
 
         InterpretedNeeds needs = needsInterpreter.interpret(
                 "대학생이고 매일 통학합니다. 가끔 롤도 하고 영상 편집도 배워보고 싶어요. 예산은 120만원입니다.",

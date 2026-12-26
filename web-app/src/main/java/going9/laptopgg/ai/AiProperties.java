@@ -10,6 +10,7 @@ import java.time.Duration;
 public class AiProperties {
     public static final String DEFAULT_MODEL = "gpt-6-luna";
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(5);
+    public static final Duration WARMUP_TIMEOUT = Duration.ofSeconds(20);
     public static final int DEFAULT_MAX_COMPLETION_TOKENS = 400;
     public static final String DEFAULT_REASONING_EFFORT = "none";
 
