@@ -146,13 +146,14 @@ public class LaptopDetailService {
         String linkableUrl = PurchaseEligibility.linkable(detailOffer)
                 ? laptop.getAffiliateUrl() : null;
         boolean priceFresh = checkedAt != null && !checkedAt.isBefore(minimum);
-        Integer freshPrice = linkableUrl != null || priceFresh ? laptop.getPrice() : null;
+        Integer checkedPrice = laptop.getPrice() != null && laptop.getPrice() > 0 && checkedAt != null
+                ? laptop.getPrice() : null;
         boolean affiliateFresh = linkableUrl != null && priceFresh;
-        String affiliatePriceDate = linkableUrl != null && freshPrice != null && checkedAt != null
+        String affiliatePriceDate = checkedPrice != null
                 ? checkedAt.atZone(SEOUL).toLocalDate().toString()
                 : null;
-        boolean priceStale = PurchaseEligibility.priceStale(detailOffer, priceFreshness.maxAge(),
-                priceFreshness.now());
+        boolean priceStale = checkedPrice != null
+                && PurchaseEligibility.priceStale(detailOffer, priceFreshness.maxAge(), priceFreshness.now());
         String blockedReason = PurchaseEligibility.purchaseBlockedReason(
                 detailOffer, engine, priceFreshness.maxAge(), priceFreshness.now());
         String affiliateUrl = blockedReason == null ? laptop.getAffiliateUrl() : null;
@@ -163,7 +164,7 @@ public class LaptopDetailService {
                 laptop.getImageUrl(),
                 LaptopDisplayTextPolicy.manufacturerName(laptop.getName()),
                 laptop.getDetailPage(),
-                freshPrice,
+                checkedPrice,
                 laptop.getCpuManufacturer(),
                 laptop.getCpu(),
                 LaptopDisplayTextPolicy.humanizeOs(laptop.getOs()),

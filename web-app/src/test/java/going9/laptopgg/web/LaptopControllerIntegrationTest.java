@@ -191,6 +191,50 @@ class LaptopControllerIntegrationTest {
                 .andExpect(jsonPath("$.purchaseBlockedReason").doesNotExist());
     }
 
+    @Test
+    void staleNonLinkableOfferStillShowsCheckedPriceDateAndStaleNotice() throws Exception {
+        String staleReason = "판매 정보를 확인하는 중이에요.";
+        Long id = catalog.create(new CatalogInput(
+                "판매 보류 상세 상품",
+                "https://link.coupang.com/a/detail-held",
+                1_300_000,
+                "https://example.com/laptop.jpg",
+                "Core Ultra 5 125H",
+                16,
+                512,
+                1.2,
+                "Intel Graphics",
+                null,
+                14,
+                "Windows 11 Home",
+                "https://www.coupang.com/vp/products/203?itemId=4&vendorItemId=5")).id();
+        catalog.updateOfferStatus(id, OfferStatus.HELD, "내부 메모");
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(
+                     "update laptop set price_checked_at = ? where id = ?")) {
+            statement.setTimestamp(1, Timestamp.from(Instant.now().minus(Duration.ofHours(49))));
+            statement.setLong(2, id);
+            assertThat(statement.executeUpdate()).isEqualTo(1);
+        }
+
+        String html = mvc.perform(get("/laptops/" + id))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("1,300,000원", "price-stale-note",
+                "가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.",
+                "<time datetime=")
+                .doesNotContain("가격 확인 불가", "href=\"https://link.coupang.com")
+                .doesNotContain("내부 메모");
+        mvc.perform(get("/api/laptops").param("id", id.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(1_300_000))
+                .andExpect(jsonPath("$.affiliateUrl").doesNotExist())
+                .andExpect(jsonPath("$.affiliatePriceDate").isNotEmpty())
+                .andExpect(jsonPath("$.affiliatePriceFresh").value(false))
+                .andExpect(jsonPath("$.priceStale").value(true))
+                .andExpect(jsonPath("$.purchaseBlockedReason").value(staleReason));
+    }
+
     private static int count(String text, String needle) {
         int count = 0;
         int index = 0;

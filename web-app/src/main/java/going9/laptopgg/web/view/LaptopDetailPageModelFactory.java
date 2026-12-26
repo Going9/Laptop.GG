@@ -92,8 +92,7 @@ public class LaptopDetailPageModelFactory {
                 List.copyOf(cautions),
                 purchasable,
                 unavailableReason,
-                conditions == null ? "/check?id=" + laptopId
-                        : ConditionUrls.withIdAndConditions("/check", laptopId, conditions),
+                conditions == null ? "/recommends" : ConditionUrls.withConditions("/recommends", conditions),
                 conditions == null ? null : ConditionUrls.withConditions("/recommends/result", conditions),
                 LaptopDisplayTextPolicy.needsSeparateWindowsCost(detail.os()));
     }

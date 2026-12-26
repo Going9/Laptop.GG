@@ -332,11 +332,6 @@ public class RecommendationPageModelFactory {
         return "예산을 아끼려면 A, 조금 더 쓰려면 B가 맞아요.";
     }
 
-    public RecommendationPickView pickView(Pick pick) {
-        Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(List.of(pick.offer().id()));
-        return pickView(pick, cards, null, null, null);
-    }
-
     private RecommendationPickView pickView(Pick pick, Map<Long, PublicCatalogCard> cards,
                                             LaptopOffer baseOffer, BuyerNeeds needs,
                                             NeedsForm detailConditions) {

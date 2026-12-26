@@ -4,7 +4,6 @@ import going9.laptopgg.recommendation.Carry;
 import going9.laptopgg.recommendation.Exclusion;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.OsChoice;
-import going9.laptopgg.recommendation.PurchaseCheck;
 import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.recommendation.Relaxation;
 
@@ -126,15 +125,6 @@ public final class Labels {
         } catch (NumberFormatException ex) {
             return raw + "원";
         }
-    }
-
-    public static String verdict(PurchaseCheck.Verdict verdict) {
-        return switch (verdict) {
-            case BUY -> "사도 괜찮아요";
-            case CONDITIONAL -> "조건부로 괜찮아요";
-            case OTHER_OPTION -> "다른 옵션이 나아요";
-            case INSUFFICIENT_INFO -> "정보가 부족해 판단을 미룰게요";
-        };
     }
 
     public static String sourceType(String sourceType) {

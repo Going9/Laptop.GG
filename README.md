@@ -1,6 +1,6 @@
 # LaptopGG
 
-예산·용도·휴대 조건·운영체제를 입력하면 조건에 맞는 노트북을 추천하고, 구매 전 확인·가격 이력·노트북 도감·인스타그램 모음을 제공하는 서비스입니다.
+예산·용도·휴대 조건·운영체제를 입력하면 조건에 맞는 노트북을 추천하고, 가격 이력·노트북 도감·인스타그램 모음을 제공하는 서비스입니다.
 
 ## 구성
 
@@ -15,7 +15,7 @@
 |---|---|
 | `catalog` | 상품·판매 옵션, 관리자 등록·수정, 공개 도감, 인스타그램 컬렉션 |
 | `pricing` | 제휴 가격 이력, 신선도, 가격 추이 |
-| `advice` | 추천·비교·구매 전 검증 유스케이스 |
+| `advice` | 추천·비교 유스케이스 |
 | `ai` | 자연어 조건 해석, 비용 한도, 호출 제한 |
 | `insight` | 사용자 행동 집계, 수요·품질 분석 |
 | `comment` | 댓글 |
@@ -47,7 +47,7 @@ export SPRING_DATASOURCE_PASSWORD=laptopgg
 ./gradlew :web-app:bootRun
 ```
 
-- 기본 주소: `http://localhost:8080` (`/`, `/recommends`, `/check`, `/laptops`, `/instagram`)
+- 기본 주소: `http://localhost:8080` (`/`, `/recommends`, `/laptops`, `/instagram`)
 - 관리자 화면(`/admin/laptops`)은 `LAPTOPGG_ADMIN_USERNAME`·`LAPTOPGG_ADMIN_PASSWORD_HASH`(BCrypt), 관리자 API(`/api/admin/laptops/**`)는 `LAPTOPGG_ADMIN_API_TOKEN`(32자 이상)이 필요하다. 비어 있으면 해당 경로는 열리지 않는다.
 - 가격 유효기간은 `LAPTOPGG_PRICE_MAX_AGE`(기본 `48h`)로 조정한다. 전체 환경변수 예시는 [laptopgg.env.example](ops/env/laptopgg.env.example)에 있다.
 
@@ -75,7 +75,7 @@ export OPENAI_API_KEY=<OpenAI API 키>
 # 선택: LAPTOPGG_AI_MODEL, LAPTOPGG_AI_DAILY_LIMIT_USD(기본 1), LAPTOPGG_AI_MONTHLY_LIMIT_USD(기본 10)
 ```
 
-AI는 문장을 조건으로 바꾸는 보조 기능이며, 키·한도·장애 시 규칙 해석으로 떨어진다. 응답은 서버에서 검증하며 상품·가격·사양·순위는 AI 응답에서 가져오지 않는다. 실제 병합 기준은 용도·휴대 빈도·운영체제·우선순위 등에서 AI 값이 우선하고, 예산·최대 무게·최소 RAM·최소 저장 공간·화면 크기는 규칙 해석이 우선한다. 규칙이 찾지 못한 숫자 조건만 문장에 숫자와 단위가 함께 있을 때 AI 값으로 채운다. 문장에 윈도우만 언급하면 윈도우 포함 제품만 허용하고, 프리도스 수용·윈도우 직접 설치·윈도우 라이선스(제품키) 보유 등 근거가 분명할 때만 `WINDOWS_SELF_INSTALL`을 함께 허용한다. AI가 근거 없이 `WINDOWS_SELF_INSTALL`을 돌려줘도 서버에서 제거하고, 남은 목록이 없으면 규칙 해석 값을 쓴다.
+AI는 문장을 조건으로 바꾸는 보조 기능이며, 키·한도·장애 시 규칙 해석으로 떨어진다. 응답은 서버에서 검증하며 상품·가격·사양·순위는 AI 응답에서 가져오지 않는다. 실제 병합 기준은 용도·휴대 빈도·운영체제·우선순위 등에서 AI 값이 우선하고, 예산은 규칙이 우선한다. 최대 무게·최소 RAM·최소 저장 공간·화면 크기·프로그램 목록은 규칙만으로 정하고 AI에 묻지 않는다. 문장에 윈도우만 언급하면 윈도우 포함 제품만 허용하고, 프리도스 수용·윈도우 직접 설치·윈도우 라이선스(제품키) 보유 등 근거가 분명할 때만 `WINDOWS_SELF_INSTALL`을 함께 허용한다. AI가 근거 없이 `WINDOWS_SELF_INSTALL`을 돌려줘도 서버에서 제거하고, 남은 목록이 없으면 규칙 해석 값을 쓴다. 상품 문구를 해석하는 AI 호출은 없앴다.
 
 ## 문서
 

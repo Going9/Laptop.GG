@@ -73,9 +73,9 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   await expect(page.locator('.brand-tag')).toHaveCount(0);
   await expect(brand.locator('svg')).toHaveCount(1);
   await expect(page.locator('.site-header')).toHaveCSS('background-color', 'rgb(255, 221, 51)');
-  await expect(page.locator('.site-nav a')).toHaveText(['추천받기', '구매 전 확인', '노트북 도감']);
+  await expect(page.locator('.site-nav a')).toHaveText(['추천받기', '노트북 도감']);
   for (const link of await page.locator('.site-nav a').all()) {
-    await expect(link).toHaveAttribute('href', /\/(recommends|check|laptops)$/);
+    await expect(link).toHaveAttribute('href', /\/(recommends|laptops)$/);
   }
   const navTops = await page.locator('.site-nav a').evaluateAll(nodes =>
     nodes.map(node => Math.round(node.getBoundingClientRect().top)));
@@ -89,8 +89,8 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
 
   // Second entry.
   await page.locator('#check-q').fill('테스트 노트북');
-  await page.getByRole('button', { name: '확인하기', exact: true }).click();
-  await expect(page).toHaveURL(/\/check\?q=/);
+  await page.getByRole('button', { name: '찾기', exact: true }).click();
+  await expect(page).toHaveURL(/\/laptops\?q=/);
   await page.goto('/');
   await expect(page.locator('.home-criteria')).toHaveCount(0);
   await expect(page.locator('#main-content')).not.toContainText('추천 기준');
@@ -1252,86 +1252,36 @@ test('form: question order, option cards and layout at 360 and 1440', async ({ p
 
 test('forms: selected primary purpose is hidden from 함께 하는 일 and spacing matches other groups', async ({ page }) => {
   const errors = guardConsole(page);
-  for (const { path, formSelector } of [
-    { path: '/recommends', formSelector: '.needs-form' },
-    { path: '/check?id=4&step=conditions', formSelector: '.check-form' },
-  ]) {
-    await page.goto(path);
-    const checkHidden = async value => {
-      const label = page.locator(`${formSelector} .compact-list label[data-also-label="${value}"]`);
-      await expect(label).toBeHidden();
-      const box = await label.boundingBox();
-      expect(box).toBeNull();
-    };
-    await checkHidden('DOCUMENT');
-    await page.locator(`${formSelector} input[name="purpose"][value="CODING"]`).check();
-    await checkHidden('CODING');
-    await expect(page.locator(`${formSelector} .compact-list label[data-also-label="DOCUMENT"]`)).toBeVisible();
-    const metrics = await page.evaluate(selector => {
-      const purpose = document.querySelector(`${selector} input[name="purpose"]`).closest('.choice-list');
-      const also = document.querySelector(`${selector} .compact-list`);
-      const purposeHeading = document.querySelector(`${selector} input[name="purpose"]`).closest('fieldset, .check-choice-block').querySelector('legend, .field-label');
-      const alsoHeading = also.closest('fieldset, .check-choice-block').querySelector('legend, .field-label');
-      const visibleAlso = [...also.querySelectorAll('label')].find(label => !label.hidden && label.getClientRects().length);
-      const purposeBox = purpose.querySelector('label').getBoundingClientRect();
-      const alsoBox = visibleAlso.getBoundingClientRect();
-      return {
-        purposeGap: Math.round(purposeBox.top - purposeHeading.getBoundingClientRect().bottom),
-        alsoGap: Math.round(alsoBox.top - alsoHeading.getBoundingClientRect().bottom),
-      };
-    }, formSelector);
-    expect(Math.abs(metrics.alsoGap - metrics.purposeGap), path).toBeLessThanOrEqual(1);
-  }
-  await layout(page);
-  expect(errors).toEqual([]);
-});
-
-test('check: 내 조건 uses the same purpose-to-OS question order and cards', async ({ page }) => {
-  const errors = guardConsole(page);
-  await page.goto('/check');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('봐 둔 노트북을 찾아 주세요');
-  await expect(page.locator('.page-heading .section-lead')).toHaveCount(0);
-  await expect(page.locator('#main-content')).not.toContainText(
-    '사려는 상품을 고르고 내 조건을 넣으면, 사도 되는지와 판매자에게 물어볼 점을 정리해 드려요.');
-  await expect(page.locator('.direct-input .field-note')).toHaveText(
-    '상품 소개나 판매 옵션 문구를 붙여넣으면 이름·가격·사양 칸을 채워 드려요.');
-  await expect(page.locator('.check-form')).toBeHidden();
-
-  await page.goto('/check?id=4&step=conditions');
-  const order = await page.evaluate(() => ({
-    legends: [...document.querySelectorAll('.check-form legend')].map(node => node.textContent.trim()),
-    osLabels: [...document.querySelectorAll('.check-form input[name="os"]')]
-      .map(input => input.closest('label').querySelector('strong').textContent.trim()),
-  }));
-  expect(order.legends).toEqual([
-    '주로 하는 일', '함께 하는 일 (3개까지)', '얼마나 들고 다니세요', '최대 예산', '운영체제',
-  ]);
-  expect(order.osLabels).toEqual([
-    '윈도우가 설치된 제품만', '윈도우를 따로 사서 설치할게요', '맥북도 괜찮아요',
-  ]);
-  await expect(page.locator('#main-content')).not.toContainText('등록 상품으로 점검해요');
-  await expect(page.locator('#main-content')).not.toContainText('3개까지 고를 수 있어요');
-  const legendGeometry = await page.evaluate(() => [...document.querySelectorAll('.check-form > fieldset.form-group')].map(fieldset => {
-    const legend = fieldset.querySelector('legend');
-    const card = fieldset.getBoundingClientRect();
-    const title = legend.getBoundingClientRect();
+  await page.goto('/recommends');
+  const formSelector = '.needs-form';
+  const checkHidden = async value => {
+    const label = page.locator(`${formSelector} .compact-list label[data-also-label="${value}"]`);
+    await expect(label).toBeHidden();
+    const box = await label.boundingBox();
+    expect(box).toBeNull();
+  };
+  await checkHidden('DOCUMENT');
+  await page.locator(`${formSelector} input[name="purpose"][value="CODING"]`).check();
+  await checkHidden('CODING');
+  await expect(page.locator(`${formSelector} .compact-list label[data-also-label="DOCUMENT"]`)).toBeVisible();
+  const metrics = await page.evaluate(selector => {
+    const purpose = document.querySelector(`${selector} input[name="purpose"]`).closest('.choice-list');
+    const also = document.querySelector(`${selector} .compact-list`);
+    const purposeHeading = document.querySelector(`${selector} input[name="purpose"]`).closest('fieldset, .check-choice-block').querySelector('legend, .field-label');
+    const alsoHeading = also.closest('fieldset, .check-choice-block').querySelector('legend, .field-label');
+    const visibleAlso = [...also.querySelectorAll('label')].find(label => !label.hidden && label.getClientRects().length);
+    const purposeBox = purpose.querySelector('label').getBoundingClientRect();
+    const alsoBox = visibleAlso.getBoundingClientRect();
     return {
-      text: legend.textContent.trim(),
-      inside: title.top >= card.top + 8 && title.left >= card.left + 8
-        && title.right <= card.right - 8 && title.bottom <= card.bottom - 8,
-      topGap: title.top - card.top,
+      purposeGap: Math.round(purposeBox.top - purposeHeading.getBoundingClientRect().bottom),
+      alsoGap: Math.round(alsoBox.top - alsoHeading.getBoundingClientRect().bottom),
     };
-  }));
-  expect(legendGeometry.map(item => item.text)).toEqual([
-    '주로 하는 일', '함께 하는 일 (3개까지)', '얼마나 들고 다니세요', '최대 예산', '운영체제',
-  ]);
-  for (const item of legendGeometry) {
-    expect(item.inside, item.text).toBe(true);
-    expect(item.topGap, item.text).toBeGreaterThanOrEqual(12);
-  }
+  }, formSelector);
+  expect(Math.abs(metrics.alsoGap - metrics.purposeGap)).toBeLessThanOrEqual(1);
   await layout(page);
   expect(errors).toEqual([]);
 });
+
 
 test('copy: removed copy stays gone and fee disclosure remains on public screens', async ({ page }) => {
   const errors = guardConsole(page);
@@ -1359,7 +1309,7 @@ test('copy: removed copy stays gone and fee disclosure remains on public screens
     '노트북을 사기 전에 조건과 가격을 확인하도록 도와드려요.',
     '가격과 재고는 바뀔 수 있으니 구매 전 판매 페이지에서 확인하세요.',
   ];
-  for (const path of ['/', '/recommends', '/check', '/laptops', '/compare?ids=4&ids=5', '/instagram']) {
+  for (const path of ['/', '/recommends', '/laptops', '/compare?ids=4&ids=5', '/instagram']) {
     await page.goto(path);
     const text = await page.locator('body').innerText();
     for (const phrase of removed) expect(text, `${path}: ${phrase}`).not.toContain(phrase);
@@ -1370,9 +1320,6 @@ test('copy: removed copy stays gone and fee disclosure remains on public screens
   await page.goto('/recommends?from=text&ask=BUDGET&budget=&purpose=LIGHT_GAME&carry=SOMETIMES');
   await expect(page.locator('#field-budget .field-note')).toHaveCount(0);
   await expect(page.locator('#main-content')).not.toContainText('예산을 알려 주시면 그 안에서 골라 드려요.');
-  await page.goto('/check?id=4&budget=120&purpose=DOCUMENT&carry=DAILY&os=WINDOWS_PREINSTALLED');
-  await expect(page.locator('.check-result .affiliate-note')).toHaveText(
-    '이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
   await page.goto('/compare?ids=4&ids=5');
   await expect(page.locator('.compare-shell > .affiliate-note')).toHaveText(
     '이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
@@ -1899,8 +1846,7 @@ test('layout: no 360px horizontal overflow across key pages', async ({ page }, i
     '/recommends/result?budget=84&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED',
     '/recommends/result?budget=10&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED',
     '/recommends/result?budget=0&purpose=NOPE',
-    '/laptops', '/laptops/4', '/compare?ids=4&ids=5', '/compare?ids=4&ids=5&ids=6', '/check',
-    '/check?id=4&budget=120&purpose=DOCUMENT&carry=DAILY&os=WINDOWS_PREINSTALLED', '/instagram',
+    '/laptops', '/laptops/4', '/compare?ids=4&ids=5', '/compare?ids=4&ids=5&ids=6', '/instagram',
   ];
   for (const path of routes) {
     await page.goto(path);
@@ -1948,43 +1894,6 @@ test('direct form shows the spinner and recovers after 15 seconds or pageshow', 
   expect(errors).toEqual([]);
 });
 
-test('check interpret button shows the spinner and recovers after 15 seconds or pageshow', async ({ page }) => {
-  const errors = guardConsole(page);
-  await page.goto('/check');
-  await page.clock.install({ time: new Date('2026-12-26T09:00:00') });
-  await page.clock.pauseAt(new Date('2026-12-26T09:00:10'));
-  await page.locator('details.direct-input > summary').click();
-  await page.getByLabel('상품 문구 (최대 500자)').fill('삼성 NT950XFG 16GB 512GB 80만원');
-  await page.locator('.interpret-check-form').evaluate(form => {
-    form.addEventListener('submit', event => event.preventDefault());
-  });
-  const button = page.locator('.check-interpret-submit');
-  const label = button.locator('[data-submit-label]');
-  const spin = button.locator('.spin');
-  await button.evaluate(node => node.click());
-  await expect(spin).toBeVisible();
-  await expect(label).toHaveText('AI가 문장을 읽고 있어요');
-  await expect(button).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.locator('.interpret-check-form')).toHaveAttribute('aria-busy', 'true');
-  await expect(page.locator('[data-check-interpret-status]')).toHaveText('AI가 문장을 읽고 있어요');
-
-  await page.clock.fastForward(14999);
-  await expect(spin).toBeVisible();
-  await page.clock.fastForward(1);
-  await expect(spin).toBeHidden();
-  await expect(label).toHaveText('문구에서 입력칸 채우기');
-  await expect(button).not.toHaveAttribute('aria-disabled', 'true');
-  await expect(page.locator('.interpret-check-form')).not.toHaveAttribute('aria-busy', 'true');
-  await expect(page.locator('[data-check-interpret-status]')).toHaveText('');
-
-  await page.locator('.interpret-check-form').evaluate(form => form.requestSubmit());
-  await expect(spin).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-  await expect(spin).toBeHidden();
-  await expect(label).toHaveText('문구에서 입력칸 채우기');
-  expect(errors).toEqual([]);
-});
-
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -2019,7 +1928,7 @@ test.describe('without JavaScript', () => {
 test('stress: long text, breakpoint edges and mobile header row', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/');
-  await expect(page.locator('.site-nav a')).toHaveCount(3);
+  await expect(page.locator('.site-nav a')).toHaveCount(2);
   if (info.project.use.viewport.width === 360) {
     const rows = await page.locator('.site-nav a').evaluateAll(nodes =>
       nodes.map(node => Math.round(node.getBoundingClientRect().top)));

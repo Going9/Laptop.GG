@@ -8,8 +8,6 @@ import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.EnginePolicy;
 import going9.laptopgg.recommendation.LaptopOffer;
-import going9.laptopgg.recommendation.OfferStatus;
-import going9.laptopgg.recommendation.PurchaseCheck;
 import going9.laptopgg.recommendation.Recommendation;
 import going9.laptopgg.recommendation.RecommendationEngine;
 import org.springframework.stereotype.Service;
@@ -20,7 +18,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -56,21 +53,6 @@ public class AdviceService {
 
     public List<LaptopOffer> engineOffers() {
         return catalog.engineOffers();
-    }
-
-    public PurchaseCheck check(NeedsForm form, LaptopOffer target) {
-        if (target == null) {
-            throw new IllegalArgumentException("점검할 상품 정보를 입력해 주세요.");
-        }
-        BuyerNeeds needs = form.toBuyerNeeds();
-        return engine.check(needs, target, catalog.engineOffers(), clock.instant());
-    }
-
-    public PurchaseCheck check(NeedsForm form, CheckInput input) {
-        if (input == null) {
-            throw new IllegalArgumentException("점검할 상품 정보를 입력해 주세요.");
-        }
-        return check(form, input.toOffer(clock.instant()));
     }
 
     public List<Difference> compare(LaptopOffer base, LaptopOffer other) {
@@ -115,10 +97,6 @@ public class AdviceService {
         return compare(offers);
     }
 
-    public Optional<LaptopOffer> publishedOffer(Long id) {
-        return catalog.findPublishedOffer(id);
-    }
-
     public boolean linkable(LaptopOffer offer) {
         return PurchaseEligibility.linkable(offer);
     }
@@ -133,32 +111,6 @@ public class AdviceService {
 
     public Instant now() {
         return clock.instant();
-    }
-
-    public static LaptopOffer manualOffer(String name, Integer price, String cpu, String gpu, Integer ram,
-                                          Integer storage, Integer screen, Double weight, String os,
-                                          Boolean ramUpgradeable, Instant now) {
-        return new LaptopOffer(
-                0L, name, null, price, now, null, null, true, OfferStatus.AVAILABLE,
-                null, cpu, gpu, null, os, screen, null, ram, ramUpgradeable, storage, null,
-                weight, null, null);
-    }
-
-    public record CheckInput(
-            String name,
-            Integer price,
-            String cpu,
-            String gpu,
-            Integer ram,
-            Integer storage,
-            Integer screen,
-            Double weight,
-            String os,
-            Boolean ramUpgradeable
-    ) {
-        LaptopOffer toOffer(Instant now) {
-            return manualOffer(name, price, cpu, gpu, ram, storage, screen, weight, os, ramUpgradeable, now);
-        }
     }
 
     public record Comparison(LaptopOffer base, List<ComparisonItem> items) {
