@@ -81,19 +81,6 @@ public final class LaptopDisplayTextPolicy {
         return maker.isEmpty() ? trimmed : maker + " " + trimmed;
     }
 
-    public static boolean isWindowsNotIncluded(String rawOs) {
-        if (rawOs == null) {
-            return false;
-        }
-        String normalized = rawOs.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
-        if (normalized.isEmpty()) {
-            return false;
-        }
-        return normalized.equals("dos") || normalized.contains("freedos")
-                || normalized.contains("프리도스") || normalized.contains("미포함")
-                || normalized.contains("리눅스") || normalized.contains("linux");
-    }
-
     public static String humanizeOs(String rawOs) {
         String trimmed = rawOs == null ? null : rawOs.trim();
         if (trimmed == null || trimmed.isBlank()) {

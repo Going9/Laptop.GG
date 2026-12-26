@@ -445,6 +445,29 @@ class RecommendationIntegrationTest {
     }
 
     @Test
+    void nonFreedosOsHasNoWindowsCostNoteOnCatalogCompareOrDetail() throws Exception {
+        for (String os : List.of("Linux", "Windows 11 Home", "macOS Tahoe", "알 수 없음", "Windows 미포함")) {
+            jdbc.update("update laptop set os = ? where id = ?", os, aId);
+            String catalogHtml = mvc.perform(get("/laptops").param("q", "노트북"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(catalogHtml).as(os).doesNotContain("윈도우 구입비 별도");
+
+            String compareHtml = mvc.perform(get("/compare")
+                            .param("ids", String.valueOf(aId))
+                            .param("ids", String.valueOf(bId)))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(compareHtml).as(os).doesNotContain("윈도우 구입비 별도");
+
+            String detailHtml = mvc.perform(get("/laptops/" + aId))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(detailHtml).as(os).doesNotContain("윈도우 구입비 별도");
+        }
+    }
+
+    @Test
     void manualPurchaseCheckNeverExportsAffiliateUrl() throws Exception {
         String html = mvc.perform(get("/check")
                         .param("name", "직접 입력 노트북")

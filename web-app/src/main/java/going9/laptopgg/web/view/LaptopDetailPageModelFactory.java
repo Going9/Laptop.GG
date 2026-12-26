@@ -95,6 +95,6 @@ public class LaptopDetailPageModelFactory {
                 conditions == null ? "/check?id=" + laptopId
                         : ConditionUrls.withIdAndConditions("/check", laptopId, conditions),
                 conditions == null ? null : ConditionUrls.withConditions("/recommends/result", conditions),
-                LaptopDisplayTextPolicy.isWindowsNotIncluded(detail.os()));
+                LaptopDisplayTextPolicy.needsSeparateWindowsCost(detail.os()));
     }
 }

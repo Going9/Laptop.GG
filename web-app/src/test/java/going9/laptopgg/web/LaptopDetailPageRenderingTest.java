@@ -258,11 +258,14 @@ class LaptopDetailPageRenderingTest {
 
     @Test
     void windowsMacAndUnknownOsDoNotShowWindowsCostSeparateNote() throws Exception {
-        for (long id = 26L; id <= 29L; id++) {
+        for (long id = 26L; id <= 32L; id++) {
             String os = switch ((int) id) {
                 case 26 -> "윈도우 11 홈";
                 case 27 -> "macOS Tahoe";
                 case 28 -> "ChromeOS";
+                case 29 -> "Linux";
+                case 30 -> "Windows 미포함";
+                case 31 -> "알 수 없음";
                 default -> null;
             };
             when(detailService.getPage(id)).thenReturn(pageData(detailWithOs(id, os)));

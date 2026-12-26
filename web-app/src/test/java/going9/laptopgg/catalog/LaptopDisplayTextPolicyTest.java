@@ -33,16 +33,6 @@ class LaptopDisplayTextPolicyTest {
     }
 
     @Test
-    void detectsOnlyConfirmedProductsWithoutWindowsForSeparateCostNote() {
-        for (String raw : new String[]{"freedos", "Free DOS", "프리도스", "리눅스", "Windows 미포함"}) {
-            assertThat(LaptopDisplayTextPolicy.isWindowsNotIncluded(raw)).as(raw).isTrue();
-        }
-        for (String raw : new String[]{"Windows 11 Home", "윈도우 11 홈", "macOS Tahoe", "ChromeOS", null, "  "}) {
-            assertThat(LaptopDisplayTextPolicy.isWindowsNotIncluded(raw)).as(raw).isFalse();
-        }
-    }
-
-    @Test
     void cpuLabelAddsManufacturerOnlyWhenCpuHasNoManufacturerMarker() {
         assertThat(LaptopDisplayTextPolicy.cpuLabel("AMD", "340")).isEqualTo("AMD 340");
         assertThat(LaptopDisplayTextPolicy.cpuLabel("인텔", "356H")).isEqualTo("인텔 356H");
@@ -64,15 +54,19 @@ class LaptopDisplayTextPolicyTest {
             assertThat(LaptopDisplayTextPolicy.needsSeparateWindowsCost(os)).as(os).isTrue();
         }
         for (String os : java.util.Arrays.asList("Windows 11 Home", "윈도우11홈", "macOS Tahoe",
-                "Linux", "Ubuntu", "미포함", null, "", "   ", "알 수 없음")) {
+                "Linux", "Ubuntu", "리눅스", "Windows 미포함", "미포함", "ChromeOS",
+                null, "", "   ", "알 수 없음")) {
             assertThat(LaptopDisplayTextPolicy.needsSeparateWindowsCost(os)).as(String.valueOf(os)).isFalse();
         }
         PublicCatalogCard freedos = new PublicCatalogCard(
                 1L, "프리도스", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔", "freedos");
         PublicCatalogCard windows = new PublicCatalogCard(
                 2L, "윈도우", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔", "Windows 11 Home");
+        PublicCatalogCard linux = new PublicCatalogCard(
+                3L, "리눅스", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔", "Linux");
         assertThat(freedos.isWindowsCostSeparate()).isTrue();
         assertThat(windows.isWindowsCostSeparate()).isFalse();
+        assertThat(linux.isWindowsCostSeparate()).isFalse();
     }
 
     @Test
