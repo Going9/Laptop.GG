@@ -28,7 +28,8 @@ test('catalog: search, compare selection limit and compare table', async ({ page
   await layout(page);
 
   await page.goto('/laptops?q=없는상품검색어');
-  await expect(page.locator('.empty-state')).toHaveText('조건에 맞는 제품이 없어요.');
+  await expect(page.locator('.empty-state')).toContainText('찾는 노트북이 도감에 없어요');
+  await expect(page.getByRole('link', { name: '내 조건으로 추천받기', exact: true })).toHaveAttribute('href', '/recommends');
   await expect(page.locator('[data-compare-bar]')).toHaveCount(0);
 
   await page.goto('/laptops?q=%ED%85%8C%EC%8A%A4%ED%8A%B8');
@@ -78,6 +79,26 @@ test('catalog: search, compare selection limit and compare table', async ({ page
   if (await equal.count()) {
     expect(await equal.evaluate(node => Number(getComputedStyle(node).fontWeight))).toBeLessThan(700);
   }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('catalog: category defaults, count and selected chip visibility', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops?category=DOCUMENT');
+  await expect(page.locator('.catalog-filters [aria-current="page"]')).toHaveText(/^문서·강의 \d+$/);
+  await expect(page.getByLabel('정렬')).toHaveValue('price');
+  await expect(page.locator('.catalog-filters a[href*="category=CODING"]')).not.toHaveAttribute('href', /sort=/);
+  await page.goto('/laptops?category=LIGHTWEIGHT');
+  await expect(page.getByLabel('정렬')).toHaveValue('weight');
+  await expect(page.locator('.catalog-filters [aria-current="page"]')).toHaveText(/^가벼운 노트북 \d+$/);
+  const active = page.locator('.catalog-filters [aria-current="page"]');
+  const box = await active.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
   await layout(page);
   expect(errors).toEqual([]);
 });

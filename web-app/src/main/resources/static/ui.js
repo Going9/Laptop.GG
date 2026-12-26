@@ -1,5 +1,19 @@
 document.documentElement.classList.add('js');
 
+const revealActiveCatalogFilter = () => {
+    const active = document.querySelector('.catalog-filters [aria-current="page"]');
+    const row = active ? active.closest('.catalog-filters') : null;
+    if (!row) return;
+    const rowRect = row.getBoundingClientRect();
+    const chipRect = active.getBoundingClientRect();
+    if (chipRect.left < rowRect.left || chipRect.right > rowRect.right
+            || chipRect.top < 0 || chipRect.bottom > window.innerHeight) {
+        active.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+};
+revealActiveCatalogFilter();
+window.addEventListener('load', revealActiveCatalogFilter);
+
 document.querySelectorAll('[data-product-image]').forEach((image) => {
     const showPlaceholder = () => {
         if (image.getAttribute('src') === '/image-placeholder.svg') return;

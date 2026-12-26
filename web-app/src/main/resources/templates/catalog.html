@@ -6,7 +6,7 @@
 <main id="main-content" tabindex="-1" class="page catalog-shell">
     <div class="page-top">
         <h1>노트북 도감</h1>
-        <a href="/recommends" class="button">내 조건으로 추천받기</a>
+        <a href="/recommends" class="button" th:if="${not #lists.isEmpty(catalog.rows)}">내 조건으로 추천받기</a>
     </div>
 
     <form method="get" action="/laptops" class="finder catalog-search">
@@ -16,15 +16,16 @@
         <select id="sort" name="sort" class="select">
             <option value="newest" th:selected="${sort == 'newest'}">최신순</option>
             <option value="price" th:selected="${sort == 'price'}">낮은 가격순</option>
+            <option value="weight" th:selected="${sort == 'weight'}">가벼운 순</option>
         </select>
         <button type="submit" class="button button-primary">찾기</button>
     </form>
 
-    <nav class="filters" aria-label="용도별 노트북 분류">
-        <a href="/laptops" th:classappend="${category == null ? 'is-active' : ''}"
-           th:attr="aria-current=${category == null ? 'page' : null}">전체</a>
+    <nav class="filters catalog-filters" aria-label="용도별 노트북 분류">
+        <a th:href="${allUrl}" th:classappend="${category == null ? 'is-active' : ''}"
+           th:attr="aria-current=${category == null ? 'page' : null}" th:text="${allLabel}">전체</a>
         <a th:each="option : ${categories}"
-           th:href="@{/laptops(category=${option.value.name()}, q=${q == '' ? null : q}, sort=${sort == 'newest' ? null : sort})}"
+           th:href="${categoryUrls[option.value.name()]}"
            th:classappend="${category == option.value.name() ? 'is-active' : ''}"
            th:attr="aria-current=${category == option.value.name() ? 'page' : null}"
            th:text="${option.label}"></a>
@@ -61,9 +62,11 @@
             <p class="compare-status" data-compare-status aria-live="polite">2~3대를 고르면 비교할 수 있어요.</p>
             <button type="submit" class="button button-small" data-compare-submit>비교하기</button>
         </div>
+        <div class="empty-state catalog-empty" th:if="${#lists.isEmpty(catalog.rows)}">
+            <p>찾는 노트북이 도감에 없어요</p>
+            <a href="/recommends" class="button button-primary">내 조건으로 추천받기</a>
+        </div>
     </form>
-
-    <p class="empty-state" th:if="${#lists.isEmpty(catalog.rows)}">조건에 맞는 제품이 없어요.</p>
 
     <nav class="pagination-shell pages" aria-label="도감 페이지 이동" th:if="${catalog.pages > 1}">
         <a class="page-chip" rel="prev" th:if="${page > 1}" th:href="${previousUrl}">이전</a>
