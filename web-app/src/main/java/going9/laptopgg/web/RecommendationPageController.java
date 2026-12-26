@@ -30,7 +30,7 @@ import java.util.Set;
 
 @PageController
 public class RecommendationPageController {
-    private static final List<String> QUESTION_ORDER = List.of("BUDGET", "PURPOSE", "CARRY", "OS");
+    private static final List<String> QUESTION_ORDER = List.of("PURPOSE", "CARRY", "BUDGET", "OS");
     private final RecommendationPageModelFactory factory;
     private final InsightRecorder insights;
 
@@ -176,10 +176,10 @@ public class RecommendationPageController {
         }
         if (!purposes.isEmpty()) summary.add(String.join(", ", purposes));
 
-        Integer budget = form.effectiveBudgetWon();
-        if (budget != null && budget > 0) summary.add("최대 " + Labels.wonShort(budget));
         Carry carry = form.effectiveCarry();
         if (carry != null) summary.add(Labels.carry(carry));
+        Integer budget = form.effectiveBudgetWon();
+        if (budget != null && budget > 0) summary.add("최대 " + Labels.wonShort(budget));
         if (!asked.contains("OS") && !form.getOs().isEmpty()) {
             Set<OsChoice> choices = new LinkedHashSet<>();
             for (String value : form.getOs()) {

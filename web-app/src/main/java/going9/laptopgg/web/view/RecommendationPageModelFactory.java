@@ -54,27 +54,26 @@ public class RecommendationPageModelFactory {
     public RecommendationFormPageModel formPage() {
         List<RecommendationFormPageModel.Option> purposes = new ArrayList<>();
         for (Purpose purpose : Purpose.values()) {
-            purposes.add(new RecommendationFormPageModel.Option(purpose.name(),
-                    Labels.needsPurpose(purpose), Labels.needsPurposeDescription(purpose)));
+            purposes.add(new RecommendationFormPageModel.Option(purpose.name(), Labels.needsPurpose(purpose)));
         }
         List<RecommendationFormPageModel.Option> carries = List.of(
-                new RecommendationFormPageModel.Option("DAILY", "매일 들고 다녀요", "가벼운 무게를 우선해요."),
-                new RecommendationFormPageModel.Option("SOMETIMES", "가끔 들고 다녀요", "무게와 성능을 함께 봐요."),
-                new RecommendationFormPageModel.Option("HOME", "거의 집에서 써요", "무게 부담을 덜 봐요."));
+                new RecommendationFormPageModel.Option("DAILY", "매일 들고 다녀요"),
+                new RecommendationFormPageModel.Option("SOMETIMES", "가끔 들고 다녀요"),
+                new RecommendationFormPageModel.Option("HOME", "거의 집에서 써요"));
         List<RecommendationFormPageModel.Option> osOptions = List.of(
-                new RecommendationFormPageModel.Option("WINDOWS_PREINSTALLED", "윈도우가 설치된 제품만", "윈도우가 포함된 제품만 봐요."),
-                new RecommendationFormPageModel.Option("WINDOWS_SELF_INSTALL", "윈도우를 직접 설치할 수 있어요", "프리도스 제품도 괜찮아요."),
-                new RecommendationFormPageModel.Option("MACOS", "맥북도 괜찮아요", "macOS 제품도 함께 봐요."));
+                new RecommendationFormPageModel.Option("WINDOWS_PREINSTALLED", "윈도우가 설치된 제품만"),
+                new RecommendationFormPageModel.Option("WINDOWS_SELF_INSTALL", "윈도우를 따로 사서 설치할게요"),
+                new RecommendationFormPageModel.Option("MACOS", "맥북도 괜찮아요"));
         List<RecommendationFormPageModel.Option> priorities = List.of(
-                new RecommendationFormPageModel.Option("BALANCED", "균형", "성능과 무게를 함께 봐요."),
-                new RecommendationFormPageModel.Option("PERFORMANCE", "성능 우선", "CPU·GPU 차이를 크게 봐요."),
-                new RecommendationFormPageModel.Option("PORTABILITY", "휴대성 우선", "무게 차이를 크게 봐요."));
+                new RecommendationFormPageModel.Option("BALANCED", "균형"),
+                new RecommendationFormPageModel.Option("PERFORMANCE", "성능 우선"),
+                new RecommendationFormPageModel.Option("PORTABILITY", "휴대성 우선"));
         List<RecommendationFormPageModel.Option> mustOptions = List.of(
-                new RecommendationFormPageModel.Option("weight", "최대 무게", null),
-                new RecommendationFormPageModel.Option("ram", "최소 RAM", null),
-                new RecommendationFormPageModel.Option("ramUpgrade", "RAM 증설 가능", null),
-                new RecommendationFormPageModel.Option("storage", "최소 저장 공간", null),
-                new RecommendationFormPageModel.Option("screen", "화면 크기 범위", null));
+                new RecommendationFormPageModel.Option("weight", "최대 무게"),
+                new RecommendationFormPageModel.Option("ram", "최소 RAM"),
+                new RecommendationFormPageModel.Option("ramUpgrade", "RAM 증설 가능"),
+                new RecommendationFormPageModel.Option("storage", "최소 저장 공간"),
+                new RecommendationFormPageModel.Option("screen", "화면 크기 범위"));
         return new RecommendationFormPageModel(purposes, carries, osOptions, priorities, mustOptions,
                 List.of(80, 100, 120, 150, 200, 300), List.of(1.2, 1.5, 2.0));
     }
@@ -196,8 +195,8 @@ public class RecommendationPageModelFactory {
                 .map(Labels::needsPurpose)
                 .forEach(purposes::add);
         parts.add(String.join(", ", purposes));
-        parts.add(Labels.wonShort(needs.budgetWon()));
         parts.add(Labels.carry(needs.carry()));
+        parts.add(Labels.wonShort(needs.budgetWon()));
         List<String> os = new ArrayList<>();
         if (needs.allowedOs().contains(OsChoice.WINDOWS_SELF_INSTALL)) {
             os.add("윈도우 직접 설치");
@@ -357,6 +356,7 @@ public class RecommendationPageModelFactory {
         boolean hasWindowsLicense = needs != null && needs.hasWindowsLicense();
         Carry carry = needs == null ? null : needs.carry();
         List<NoteView> unknowns = pick.unknowns().stream()
+                .filter(unknown -> !(pick.windowsCostUnknown() && "WINDOWS_COST_UNKNOWN".equals(unknown.code())))
                 .map(unknown -> new NoteView(unknown.code(), ResultShortCopy.unknownLabel(unknown)))
                 .toList();
         String unknownSummary = unknowns.stream().map(NoteView::text).collect(Collectors.joining(" · "));

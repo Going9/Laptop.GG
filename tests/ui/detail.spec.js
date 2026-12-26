@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { layout } = require('./layout');
+const { layout, expectPriceOneLine, expectParenthesesGrouped } = require('./layout');
 
 function guardConsole(page) {
   const errors = [];
@@ -32,6 +32,31 @@ test('detail: long product name, price tag, legacy link and sections', async ({ 
     const style = getComputedStyle(node);
     return { background: style.backgroundColor, border: style.borderTopWidth };
   })).toEqual({ background: 'rgb(255, 255, 255)', border: '0px' });
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('detail: product name parentheses and price stay intact at 360 and 320', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops/27');
+  await expect(page.locator('.detail-title')).toHaveText('레노버 LOQ 15IRX10 83JE01BHKR (16GB/512GB)');
+  await expectParenthesesGrouped(page.locator('.detail-title'));
+  await expectPriceOneLine(page.locator('.detail-price'));
+  if (info.project.use.viewport.width < 900) {
+    await expectPriceOneLine(page.locator('.detail-sticky-bar .sticky-price strong'));
+  }
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expectParenthesesGrouped(page.locator('.detail-title'));
+  await expectPriceOneLine(page.locator('.detail-price'));
+  await expectPriceOneLine(page.locator('.detail-sticky-bar .sticky-price strong'));
+  const stickyFits = await page.locator('.detail-sticky-bar').evaluate(bar => {
+    const price = bar.querySelector('.sticky-price').getBoundingClientRect();
+    const other = bar.querySelector('.sticky-reason, .button')?.getBoundingClientRect();
+    const overlap = Boolean(other) && Math.min(price.right, other.right) - Math.max(price.left, other.left) > 1
+      && Math.min(price.bottom, other.bottom) - Math.max(price.top, other.top) > 1;
+    return { overlap, overflow: bar.scrollWidth > bar.clientWidth + 1 };
+  });
+  expect(stickyFits).toEqual({ overlap: false, overflow: false });
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -185,7 +210,7 @@ test('detail: valid recommendation conditions connect back to the result and pur
   expect(checkUrl.searchParams.getAll('carry')).toEqual(['DAILY']);
   expect(checkUrl.searchParams.getAll('os')).toEqual(['WINDOWS_PREINSTALLED']);
   await expect(page.locator('.check-condition-line'))
-    .toContainText('문서·강의, 롤·발로란트 · 120만원 · 매일 휴대 · 윈도우');
+    .toHaveText('문서·강의, 롤·발로란트 · 매일 휴대 · 120만원 · 윈도우');
   await page.locator('.check-recheck > summary').click();
   await expect(page.locator('.check-form input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
 

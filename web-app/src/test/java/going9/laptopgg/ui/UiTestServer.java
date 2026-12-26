@@ -166,7 +166,10 @@ public final class UiTestServer {
                                     source_product_url)
                                 values (?, ?, '/ui/laptop.svg', ?, ?, 'Core Ultra 5', 16, 512,
                                     timestamp with time zone '2026-10-01 04:00:00+00', true, ?, 'AVAILABLE', ?)
-                                """, id, "도감 노트북 " + id, "/laptops/" + id, 710000 + id * 10000,
+                                """, id,
+                                id == 27 ? "레노버 LOQ 15IRX10 83JE01BHKR (16GB/512GB)" : "도감 노트북 " + id,
+                                "/laptops/" + id,
+                                id == 27 ? 12345000 : 710000 + id * 10000,
                                 "https://link.coupang.com/a/fixture-" + id,
                                 "https://www.coupang.com/vp/products/" + (2000 + id) + "?itemId=4&vendorItemId=5");
                     }

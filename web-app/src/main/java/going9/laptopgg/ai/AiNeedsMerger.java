@@ -37,6 +37,11 @@ final class AiNeedsMerger {
         Carry carry = aiCarry != null ? aiCarry : rules.carry();
 
         List<OsChoice> aiOs = parseList(draft.allowedOs(), OsChoice.class);
+        if (!NeedsRules.allowsSelfInstall(source)) {
+            aiOs = aiOs.stream()
+                    .filter(choice -> choice != OsChoice.WINDOWS_SELF_INSTALL)
+                    .toList();
+        }
         List<OsChoice> allowedOs = aiOs.isEmpty() ? rules.allowedOs() : aiOs;
         allowedOs = allowedOs.stream().distinct().sorted(Comparator.comparingInt(Enum::ordinal)).toList();
 

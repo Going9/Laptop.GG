@@ -25,6 +25,7 @@ const publicScreens = [
   ['check-search', '/check?q=%ED%85%8C%EC%8A%A4%ED%8A%B8', 200],
   ['instagram', '/instagram', 200],
   ['error', '/laptops/999999', 404],
+  ['missing-route', '/nope', 404],
 ];
 
 for (const [name, path, status] of publicScreens) {

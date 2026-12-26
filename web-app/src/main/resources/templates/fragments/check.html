@@ -13,7 +13,7 @@
             <ul class="candidate-list" th:unless="${#lists.isEmpty(checkPage.candidates)}">
                 <li th:each="card : ${checkPage.candidates}">
                     <a class="candidate-link" th:href="${candidateUrls[card.id]}">
-                        <span class="candidate-name" th:text="${card.name}">상품 이름</span>
+                        <span class="candidate-name" th:utext="${productNameRenderer.html(card.name)}">상품 이름</span>
                         <span class="candidate-meta" th:if="${!#lists.isEmpty(card.specs)}" th:text="${#strings.listJoin(card.specs, ' · ')}"></span>
                         <span class="candidate-price" th:if="${card.visiblePrice != null}" th:text="${#numbers.formatInteger(card.visiblePrice, 1, 'COMMA') + '원'}"></span>
                     </a>
@@ -23,7 +23,7 @@
 
         <details class="direct-input" th:attr="open=${interpreted ? 'open' : null}">
             <summary>목록에 없어요, 직접 적을게요</summary>
-            <p class="field-note">상품 소개나 판매 옵션 문구를 붙여넣으면 이름·가격·사양 칸을 채워 드려요. 적은 문구는 저장하지 않고 주소에도 남기지 않아요.<span th:if="${aiEnabled}"> AI가 켜져 있으면 입력한 문구를 OpenAI로 전송할 수 있어요.</span></p>
+            <p class="field-note">상품 소개나 판매 옵션 문구를 붙여넣으면 이름·가격·사양 칸을 채워 드려요.</p>
             <form method="post" action="/check/interpret" class="interpret-check-form">
                 <label class="field-label" for="product-text">상품 문구 (최대 500자)</label>
                 <textarea id="product-text" name="text" rows="4" maxlength="500" required
@@ -45,7 +45,6 @@
 
             <fieldset class="form-group">
                 <legend>상품 정보</legend>
-                <p class="field-note" th:if="${checkForm.id != null and !#strings.isEmpty(checkForm.id)}">등록 상품으로 점검해요. 다른 상품은 위에서 다시 검색할 수 있어요.</p>
                 <div th:if="${checkForm.id == null or #strings.isEmpty(checkForm.id)}" class="check-product-fields">
                     <div class="input-grid">
                         <div class="field-block">
@@ -99,11 +98,6 @@
             <div class="form-divider" aria-hidden="true"></div>
             <fieldset class="form-group">
                 <legend>내 조건</legend>
-                <div class="check-budget">
-                    <label class="field-label" for="budget">최대 예산 (만원)</label>
-                    <input id="budget" name="budget" type="number" min="1" step="any" inputmode="decimal" required th:value="${checkForm.budgetInputValue}">
-                </div>
-
                 <div class="check-choice-block">
                     <h3 class="field-label">주로 하는 일</h3>
                     <div class="choice-list purpose-list">
@@ -112,15 +106,13 @@
                                    th:checked="${checkForm.purpose == option.value}" required>
                             <span class="choice-copy">
                                 <strong th:text="${option.label}"></strong>
-                                <span th:text="${option.description}"></span>
                             </span>
                         </label>
                     </div>
                 </div>
 
                 <div class="check-choice-block">
-                    <h3 class="field-label">함께 하는 일</h3>
-                    <p class="field-note">3개까지 고를 수 있어요. 주로 하는 일은 빼고 보여 드려요.</p>
+                    <h3 class="field-label">함께 하는 일 (3개까지)</h3>
                     <div class="compact-list">
                         <label th:each="option : ${formPage.purposeOptions}" th:attr="data-also-label=${option.value}">
                             <input type="checkbox" name="also" th:value="${option.value}"
@@ -138,10 +130,14 @@
                                    th:checked="${checkForm.carry == option.value}" required>
                             <span class="choice-copy">
                                 <strong th:text="${option.label}"></strong>
-                                <span th:text="${option.description}"></span>
                             </span>
                         </label>
                     </div>
+                </div>
+
+                <div class="check-choice-block check-budget">
+                    <label class="field-label" for="budget">최대 예산 (만원)</label>
+                    <input id="budget" name="budget" type="number" min="1" step="any" inputmode="decimal" required th:value="${checkForm.budgetInputValue}">
                 </div>
 
                 <div class="check-choice-block">
@@ -152,7 +148,6 @@
                                    th:checked="${checkForm.os.contains(option.value)}">
                             <span class="choice-copy">
                                 <strong th:text="${option.label}"></strong>
-                                <span th:text="${option.description}"></span>
                             </span>
                         </label>
                     </div>

@@ -49,6 +49,20 @@ class LaptopDisplayTextPolicyTest {
     }
 
     @Test
+    void productNameHtmlWrapsParenthesesAndEscapesMarkup() {
+        assertThat(LaptopDisplayTextPolicy.productNameHtml(
+                "레노버 LOQ 15IRX10 83JE01BHKR (16GB/512GB)"))
+                .isEqualTo("레노버 LOQ 15IRX10 83JE01BHKR <span class=\"name-group\">(16GB/512GB)</span>");
+        assertThat(LaptopDisplayTextPolicy.productNameHtml("모델 (8GB) (512GB)"))
+                .isEqualTo("모델 <span class=\"name-group\">(8GB)</span> <span class=\"name-group\">(512GB)</span>");
+        assertThat(LaptopDisplayTextPolicy.productNameHtml("A & <B> \"C\" 'D' (1&2)"))
+                .isEqualTo("A &amp; &lt;B&gt; &quot;C&quot; &#39;D&#39; <span class=\"name-group\">(1&amp;2)</span>");
+        assertThat(LaptopDisplayTextPolicy.productNameHtml("여는 괄호만 ("))
+                .isEqualTo("여는 괄호만 (");
+        assertThat(LaptopDisplayTextPolicy.productNameHtml(null)).isEmpty();
+    }
+
+    @Test
     void onlyConfirmedFreedosNeedsSeparateWindowsCostNote() {
         for (String os : List.of("freedos", "Free DOS", "DOS", "프리도스", " freeDos ")) {
             assertThat(LaptopDisplayTextPolicy.needsSeparateWindowsCost(os)).as(os).isTrue();
@@ -70,9 +84,16 @@ class LaptopDisplayTextPolicyTest {
     }
 
     @Test
-    void catalogCardSpecsUseDisplayCpuLabel() {
+    void catalogCardSpecsUseDisplayCpuLabelAndCompactCapacity() {
         PublicCatalogCard card = new PublicCatalogCard(
                 1L, "테스트", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔");
-        assertThat(card.getSpecs()).containsExactly("인텔 356H", "메모리 16GB", "저장공간 512GB");
+        assertThat(card.getSpecs()).containsExactly("인텔 356H", "16GB/512GB");
+        assertThat(card.getAccessibleSpecs()).containsExactly("인텔 356H", "RAM 16GB", "SSD 512GB");
+        PublicCatalogCard ramOnly = new PublicCatalogCard(
+                2L, "램만", null, 1_000_000, "356H", 16, null, null, "1920x1200", "인텔");
+        assertThat(ramOnly.getSpecs()).containsExactly("인텔 356H", "16GB");
+        PublicCatalogCard storageOnly = new PublicCatalogCard(
+                3L, "저장만", null, 1_000_000, "356H", null, 512, null, "1920x1200", "인텔");
+        assertThat(storageOnly.getSpecs()).containsExactly("인텔 356H", "512GB");
     }
 }

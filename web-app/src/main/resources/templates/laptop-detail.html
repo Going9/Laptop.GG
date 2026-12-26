@@ -13,7 +13,7 @@
         </div>
 
         <div class="detail-copy">
-            <h1 class="detail-title" id="detail-title" th:text="${detail.name}"></h1>
+            <h1 class="detail-title" id="detail-title" th:utext="${productNameRenderer.html(detail.name)}"></h1>
 
             <div class="usage-strip" th:if="${!#lists.isEmpty(detail.usage)}">
                 <span class="usage-chip" th:each="usage : ${detail.usage}" th:text="${usage}"></span>

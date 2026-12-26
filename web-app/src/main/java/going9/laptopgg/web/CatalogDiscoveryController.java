@@ -147,7 +147,7 @@ public class CatalogDiscoveryController {
         for (PublicCatalogCard card : rows) {
             String base = displayName(card);
             if (nameCounts.getOrDefault(base, 0) > 1) {
-                String specs = String.join(" · ", card.getSpecs());
+                String specs = String.join(" · ", card.getAccessibleSpecs());
                 if (!specs.isBlank()) {
                     base = base + " (" + specs + ")";
                 }

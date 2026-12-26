@@ -64,11 +64,26 @@ public record PublicCatalogCard(
         if (displayCpu != null) {
             specs.add(displayCpu);
         }
+        if (ramSize != null || storageCapacity != null) {
+            List<String> capacity = new ArrayList<>();
+            if (ramSize != null) capacity.add(ramSize + "GB");
+            if (storageCapacity != null) capacity.add(storageCapacity + "GB");
+            specs.add(String.join("/", capacity));
+        }
+        return specs;
+    }
+
+    public List<String> getAccessibleSpecs() {
+        List<String> specs = new ArrayList<>();
+        String displayCpu = LaptopDisplayTextPolicy.cpuLabel(cpuManufacturer, cpu);
+        if (displayCpu != null) {
+            specs.add(displayCpu);
+        }
         if (ramSize != null) {
-            specs.add("메모리 " + ramSize + "GB");
+            specs.add("RAM " + ramSize + "GB");
         }
         if (storageCapacity != null) {
-            specs.add("저장공간 " + storageCapacity + "GB");
+            specs.add("SSD " + storageCapacity + "GB");
         }
         return specs;
     }

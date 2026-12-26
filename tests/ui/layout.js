@@ -91,4 +91,74 @@ async function layout(page) {
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
-module.exports = { layout, ready };
+async function expectPriceOneLine(locator) {
+  const items = await locator.evaluateAll(nodes => nodes.map(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+    const tag = node.closest('.price-tag');
+    const card = node.closest('.compare-product');
+    return {
+      text: node.textContent.trim(),
+      lines: new Set(rects.map(rect => Math.round(rect.top))).size,
+      left: rects.length ? Math.min(...rects.map(rect => rect.left)) : 0,
+      right: rects.length ? Math.max(...rects.map(rect => rect.right)) : 0,
+      whiteSpace: getComputedStyle(node).whiteSpace,
+      tag: tag ? tag.getBoundingClientRect().toJSON() : null,
+      card: card ? card.getBoundingClientRect().toJSON() : null,
+    };
+  }));
+  expect(items.length, 'Expected at least one price element').toBeGreaterThan(0);
+  for (const item of items) {
+    expect(item.lines, `${item.text} stays on one line`).toBe(1);
+    expect(item.whiteSpace, `${item.text} white-space`).toBe('nowrap');
+    if (item.tag) {
+      expect(item.left, `${item.text} within price tag left`).toBeGreaterThanOrEqual(item.tag.left - 1);
+      expect(item.right, `${item.text} within price tag right`).toBeLessThanOrEqual(item.tag.right + 1);
+    }
+    if (item.card) {
+      expect(item.left, `${item.text} within compare card left`).toBeGreaterThanOrEqual(item.card.left - 1);
+      expect(item.right, `${item.text} within compare card right`).toBeLessThanOrEqual(item.card.right + 1);
+    }
+  }
+}
+
+async function expectParenthesesGrouped(locator) {
+  const items = await locator.evaluateAll(nodes => nodes.map(node => {
+    const chars = [];
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let textNode;
+    while ((textNode = walker.nextNode())) {
+      const text = textNode.textContent;
+      for (let index = 0; index < text.length; index++) {
+        const ch = text[index];
+        if (!ch.trim()) continue;
+        const range = document.createRange();
+        range.setStart(textNode, index);
+        range.setEnd(textNode, index + 1);
+        const rect = [...range.getClientRects()].find(box => box.width > 0 && box.height > 0);
+        if (rect) chars.push({ ch, top: Math.round(rect.top) });
+      }
+    }
+    const tops = [...new Set(chars.map(char => char.top))].sort((a, b) => a - b);
+    return {
+      text: node.textContent.trim(),
+      lines: tops.map(top => chars.filter(char => char.top === top).map(char => char.ch).join('')),
+    };
+  }));
+  expect(items.length, 'Expected at least one product name element').toBeGreaterThan(0);
+  for (const item of items) {
+    for (const line of item.lines) {
+      expect(line.endsWith('('), `${item.text} leaves "(" at line end: ${JSON.stringify(item.lines)}`).toBe(false);
+      let depth = 0;
+      for (const ch of line) {
+        if (ch === '(') depth += 1;
+        if (ch === ')') depth -= 1;
+        expect(depth, `${item.text} splits parentheses: ${JSON.stringify(item.lines)}`).toBeGreaterThanOrEqual(0);
+      }
+      expect(depth, `${item.text} splits parentheses: ${JSON.stringify(item.lines)}`).toBe(0);
+    }
+  }
+}
+
+module.exports = { layout, ready, expectPriceOneLine, expectParenthesesGrouped };

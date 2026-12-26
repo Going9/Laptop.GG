@@ -11,6 +11,6 @@ public record RecommendationFormPageModel(
         List<Integer> budgetPresets,
         List<Double> weightPresets
 ) {
-    public record Option(String value, String label, String description) {
+    public record Option(String value, String label) {
     }
 }

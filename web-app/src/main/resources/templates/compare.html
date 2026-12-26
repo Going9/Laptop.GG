@@ -7,7 +7,6 @@
     <div class="page-heading">
         <div>
             <h1>노트북 비교</h1>
-            <p class="section-lead">고른 제품의 가격과 사양을 나란히 놓고 달라지는 값만 굵게 표시했어요.</p>
         </div>
         <a class="secondary-button" href="/laptops">도감으로 돌아가기</a>
     </div>
@@ -23,7 +22,7 @@
                     <div class="catalog-image">
                         <th:block th:replace="~{fragments/layout :: thumbnail(${product.imageUrl}, ${product.name}, true)}"></th:block>
                     </div>
-                    <h2 class="compare-name"><a th:href="${product.detailUrl}" th:text="${product.name}">제품 이름</a></h2>
+                    <h2 class="compare-name"><a th:href="${product.detailUrl}" th:utext="${productNameRenderer.html(product.name)}">제품 이름</a></h2>
                     <div class="price-tag" th:if="${product.priceWon != null}">
                         <span class="price-tag-label">확인 가격</span>
                         <strong class="price-tag-amount" th:text="${#numbers.formatInteger(product.priceWon, 1, 'COMMA') + '원'}">0원</strong>
@@ -46,7 +45,7 @@
             <h2 id="compare-summary-title">첫 번째 제품과 비교하면</h2>
             <p class="field-note compare-price-basis">가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.</p>
             <div class="compare-diff-group" th:each="group : ${comparePage.differenceGroups}">
-                <h3 th:text="${group.otherName + '와의 차이'}">B와의 차이</h3>
+                <h3 th:utext="${productNameRenderer.html(group.otherName) + '와의 차이'}">B와의 차이</h3>
                 <ul class="diff-list" th:if="${not #lists.isEmpty(group.differences)}">
                     <li th:each="diff : ${group.differences}" th:text="${diff.text}">차이 문장</li>
                 </ul>
@@ -61,7 +60,7 @@
                 <thead>
                 <tr>
                     <th scope="col">항목</th>
-                    <th scope="col" th:each="product : ${comparePage.products}" th:text="${product.name}">제품</th>
+                    <th scope="col" th:each="product : ${comparePage.products}" th:utext="${productNameRenderer.html(product.name)}">제품</th>
                 </tr>
                 </thead>
                 <tbody>
