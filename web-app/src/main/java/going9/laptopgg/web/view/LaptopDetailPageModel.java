@@ -29,7 +29,9 @@ public record LaptopDetailPageModel(
         List<String> cautions,
         boolean purchasable,
         String unavailableReason,
-        String checkUrl
+        String checkUrl,
+        String recommendedResultUrl,
+        boolean windowsCostSeparate
 ) {
     public String getDisplayCpu() {
         return LaptopDisplayTextPolicy.cpuLabel(laptopDetail.cpuManufacturer(), laptopDetail.cpu());

@@ -19,6 +19,7 @@ public record CheckPageModel(
             Long targetId,
             String targetName,
             Integer targetPriceWon,
+            String conditionLine,
             RecommendationPickView evaluated,
             List<NoteView> passed,
             List<NoteView> warnings,

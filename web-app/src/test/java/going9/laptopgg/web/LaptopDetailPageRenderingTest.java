@@ -18,8 +18,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -242,6 +244,105 @@ class LaptopDetailPageRenderingTest {
     }
 
     @Test
+    void freedosDetailShowsWindowsCostSeparateInTopPriceAndMobileBar() throws Exception {
+        when(detailService.getPage(25L)).thenReturn(pageData(detailWithOs(25L, "프리도스")));
+        when(commentService.listByLaptop(25L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/25"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(countOccurrences(html, "윈도우 구입비 별도")).isEqualTo(2);
+        assertThat(html).contains("price-tag-note", "sticky-note");
+    }
+
+    @Test
+    void windowsMacAndUnknownOsDoNotShowWindowsCostSeparateNote() throws Exception {
+        for (long id = 26L; id <= 29L; id++) {
+            String os = switch ((int) id) {
+                case 26 -> "윈도우 11 홈";
+                case 27 -> "macOS Tahoe";
+                case 28 -> "ChromeOS";
+                default -> null;
+            };
+            when(detailService.getPage(id)).thenReturn(pageData(detailWithOs(id, os)));
+            when(commentService.listByLaptop(id)).thenReturn(List.of());
+
+            String html = mockMvc.perform(get("/laptops/" + id))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertThat(html).as("os " + os).doesNotContain("윈도우 구입비 별도");
+        }
+    }
+
+    @Test
+    void directDetailHasNoRecommendationBackLinkAndKeepsCanonicalUrl() throws Exception {
+        when(detailService.getPage(10L)).thenReturn(pageData(detail(10L, 1_490_000, 0)));
+        when(commentService.listByLaptop(10L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/10"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).doesNotContain("추천 결과로 돌아가기")
+                .contains("<link rel=\"canonical\" href=\"https://laptopgg.com/laptops/10\">",
+                        "href=\"/check?id=10\"");
+    }
+
+    @Test
+    void validConditionsAddReturnAndCheckLinksWithoutChangingCanonicalUrl() throws Exception {
+        when(detailService.getPage(10L)).thenReturn(pageData(detail(10L, 1_490_000, 0)));
+        when(commentService.listByLaptop(10L)).thenReturn(List.of());
+
+        MvcResult result = mockMvc.perform(get("/laptops/10")
+                        .param("budget", "120")
+                        .param("purpose", "DOCUMENT")
+                        .param("also", "LIGHT_GAME")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED", "MACOS")
+                        .param("priority", "PORTABILITY")
+                        .param("license", "true")
+                        .param("charger", "true")
+                        .param("maxWeight", "1.5")
+                        .param("minRam", "16")
+                        .param("ramUpgrade", "true")
+                        .param("minStorage", "512")
+                        .param("minScreen", "14")
+                        .param("maxScreen", "16")
+                        .param("must", "weight", "ram"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String html = result.getResponse().getContentAsString().replace("&amp;", "&");
+
+        assertThat(html).contains(
+                "<link rel=\"canonical\" href=\"https://laptopgg.com/laptops/10\">",
+                "추천 결과로 돌아가기",
+                "href=\"/recommends/result?budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&os=MACOS&license=true&priority=PORTABILITY&charger=true&maxWeight=1.5&minRam=16&ramUpgrade=true&minStorage=512&minScreen=14&maxScreen=16&must=weight&must=ram\"",
+                "href=\"/check?id=10&budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&os=MACOS&license=true&priority=PORTABILITY&charger=true&maxWeight=1.5&minRam=16&ramUpgrade=true&minStorage=512&minScreen=14&maxScreen=16&must=weight&must=ram\"");
+    }
+
+    @Test
+    void invalidOrUnrelatedDetailQueryKeepsDirectLinksAndDoesNotReflectArbitraryUrl() throws Exception {
+        when(detailService.getPage(10L)).thenReturn(pageData(detail(10L, 1_490_000, 0)));
+        when(commentService.listByLaptop(10L)).thenReturn(List.of());
+
+        for (String query : List.of(
+                "budget=abc&purpose=DOCUMENT",
+                "purpose=NOPE&budget=120",
+                "budget=120&purpose=DOCUMENT&also=CODING&also=PHOTO_DESIGN&also=VIDEO_EDIT&also=LIGHT_GAME",
+                "from=text&ask=OS&returnUrl=https://evil.example/return")) {
+            String html = mockMvc.perform(get(URI.create("/laptops/10?" + query)))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertThat(html).as(query)
+                    .doesNotContain("추천 결과로 돌아가기", "evil.example", "/recommends/result?")
+                    .contains("href=\"/check?id=10\"");
+        }
+    }
+
+    @Test
     void evidenceVerifiedDateUsesSeoulMidnightBoundary() throws Exception {
         LaptopDetail base = detail(20L, 1_490_000, 0);
         LaptopDetailPageData data = new LaptopDetailPageData(
@@ -298,6 +399,18 @@ class LaptopDetailPageRenderingTest {
     private static LaptopDetailPageData pageData(LaptopDetail detail, Assessment assessment) {
         return new LaptopDetailPageData(detail, List.of(), null, assessment,
                 List.of(), List.of(), List.of());
+    }
+
+    private static LaptopDetail detailWithOs(long id, String os) {
+        LaptopDetail base = detail(id, 1_490_000, 0);
+        return new LaptopDetail(
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.detailPage(), base.price(),
+                base.cpuManufacturer(), base.cpu(), os, base.screenSize(), base.resolution(),
+                base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
+                base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
+                base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
+                base.storageSlotCount(), base.weight(), base.usage(), base.affiliateUrl(), base.displayColor(),
+                base.affiliateManaged(), base.affiliatePriceDate(), base.affiliatePriceFresh());
     }
 
     private static LaptopDetail detail(long id, Integer price, Integer tgp) {
