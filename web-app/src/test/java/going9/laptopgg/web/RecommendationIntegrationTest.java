@@ -729,7 +729,8 @@ class RecommendationIntegrationTest {
                 .contains("<link rel=\"canonical\" href=\"https://laptopgg.com/laptops/" + page.a().id() + "\">")
                 .contains("추천 결과로 돌아가기")
                 .contains("href=\"/recommends/result?" + expectedQuery + "\"")
-                .contains("href=\"/check?id=" + page.a().id() + "&" + expectedQuery + "\"");
+                .contains("href=\"/recommends?" + expectedQuery + "\"")
+                .contains("내 조건으로 추천받기");
         assertThat(detailHtml).doesNotContain("from=text", "ask=", "q=", "returnUrl");
 
         MvcResult returned = mvc.perform(get(URI.create("/recommends/result?" + expectedQuery)))
@@ -743,17 +744,7 @@ class RecommendationIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(directHtml).doesNotContain("추천 결과로 돌아가기")
-                .contains("href=\"/check?id=" + page.a().id() + "\"");
-    }
-
-    private static int count(String text, String needle) {
-        int count = 0;
-        int index = 0;
-        while ((index = text.indexOf(needle, index)) >= 0) {
-            count++;
-            index += needle.length();
-        }
-        return count;
+                .contains("href=\"/recommends\"", "내 조건으로 추천받기");
     }
 
     @Test

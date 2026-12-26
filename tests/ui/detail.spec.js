@@ -74,8 +74,8 @@ test('detail: stale price hides purchase buttons and shows reason in top and bot
   await expect(page.locator('.detail-actions .unavailable-reason')).toHaveText(reason);
   await expect(page.locator('.sticky-reason')).toHaveText(reason);
   await expect(page.locator('.detail-copy .affiliate-note')).toHaveCount(0);
-  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
-  await expect(checkLink).toHaveAttribute('href', '/check?id=29');
+  const recommendLink = page.getByRole('link', { name: '내 조건으로 추천받기', exact: true });
+  await expect(recommendLink).toHaveAttribute('href', '/recommends');
   await expect(page.locator('.spec-table')).toContainText('확인되지 않았어요');
   await expect(page.locator('body')).not.toContainText('공개하지 않는 내부 추천 메모');
   await expect(page.locator('body')).not.toContainText('추천 이유');
@@ -117,8 +117,8 @@ test('detail: fresh product exposes purchase buttons with rel and disclosure', a
   await expect(buy).toHaveAttribute('data-track-event', 'BUY_CLICK');
   await expect(buy).toHaveAttribute('data-track-slot', 'detail');
   await expect(page.locator('.detail-copy .affiliate-note')).toContainText('일정액의 수수료를 제공받습니다');
-  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
-  await expect(checkLink).toHaveAttribute('href', '/check?id=4');
+  const recommendLink = page.getByRole('link', { name: '내 조건으로 추천받기', exact: true });
+  await expect(recommendLink).toHaveAttribute('href', '/recommends');
   const sticky = page.locator('.detail-sticky-bar');
   if (info.project.use.viewport.width < 900) {
     await expect(sticky).toBeVisible();
@@ -188,30 +188,30 @@ test('detail: freedos shows separate windows cost note in top price and mobile p
   expect(errors).toEqual([]);
 });
 
-test('detail: valid recommendation conditions connect back to the result and purchase check', async ({ page }) => {
+test('detail: valid recommendation conditions connect back to the result and recommendations', async ({ page }) => {
   const errors = guardConsole(page);
   const query = 'budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&priority=PORTABILITY';
   await page.goto('/laptops/4?' + query);
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기', exact: true }))
     .toHaveAttribute('href', '/recommends/result?' + query);
-  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
-  await expect(checkLink).toHaveAttribute('href', '/check?id=4&' + query);
+  const recommendLink = page.getByRole('link', { name: '내 조건으로 추천받기', exact: true });
+  await expect(recommendLink).toHaveAttribute('href', '/recommends?' + query);
   const actionButtons = await page.locator('.detail-actions .button').all();
   expect(actionButtons).toHaveLength(3);
   for (const action of actionButtons) {
     expect(Math.round((await action.boundingBox()).height)).toBe(52);
   }
-  await checkLink.click();
-  await expect(page).toHaveURL(/\/laptops\/4$/);
+  await recommendLink.click();
+  await expect(page).toHaveURL(/\/recommends\?/);
 
   await page.goto('/laptops/4');
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true }))
-    .toHaveAttribute('href', '/check?id=4');
+  await expect(page.getByRole('link', { name: '내 조건으로 추천받기', exact: true }))
+    .toHaveAttribute('href', '/recommends');
   await page.goto('/laptops/4?budget=abc&purpose=DOCUMENT');
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true }))
-    .toHaveAttribute('href', '/check?id=4');
+  await expect(page.getByRole('link', { name: '내 조건으로 추천받기', exact: true }))
+    .toHaveAttribute('href', '/recommends');
   await layout(page);
   expect(errors).toEqual([]);
 });

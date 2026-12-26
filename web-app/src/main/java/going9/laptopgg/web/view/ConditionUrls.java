@@ -5,7 +5,6 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,13 +21,6 @@ public final class ConditionUrls {
 
     public static String withConditions(String path, NeedsForm form) {
         return withConditions(path, form.toQueryParams());
-    }
-
-    public static String withIdAndConditions(String path, long id, NeedsForm form) {
-        Map<String, List<String>> params = new LinkedHashMap<>();
-        params.put("id", List.of(String.valueOf(id)));
-        params.putAll(form.toQueryParams());
-        return withConditions(path, params);
     }
 
     public static String withConditions(String path, Map<String, List<String>> params) {

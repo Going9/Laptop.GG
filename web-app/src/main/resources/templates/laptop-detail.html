@@ -41,7 +41,7 @@
                    class="button button-secondary" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
                 <a th:if="${laptopPage.recommendedResultUrl != null}"
                    th:href="${laptopPage.recommendedResultUrl}" class="button button-secondary">추천 결과로 돌아가기</a>
-                <a th:href="${laptopPage.checkUrl}" class="button button-secondary">내 조건에 맞는지 확인하기</a>
+                <a th:href="${laptopPage.recommendsUrl}" class="button button-secondary">내 조건으로 추천받기</a>
             </div>
             <p class="affiliate-note" th:if="${detail.affiliateUrl != null}">
                 이 페이지는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.
