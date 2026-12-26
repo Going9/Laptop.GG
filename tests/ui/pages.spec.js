@@ -785,6 +785,52 @@ test('sentence cards: four missing questions in order with progress, back and pr
   expect(errors).toEqual([]);
 });
 
+test('sentence cards: option grid is one column at 360 and two equal single-line columns at 768 and 1440', async ({ page }) => {
+  const errors = guardConsole(page);
+  const cards = [
+    { url: '/recommends/ask', title: '주로 무엇을 하세요?', choices: 7 },
+    { url: '/recommends/ask?purpose=DOCUMENT', title: '예산은 얼마까지 괜찮으세요?', choices: 6 },
+    { url: '/recommends/ask?purpose=DOCUMENT&budget=1200000', title: '얼마나 들고 다니세요?', choices: 3 },
+    { url: '/recommends/ask?purpose=DOCUMENT&budget=1200000&carry=DAILY', title: '어떤 노트북이 좋으세요?', choices: 4 },
+  ];
+  for (const viewport of [
+    { width: 360, height: 800, columns: 1 },
+    { width: 768, height: 900, columns: 2 },
+    { width: 1440, height: 900, columns: 2 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    for (const card of cards) {
+      await page.goto(card.url);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(card.title);
+      const metrics = await page.locator('.card-choices .card-choice').evaluateAll(nodes =>
+        nodes.map(node => {
+          const box = node.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+          return {
+            text: node.textContent.trim(),
+            left: Math.round(box.left),
+            height: Math.round(box.height),
+            lines: new Set(rects.map(rect => Math.round(rect.top))).size,
+          };
+        }));
+      expect(metrics, `${viewport.width} ${card.title}`).toHaveLength(card.choices);
+      expect(new Set(metrics.map(item => item.left)).size, `${viewport.width} ${card.title} columns`)
+        .toBe(viewport.columns);
+      if (viewport.width >= 768) {
+        expect(new Set(metrics.map(item => item.height)).size, `${viewport.width} ${card.title} heights`)
+          .toBe(1);
+        for (const item of metrics) {
+          expect(item.lines, `${viewport.width} ${card.title}: ${item.text}`).toBe(1);
+        }
+      }
+      await layout(page);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
 test('sentence cards: invalid edited value reasks that question and keeps valid conditions', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/recommends/ask?purpose=DOCUMENT&budget=1200000&carry=BAD_CARRY&os=WINDOWS_PREINSTALLED');
