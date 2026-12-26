@@ -177,7 +177,7 @@ test('detail: freedos shows separate windows cost note in top price and mobile p
   const errors = guardConsole(page);
   await page.goto('/laptops/2');
   await expect(page.locator('.detail-price')).toHaveText('700,000원');
-  await expect(page.locator('.detail-price-block .price-note')).toHaveText('윈도우 구입비 별도');
+  await expect(page.locator('.detail-price-block .price-note')).toHaveText('윈도우 직접 설치 필요');
   const sticky = page.locator('.detail-sticky-bar');
   if (info.project.use.viewport.width < 900) {
     await expect(sticky).toBeHidden();
@@ -185,7 +185,7 @@ test('detail: freedos shows separate windows cost note in top price and mobile p
     await expect(sticky).toBeVisible();
     await expect(sticky).toContainText('700,000원');
     const stickyNote = sticky.locator('.sticky-note');
-    await expect(stickyNote).toHaveText('윈도우 구입비 별도');
+    await expect(stickyNote).toHaveText('윈도우 직접 설치 필요');
     const bar = await sticky.boundingBox();
     const note = await stickyNote.boundingBox();
     const buy = await sticky.getByRole('link', { name: '구매하러 가기' }).boundingBox();

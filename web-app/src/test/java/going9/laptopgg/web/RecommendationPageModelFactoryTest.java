@@ -252,4 +252,40 @@ class RecommendationPageModelFactoryTest {
         assertThat(photo.a().cautions()).extracting(NoteView::code)
                 .containsExactly("SRGB_LOW", "RAM_LOW");
     }
+
+    @Test
+    void resultShowsWindowsCostCautionOnlyWithoutWindowsLicense() {
+        LaptopOffer offer = new LaptopOffer(1L, "프리도스 추천 노트북", "FAM", 700_000,
+                Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
+                "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
+                OfferStatus.AVAILABLE, "인텔", "338H", "Arc B370", 0,
+                "freedos", 15, 300, 16, true, 512, 1, 1.7, 60.0, "sRGB 100%");
+        Pick pick = new Pick(offer, 700_000L, false, Fit.SUFFICIENT,
+                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(),
+                List.of(new Note("WINDOWS_PURCHASE_REQUIRED",
+                        "윈도우가 포함되지 않아 별도로 구매해 설치해야 해요.")),
+                List.of(), List.of());
+        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+                Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.empty()));
+        when(advice.eligible(offer)).thenReturn(true);
+        when(engine.assess(offer)).thenReturn(new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
+                4, 0, List.of()));
+        when(catalog.cardsByIds(List.of(1L))).thenReturn(Map.of(1L, new PublicCatalogCard(
+                1L, "프리도스 추천 노트북", "/a.svg", 700_000, "338H", 16, 512,
+                Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("900000");
+        form.setPurpose("DOCUMENT");
+        form.setCarry("HOME");
+        form.setOs(List.of("WINDOWS_SELF_INSTALL"));
+        form.setLicense("false");
+
+        RecommendationResultPageModel noLicense = factory.resultPage(form);
+        assertThat(noLicense.a().cautions()).extracting(NoteView::text)
+                .containsExactly("윈도우 값은 따로 들어요.");
+
+        form.setLicense("true");
+        RecommendationResultPageModel licensed = factory.resultPage(form);
+        assertThat(licensed.a().cautions()).isEmpty();
+    }
 }

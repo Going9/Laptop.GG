@@ -111,7 +111,7 @@ public class ComparePageController {
                         .toList(),
                 offers.stream()
                         .map(offer -> LaptopDisplayTextPolicy.needsSeparateWindowsCost(offer.os())
-                                ? "윈도우 구입비 별도" : null)
+                                ? "윈도우 직접 설치 필요" : null)
                         .toList(),
                 standings.get(CompareRatings.PRICE));
         addRow(rows, "무게",

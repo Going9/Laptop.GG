@@ -110,7 +110,7 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
     .map(text => Number(text.replace(/[^\d]/g, '')));
   expect(recentPrices).toEqual([...recentPrices].sort((a, b) => a - b));
   const freedosCard = page.locator('.recent-item').filter({ hasText: 'MSI 프리도스 게이밍 15' });
-  await expect(freedosCard.locator('.goods-note')).toHaveText('윈도우 구입비 별도');
+  await expect(freedosCard.locator('.goods-note')).toHaveText('윈도우 직접 설치 필요');
   const freedosPrice = await freedosCard.locator('.goods-price').boundingBox();
   const freedosNote = await freedosCard.locator('.goods-note').boundingBox();
   expect(freedosNote.y).toBeGreaterThanOrEqual(freedosPrice.y + freedosPrice.height - 1);
@@ -1337,7 +1337,8 @@ test('result: windows cost unknown uses sale price label and hides duplicate unk
   const pick = page.locator('.pick-a');
   await expect(pick).toContainText('프리도스');
   await expect(pick.locator('.price span')).toContainText('판매가');
-  await expect(pick.locator('.price b')).toHaveText('윈도우 구입비 별도');
+  await expect(pick.locator('.price b')).toHaveText('윈도우 직접 설치 필요');
+  await expect(pick.locator('.note-caution').filter({ hasText: '윈도우 값은 따로 들어요.' })).toHaveCount(1);
   expect((await pick.locator('.note-unknown').allTextContents()).join(' ')).not.toContain('윈도우 구입비');
   await expect(pick.locator('.price')).not.toContainText('총비용');
   await layout(page);

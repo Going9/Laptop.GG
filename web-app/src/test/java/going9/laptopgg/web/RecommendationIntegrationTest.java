@@ -424,8 +424,8 @@ class RecommendationIntegrationTest {
         String catalogHtml = mvc.perform(get("/laptops").param("q", "노트북"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(catalogHtml).contains("윈도우 구입비 별도");
-        assertThat(catalogHtml.split("윈도우 구입비 별도", -1).length - 1).isEqualTo(1);
+        assertThat(catalogHtml).contains("윈도우 직접 설치 필요");
+        assertThat(catalogHtml.split("윈도우 직접 설치 필요", -1).length - 1).isEqualTo(1);
 
         MvcResult compare = mvc.perform(get("/compare")
                         .param("ids", String.valueOf(aId))
@@ -438,13 +438,13 @@ class RecommendationIntegrationTest {
         ComparePageModel.CompareRow priceRow = page.rows().stream()
                 .filter(row -> "가격".equals(row.label())).findFirst().orElseThrow();
         assertThat(priceRow.cells()).extracting(ComparePageModel.CompareCell::note)
-                .containsExactly("윈도우 구입비 별도", null);
+                .containsExactly("윈도우 직접 설치 필요", null);
         assertThat(priceRow.cells()).allMatch(cell -> cell.standing() == ComparePageModel.Standing.NONE);
         String html = compare.getResponse().getContentAsString();
         assertThat(html)
                 .doesNotContain("판매가 기준", "판매가가 20만원", "가격이 20만원", "총비용", "compare-summary")
                 .contains("compare-table");
-        assertThat(html.split("윈도우 구입비 별도", -1).length - 1).isEqualTo(2);
+        assertThat(html.split("윈도우 직접 설치 필요", -1).length - 1).isEqualTo(2);
     }
 
     @Test
@@ -454,19 +454,19 @@ class RecommendationIntegrationTest {
             String catalogHtml = mvc.perform(get("/laptops").param("q", "노트북"))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
-            assertThat(catalogHtml).as(os).doesNotContain("윈도우 구입비 별도");
+            assertThat(catalogHtml).as(os).doesNotContain("윈도우 직접 설치 필요");
 
             String compareHtml = mvc.perform(get("/compare")
                             .param("ids", String.valueOf(aId))
                             .param("ids", String.valueOf(bId)))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
-            assertThat(compareHtml).as(os).doesNotContain("윈도우 구입비 별도");
+            assertThat(compareHtml).as(os).doesNotContain("윈도우 직접 설치 필요");
 
             String detailHtml = mvc.perform(get("/laptops/" + aId))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
-            assertThat(detailHtml).as(os).doesNotContain("윈도우 구입비 별도");
+            assertThat(detailHtml).as(os).doesNotContain("윈도우 직접 설치 필요");
         }
     }
 
@@ -481,7 +481,7 @@ class RecommendationIntegrationTest {
                         .param("os", "WINDOWS_SELF_INSTALL"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("프리도스 추천 노트북", "판매가", "윈도우 구입비 별도", "총비용")
+        assertThat(html).contains("프리도스 추천 노트북", "판매가", "윈도우 직접 설치 필요", "총비용")
                 .doesNotContain("확인 못 함");
         RecommendationResultPageModel page = (RecommendationResultPageModel) mvc.perform(get("/recommends/result")
                         .param("budget", "900000")

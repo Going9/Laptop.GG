@@ -371,7 +371,7 @@ test('catalog and compare: separate Windows cost note appears only for freedos s
   await page.goto('/laptops?q=' + encodeURIComponent('프리도스'));
   const freedosCard = page.locator('.catalog-card');
   await expect(freedosCard).toHaveCount(1);
-  await expect(freedosCard.locator('.price-note')).toHaveText('윈도우 구입비 별도');
+  await expect(freedosCard.locator('.price-note')).toHaveText('윈도우 직접 설치 필요');
   await expect(page.getByRole('checkbox', { name: 'MSI 프리도스 게이밍 15 비교에 담기' })).toBeVisible();
   await layout(page);
 
@@ -386,10 +386,10 @@ test('catalog and compare: separate Windows cost note appears only for freedos s
   await page.goto('/compare?ids=2&ids=3');
   const products = page.locator('.compare-product');
   await expect(products).toHaveCount(2);
-  await expect(products.nth(0).locator('.price-note')).toHaveText('윈도우 구입비 별도');
+  await expect(products.nth(0).locator('.price-note')).toHaveText('윈도우 직접 설치 필요');
   await expect(products.nth(1).locator('.price-note')).toHaveCount(0);
   const priceRow = page.locator('.compare-table tbody tr').filter({ has: page.locator('th', { hasText: /^가격$/ }) });
-  await expect(priceRow.locator('td').nth(0).locator('.compare-price-note')).toHaveText('윈도우 구입비 별도');
+  await expect(priceRow.locator('td').nth(0).locator('.compare-price-note')).toHaveText('윈도우 직접 설치 필요');
   await expect(priceRow.locator('td').nth(1).locator('.compare-price-note')).toHaveCount(0);
   const priceCell = priceRow.locator('td').nth(0);
   const [priceBox, noteBox] = await Promise.all([

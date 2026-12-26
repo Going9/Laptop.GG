@@ -243,7 +243,7 @@ class LaptopDetailPageRenderingTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(countOccurrences(html, "윈도우 구입비 별도")).isEqualTo(2);
+        assertThat(countOccurrences(html, "윈도우 직접 설치 필요")).isEqualTo(2);
         assertThat(html).contains("price-note", "sticky-note");
     }
 
@@ -266,7 +266,7 @@ class LaptopDetailPageRenderingTest {
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
 
-            assertThat(html).as("os " + os).doesNotContain("윈도우 구입비 별도");
+            assertThat(html).as("os " + os).doesNotContain("윈도우 직접 설치 필요");
         }
     }
 

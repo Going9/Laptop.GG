@@ -349,7 +349,6 @@ public class RecommendationPageModelFactory {
         String bodyLine = ResultShortCopy.bodyLine(offer.screenInch(), offer.weightKg(), os);
         String displayName = ResultShortCopy.displayName(
                 offer.name(), offer.ramGb(), offer.storageGb(), bodyLine);
-        boolean hasWindowsLicense = needs != null && needs.hasWindowsLicense();
         Carry carry = needs == null ? null : needs.carry();
         List<NoteView> unknowns = pick.unknowns().stream()
                 .filter(unknown -> !(pick.windowsCostUnknown() && "WINDOWS_COST_UNKNOWN".equals(unknown.code())))
@@ -377,7 +376,7 @@ public class RecommendationPageModelFactory {
                 pick.cautions().stream()
                         .filter(caution -> showCaution(caution, needs))
                         .map(caution -> new NoteView(caution.code(),
-                                ResultShortCopy.caution(caution, offer.ramGb(), offer.storageGb(), hasWindowsLicense)))
+                                ResultShortCopy.caution(caution, offer.ramGb(), offer.storageGb())))
                         .toList(),
                 unknowns,
                 pick.differences().stream()
@@ -401,6 +400,10 @@ public class RecommendationPageModelFactory {
     }
 
     private static boolean showCaution(Note caution, BuyerNeeds needs) {
+        if ("WINDOWS_PURCHASE_REQUIRED".equals(caution.code())
+                && needs != null && needs.hasWindowsLicense()) {
+            return false;
+        }
         if (!"SRGB_LOW".equals(caution.code()) || needs == null) {
             return true;
         }

@@ -23,7 +23,7 @@
                     <p class="field-note detail-date" th:if="${detail.affiliatePriceDate != null}">
                         <time th:datetime="${detail.affiliatePriceDate}" th:text="${detail.affiliatePriceDate}"></time> 확인
                     </p>
-                    <span class="price-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 구입비 별도</span>
+                    <span class="price-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 직접 설치 필요</span>
                 </div>
                 <p class="field-note price-stale-note" th:if="${detail.priceStale}">가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.</p>
 
@@ -357,7 +357,7 @@
     <div class="sticky-price">
         <span class="sticky-label">확인 가격</span>
         <strong th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
-        <span class="sticky-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 구입비 별도</span>
+        <span class="sticky-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 직접 설치 필요</span>
     </div>
     <a th:if="${laptopPage.purchasable}" th:href="${detail.affiliateUrl}"
        class="button button-primary" target="_blank" rel="nofollow sponsored noopener noreferrer"
