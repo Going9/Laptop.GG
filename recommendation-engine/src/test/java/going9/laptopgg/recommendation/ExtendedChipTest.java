@@ -146,7 +146,7 @@ class ExtendedChipTest {
         assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer("AMD")
                 .cpu("350").build()).cpuTier()).isEqualTo(4);
         assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer("인텔")
-                .cpu("350").build()).cpuTier()).isNull();
+                .cpu("350").build()).cpuTier()).isEqualTo(2);
         assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer(null)
                 .cpu("350").build()).cpuTier()).isNull();
         assertThat(engine.assess(TestSupport.offer(1).cpuManufacturer("AMD")
