@@ -33,9 +33,9 @@ test('catalog: discovery, canonical URL and dated affiliate prices', async ({ pa
     expect(await header.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(320);
     await page.setViewportSize({ width: 360, height: 800 });
   }
-  await page.getByRole('link', { name: '문서·학습', exact: true }).click();
-  await expect(page).toHaveURL(/category=OFFICE_STUDY/);
-  await expect(page.getByRole('link', { name: '문서·학습', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('link', { name: '문서·강의', exact: true }).click();
+  await expect(page).toHaveURL(/category=DOCUMENT/);
+  await expect(page.getByRole('link', { name: /^문서·강의 \d+$/ })).toHaveAttribute('aria-current', 'page');
   await layout(page);
   await page.getByRole('link', { name: '전체', exact: true }).click();
   await expect(page.locator('.catalog-card').first()).toContainText('29');

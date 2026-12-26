@@ -248,6 +248,8 @@ legend { padding: 0; }
 .field-block { min-width: 0; }
 .section-lead { margin-top: 12px; color: var(--sub); }
 .empty-state { padding: 20px; border-radius: var(--r-card); background: var(--wash); color: var(--sub); }
+.catalog-empty { display: grid; gap: 12px; justify-items: start; }
+.catalog-empty p { margin: 0; }
 
 /* Shared page shell (catalog, detail, compare, check, admin, errors) */
 .page-shell {

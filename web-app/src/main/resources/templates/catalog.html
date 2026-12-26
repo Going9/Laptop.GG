@@ -22,15 +22,16 @@
             <select id="sort" name="sort">
                 <option value="newest" th:selected="${sort == 'newest'}">최신순</option>
                 <option value="price" th:selected="${sort == 'price'}">낮은 가격순</option>
+                <option value="weight" th:selected="${sort == 'weight'}">가벼운 순</option>
             </select>
         </div>
         <button type="submit" class="button button-secondary">찾기</button>
     </form>
 
     <nav class="sort-pills catalog-filters" aria-label="용도별 노트북 분류">
-        <a class="sort-button" href="/laptops" th:classappend="${category == null ? 'is-active' : ''}" th:attr="aria-current=${category == null ? 'page' : null}">전체</a>
+        <a class="sort-button" th:href="${allUrl}" th:classappend="${category == null ? 'is-active' : ''}" th:attr="aria-current=${category == null ? 'page' : null}" th:text="${allLabel}">전체</a>
         <a class="sort-button" th:each="option : ${categories}"
-           th:href="@{/laptops(category=${option.value.name()}, q=${q == '' ? null : q}, sort=${sort == 'newest' ? null : sort})}"
+           th:href="${categoryUrls[option.value.name()]}"
            th:classappend="${category == option.value.name() ? 'is-active' : ''}" th:attr="aria-current=${category == option.value.name() ? 'page' : null}"
            th:text="${option.label}"></a>
     </nav>
@@ -71,7 +72,10 @@
                 </div>
             </article>
         </div>
-        <p class="empty-state" th:if="${#lists.isEmpty(catalog.rows)}">조건에 맞는 제품이 없어요.</p>
+        <div class="empty-state catalog-empty" th:if="${#lists.isEmpty(catalog.rows)}">
+            <p>찾는 노트북이 도감에 없어요</p>
+            <a href="/recommends" class="button button-primary">내 조건으로 추천받기</a>
+        </div>
     </form>
 
     <nav class="pagination-shell" aria-label="도감 페이지 이동" th:if="${catalog.pages > 1}">

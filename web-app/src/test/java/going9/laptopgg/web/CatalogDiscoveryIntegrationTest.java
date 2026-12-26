@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -15,11 +16,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -38,8 +42,11 @@ class CatalogDiscoveryIntegrationTest {
     @Autowired
     private CatalogService catalog;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
-    void directoryPagesAllPublishedModelsAndValidatesCategoryNameWithoutFilteringYet() throws Exception {
+    void directoryPagesAllPublishedModelsAndRedirectsLegacyCategoryNames() throws Exception {
         List<Long> ids = new ArrayList<>();
         try {
             for (int index = 0; index < 106; index++) {
@@ -64,12 +71,15 @@ class CatalogDiscoveryIntegrationTest {
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
             assertThat(result).contains("5 / 5", "Paged model 0");
-            String filtered = mvc.perform(get("/laptops?category=OFFICE_STUDY"))
+            mvc.perform(get("/laptops?category=OFFICE_STUDY"))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", "/laptops?category=DOCUMENT"));
+            String filtered = mvc.perform(get("/laptops?category=DOCUMENT"))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
-            assertThat(filtered).contains("category=OFFICE_STUDY", "문서·학습", "Paged model 104")
+            assertThat(filtered).contains("category=DOCUMENT", "문서·강의 105", "Paged model 104")
                     .doesNotContain("Paged model 105");
-            mvc.perform(get("/laptops?category=OFFICE_STUDY&page=5")).andExpect(status().isOk());
+            mvc.perform(get("/laptops?category=DOCUMENT&page=5")).andExpect(status().isOk());
             mvc.perform(get("/laptops?category=INVALID")).andExpect(status().isNotFound());
             mvc.perform(get("/laptops?category=NOT_SURE")).andExpect(status().isNotFound());
         } finally {
@@ -77,6 +87,170 @@ class CatalogDiscoveryIntegrationTest {
                 catalog.disable(id);
             }
         }
+    }
+
+    @Test
+    void categoriesUseEngineFitDefaultsSortsAndCounts() throws Exception {
+        List<Long> ids = new ArrayList<>();
+        try {
+            long docOnly = create("문서 전용", 900_000, "120U", 16, 512, 1.5, "Intel Graphics", 14);
+            long photo = create("사진 작업", 1_800_000, "125U", 16, 512, 1.4, "Intel Graphics", 14);
+            jdbc.update("update laptop set color_gamut = ? where id = ?", "sRGB 100%", photo);
+            long light = create("가벼운 하나", 1_200_000, "125U", 16, 512, 1.2, "Radeon 680M", 14);
+            long light2 = create("가벼운 둘", 800_000, "125U", 16, 512, 1.3, "Intel Graphics", 14);
+            long gaming = create("게이밍", 2_500_000, "255H", 16, 512, 2.42, "RTX5060", 16);
+            long video = create("영상 작업", 3_000_000, "255H", 32, 1024, 2.0, "RTX5060", 16);
+            long missingWeight = create("무게 미상", 500_000, "125U", 16, 512, null, "Intel Graphics", 14);
+            long missingPrice = create("가격 미상", 700_000, "125U", 16, 512, 1.6, "Intel Graphics", 14);
+            jdbc.update("update laptop set price = null where id = ?", missingPrice);
+            ids.addAll(List.of(docOnly, photo, light, light2, gaming, video, missingWeight, missingPrice));
+
+            assertThat(categoryNames("ALL")).containsExactly(
+                    "가격 미상", "무게 미상", "영상 작업", "게이밍", "가벼운 둘", "가벼운 하나", "사진 작업", "문서 전용");
+            assertThat(categoryNames("DOCUMENT")).containsExactly(
+                    "무게 미상", "가벼운 둘", "문서 전용", "가벼운 하나", "사진 작업", "가격 미상");
+            assertThat(categoryNames("CODING")).containsExactly(
+                    "무게 미상", "가벼운 둘", "가벼운 하나", "사진 작업", "게이밍", "영상 작업", "가격 미상");
+            assertThat(categoryNames("PHOTO_DESIGN")).containsExactly("사진 작업");
+            assertThat(categoryNames("VIDEO_EDIT")).containsExactly("영상 작업");
+            assertThat(categoryNames("LIGHT_GAME")).containsExactly("가벼운 하나", "게이밍", "영상 작업");
+            assertThat(categoryNames("HEAVY_GAME")).containsExactly("게이밍", "영상 작업");
+            assertThat(categoryNames("CAD_3D")).containsExactly("영상 작업");
+            assertThat(categoryNames("LIGHTWEIGHT")).containsExactly("가벼운 하나", "가벼운 둘");
+
+            assertThat(categoryNames("DOCUMENT", "newest")).containsExactly(
+                    "가격 미상", "무게 미상", "가벼운 둘", "가벼운 하나", "사진 작업", "문서 전용");
+            assertThat(categoryNames("DOCUMENT", "weight")).containsExactly(
+                    "가벼운 하나", "가벼운 둘", "사진 작업", "문서 전용", "가격 미상", "무게 미상");
+            assertThat(categoryNames("LIGHTWEIGHT", "price")).containsExactly("가벼운 둘", "가벼운 하나");
+            assertThat(categoryNames("ALL", "weight")).containsExactly(
+                    "가벼운 하나", "가벼운 둘", "사진 작업", "문서 전용", "가격 미상", "영상 작업", "게이밍", "무게 미상");
+            assertThat(categoryNames("ALL", "price")).containsExactly(
+                    "무게 미상", "가벼운 둘", "문서 전용", "가벼운 하나", "사진 작업", "게이밍", "영상 작업", "가격 미상");
+
+            String documentHtml = mvc.perform(get("/laptops?category=DOCUMENT"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(documentHtml)
+                    .contains("문서·강의 6", "href=\"/laptops?category=CODING\"", "href=\"/laptops?category=LIGHTWEIGHT\"")
+                    .doesNotContain("sort=price", "q=&", "sort=&");
+            var explicitSort = mvc.perform(get("/laptops?category=DOCUMENT&sort=weight"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            assertThat(explicitSort.getModelAndView().getModel().get("sort")).isEqualTo("weight");
+            assertThat(explicitSort.getResponse().getContentAsString())
+                    .contains("href=\"/laptops?category=CODING&amp;sort=weight\"");
+            String weightHtml = mvc.perform(get("/laptops?category=LIGHTWEIGHT"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(weightHtml).contains("가벼운 노트북 2", "가벼운 순");
+            assertThat(weightHtml).containsPattern("<option value=\"weight\"[^>]*selected");
+            assertThat(mvc.perform(get("/laptops"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString()).contains("전체 8");
+        } finally {
+            for (Long id : ids) {
+                catalog.disable(id);
+            }
+        }
+    }
+
+    @Test
+    void legacyCategoryAddressesRedirectPermanentlyAndKeepSearch() throws Exception {
+        Map<String, String> redirects = new LinkedHashMap<>();
+        redirects.put("OFFICE_STUDY", "/laptops?category=DOCUMENT");
+        redirects.put("PORTABLE_OFFICE", "/laptops?category=LIGHTWEIGHT");
+        redirects.put("BATTERY_FIRST", "/laptops");
+        redirects.put("CASUAL_GAME", "/laptops?category=LIGHT_GAME");
+        redirects.put("ONLINE_GAME", "/laptops?category=LIGHT_GAME");
+        redirects.put("AAA_GAME", "/laptops?category=HEAVY_GAME");
+        redirects.put("CREATOR", "/laptops?category=PHOTO_DESIGN");
+        for (Map.Entry<String, String> redirect : redirects.entrySet()) {
+            mvc.perform(get("/laptops?category=" + redirect.getKey()))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", redirect.getValue()));
+        }
+        String encoded = URLEncoder.encode("LG 그램 16", StandardCharsets.UTF_8);
+        mvc.perform(get("/laptops?category=OFFICE_STUDY&q=LG 그램 16&sort=price&page=2"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location",
+                        "/laptops?category=DOCUMENT&q=" + encoded + "&sort=price&page=2"));
+        mvc.perform(get("/laptops?category=OFFICE_STUDY&q=&sort="))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/laptops?category=DOCUMENT"));
+    }
+
+    @Test
+    void nameSearchFindsOperationalExamplesAndShowsEmptyState() throws Exception {
+        List<Long> ids = new ArrayList<>();
+        try {
+            ids.add(create("LG전자 2025 그램 프로16 16Z90TR", 1_000_000, "125U", 16, 512, 1.2, "Intel Graphics", 16));
+            ids.add(create("LG전자 2024 그램16 16Z90S", 1_000_000, "125U", 16, 512, 1.2, "Intel Graphics", 16));
+            ids.add(create("LG 그램 AI 14", 1_000_000, "125U", 16, 512, 1.2, "Intel Graphics", 14));
+            ids.add(create("삼성전자 갤럭시북6 울트라", 1_000_000, "125U", 16, 512, 1.2, "Intel Graphics", 16));
+            ids.add(create("HP 오멘 16-am0123TX", 1_000_000, "255H", 16, 512, 2.3, "RTX5060", 16));
+            ids.add(create("APPLE 맥북에어15 M5", 1_000_000, "125U", 16, 512, 1.2, "Intel Graphics", 15));
+            ids.add(create("Apple 맥북 에어 13 M5", 1_000_000, "125U", 16, 512, 1.2, "Intel Graphics", 13));
+            ids.add(create("APPLE 맥북에어13 M5", 1_000_000, "125U", 16, 512, 1.2, "Intel Graphics", 13));
+
+            assertThat(searchNames("LG 그램 16")).containsExactlyInAnyOrder(
+                    "LG전자 2025 그램 프로16 16Z90TR", "LG전자 2024 그램16 16Z90S");
+            assertThat(searchNames("갤럭시 북")).containsExactly("삼성전자 갤럭시북6 울트라");
+            assertThat(searchNames("오멘 hp")).containsExactly("HP 오멘 16-am0123TX");
+            assertThat(searchNames("맥북 에어")).containsExactlyInAnyOrder(
+                    "APPLE 맥북에어15 M5", "Apple 맥북 에어 13 M5", "APPLE 맥북에어13 M5");
+            assertThat(searchNames("맥북에어")).containsExactlyInAnyOrder(
+                    "APPLE 맥북에어15 M5", "Apple 맥북 에어 13 M5", "APPLE 맥북에어13 M5");
+            assertThat(searchNames("16 그램 LG")).containsExactlyInAnyOrder(
+                    "LG전자 2025 그램 프로16 16Z90TR", "LG전자 2024 그램16 16Z90S");
+
+            String empty = mvc.perform(get("/laptops?q=없는상품검색어"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(empty).contains("찾는 노트북이 도감에 없어요", "내 조건으로 추천받기", "href=\"/recommends\"");
+        } finally {
+            for (Long id : ids) {
+                catalog.disable(id);
+            }
+        }
+    }
+
+    private long create(String name, int price, String cpu, Integer ram, Integer storage,
+                        Double weight, String gpu, Integer screen) {
+        return catalog.create(new CatalogInput(
+                name,
+                "https://link.coupang.com/a/filter-" + name.hashCode() + "-" + System.nanoTime(),
+                price,
+                null,
+                cpu,
+                ram,
+                storage,
+                weight,
+                gpu,
+                null,
+                screen,
+                "Windows 11 Home",
+                null)).id();
+    }
+
+    private List<String> categoryNames(String category) throws Exception {
+        return categoryNames(category, null);
+    }
+
+    private List<String> categoryNames(String category, String sort) throws Exception {
+        var request = get("/laptops").param("category", category);
+        if (sort != null) {
+            request.param("sort", sort);
+        }
+        var result = mvc.perform(request).andExpect(status().isOk()).andReturn();
+        var page = (going9.laptopgg.catalog.PublicCatalogPage) result.getModelAndView().getModel().get("catalog");
+        return page.rows().stream().map(going9.laptopgg.catalog.PublicCatalogCard::name).toList();
+    }
+
+    private List<String> searchNames(String query) throws Exception {
+        var result = mvc.perform(get("/laptops").param("q", query)).andExpect(status().isOk()).andReturn();
+        var page = (going9.laptopgg.catalog.PublicCatalogPage) result.getModelAndView().getModel().get("catalog");
+        return page.rows().stream().map(going9.laptopgg.catalog.PublicCatalogCard::name).toList();
     }
 
     @Test
