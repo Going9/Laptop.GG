@@ -21,13 +21,14 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   await page.goto('/');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://laptopgg.com/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('이 노트북, 사도 될까요?');
-  await expect(page.locator('.home-lead')).toHaveText(
+  await expect(page.locator('.home-lead')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText(
     '하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.');
   const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
   await expect(textarea).toHaveAttribute('maxlength', '500');
   await expect(textarea).toHaveAttribute('placeholder',
     '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.');
-  await expect(page.getByRole('button', { name: '조건 정리하기', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '노트북 추천 받기', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: '직접 고를게요', exact: true })).toHaveAttribute('href', '/recommends');
   const examples = page.locator('[data-example-text]');
   await expect(examples).toHaveCount(3);
@@ -35,9 +36,10 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   const firstExample = await examples.first().getAttribute('data-example-text');
   await examples.first().click();
   await expect(textarea).toHaveValue(firstExample);
-  await expect(page.locator('.privacy-note')).toContainText(
-    '이름이나 연락처는 적지 마세요. 적은 문장은 저장하지 않아요.');
-  await expect(page.locator('.privacy-note')).not.toContainText('OpenAI');
+  await expect(page.locator('.privacy-note')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText('이름이나 연락처는 적지 마세요');
+  await expect(page.locator('#main-content')).not.toContainText('적은 문장은 저장하지 않아요');
+  await expect(page.locator('#main-content')).not.toContainText('OpenAI');
 
   const brand = page.locator('.site-brand');
   await expect(brand).toContainText('Laptop.GG');
@@ -56,11 +58,10 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   await page.getByRole('button', { name: '사도 되는지 확인하기', exact: true }).click();
   await expect(page).toHaveURL(/\/check\?q=/);
   await page.goto('/');
-  await expect(page.locator('.home-criteria li')).toHaveText([
-    '48시간 안에 가격을 확인한 제품만 추천해요.',
-    '수수료는 추천 순서에 쓰지 않아요.',
-    '확인하지 못한 사양은 모른다고 알려 드려요.',
-  ]);
+  await expect(page.locator('.home-criteria')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText('추천 기준');
+  await expect(page.locator('#main-content')).not.toContainText('48시간 안에 가격을 확인한 제품만 추천해요.');
+  await expect(page.locator('#main-content')).not.toContainText('확인하지 못한 사양은 모른다고 알려 드려요.');
   await expect(page.getByRole('heading', { name: '가격 부담이 적은 노트북', exact: true })).toBeVisible();
   const recent = page.locator('.recent-item');
   await expect(recent).toHaveCount(4);
@@ -78,7 +79,10 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   await expect(page.getByRole('link', { name: '노트북 도감 보기', exact: true })).toHaveAttribute('href', '/laptops');
   await expect(page.locator('.site-footer')).toContainText(
     '이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
-  await expect(page.locator('.site-footer')).toContainText(
+  await expect(page.locator('.site-footer')).toContainText('수수료는 추천 순서에 쓰지 않아요.');
+  await expect(page.locator('.site-footer')).not.toContainText(
+    '노트북을 사기 전에 조건과 가격을 확인하도록 도와드려요.');
+  await expect(page.locator('.site-footer')).not.toContainText(
     '가격과 재고는 바뀔 수 있으니 구매 전 판매 페이지에서 확인하세요.');
   await expect(page.getByRole('link', { name: '인스타그램 모음', exact: true })).toHaveAttribute('href', '/instagram');
   await layout(page);
@@ -90,16 +94,26 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   await page.goto('/');
   const sentence = '대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.';
   await page.getByLabel('어떤 노트북이 필요하세요?', { exact: true }).fill(sentence);
-  await page.getByRole('button', { name: '조건 정리하기', exact: true }).click();
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
 
   await expect(page).toHaveURL(/\/recommends\?/);
   expect(page.url()).toContain('from=text');
   expect(page.url()).not.toContain('통학');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('이렇게 이해했어요');
-  await expect(page.getByText('맞는지 확인하고 고쳐 주세요.', { exact: true })).toBeVisible();
+  await expect(page.locator('#main-content')).not.toContainText('맞는지 확인하고 고쳐 주세요.');
   await expect(page.locator('.summary-list')).toContainText('문서·강의');
   await expect(page.locator('.summary-list')).toContainText('최대 120만원');
   await expect(page.locator('.summary-list')).toContainText('매일 휴대');
+  const summaryChips = await page.locator('.summary-list li').allTextContents();
+  const purposeChip = summaryChips.findIndex(text => text.includes('문서·강의'));
+  const carryChip = summaryChips.findIndex(text => text.includes('매일 휴대'));
+  const budgetChip = summaryChips.findIndex(text => text.includes('최대 120만원'));
+  expect(purposeChip).toBeGreaterThanOrEqual(0);
+  expect(carryChip).toBeGreaterThan(purposeChip);
+  expect(budgetChip).toBeGreaterThan(carryChip);
+  const sectionOrder = await page.evaluate(() => [...document.querySelectorAll('.needs-form > fieldset, .needs-form > details')]
+    .map(node => node.id || node.querySelector('legend')?.textContent.trim() || node.querySelector('summary')?.textContent.trim()));
+  expect(sectionOrder).toEqual(['field-purpose', '함께 하는 일 (3개까지)', 'field-carry', 'field-budget', 'field-os', '조건 더 정하기']);
   await expect(page.getByLabel('최대 예산 (만원)')).toHaveValue('120');
   await expect(page.locator('input[name="purpose"][value="DOCUMENT"]')).toBeChecked();
   await expect(page.locator('input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
@@ -120,12 +134,7 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   await expect(page).toHaveURL(/\/recommends\/result\?/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
   const condition = page.locator('.condition-line');
-  await expect(condition).toContainText('문서·강의');
-  await expect(condition).toContainText('영상 편집');
-  await expect(condition).toContainText('롤·발로란트');
-  await expect(condition).toContainText('120만원');
-  await expect(condition).toContainText('매일 휴대');
-  await expect(condition).toContainText('윈도우');
+  await expect(condition).toHaveText('문서·강의, 영상 편집, 롤·발로란트 · 매일 휴대 · 120만원 · 윈도우');
   await expect(condition).not.toContainText('최대');
   await expect(condition).not.toContainText('포함');
   await expect(page.getByRole('link', { name: '조건 바꾸기', exact: true })).toHaveAttribute('href', /^\/recommends\?/);
@@ -297,6 +306,10 @@ test('form: presets, limits, details, keyboard and share/tracking', async ({ pag
   const errors = guardConsole(page);
   await page.goto('/recommends');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 조건을 골라 주세요');
+  await expect(page.locator('.form-heading .section-lead')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText(
+    '예산과 하는 일, 들고 다니는 빈도를 알려 주시면 맞는 제품을 골라 드려요.');
+  await expect(page.getByText('윈도우를 따로 사서 설치할게요', { exact: true })).toBeVisible();
   const budget = page.getByLabel('최대 예산 (만원)');
   await expect(budget).toHaveValue('150');
   const preset = page.getByRole('button', { name: '120만원', exact: true });
@@ -458,11 +471,11 @@ test('home: pending submit state blocks double submit and restores after back', 
   const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
   const button = page.locator('.home-submit');
   const status = page.locator('[data-interpret-status]');
-  await expect(button).toHaveText('조건 정리하기');
+  await expect(button).toHaveText('노트북 추천 받기');
 
   await button.click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(button).toHaveText('조건 정리하기');
+  await expect(button).toHaveText('노트북 추천 받기');
   await expect(status).toHaveText('');
   expect(await page.evaluate(() => window.__submits.length)).toBe(0);
 
@@ -494,7 +507,7 @@ test('home: pending submit state blocks double submit and restores after back', 
   }
 
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-  await expect(button).toHaveText('조건 정리하기');
+  await expect(button).toHaveText('노트북 추천 받기');
   await expect(button).not.toHaveAttribute('aria-disabled', 'true');
   await expect(status).toHaveText('');
   await expect(page.locator('.interpret-form')).not.toHaveAttribute('aria-busy', 'true');
@@ -504,7 +517,7 @@ test('home: pending submit state blocks double submit and restores after back', 
   await expect(page).toHaveURL(/\/recommends\?/);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator('.home-submit')).toHaveText('조건 정리하기');
+  await expect(page.locator('.home-submit')).toHaveText('노트북 추천 받기');
   await expect(page.locator('.home-submit')).not.toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('[data-interpret-status]')).toHaveText('');
   await expect(page.locator('.interpret-form')).not.toHaveAttribute('aria-busy', 'true');
@@ -553,7 +566,7 @@ test('home: pending submit state recovers after 15 seconds', async ({ page }) =>
   }
 
   await page.clock.fastForward(1);
-  await expect(button).toHaveText('조건 정리하기');
+  await expect(button).toHaveText('노트북 추천 받기');
   await expect(button).not.toHaveAttribute('aria-disabled', 'true');
   await expect(status).toHaveText('');
   await expect(page.locator('.interpret-form')).not.toHaveAttribute('aria-busy', 'true');
@@ -666,6 +679,223 @@ test('form: blocks submit when no OS is selected and clears on selection', async
   await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
   await layout(page);
   expect(errors).toEqual([]);
+});
+
+test('form: question order, option cards and layout at 360 and 1440', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  const mobile = info.project.use.viewport.width === 360;
+  await page.goto('/recommends');
+  const sectionOrder = await page.evaluate(() => [...document.querySelectorAll('.needs-form > fieldset, .needs-form > details')]
+    .map(node => node.id || node.querySelector('legend')?.textContent.trim() || node.querySelector('summary')?.textContent.trim()));
+  expect(sectionOrder).toEqual([
+    'field-purpose', '함께 하는 일 (3개까지)', 'field-carry', 'field-budget', 'field-os', '조건 더 정하기',
+  ]);
+  await expect(page.locator('#field-os .choice-copy strong')).toHaveText([
+    '윈도우가 설치된 제품만', '윈도우를 따로 사서 설치할게요', '맥북도 괜찮아요',
+  ]);
+  for (const description of [
+    '과제, 인강, 사무처럼 문서를 주로 다뤄요.', '개발 도구를 쓰고 여러 작업을 함께 해요.',
+    '포토샵이나 피그마 같은 도구를 써요.', '영상을 자르고 색을 다듬어요.',
+    '롤이나 발로란트처럼 가벼운 게임을 해요.', '배그처럼 무거운 게임을 해요.',
+    '도면이나 3D 모델을 만들어요.', '가벼운 무게를 우선해요.', '무게와 성능을 함께 봐요.',
+    '무게 부담을 덜 봐요.', '윈도우가 포함된 제품만 봐요.', '프리도스 제품도 괜찮아요.',
+    'macOS 제품도 함께 봐요.',
+  ]) {
+    await expect(page.locator('#main-content')).not.toContainText(description);
+  }
+  const metrics = await page.evaluate(() => {
+    const group = selector => {
+      const cards = [...document.querySelectorAll(selector)];
+      const rects = cards.map(card => card.getBoundingClientRect());
+      const tops = rects.map(rect => Math.round(rect.top));
+      const heights = rects.map(rect => rect.height);
+      const centerOffsets = cards.map(card => {
+        const box = card.getBoundingClientRect();
+        const radio = card.querySelector('input').getBoundingClientRect();
+        const text = card.querySelector('strong').getBoundingClientRect();
+        return {
+          radio: Math.abs((radio.top + radio.bottom) / 2 - (box.top + box.bottom) / 2),
+          text: Math.abs((text.top + text.bottom) / 2 - (box.top + box.bottom) / 2),
+          gap: text.left - radio.right,
+        };
+      });
+      const nameLines = cards.map(card => {
+        const range = document.createRange();
+        range.selectNodeContents(card.querySelector('strong'));
+        return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
+      });
+      return {
+        rowCount: tops.filter(top => top === tops[0]).length,
+        minHeight: Math.min(...heights),
+        maxHeight: Math.max(...heights),
+        centerOffsets,
+        nameLines,
+      };
+    };
+    return {
+      purpose: group('#field-purpose .choice-card'),
+      carry: group('#field-carry .choice-inline'),
+      operatingSystem: group('#field-os .choice-inline'),
+    };
+  });
+  expect(metrics.purpose.rowCount).toBe(mobile ? 2 : 4);
+  expect(metrics.carry.rowCount).toBe(mobile ? 1 : 3);
+  expect(metrics.operatingSystem.rowCount).toBe(mobile ? 1 : 3);
+  for (const [name, group] of Object.entries(metrics)) {
+    expect(group.minHeight, name).toBeGreaterThanOrEqual(44);
+    expect(group.maxHeight - group.minHeight, name).toBeLessThanOrEqual(1);
+    for (const offset of group.centerOffsets) {
+      expect(offset.radio, name).toBeLessThanOrEqual(1.5);
+      expect(offset.text, name).toBeLessThanOrEqual(1.5);
+      expect(offset.gap, name).toBeGreaterThanOrEqual(8);
+      expect(offset.gap, name).toBeLessThanOrEqual(12);
+    }
+    if (mobile) {
+      for (const lines of group.nameLines) expect(lines, name).toBe(1);
+    }
+  }
+  await page.locator('details.more-conditions > summary').click();
+  const screenRange = await page.evaluate(() => {
+    const range = document.querySelector('.screen-range');
+    const label = range.querySelector('.must-check');
+    const checkbox = label.querySelector('input');
+    const inputs = [...range.querySelectorAll('input[type="number"]')].map(input => input.getBoundingClientRect());
+    return {
+      rangeLeft: range.getBoundingClientRect().left,
+      labelLeft: label.getBoundingClientRect().left,
+      checkboxLeft: checkbox.getBoundingClientRect().left,
+      checkboxWidth: checkbox.getBoundingClientRect().width,
+      labelTop: label.getBoundingClientRect().top,
+      inputsBottom: Math.max(...inputs.map(rect => rect.bottom)),
+    };
+  });
+  expect(screenRange.checkboxWidth).toBeLessThanOrEqual(18.5);
+  expect(Math.abs(screenRange.checkboxLeft - screenRange.labelLeft)).toBeLessThanOrEqual(1);
+  if (screenRange.labelTop >= screenRange.inputsBottom - 1) {
+    expect(Math.abs(screenRange.labelLeft - screenRange.rangeLeft)).toBeLessThanOrEqual(1);
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('check: 내 조건 uses the same purpose-to-OS question order', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/check');
+  await expect(page.locator('.page-heading .section-lead')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText(
+    '사려는 상품을 고르고 내 조건을 넣으면, 사도 되는지와 판매자에게 물어볼 점을 정리해 드려요.');
+  await expect(page.locator('.direct-input .field-note')).toHaveText(
+    '상품 소개나 판매 옵션 문구를 붙여넣으면 이름·가격·사양 칸을 채워 드려요.');
+  const order = await page.evaluate(() => {
+    const legend = [...document.querySelectorAll('.check-form legend')]
+      .find(node => node.textContent.trim() === '내 조건');
+    const fieldset = legend.closest('fieldset');
+    return {
+      labels: [...fieldset.querySelectorAll('.check-choice-block .field-label')].map(node => node.textContent.trim()),
+      osLabels: [...fieldset.querySelectorAll('input[name="os"]')]
+        .map(input => input.closest('label').querySelector('strong').textContent.trim()),
+    };
+  });
+  expect(order.labels).toEqual([
+    '주로 하는 일', '함께 하는 일 (3개까지)', '얼마나 들고 다니세요', '최대 예산 (만원)', '운영체제',
+  ]);
+  expect(order.osLabels).toEqual([
+    '윈도우가 설치된 제품만', '윈도우를 따로 사서 설치할게요', '맥북도 괜찮아요',
+  ]);
+  await expect(page.locator('#main-content')).not.toContainText('등록 상품으로 점검해요');
+  await expect(page.locator('#main-content')).not.toContainText('3개까지 고를 수 있어요');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('copy: removed copy stays gone and fee disclosure remains on public screens', async ({ page }) => {
+  const errors = guardConsole(page);
+  const removed = [
+    '하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.',
+    '이름이나 연락처는 적지 마세요.', '적은 문장은 저장하지 않아요.',
+    'AI가 조건을 정리할 때 OpenAI로 전송될 수 있어요.',
+    '48시간 안에 가격을 확인한 제품만 추천해요.', '확인하지 못한 사양은 모른다고 알려 드려요.',
+    '추천 기준', '예산과 하는 일, 들고 다니는 빈도를 알려 주시면 맞는 제품을 골라 드려요.',
+    '맞는지 확인하고 고쳐 주세요.', '예산을 알려 주시면 그 안에서 골라 드려요.',
+    '꼭 필요해요를 체크하지 않은 조건은 되도록 맞춰 드려요.',
+    '과제, 인강, 사무처럼 문서를 주로 다뤄요.', '개발 도구를 쓰고 여러 작업을 함께 해요.',
+    '포토샵이나 피그마 같은 도구를 써요.', '영상을 자르고 색을 다듬어요.',
+    '롤이나 발로란트처럼 가벼운 게임을 해요.', '배그처럼 무거운 게임을 해요.',
+    '도면이나 3D 모델을 만들어요.', '가벼운 무게를 우선해요.', '무게와 성능을 함께 봐요.',
+    '무게 부담을 덜 봐요.', '윈도우가 포함된 제품만 봐요.', '프리도스 제품도 괜찮아요.',
+    'macOS 제품도 함께 봐요.', '윈도우를 직접 설치할 수 있어요.',
+    '3개까지 고를 수 있어요. 주로 하는 일은 빼고 보여 드려요.',
+    '사려는 상품을 고르고 내 조건을 넣으면, 사도 되는지와 판매자에게 물어볼 점을 정리해 드려요.',
+    '등록 상품으로 점검해요.', '적은 문구는 저장하지 않고 주소에도 남기지 않아요.',
+    'AI가 켜져 있으면 입력한 문구를 OpenAI로 전송할 수 있어요.',
+    '공개 중인 노트북을 찾고, 마음에 드는 제품은 최대 3개까지 비교해 보세요.',
+    '고른 제품의 가격과 사양을 나란히 놓고 달라지는 값만 굵게 표시했어요.',
+    '@IT.MUNG 게시물에서 소개한 노트북을 게시물 순서대로 모았어요.',
+    '노트북을 사기 전에 조건과 가격을 확인하도록 도와드려요.',
+    '가격과 재고는 바뀔 수 있으니 구매 전 판매 페이지에서 확인하세요.',
+  ];
+  for (const path of ['/', '/recommends', '/check', '/laptops', '/compare?ids=4&ids=5', '/instagram']) {
+    await page.goto(path);
+    const text = await page.locator('body').innerText();
+    for (const phrase of removed) expect(text, `${path}: ${phrase}`).not.toContain(phrase);
+    await expect(page.locator('.site-footer')).toContainText('수수료는 추천 순서에 쓰지 않아요.');
+    await expect(page.locator('.site-footer')).toContainText(
+      '이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
+  }
+  await page.goto('/recommends?from=text&ask=BUDGET&budget=&purpose=LIGHT_GAME&carry=SOMETIMES');
+  await expect(page.locator('#field-budget .field-note')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText('예산을 알려 주시면 그 안에서 골라 드려요.');
+  await page.goto('/check?id=4&budget=120&purpose=DOCUMENT&carry=DAILY&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.check-result .affiliate-note')).toHaveText(
+    '이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
+  await page.goto('/compare?ids=4&ids=5');
+  await expect(page.locator('.compare-shell > .affiliate-note')).toHaveText(
+    '이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
+  await page.goto('/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.top-note')).toHaveText(
+    '이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
+  await page.goto('/instagram');
+  await expect(page.locator('.ig-disclosure')).toContainText('쿠팡 파트너스');
+  expect(errors).toEqual([]);
+});
+
+test('result: windows cost unknown uses sale price label and hides duplicate unknown', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends/result?budget=90&purpose=DOCUMENT&carry=HOME&os=WINDOWS_SELF_INSTALL');
+  const pick = page.locator('.pick-a');
+  await expect(pick).toContainText('프리도스');
+  await expect(pick.locator('.price-tag-label')).toHaveText('판매가');
+  await expect(pick.locator('.price-tag')).toContainText('윈도우 구입비 별도');
+  expect((await pick.locator('.pick-unknowns').allTextContents()).join(' ')).not.toContain('윈도우 구입비');
+  await expect(pick).not.toContainText('총비용');
+
+  await page.goto('/recommends/result?budget=170&purpose=CODING&also=PHOTO_DESIGN&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.pick-a .price-tag-label')).toHaveText('총비용');
+  await expect(page.locator('.pick-b .price-tag-label')).toHaveText('총비용');
+  await expect(page.locator('.pick .price-tag-note')).toHaveCount(0);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('errors: unknown path shows Korean error screen with 404 status', async ({ page }) => {
+  const errors = guardConsole(page);
+  const response = await page.goto('/nope');
+  expect(response.status()).toBe(404);
+  await expect(page.locator('.error-code')).toHaveText('404');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('요청한 정보를 찾을 수 없어요');
+  await expect(page.locator('#main-content')).toContainText('대상이 삭제되었거나 주소가 바뀌었을 수 있어요.');
+  await expect(page.locator('body')).not.toContainText('Whitelabel Error Page');
+  await expect(page.locator('body')).not.toContainText('No static resource');
+  await expect(page.locator('.site-header')).toBeVisible();
+  await expect(page.locator('.site-footer')).toContainText('수수료는 추천 순서에 쓰지 않아요.');
+  const apiError = await page.request.get('/api/not-a-route', { headers: { Accept: 'application/json' } });
+  expect(apiError.status()).toBe(404);
+  expect(apiError.headers()['content-type']).toContain('application/json');
+  const apiBody = await apiError.json();
+  expect(apiBody).toMatchObject({ status: 404, error: 'Not Found', path: '/api/not-a-route' });
+  expect(apiBody).not.toHaveProperty('errorTitle');
+  await layout(page);
+  expect(errors.filter(message => !message.includes('Failed to load resource'))).toEqual([]);
 });
 
 test('results: B absent, empty proposal link and long error screens', async ({ page }, info) => {
@@ -1265,7 +1495,7 @@ test.describe('without JavaScript', () => {
     for (const button of await page.locator('[data-example-text]').all()) await expect(button).toBeHidden();
     await page.getByLabel('어떤 노트북이 필요하세요?', { exact: true })
       .fill('대학생이고 매일 통학해요. 예산은 120만원이에요.');
-    await page.getByRole('button', { name: '조건 정리하기', exact: true }).click();
+    await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
     await expect(page).toHaveURL(/\/recommends\?/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('이렇게 이해했어요');
 

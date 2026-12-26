@@ -41,7 +41,8 @@ class RecommendationPageModelFactoryTest {
 
         assertThat(page.purposeOptions()).hasSize(Purpose.values().length);
         assertThat(page.carryOptions()).hasSize(3);
-        assertThat(page.osOptions()).hasSize(3);
+        assertThat(page.osOptions()).extracting(RecommendationFormPageModel.Option::label)
+                .containsExactly("윈도우가 설치된 제품만", "윈도우를 따로 사서 설치할게요", "맥북도 괜찮아요");
         assertThat(page.priorityOptions()).hasSize(3);
         assertThat(page.mustOptions()).extracting(RecommendationFormPageModel.Option::value)
                 .containsExactly("weight", "ram", "ramUpgrade", "storage", "screen");

@@ -341,3 +341,39 @@ test.describe('without JavaScript', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 비교');
   });
 });
+
+
+test('catalog and instagram: RAM/SSD specs stay on one line at 360px', async ({ page }, info) => {
+  if (info.project.use.viewport.width !== 360) return;
+  const errors = guardConsole(page);
+  const metrics = async selector => page.locator(selector).evaluateAll(nodes => nodes.map(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return {
+      text: node.textContent.trim(),
+      lines: new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size,
+      width: node.clientWidth,
+      scrollWidth: node.scrollWidth,
+    };
+  }));
+  await page.goto('/laptops?q=' + encodeURIComponent('도감 노트북'));
+  const catalog = await metrics('.catalog-card .catalog-specs');
+  expect(catalog.length).toBeGreaterThan(0);
+  for (const row of catalog) {
+    expect(row.text).toContain('RAM 16GB · SSD 512GB');
+    expect(row.text).not.toContain('메모리');
+    expect(row.text).not.toContain('저장공간');
+    expect(row.lines).toBe(1);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.width + 1);
+  }
+  await page.goto('/instagram');
+  const instagram = await metrics('.ig-copy .catalog-specs');
+  expect(instagram.length).toBeGreaterThan(0);
+  for (const row of instagram) {
+    expect(row.text).toContain('RAM 16GB · SSD 512GB');
+    expect(row.lines).toBe(1);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.width + 1);
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});

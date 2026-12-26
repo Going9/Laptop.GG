@@ -73,6 +73,6 @@ class LaptopDisplayTextPolicyTest {
     void catalogCardSpecsUseDisplayCpuLabel() {
         PublicCatalogCard card = new PublicCatalogCard(
                 1L, "테스트", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔");
-        assertThat(card.getSpecs()).containsExactly("인텔 356H", "메모리 16GB", "저장공간 512GB");
+        assertThat(card.getSpecs()).containsExactly("인텔 356H", "RAM 16GB", "SSD 512GB");
     }
 }

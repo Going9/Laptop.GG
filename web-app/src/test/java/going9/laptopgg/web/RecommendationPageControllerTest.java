@@ -57,20 +57,44 @@ class RecommendationPageControllerTest {
         form.setCarry("");
         ExtendedModelMap model = new ExtendedModelMap();
 
-        controller.showRecommendationForm(model, form, "text", List.of("OS", "CARRY", "BUDGET"));
+        controller.showRecommendationForm(model, form, "text", List.of("OS", "BUDGET", "CARRY"));
 
         assertThat(model.get("fromText")).isEqualTo(true);
-        assertThat(model.get("asked")).isEqualTo(List.of("BUDGET", "CARRY", "OS"));
-        assertThat(model.get("firstAskAnchorId")).isEqualTo("field-budget");
-        assertThat(model.get("firstAskLabel")).isEqualTo("예산부터 알려 주세요");
+        assertThat(model.get("asked")).isEqualTo(List.of("CARRY", "BUDGET", "OS"));
+        assertThat(model.get("firstAskAnchorId")).isEqualTo("field-carry");
+        assertThat(model.get("firstAskLabel")).isEqualTo("들고 다니는 빈도부터 알려 주세요");
         assertThat(String.valueOf(model.get("interpretSummary"))).contains("문서·강의");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void askedQuestionsAndSummaryFollowPurposeCarryBudgetOsOrder() {
+        when(factory.formPage()).thenReturn(new RecommendationFormPageModel(
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(100), List.of(1.2)));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("120");
+        form.setPurpose("DOCUMENT");
+        form.setCarry("DAILY");
+        form.setOs(List.of("MACOS"));
+        ExtendedModelMap allAsked = new ExtendedModelMap();
+
+        controller.showRecommendationForm(allAsked, form, "text", List.of("OS", "BUDGET", "CARRY", "PURPOSE"));
+
+        assertThat(allAsked.get("asked")).isEqualTo(List.of("PURPOSE", "CARRY", "BUDGET", "OS"));
+        assertThat(allAsked.get("firstAskAnchorId")).isEqualTo("field-purpose");
+        assertThat(allAsked.get("firstAskLabel")).isEqualTo("주로 하는 일부터 알려 주세요");
+
+        ExtendedModelMap summary = new ExtendedModelMap();
+        controller.showRecommendationForm(summary, form, "text", List.of());
+        assertThat((List<String>) summary.get("interpretSummary"))
+                .containsExactly("문서·강의", "매일 휴대", "최대 120만원", "맥북도 괜찮아요");
     }
 
     @Test
     void resultPageUsesNoindexAndFactoryModel() {
         NeedsForm needsForm = new NeedsForm();
         RecommendationResultPageModel result = new RecommendationResultPageModel(
-                needsForm, List.of(), "문서·강의 · 최대 150만원 · 가끔 휴대 · 윈도우 포함",
+                needsForm, List.of(), "문서·강의 · 가끔 휴대 · 150만원 · 윈도우",
                 "/recommends?budget=150", "DOCUMENT", 1_500_000, "SOMETIMES", "WINDOWS_PREINSTALLED",
                 null, null, null, null, List.of(), List.of(), null, List.of(), List.of(), List.of());
         when(factory.resultPage(needsForm)).thenReturn(result);

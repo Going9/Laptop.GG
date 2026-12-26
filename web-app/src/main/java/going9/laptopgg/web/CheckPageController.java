@@ -2,7 +2,6 @@ package going9.laptopgg.web;
 
 import going9.laptopgg.advice.AdviceService;
 import going9.laptopgg.advice.NeedsForm;
-import going9.laptopgg.ai.AiProperties;
 import going9.laptopgg.ai.InterpretedProduct;
 import going9.laptopgg.ai.ProductTextInterpreter;
 import going9.laptopgg.catalog.BetterOption;
@@ -22,7 +21,6 @@ import going9.laptopgg.web.view.NeedsSanitizer;
 import going9.laptopgg.web.view.NoteView;
 import going9.laptopgg.web.view.RecommendationPageModelFactory;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -51,25 +49,16 @@ public class CheckPageController {
     private final RecommendationPageModelFactory pageModelFactory;
     private final InsightRecorder insights;
     private final ProductTextInterpreter productInterpreter;
-    private final AiProperties aiProperties;
-    private final String openAiKey;
-    private final String openAiChatKey;
 
     public CheckPageController(AdviceService advice, PublicCatalog catalog,
                                RecommendationPageModelFactory pageModelFactory,
                                InsightRecorder insights,
-                               ProductTextInterpreter productInterpreter,
-                               AiProperties aiProperties,
-                               @Value("${spring.ai.openai.api-key:}") String openAiKey,
-                               @Value("${spring.ai.openai.chat.api-key:}") String openAiChatKey) {
+                               ProductTextInterpreter productInterpreter) {
         this.advice = advice;
         this.catalog = catalog;
         this.pageModelFactory = pageModelFactory;
         this.insights = insights;
         this.productInterpreter = productInterpreter;
-        this.aiProperties = aiProperties;
-        this.openAiKey = openAiKey;
-        this.openAiChatKey = openAiChatKey;
     }
 
     @GetMapping("/check")
@@ -115,7 +104,6 @@ public class CheckPageController {
         model.addAttribute("formPage", pageModelFactory.formPage());
         model.addAttribute("candidateUrls", candidateUrls);
         model.addAttribute("checkExtraConditionParams", ConditionUrls.withoutVisibleCheckKeys(conditionParams));
-        model.addAttribute("aiEnabled", aiEnabled());
         model.addAttribute("interpreted", interpreted != null && !interpreted.isBlank());
         model.addAttribute("seo", new CatalogSeo(
                 "구매 전 노트북 점검 | LaptopGG",
@@ -244,11 +232,6 @@ public class CheckPageController {
             }
         }
         return keys;
-    }
-
-    private boolean aiEnabled() {
-        return aiProperties != null && aiProperties.isEnabled()
-                && (StringUtils.hasText(openAiKey) || StringUtils.hasText(openAiChatKey));
     }
 
     private static String compact(double value) {

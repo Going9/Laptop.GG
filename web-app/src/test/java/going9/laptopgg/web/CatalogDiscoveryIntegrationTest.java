@@ -154,8 +154,8 @@ class CatalogDiscoveryIntegrationTest {
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
             assertThat(html)
-                    .contains("aria-label=\"중복 노트북 (Core Ultra 5 125H · 메모리 16GB · 저장공간 512GB) 비교에 담기\"")
-                    .contains("aria-label=\"중복 노트북 (i5-1334U · 메모리 8GB · 저장공간 256GB) 비교에 담기\"")
+                    .contains("aria-label=\"중복 노트북 (Core Ultra 5 125H · RAM 16GB · SSD 512GB) 비교에 담기\"")
+                    .contains("aria-label=\"중복 노트북 (i5-1334U · RAM 8GB · SSD 256GB) 비교에 담기\"")
                     .contains("aria-label=\"단일 노트북 비교에 담기\"");
         } finally {
             for (Long id : ids) {

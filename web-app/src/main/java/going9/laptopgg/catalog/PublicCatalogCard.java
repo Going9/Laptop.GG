@@ -65,10 +65,10 @@ public record PublicCatalogCard(
             specs.add(displayCpu);
         }
         if (ramSize != null) {
-            specs.add("메모리 " + ramSize + "GB");
+            specs.add("RAM " + ramSize + "GB");
         }
         if (storageCapacity != null) {
-            specs.add("저장공간 " + storageCapacity + "GB");
+            specs.add("SSD " + storageCapacity + "GB");
         }
         return specs;
     }
