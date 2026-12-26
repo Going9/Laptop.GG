@@ -70,6 +70,20 @@
         const status = interpretForm.querySelector("[data-interpret-status]");
         const idleLabel = submit ? submit.textContent : "";
         let submitting = false;
+        let recoveryTimer = null;
+        const recover = () => {
+            if (recoveryTimer !== null) {
+                window.clearTimeout(recoveryTimer);
+                recoveryTimer = null;
+            }
+            submitting = false;
+            interpretForm.removeAttribute("aria-busy");
+            if (submit) {
+                submit.textContent = idleLabel;
+                submit.removeAttribute("aria-disabled");
+            }
+            if (status) status.textContent = "";
+        };
         interpretForm.addEventListener("submit", (event) => {
             if (submitting) {
                 event.preventDefault();
@@ -82,16 +96,10 @@
                 submit.setAttribute("aria-disabled", "true");
             }
             if (status) status.textContent = "조건을 정리하고 있어요";
+            if (recoveryTimer !== null) window.clearTimeout(recoveryTimer);
+            recoveryTimer = window.setTimeout(recover, 15000);
         });
-        window.addEventListener("pageshow", () => {
-            submitting = false;
-            interpretForm.removeAttribute("aria-busy");
-            if (submit) {
-                submit.textContent = idleLabel;
-                submit.removeAttribute("aria-disabled");
-            }
-            if (status) status.textContent = "";
-        });
+        window.addEventListener("pageshow", recover);
     }
 
     const needsForm = document.querySelector("[data-needs-form]");

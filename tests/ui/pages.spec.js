@@ -509,6 +509,60 @@ test('home: pending submit state blocks double submit and restores after back', 
   expect(errors).toEqual([]);
 });
 
+test('home: pending submit state recovers after 15 seconds', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.clock.install({ time: new Date('2026-12-26T09:00:00') });
+  await page.goto('/');
+  await page.clock.pauseAt(new Date('2026-12-26T09:00:10'));
+  await page.evaluate(() => {
+    window.__holdSubmit = true;
+    window.__submits = [];
+    const form = document.querySelector('.interpret-form');
+    form.addEventListener('submit', event => {
+      window.__submits.push({
+        defaultPrevented: event.defaultPrevented,
+      });
+      if (window.__holdSubmit) event.preventDefault();
+    });
+  });
+  const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
+  const button = page.locator('.home-submit');
+  const status = page.locator('[data-interpret-status]');
+  const sentence = '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.';
+  await textarea.fill(sentence);
+  await button.click();
+  await expect(button).toHaveText('조건을 정리하고 있어요');
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(status).toHaveText('조건을 정리하고 있어요');
+  await expect(page.locator('.interpret-form')).toHaveAttribute('aria-busy', 'true');
+
+  await page.clock.fastForward(14999);
+  await expect(button).toHaveText('조건을 정리하고 있어요');
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await expect(status).toHaveText('조건을 정리하고 있어요');
+  await expect(page.locator('.interpret-form')).toHaveAttribute('aria-busy', 'true');
+  await button.evaluate(node => node.click());
+  await button.evaluate(node => node.focus());
+  await page.keyboard.press('Enter');
+  const submits = await page.evaluate(() => window.__submits);
+  expect(submits).toHaveLength(3);
+  for (const blocked of submits.slice(1)) {
+    expect(blocked.defaultPrevented).toBe(true);
+  }
+
+  await page.clock.fastForward(1);
+  await expect(button).toHaveText('조건 정리하기');
+  await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(status).toHaveText('');
+  await expect(page.locator('.interpret-form')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(textarea).toHaveValue(sentence);
+
+  await page.evaluate(() => { window.__holdSubmit = false; });
+  await button.click();
+  await expect(page).toHaveURL(/\/recommends\?/);
+  expect(errors).toEqual([]);
+});
+
 test('form: sticky submit bar stays reachable and clears controls at 360x800', async ({ page }, info) => {
   if (info.project.use.viewport.width !== 360) return;
   const errors = guardConsole(page);
