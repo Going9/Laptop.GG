@@ -80,9 +80,9 @@
 
 `chips.csv` 한 파일에서 정규식으로 찾는다. 찾지 못하면 기본값을 주지 않고 UNKNOWN으로 둔다.
 
-CPU 등급: 1 저전력 입문(N100, Core 3), 2 기본(i5-1334U, 120U, 150U, 115U, Core 5 320, Ryzen 7730U, Ryzen 5 125), 3 무난(Ultra 125U·255U·226V·258V·322·325·355, Ryzen 7535HS·Ryzen 7 170·220·230·AI 340·430·435, Snapdragon X), 4 빠름(125H·210H·240H·255H·356H·358H·368H·386H·388H, Ryzen 7840U·250·260·AI 350·445·450, 애플 M4·M5), 5 최상(285H, i7-13645HX·14650HX, Ryzen 8940HX, AI HX 370, 애플 Pro·Max).
+CPU 등급: 1 저전력 입문(N100, Core 3, Ryzen 5 40), 2 기본(i5-1334U, 120U, 150U, 115U, Core 5 320, Ryzen 7730U, Ryzen 5 125), 3 무난(Ultra 125U·255U·226V·258V·322·325·355, Ryzen 7533HS·150·7535HS·Ryzen 7 170·220·230·AI 340·430·435, Snapdragon X), 4 빠름(125H·210H·240H·255H·356H·358H·368H·386H·388H, Ryzen 7840U·250·260·AI 350·445·450, 애플 M4·M5), 5 최상(285H, i5-14500HX, i7-13645HX·14650HX, Ryzen 8940HX, AI HX 370, 애플 Pro·Max).
 
-GPU 등급: 0 기본 내장(Intel Graphics, Iris Xe, 세부 이름이 없는 Radeon Graphics·Arc), 1 좋은 내장(Radeon 680M·740M·760M·780M·840M·860M·890M, Arc 130V·140V·140T, Adreno, 애플 기본형), 2 강한 내장·입문 외장(Arc B370·B390은 내장 GPU로 본다, RTX 2050·3050, 애플 Pro·Max), 3 RTX 4050·5050, 4 RTX 4060·5060·4070, 5 RTX 5070, 6 RTX 5070 Ti·4080·4090·5080·5090.
+GPU 등급: 0 기본 내장(Intel Graphics, Iris Xe, 세부 이름이 없는 Radeon Graphics·Arc), 1 좋은 내장(Radeon 680M·660M·740M·760M·780M·840M·860M·890M, Arc 130V·140V·140T, Adreno, 애플 기본형), 2 강한 내장·입문 외장(Arc B370·B390은 내장 GPU로 본다, RTX 2050·3050, 애플 Pro·Max), 3 RTX 4050·5050, 4 RTX 4060·5060·4070, 5 RTX 5070, 6 RTX 5070 Ti·4080·4090·5080·5090.
 
 - Apple A18 Pro는 CPU 2(Apple M1과 같은 등급), GPU 1(애플 기본형)이다. Pro 접미사가 있어도 M 계열 Pro 규칙을 적용하지 않는다.
 
