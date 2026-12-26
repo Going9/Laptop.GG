@@ -97,30 +97,64 @@ document.addEventListener('click', (event) => {
 const compareForm = document.querySelector('[data-compare-form]');
 if (compareForm) {
     const boxes = [...compareForm.querySelectorAll('[data-compare-checkbox]')];
-    const bar = compareForm.querySelector('[data-compare-bar]');
     const status = compareForm.querySelector('[data-compare-status]');
     const submit = compareForm.querySelector('[data-compare-submit]');
+    const stateKey = 'catalogCompareIds';
     const checkedCount = () => boxes.filter((box) => box.checked).length;
+    const statusText = (count) => {
+        if (count >= 3) return '3개 선택 · 3개까지 골랐어요. 다른 제품은 하나를 해제하고 고르세요.';
+        if (count === 2) return '2개 선택 · 1개 더 고르면 3개까지 비교할 수 있어요.';
+        if (count === 1) return '1개 선택 · 1개 더 고르면 비교할 수 있어요.';
+        return '0개 선택 · 2개 이상 고르면 비교할 수 있어요.';
+    };
     const syncCompare = (message) => {
         const count = checkedCount();
         boxes.forEach((box) => {
             box.disabled = !box.checked && count >= 3;
         });
-        if (bar) bar.hidden = count < 2;
-        if (submit) submit.textContent = count >= 2 ? `${count}개 비교하기` : '비교하기';
-        if (status) {
-            status.textContent = message || (count >= 2
-                ? `${count}개를 골랐어요.`
-                : '2개에서 3개를 고르면 비교할 수 있어요.');
+        if (submit) {
+            submit.disabled = count < 2 || count > 3;
+            submit.textContent = count >= 2 ? `${count}개 비교하기` : '비교하기';
         }
+        if (status) status.textContent = message || statusText(count);
+    };
+    const savedIds = () => {
+        const state = history.state;
+        return state && typeof state === 'object' && Array.isArray(state[stateKey])
+            ? state[stateKey].map(String) : null;
+    };
+    const persistCompare = () => {
+        try {
+            const current = history.state && typeof history.state === 'object' ? history.state : {};
+            history.replaceState({
+                ...current,
+                [stateKey]: boxes.filter((box) => box.checked).map((box) => box.value),
+            }, '');
+        } catch {
+            // History state can be unavailable in restricted browser modes.
+        }
+    };
+    const restoreCompare = () => {
+        const saved = savedIds();
+        if (saved) {
+            const wanted = new Set(saved);
+            const present = new Set(boxes.map((box) => box.value));
+            boxes.forEach((box) => {
+                box.checked = wanted.has(box.value);
+            });
+            if (saved.some((id) => !present.has(id))) persistCompare();
+        }
+        syncCompare();
     };
     boxes.forEach((box) => {
         box.addEventListener('change', () => {
             if (box.checked && checkedCount() > 3) {
                 box.checked = false;
-                syncCompare('3개까지 고를 수 있어요.');
+                persistCompare();
+                syncCompare('3개까지 고를 수 있어요. 하나를 해제하고 고르세요.');
                 return;
             }
+            persistCompare();
             syncCompare();
         });
     });
@@ -131,7 +165,9 @@ if (compareForm) {
             syncCompare('2개에서 3개를 골라 주세요.');
         }
     });
-    syncCompare();
+    // Back/forward cache can restore the page without re-running the script.
+    window.addEventListener('pageshow', restoreCompare);
+    restoreCompare();
 }
 
 const copyText = async (text, button) => {

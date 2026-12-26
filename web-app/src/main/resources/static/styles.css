@@ -802,6 +802,7 @@ legend { padding: 0; font-weight: 700; }
     display: flex;
     flex-direction: column;
     min-width: 0;
+    scroll-margin-top: 7rem;
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     background: var(--paper);
@@ -844,18 +845,22 @@ legend { padding: 0; font-weight: 700; }
     .catalog-card-actions { padding-top: var(--space-2); border-top: 1px solid var(--line); }
 }
 .compare-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
-    margin-top: var(--space-4);
+    gap: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-4);
     padding: var(--space-3) var(--space-4);
     border: 1px solid var(--ink);
     border-radius: var(--radius-control);
     background: var(--paper);
 }
-.compare-status { color: var(--sub); font-size: 0.9rem; }
+.compare-status { flex: 1 1 9rem; min-width: 0; color: var(--sub); font-size: 0.9rem; }
+.compare-bar .button-primary { flex: 0 0 auto; min-height: var(--control); padding-block: 10px; }
 
 /* Detail */
 .detail-shell { display: grid; gap: var(--space-6); }
@@ -1009,6 +1014,7 @@ legend { padding: 0; font-weight: 700; }
 }
 .compare-summary { padding-top: var(--space-5); border-top: 1px solid var(--line); }
 .compare-summary h2 { margin-bottom: var(--space-3); }
+.compare-price-basis { margin-bottom: var(--space-3); }
 .compare-diff-group { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 .compare-diff-group:first-of-type { border-top: 0; padding-top: 0; }
 .compare-diff-group h3 { font-size: 1rem; }
@@ -1026,6 +1032,7 @@ legend { padding: 0; font-weight: 700; }
 .compare-table th[scope="row"] { position: sticky; left: 0; z-index: 1; width: 72px; min-width: 72px; max-width: 72px; background: var(--paper); color: var(--sub); font-weight: 600; }
 .compare-table thead th:first-child { position: sticky; left: 0; z-index: 2; width: 72px; min-width: 72px; max-width: 72px; background: var(--wash); }
 .compare-table td.is-different { font-weight: 800; }
+.compare-price-note { display: inline-block; margin-left: var(--space-1); color: var(--sub); font-size: 0.78rem; font-weight: 500; }
 @media (max-width: 899px) {
     .compare-table { font-size: 14px; }
     .compare-table th, .compare-table td { padding: 8px 10px; }
