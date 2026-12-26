@@ -1,11 +1,14 @@
 package going9.laptopgg.catalog;
 
+import org.springframework.web.util.HtmlUtils;
+
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class LaptopDisplayTextPolicy {
     private static final Pattern RESOLUTION_REGEX = Pattern.compile("(\\d{3,4})\\s*[xX]\\s*(\\d{3,4})");
+    private static final Pattern PARENTHESIZED = Pattern.compile("\\([^()]*\\)");
     private static final Pattern CPU_MANUFACTURER_MARKER = Pattern.compile(
             "(?i)(?:intel|인텔|core|amd|ryzen|apple|애플|snapdragon|퀄컴"
                     + "|(?<![a-z0-9])i[3-9](?![0-9])|(?<![a-z0-9])m[1-9](?![0-9]))");
@@ -111,6 +114,24 @@ public final class LaptopDisplayTextPolicy {
 
     public static boolean needsSeparateWindowsCost(String rawOs) {
         return "프리도스".equals(humanizeOs(rawOs));
+    }
+
+    public static String productNameHtml(String name) {
+        if (name == null) {
+            return "";
+        }
+        StringBuilder html = new StringBuilder();
+        Matcher matcher = PARENTHESIZED.matcher(name);
+        int start = 0;
+        while (matcher.find()) {
+            html.append(HtmlUtils.htmlEscape(name.substring(start, matcher.start())));
+            html.append("<span class=\"name-group\">");
+            html.append(HtmlUtils.htmlEscape(matcher.group()));
+            html.append("</span>");
+            start = matcher.end();
+        }
+        html.append(HtmlUtils.htmlEscape(name.substring(start)));
+        return html.toString();
     }
 
     private static Integer parseInteger(String value) {

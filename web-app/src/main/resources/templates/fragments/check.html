@@ -13,7 +13,7 @@
             <ul class="candidate-list" th:unless="${#lists.isEmpty(checkPage.candidates)}">
                 <li th:each="card : ${checkPage.candidates}">
                     <a class="candidate-link" th:href="${candidateUrls[card.id]}">
-                        <span class="candidate-name" th:text="${card.name}">상품 이름</span>
+                        <span class="candidate-name" th:utext="${productNameRenderer.html(card.name)}">상품 이름</span>
                         <span class="candidate-meta" th:if="${!#lists.isEmpty(card.specs)}" th:text="${#strings.listJoin(card.specs, ' · ')}"></span>
                         <span class="candidate-price" th:if="${card.visiblePrice != null}" th:text="${#numbers.formatInteger(card.visiblePrice, 1, 'COMMA') + '원'}"></span>
                     </a>

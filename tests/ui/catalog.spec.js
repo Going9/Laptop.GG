@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { layout } = require('./layout');
+const { layout, expectPriceOneLine, expectParenthesesGrouped } = require('./layout');
 
 function guardConsole(page) {
   const errors = [];
@@ -265,6 +265,39 @@ test('compare: two products fit 360 without table scroll; three reveal the next 
     expect(peek.secondLeft).toBeLessThan(peek.wrapRight);
     expect(peek.secondRight).toBeGreaterThan(peek.wrapRight);
   }
+  expect(errors).toEqual([]);
+});
+
+test('compare: prices stay on one line and parenthesized name groups stay together at 360 and 320', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/compare?ids=27&ids=4&ids=5');
+  await expect(page.locator('.compare-product')).toHaveCount(3);
+  await expect(page.locator('.compare-product .price-tag-amount').first()).toHaveText('12,345,000원');
+  await expectPriceOneLine(page.locator('.compare-product .price-tag-amount'));
+  await expectParenthesesGrouped(page.locator('.compare-product .compare-name a'));
+  await expectParenthesesGrouped(page.locator('.compare-table thead th:not(:first-child)'));
+  await expectParenthesesGrouped(page.locator('.compare-diff-group h3'));
+  await expect(page.locator('.compare-diff-group h3 .name-group')).toHaveCount(1);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(page.locator('.compare-product')).toHaveCount(3);
+  await expectPriceOneLine(page.locator('.compare-product .price-tag-amount'));
+  await expectParenthesesGrouped(page.locator('.compare-product .compare-name a'));
+  await expectParenthesesGrouped(page.locator('.compare-diff-group h3'));
+  const cardFits = await page.locator('.compare-product .price-tag').evaluateAll(tags => tags.map(tag => {
+    const card = tag.closest('.compare-product').getBoundingClientRect();
+    const box = tag.getBoundingClientRect();
+    return box.left >= card.left - 1 && box.right <= card.right + 1;
+  }));
+  expect(cardFits).toEqual([true, true, true]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/compare?ids=27&ids=4');
+  await expect(page.locator('.compare-product')).toHaveCount(2);
+  await layout(page);
+  await expectPriceOneLine(page.locator('.compare-product .price-tag-amount'));
+  await expectParenthesesGrouped(page.locator('.compare-product .compare-name a'));
   expect(errors).toEqual([]);
 });
 
