@@ -276,12 +276,14 @@ test('compare: prices stay on one line and parenthesized name groups stay togeth
   await expectPriceOneLine(page.locator('.compare-product .price-tag-amount'));
   await expectParenthesesGrouped(page.locator('.compare-product .compare-name a'));
   await expectParenthesesGrouped(page.locator('.compare-table thead th:not(:first-child)'));
+  await expectParenthesesGrouped(page.locator('.compare-diff-group h3'));
+  await expect(page.locator('.compare-diff-group h3 .name-group')).toHaveCount(1);
 
   await page.setViewportSize({ width: 320, height: 800 });
-  await layout(page);
   await expect(page.locator('.compare-product')).toHaveCount(3);
   await expectPriceOneLine(page.locator('.compare-product .price-tag-amount'));
   await expectParenthesesGrouped(page.locator('.compare-product .compare-name a'));
+  await expectParenthesesGrouped(page.locator('.compare-diff-group h3'));
   const cardFits = await page.locator('.compare-product .price-tag').evaluateAll(tags => tags.map(tag => {
     const card = tag.closest('.compare-product').getBoundingClientRect();
     const box = tag.getBoundingClientRect();

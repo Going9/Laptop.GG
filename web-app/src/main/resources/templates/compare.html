@@ -46,7 +46,7 @@
             <h2 id="compare-summary-title">첫 번째 제품과 비교하면</h2>
             <p class="field-note compare-price-basis">가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.</p>
             <div class="compare-diff-group" th:each="group : ${comparePage.differenceGroups}">
-                <h3 th:text="${group.otherName + '와의 차이'}">B와의 차이</h3>
+                <h3 th:utext="${productNameRenderer.html(group.otherName) + '와의 차이'}">B와의 차이</h3>
                 <ul class="diff-list" th:if="${not #lists.isEmpty(group.differences)}">
                     <li th:each="diff : ${group.differences}" th:text="${diff.text}">차이 문장</li>
                 </ul>

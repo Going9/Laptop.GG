@@ -292,7 +292,7 @@ legend { padding: 0; font-weight: 700; }
     white-space: nowrap;
 }
 .price-tag-date, .price-tag-note { font-size: 0.78rem; line-height: 1.35; }
-.name-group { white-space: nowrap; }
+.name-group { display: inline-block; max-width: 100%; }
 
 /* Home */
 .home-shell { display: grid; gap: var(--space-10); }

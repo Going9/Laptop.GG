@@ -468,6 +468,32 @@ class RecommendationIntegrationTest {
     }
 
     @Test
+    void checkPageEscapesHtmlInManualProductNameAndKeepsParenthesesGrouped() throws Exception {
+        String html = mvc.perform(get("/check")
+                        .param("name", "<img src=x onerror=alert(1)> (<b>16GB</b>)")
+                        .param("price", "700000")
+                        .param("cpu", "N100")
+                        .param("gpu", "Intel Graphics")
+                        .param("ram", "8")
+                        .param("storage", "256")
+                        .param("screen", "14")
+                        .param("weight", "1.2")
+                        .param("targetOs", "Windows 11 Home")
+                        .param("ramUpgradeable", "false")
+                        .param("budget", "150")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "HOME")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html)
+                .contains("&lt;img src=x onerror=alert<span class=\"name-group\">(1)</span>&gt; "
+                        + "<span class=\"name-group\">(&lt;b&gt;16GB&lt;/b&gt;)</span>")
+                .doesNotContain("<img src=x onerror=alert(1)>")
+                .doesNotContain("<b>16GB</b>");
+    }
+
+    @Test
     void manualPurchaseCheckNeverExportsAffiliateUrl() throws Exception {
         String html = mvc.perform(get("/check")
                         .param("name", "직접 입력 노트북")

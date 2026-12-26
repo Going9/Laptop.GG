@@ -1,5 +1,7 @@
 package going9.laptopgg.catalog;
 
+import org.springframework.web.util.HtmlUtils;
+
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -122,28 +124,14 @@ public final class LaptopDisplayTextPolicy {
         Matcher matcher = PARENTHESIZED.matcher(name);
         int start = 0;
         while (matcher.find()) {
-            appendEscaped(html, name.substring(start, matcher.start()));
+            html.append(HtmlUtils.htmlEscape(name.substring(start, matcher.start())));
             html.append("<span class=\"name-group\">");
-            appendEscaped(html, matcher.group());
+            html.append(HtmlUtils.htmlEscape(matcher.group()));
             html.append("</span>");
             start = matcher.end();
         }
-        appendEscaped(html, name.substring(start));
+        html.append(HtmlUtils.htmlEscape(name.substring(start)));
         return html.toString();
-    }
-
-    private static void appendEscaped(StringBuilder html, String value) {
-        for (int index = 0; index < value.length(); index++) {
-            char ch = value.charAt(index);
-            switch (ch) {
-                case '&' -> html.append("&amp;");
-                case '<' -> html.append("&lt;");
-                case '>' -> html.append("&gt;");
-                case '"' -> html.append("&quot;");
-                case '\'' -> html.append("&#39;");
-                default -> html.append(ch);
-            }
-        }
     }
 
     private static Integer parseInteger(String value) {

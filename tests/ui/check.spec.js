@@ -88,6 +88,46 @@ test('check: product name parentheses and price stay intact across result and se
   expect(errors).toEqual([]);
 });
 
+test('check: long parenthesized direct input wraps inside without page overflow', async ({ page }) => {
+  const errors = guardConsole(page);
+  const name = '삼성 노트북 (윈도우11 포함 16GB 512GB 대학생 인강용 사무용 가벼운 노트북 추천 특가 당일발송)';
+  const params = new URLSearchParams({
+    name, price: '700000', cpu: 'N100', gpu: 'Intel Graphics', ram: '8', storage: '256',
+    screen: '14', weight: '1.2', targetOs: 'Windows 11 Home', ramUpgradeable: 'false',
+    budget: '150', purpose: 'DOCUMENT', carry: 'HOME', os: 'WINDOWS_PREINSTALLED',
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/check?' + params.toString());
+  await expect(page.locator('.check-target strong')).toHaveText(name);
+  const group = page.locator('.check-target strong .name-group');
+  await expect(group).toHaveCount(1);
+  const geometry = await page.evaluate(() => {
+    const strong = document.querySelector('.check-target strong');
+    const group = strong.querySelector('.name-group');
+    const range = document.createRange();
+    range.selectNodeContents(group);
+    const tops = new Set([...range.getClientRects()]
+      .filter(rect => rect.width > 0 && rect.height > 0)
+      .map(rect => Math.round(rect.top)));
+    const box = group.getBoundingClientRect();
+    return {
+      pageOverflow: document.documentElement.scrollWidth > innerWidth,
+      left: box.left,
+      right: box.right,
+      viewport: innerWidth,
+      groupLines: tops.size,
+      strongOverflows: strong.scrollWidth > strong.clientWidth + 1,
+    };
+  });
+  expect(geometry.pageOverflow).toBe(false);
+  expect(geometry.left).toBeGreaterThanOrEqual(0);
+  expect(geometry.right).toBeLessThanOrEqual(geometry.viewport + 1);
+  expect(geometry.groupLines).toBeGreaterThan(1);
+  expect(geometry.strongOverflows).toBe(false);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('check: seller questions are the only copy surface', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/check?name=' + encodeURIComponent('직접 입력 점검')
