@@ -380,7 +380,6 @@ legend { padding: 0; font-weight: 700; }
     font-size: 0.9rem;
     font-weight: 600;
 }
-.ask-jump a { font-weight: 700; }
 .form-divider {
     margin: var(--space-6) 0 var(--space-4);
     border: 0;

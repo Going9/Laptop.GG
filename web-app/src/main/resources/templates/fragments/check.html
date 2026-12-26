@@ -98,60 +98,64 @@
             <div class="form-divider" aria-hidden="true"></div>
             <fieldset class="form-group">
                 <legend>내 조건</legend>
-                <div class="check-choice-block">
-                    <h3 class="field-label">주로 하는 일</h3>
-                    <div class="choice-list purpose-list">
-                        <label class="choice-card" th:each="option : ${formPage.purposeOptions}">
-                            <input type="radio" name="purpose" th:value="${option.value}"
-                                   th:checked="${checkForm.purpose == option.value}" required>
-                            <span class="choice-copy">
-                                <strong th:text="${option.label}"></strong>
-                            </span>
-                        </label>
+                <th:block th:each="question : ${questionOrder}">
+                    <div class="check-choice-block" th:if="${question == 'OS'}">
+                        <h3 class="field-label">운영체제</h3>
+                        <div class="choice-list">
+                            <label class="choice-inline" th:each="option : ${formPage.osOptions}">
+                                <input type="checkbox" name="os" th:value="${option.value}"
+                                       th:checked="${checkForm.os.contains(option.value)}">
+                                <span class="choice-copy">
+                                    <strong th:text="${option.label}"></strong>
+                                </span>
+                            </label>
+                        </div>
                     </div>
-                </div>
 
-                <div class="check-choice-block">
-                    <h3 class="field-label">함께 하는 일 (3개까지)</h3>
-                    <div class="compact-list">
-                        <label th:each="option : ${formPage.purposeOptions}" th:attr="data-also-label=${option.value}">
-                            <input type="checkbox" name="also" th:value="${option.value}"
-                                   th:checked="${checkForm.also.contains(option.value)}" data-also-input>
-                            <span th:text="${option.label}">코딩</span>
-                        </label>
+                    <th:block th:if="${question == 'PURPOSE'}">
+                        <div class="check-choice-block">
+                            <h3 class="field-label">주로 하는 일</h3>
+                            <div class="choice-list purpose-list">
+                                <label class="choice-card" th:each="option : ${formPage.purposeOptions}">
+                                    <input type="radio" name="purpose" th:value="${option.value}"
+                                           th:checked="${checkForm.purpose == option.value}" required>
+                                    <span class="choice-copy">
+                                        <strong th:text="${option.label}"></strong>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="check-choice-block">
+                            <h3 class="field-label">함께 하는 일 (3개까지)</h3>
+                            <div class="compact-list">
+                                <label th:each="option : ${formPage.purposeOptions}" th:attr="data-also-label=${option.value}">
+                                    <input type="checkbox" name="also" th:value="${option.value}"
+                                           th:checked="${checkForm.also.contains(option.value)}" data-also-input>
+                                    <span th:text="${option.label}">코딩</span>
+                                </label>
+                            </div>
+                        </div>
+                    </th:block>
+
+                    <div class="check-choice-block" th:if="${question == 'CARRY'}">
+                        <h3 class="field-label">얼마나 들고 다니세요</h3>
+                        <div class="choice-list">
+                            <label class="choice-inline" th:each="option : ${formPage.carryOptions}">
+                                <input type="radio" name="carry" th:value="${option.value}"
+                                       th:checked="${checkForm.carry == option.value}" required>
+                                <span class="choice-copy">
+                                    <strong th:text="${option.label}"></strong>
+                                </span>
+                            </label>
+                        </div>
                     </div>
-                </div>
 
-                <div class="check-choice-block">
-                    <h3 class="field-label">얼마나 들고 다니세요</h3>
-                    <div class="choice-list">
-                        <label class="choice-inline" th:each="option : ${formPage.carryOptions}">
-                            <input type="radio" name="carry" th:value="${option.value}"
-                                   th:checked="${checkForm.carry == option.value}" required>
-                            <span class="choice-copy">
-                                <strong th:text="${option.label}"></strong>
-                            </span>
-                        </label>
+                    <div class="check-choice-block check-budget" th:if="${question == 'BUDGET'}">
+                        <label class="field-label" for="budget">최대 예산 (만원)</label>
+                        <input id="budget" name="budget" type="number" min="1" step="any" inputmode="decimal" required th:value="${checkForm.budgetInputValue}">
                     </div>
-                </div>
-
-                <div class="check-choice-block check-budget">
-                    <label class="field-label" for="budget">최대 예산 (만원)</label>
-                    <input id="budget" name="budget" type="number" min="1" step="any" inputmode="decimal" required th:value="${checkForm.budgetInputValue}">
-                </div>
-
-                <div class="check-choice-block">
-                    <h3 class="field-label">운영체제</h3>
-                    <div class="choice-list">
-                        <label class="choice-inline" th:each="option : ${formPage.osOptions}">
-                            <input type="checkbox" name="os" th:value="${option.value}"
-                                   th:checked="${checkForm.os.contains(option.value)}">
-                            <span class="choice-copy">
-                                <strong th:text="${option.label}"></strong>
-                            </span>
-                        </label>
-                    </div>
-                </div>
+                </th:block>
             </fieldset>
 
             <ul class="error-list" th:if="${not #lists.isEmpty(checkPage.errors)}" role="alert">

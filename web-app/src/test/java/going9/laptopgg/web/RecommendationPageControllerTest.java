@@ -45,10 +45,12 @@ class RecommendationPageControllerTest {
         assertThat(model.get("noindex")).isEqualTo(false);
         assertThat(model.get("fromText")).isEqualTo(false);
         assertThat(model.get("asked")).isEqualTo(List.of());
+        assertThat(model.get("questionOrder"))
+                .isEqualTo(List.of("OS", "PURPOSE", "CARRY", "BUDGET", "MORE"));
     }
 
     @Test
-    void formFromTextShowsSummaryAskMarkersAndFirstFocusLink() {
+    void formFromTextShowsSummaryAskMarkersAndQuestionOrder() {
         when(factory.formPage()).thenReturn(new RecommendationFormPageModel(
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(100), List.of(1.2)));
         NeedsForm form = new NeedsForm();
@@ -60,15 +62,17 @@ class RecommendationPageControllerTest {
         controller.showRecommendationForm(model, form, "text", List.of("OS", "BUDGET", "CARRY"));
 
         assertThat(model.get("fromText")).isEqualTo(true);
-        assertThat(model.get("asked")).isEqualTo(List.of("CARRY", "BUDGET", "OS"));
-        assertThat(model.get("firstAskAnchorId")).isEqualTo("field-carry");
-        assertThat(model.get("firstAskLabel")).isEqualTo("들고 다니는 빈도부터 알려 주세요");
+        assertThat(model.get("asked")).isEqualTo(List.of("OS", "CARRY", "BUDGET"));
+        assertThat(model.get("questionOrder"))
+                .isEqualTo(List.of("OS", "CARRY", "BUDGET", "PURPOSE", "MORE"));
+        assertThat(model.get("firstAskAnchorId")).isNull();
+        assertThat(model.get("firstAskLabel")).isNull();
         assertThat(String.valueOf(model.get("interpretSummary"))).contains("문서·강의");
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void askedQuestionsAndSummaryFollowPurposeCarryBudgetOsOrder() {
+    void askedQuestionsAndSummaryFollowDefaultOrderAndPurposeAskedKeepsAlsoGroup() {
         when(factory.formPage()).thenReturn(new RecommendationFormPageModel(
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(100), List.of(1.2)));
         NeedsForm form = new NeedsForm();
@@ -80,9 +84,14 @@ class RecommendationPageControllerTest {
 
         controller.showRecommendationForm(allAsked, form, "text", List.of("OS", "BUDGET", "CARRY", "PURPOSE"));
 
-        assertThat(allAsked.get("asked")).isEqualTo(List.of("PURPOSE", "CARRY", "BUDGET", "OS"));
-        assertThat(allAsked.get("firstAskAnchorId")).isEqualTo("field-purpose");
-        assertThat(allAsked.get("firstAskLabel")).isEqualTo("주로 하는 일부터 알려 주세요");
+        assertThat(allAsked.get("asked")).isEqualTo(List.of("OS", "PURPOSE", "CARRY", "BUDGET"));
+        assertThat(allAsked.get("questionOrder"))
+                .isEqualTo(List.of("OS", "PURPOSE", "CARRY", "BUDGET", "MORE"));
+
+        ExtendedModelMap purposeAsked = new ExtendedModelMap();
+        controller.showRecommendationForm(purposeAsked, form, "text", List.of("PURPOSE"));
+        assertThat(purposeAsked.get("questionOrder"))
+                .isEqualTo(List.of("PURPOSE", "OS", "CARRY", "BUDGET", "MORE"));
 
         ExtendedModelMap summary = new ExtendedModelMap();
         controller.showRecommendationForm(summary, form, "text", List.of());

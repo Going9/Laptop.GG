@@ -9,6 +9,7 @@ import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.web.view.Labels;
 import going9.laptopgg.web.view.NeedsSanitizer;
+import going9.laptopgg.web.view.QuestionOrder;
 import going9.laptopgg.web.view.RecommendationPageModelFactory;
 import going9.laptopgg.web.view.RecommendationResultPageModel;
 import org.springframework.http.HttpStatus;
@@ -30,7 +31,6 @@ import java.util.Set;
 
 @PageController
 public class RecommendationPageController {
-    private static final List<String> QUESTION_ORDER = List.of("PURPOSE", "CARRY", "BUDGET", "OS");
     private final RecommendationPageModelFactory factory;
     private final InsightRecorder insights;
 
@@ -62,9 +62,8 @@ public class RecommendationPageController {
         model.addAttribute("formPage", factory.formPage());
         model.addAttribute("fromText", fromText);
         model.addAttribute("asked", asked);
+        model.addAttribute("questionOrder", QuestionOrder.withAskedFirst(asked));
         model.addAttribute("interpretSummary", fromText ? interpretSummary(needsForm, asked) : List.of());
-        model.addAttribute("firstAskAnchorId", fromText ? firstAskAnchor(asked) : null);
-        model.addAttribute("firstAskLabel", fromText ? firstAskLabel(asked) : null);
         model.addAttribute("detailsOpen", detailsOpen(needsForm));
         return "recommendation-form";
     }
@@ -125,37 +124,15 @@ public class RecommendationPageController {
         for (String item : raw) {
             if (item == null) continue;
             String normalized = item.trim().toUpperCase(Locale.ROOT);
-            if (QUESTION_ORDER.contains(normalized)) {
+            if (QuestionOrder.ASKABLE.contains(normalized)) {
                 values.add(normalized);
             }
         }
         List<String> ordered = new ArrayList<>();
-        for (String question : QUESTION_ORDER) {
+        for (String question : QuestionOrder.ASKABLE) {
             if (values.contains(question)) ordered.add(question);
         }
         return List.copyOf(ordered);
-    }
-
-    private static String firstAskAnchor(List<String> asked) {
-        if (asked.isEmpty()) return null;
-        return switch (asked.get(0)) {
-            case "BUDGET" -> "field-budget";
-            case "PURPOSE" -> "field-purpose";
-            case "CARRY" -> "field-carry";
-            case "OS" -> "field-os";
-            default -> null;
-        };
-    }
-
-    private static String firstAskLabel(List<String> asked) {
-        if (asked.isEmpty()) return null;
-        return switch (asked.get(0)) {
-            case "BUDGET" -> "예산부터 알려 주세요";
-            case "PURPOSE" -> "주로 하는 일부터 알려 주세요";
-            case "CARRY" -> "들고 다니는 빈도부터 알려 주세요";
-            case "OS" -> "운영체제부터 알려 주세요";
-            default -> null;
-        };
     }
 
     private static List<String> interpretSummary(NeedsForm form, List<String> asked) {

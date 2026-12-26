@@ -9,173 +9,176 @@
         <ul class="summary-list" th:if="${interpretSummary != null and !#lists.isEmpty(interpretSummary)}">
             <li th:each="item : ${interpretSummary}" th:text="${item}"></li>
         </ul>
-        <p class="ask-jump" th:if="${firstAskAnchorId != null}">
-            <a class="ask-jump-link" th:href="'#' + ${firstAskAnchorId}" th:text="${firstAskLabel}">예산부터 알려 주세요</a>
-        </p>
     </section>
     <div class="form-heading" th:unless="${fromText}">
         <h1>노트북 조건을 골라 주세요</h1>
     </div>
 
     <form method="get" action="/recommends/result" class="needs-form" data-needs-form>
-        <div class="form-divider" aria-hidden="true"></div>
-        <fieldset class="form-group" id="field-purpose" tabindex="-1"
-                  th:classappend="${asked != null and asked.contains('PURPOSE') ? 'needs-answer' : ''}">
-            <legend>주로 하는 일
-                <span class="ask-badge" th:if="${asked != null and asked.contains('PURPOSE')}">답해 주세요</span>
-            </legend>
-            <div class="choice-list purpose-list">
-                <label class="choice-card" th:each="option : ${formPage.purposeOptions}">
-                    <input type="radio" name="purpose" th:value="${option.value}"
-                           th:checked="${needsForm.purpose == option.value}" required>
-                    <span class="choice-copy">
-                        <strong th:text="${option.label}">문서·강의</strong>
-                    </span>
-                </label>
-            </div>
-        </fieldset>
+        <th:block th:each="question : ${questionOrder}">
+            <div class="form-divider" aria-hidden="true" th:if="${question != 'MORE'}"></div>
 
-        <div class="form-divider" aria-hidden="true"></div>
-        <fieldset class="form-group">
-            <legend>함께 하는 일 (3개까지)</legend>
-            <div class="compact-list">
-                <label th:each="option : ${formPage.purposeOptions}" th:attr="data-also-label=${option.value}">
-                    <input type="checkbox" name="also" th:value="${option.value}"
-                           th:checked="${needsForm.also.contains(option.value)}" data-also-input>
-                    <span th:text="${option.label}">코딩</span>
-                </label>
-            </div>
-        </fieldset>
+            <fieldset class="form-group" id="field-os" tabindex="-1" aria-describedby="os-error"
+                      th:if="${question == 'OS'}"
+                      th:classappend="${asked != null and asked.contains('OS') ? 'needs-answer' : ''}">
+                <legend>운영체제
+                    <span class="ask-badge" th:if="${asked != null and asked.contains('OS')}">확인해 주세요</span>
+                </legend>
+                <p class="form-error field-error" id="os-error" role="alert" hidden></p>
+                <div class="choice-list">
+                    <label class="choice-inline" th:each="option : ${formPage.osOptions}">
+                        <input type="checkbox" name="os" th:value="${option.value}"
+                               th:checked="${needsForm.os.contains(option.value)}">
+                        <span class="choice-copy">
+                            <strong th:text="${option.label}">윈도우가 설치된 제품만</strong>
+                        </span>
+                    </label>
+                </div>
+            </fieldset>
 
-        <div class="form-divider" aria-hidden="true"></div>
-        <fieldset class="form-group" id="field-carry" tabindex="-1"
-                  th:classappend="${asked != null and asked.contains('CARRY') ? 'needs-answer' : ''}">
-            <legend>얼마나 들고 다니세요
-                <span class="ask-badge" th:if="${asked != null and asked.contains('CARRY')}">답해 주세요</span>
-            </legend>
-            <div class="choice-list">
-                <label class="choice-inline" th:each="option : ${formPage.carryOptions}">
-                    <input type="radio" name="carry" th:value="${option.value}"
-                           th:checked="${needsForm.carry == option.value}" required>
-                    <span class="choice-copy">
-                        <strong th:text="${option.label}">매일 들고 다녀요</strong>
-                    </span>
-                </label>
-            </div>
-        </fieldset>
-
-        <div class="form-divider" aria-hidden="true"></div>
-        <fieldset class="form-group" id="field-budget" tabindex="-1"
-                  th:classappend="${asked != null and asked.contains('BUDGET') ? 'needs-answer' : ''}">
-            <legend>최대 예산
-                <span class="ask-badge" th:if="${asked != null and asked.contains('BUDGET')}">답해 주세요</span>
-            </legend>
-            <label class="sr-only" for="budget">최대 예산 (만원)</label>
-            <div class="budget-row">
-                <input id="budget" name="budget" type="number" min="1" step="any" required
-                       inputmode="decimal" th:value="${needsForm.budgetInputValue}" aria-describedby="budget-unit">
-                <span class="input-unit" id="budget-unit">만원</span>
-            </div>
-            <div class="preset-list" data-budget-presets aria-label="빠른 예산 선택">
-                <button type="button" class="chip-button" th:each="preset : ${formPage.budgetPresets}"
-                        th:attr="data-budget-preset=${preset}" aria-pressed="false" hidden th:text="${preset + '만원'}"></button>
-            </div>
-        </fieldset>
-
-        <div class="form-divider" aria-hidden="true"></div>
-        <fieldset class="form-group" id="field-os" tabindex="-1" aria-describedby="os-error"
-                  th:classappend="${asked != null and asked.contains('OS') ? 'needs-answer' : ''}">
-            <legend>운영체제
-                <span class="ask-badge" th:if="${asked != null and asked.contains('OS')}">답해 주세요</span>
-            </legend>
-            <p class="form-error field-error" id="os-error" role="alert" hidden></p>
-            <div class="choice-list">
-                <label class="choice-inline" th:each="option : ${formPage.osOptions}">
-                    <input type="checkbox" name="os" th:value="${option.value}"
-                           th:checked="${needsForm.os.contains(option.value)}">
-                    <span class="choice-copy">
-                        <strong th:text="${option.label}">윈도우가 설치된 제품만</strong>
-                    </span>
-                </label>
-            </div>
-        </fieldset>
-
-        <details class="more-conditions" th:attr="open=${detailsOpen ? 'open' : null}">
-            <summary>조건 더 정하기</summary>
-            <div class="detail-grid">
-                <div class="detail-field">
-                    <label for="maxWeight">최대 무게 (kg)</label>
-                    <div class="must-row">
-                        <input id="maxWeight" name="maxWeight" type="number" min="0.1" max="20" step="0.1"
-                               inputmode="decimal" th:value="${needsForm.maxWeight != null ? needsForm.maxWeight : needsForm.maxWeightKg}">
-                        <label class="must-check">
-                            <input type="checkbox" name="must" value="weight"
-                                   th:checked="${needsForm.must.contains('weight') or (needsForm.maxWeight == null and needsForm.maxWeightKg != null)}"
-                                   aria-label="최대 무게 꼭 필요해요"> 꼭 필요해요
+            <th:block th:if="${question == 'PURPOSE'}">
+                <fieldset class="form-group" id="field-purpose" tabindex="-1"
+                          th:classappend="${asked != null and asked.contains('PURPOSE') ? 'needs-answer' : ''}">
+                    <legend>주로 하는 일
+                        <span class="ask-badge" th:if="${asked != null and asked.contains('PURPOSE')}">답해 주세요</span>
+                    </legend>
+                    <div class="choice-list purpose-list">
+                        <label class="choice-card" th:each="option : ${formPage.purposeOptions}">
+                            <input type="radio" name="purpose" th:value="${option.value}"
+                                   th:checked="${needsForm.purpose == option.value}" required>
+                            <span class="choice-copy">
+                                <strong th:text="${option.label}">문서·강의</strong>
+                            </span>
                         </label>
                     </div>
-                </div>
-                <div class="detail-field">
-                    <label for="minRam">최소 메모리 (GB)</label>
-                    <div class="must-row">
-                        <input id="minRam" name="minRam" type="number" min="1" max="2048" inputmode="numeric" th:value="${needsForm.minRam}">
-                        <label class="must-check">
-                            <input type="checkbox" name="must" value="ram"
-                                   th:checked="${needsForm.must.contains('ram')}" aria-label="최소 메모리 꼭 필요해요"> 꼭 필요해요
+                </fieldset>
+
+                <div class="form-divider" aria-hidden="true"></div>
+                <fieldset class="form-group">
+                    <legend>함께 하는 일 (3개까지)</legend>
+                    <div class="compact-list">
+                        <label th:each="option : ${formPage.purposeOptions}" th:attr="data-also-label=${option.value}">
+                            <input type="checkbox" name="also" th:value="${option.value}"
+                                   th:checked="${needsForm.also.contains(option.value)}" data-also-input>
+                            <span th:text="${option.label}">코딩</span>
                         </label>
                     </div>
+                </fieldset>
+            </th:block>
+
+            <fieldset class="form-group" id="field-carry" tabindex="-1"
+                      th:if="${question == 'CARRY'}"
+                      th:classappend="${asked != null and asked.contains('CARRY') ? 'needs-answer' : ''}">
+                <legend>얼마나 들고 다니세요
+                    <span class="ask-badge" th:if="${asked != null and asked.contains('CARRY')}">답해 주세요</span>
+                </legend>
+                <div class="choice-list">
+                    <label class="choice-inline" th:each="option : ${formPage.carryOptions}">
+                        <input type="radio" name="carry" th:value="${option.value}"
+                               th:checked="${needsForm.carry == option.value}" required>
+                        <span class="choice-copy">
+                            <strong th:text="${option.label}">매일 들고 다녀요</strong>
+                        </span>
+                    </label>
                 </div>
-                <div class="detail-field">
-                    <label for="ramUpgrade">메모리 추가 가능</label>
-                    <div class="must-row">
-                        <select id="ramUpgrade" name="ramUpgrade">
-                            <option value="" th:selected="${needsForm.ramUpgrade == null or needsForm.ramUpgrade == ''}">상관없어요</option>
-                            <option value="true" th:selected="${needsForm.ramUpgrade == 'true'}">추가할 수 있으면 좋아요</option>
-                            <option value="false" th:selected="${needsForm.ramUpgrade == 'false'}">추가할 수 없어요</option>
+            </fieldset>
+
+            <fieldset class="form-group" id="field-budget" tabindex="-1"
+                      th:if="${question == 'BUDGET'}"
+                      th:classappend="${asked != null and asked.contains('BUDGET') ? 'needs-answer' : ''}">
+                <legend>최대 예산
+                    <span class="ask-badge" th:if="${asked != null and asked.contains('BUDGET')}">답해 주세요</span>
+                </legend>
+                <label class="sr-only" for="budget">최대 예산 (만원)</label>
+                <div class="budget-row">
+                    <input id="budget" name="budget" type="number" min="1" step="any" required
+                           inputmode="decimal" th:value="${needsForm.budgetInputValue}" aria-describedby="budget-unit">
+                    <span class="input-unit" id="budget-unit">만원</span>
+                </div>
+                <div class="preset-list" data-budget-presets aria-label="빠른 예산 선택">
+                    <button type="button" class="chip-button" th:each="preset : ${formPage.budgetPresets}"
+                            th:attr="data-budget-preset=${preset}" aria-pressed="false" hidden th:text="${preset + '만원'}"></button>
+                </div>
+            </fieldset>
+
+            <details class="more-conditions" th:if="${question == 'MORE'}"
+                     th:attr="open=${detailsOpen ? 'open' : null}">
+                <summary>조건 더 정하기</summary>
+                <div class="detail-grid">
+                    <div class="detail-field">
+                        <label for="maxWeight">최대 무게 (kg)</label>
+                        <div class="must-row">
+                            <input id="maxWeight" name="maxWeight" type="number" min="0.1" max="20" step="0.1"
+                                   inputmode="decimal" th:value="${needsForm.maxWeight != null ? needsForm.maxWeight : needsForm.maxWeightKg}">
+                            <label class="must-check">
+                                <input type="checkbox" name="must" value="weight"
+                                       th:checked="${needsForm.must.contains('weight') or (needsForm.maxWeight == null and needsForm.maxWeightKg != null)}"
+                                       aria-label="최대 무게 꼭 필요해요"> 꼭 필요해요
+                            </label>
+                        </div>
+                    </div>
+                    <div class="detail-field">
+                        <label for="minRam">최소 메모리 (GB)</label>
+                        <div class="must-row">
+                            <input id="minRam" name="minRam" type="number" min="1" max="2048" inputmode="numeric" th:value="${needsForm.minRam}">
+                            <label class="must-check">
+                                <input type="checkbox" name="must" value="ram"
+                                       th:checked="${needsForm.must.contains('ram')}" aria-label="최소 메모리 꼭 필요해요"> 꼭 필요해요
+                            </label>
+                        </div>
+                    </div>
+                    <div class="detail-field">
+                        <label for="ramUpgrade">메모리 추가 가능</label>
+                        <div class="must-row">
+                            <select id="ramUpgrade" name="ramUpgrade">
+                                <option value="" th:selected="${needsForm.ramUpgrade == null or needsForm.ramUpgrade == ''}">상관없어요</option>
+                                <option value="true" th:selected="${needsForm.ramUpgrade == 'true'}">추가할 수 있으면 좋아요</option>
+                                <option value="false" th:selected="${needsForm.ramUpgrade == 'false'}">추가할 수 없어요</option>
+                            </select>
+                            <label class="must-check">
+                                <input type="checkbox" name="must" value="ramUpgrade"
+                                       th:checked="${needsForm.must.contains('ramUpgrade')}" aria-label="메모리 추가 가능 꼭 필요해요"> 꼭 필요해요
+                            </label>
+                        </div>
+                    </div>
+                    <div class="detail-field">
+                        <label for="minStorage">최소 저장 공간 (GB)</label>
+                        <div class="must-row">
+                            <input id="minStorage" name="minStorage" type="number" min="1" max="131072" inputmode="numeric" th:value="${needsForm.minStorage}">
+                            <label class="must-check">
+                                <input type="checkbox" name="must" value="storage"
+                                       th:checked="${needsForm.must.contains('storage')}" aria-label="최소 저장 공간 꼭 필요해요"> 꼭 필요해요
+                            </label>
+                        </div>
+                    </div>
+                    <div class="detail-field">
+                        <span class="field-label">화면 크기 (형)</span>
+                        <div class="screen-range">
+                            <label class="sr-only" for="minScreen">최소 화면 크기 (형)</label>
+                            <input id="minScreen" name="minScreen" type="number" min="1" max="30" inputmode="numeric" th:value="${needsForm.minScreen}" placeholder="최소">
+                            <span>~</span>
+                            <label class="sr-only" for="maxScreen">최대 화면 크기 (형)</label>
+                            <input id="maxScreen" name="maxScreen" type="number" min="1" max="30" inputmode="numeric" th:value="${needsForm.maxScreen}" placeholder="최대">
+                            <label class="must-check">
+                                <input type="checkbox" name="must" value="screen"
+                                       th:checked="${needsForm.must.contains('screen')}" aria-label="화면 크기 꼭 필요해요"> 꼭 필요해요
+                            </label>
+                        </div>
+                    </div>
+                    <div class="detail-field">
+                        <label for="priority">우선순위</label>
+                        <select id="priority" name="priority">
+                            <option th:each="option : ${formPage.priorityOptions}" th:value="${option.value}"
+                                    th:text="${option.label}" th:selected="${needsForm.priority == option.value}"></option>
                         </select>
-                        <label class="must-check">
-                            <input type="checkbox" name="must" value="ramUpgrade"
-                                   th:checked="${needsForm.must.contains('ramUpgrade')}" aria-label="메모리 추가 가능 꼭 필요해요"> 꼭 필요해요
-                        </label>
                     </div>
                 </div>
-                <div class="detail-field">
-                    <label for="minStorage">최소 저장 공간 (GB)</label>
-                    <div class="must-row">
-                        <input id="minStorage" name="minStorage" type="number" min="1" max="131072" inputmode="numeric" th:value="${needsForm.minStorage}">
-                        <label class="must-check">
-                            <input type="checkbox" name="must" value="storage"
-                                   th:checked="${needsForm.must.contains('storage')}" aria-label="최소 저장 공간 꼭 필요해요"> 꼭 필요해요
-                        </label>
-                    </div>
+                <div class="checkbox-line">
+                    <label><input type="checkbox" name="charger" value="true" th:checked="${needsForm.charger == 'true'}"> 충전기도 같이 들고 다녀요</label>
+                    <label><input type="checkbox" name="license" value="true" th:checked="${needsForm.license == 'true'}"> 윈도우 라이선스가 있어요</label>
                 </div>
-                <div class="detail-field">
-                    <span class="field-label">화면 크기 (형)</span>
-                    <div class="screen-range">
-                        <label class="sr-only" for="minScreen">최소 화면 크기 (형)</label>
-                        <input id="minScreen" name="minScreen" type="number" min="1" max="30" inputmode="numeric" th:value="${needsForm.minScreen}" placeholder="최소">
-                        <span>~</span>
-                        <label class="sr-only" for="maxScreen">최대 화면 크기 (형)</label>
-                        <input id="maxScreen" name="maxScreen" type="number" min="1" max="30" inputmode="numeric" th:value="${needsForm.maxScreen}" placeholder="최대">
-                        <label class="must-check">
-                            <input type="checkbox" name="must" value="screen"
-                                   th:checked="${needsForm.must.contains('screen')}" aria-label="화면 크기 꼭 필요해요"> 꼭 필요해요
-                        </label>
-                    </div>
-                </div>
-                <div class="detail-field">
-                    <label for="priority">우선순위</label>
-                    <select id="priority" name="priority">
-                        <option th:each="option : ${formPage.priorityOptions}" th:value="${option.value}"
-                                th:text="${option.label}" th:selected="${needsForm.priority == option.value}"></option>
-                    </select>
-                </div>
-            </div>
-            <div class="checkbox-line">
-                <label><input type="checkbox" name="charger" value="true" th:checked="${needsForm.charger == 'true'}"> 충전기도 같이 들고 다녀요</label>
-                <label><input type="checkbox" name="license" value="true" th:checked="${needsForm.license == 'true'}"> 윈도우 라이선스가 있어요</label>
-            </div>
-        </details>
+            </details>
+        </th:block>
 
         <div class="form-submit-bar">
             <button type="submit" class="button button-primary form-submit">추천 결과 보기</button>

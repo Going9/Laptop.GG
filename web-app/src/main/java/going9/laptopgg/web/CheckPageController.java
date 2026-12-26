@@ -19,6 +19,7 @@ import going9.laptopgg.web.view.ConditionUrls;
 import going9.laptopgg.web.view.Labels;
 import going9.laptopgg.web.view.NeedsSanitizer;
 import going9.laptopgg.web.view.NoteView;
+import going9.laptopgg.web.view.QuestionOrder;
 import going9.laptopgg.web.view.RecommendationPageModelFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -102,6 +103,7 @@ public class CheckPageController {
         model.addAttribute("checkForm", form);
         model.addAttribute("needsForm", form);
         model.addAttribute("formPage", pageModelFactory.formPage());
+        model.addAttribute("questionOrder", QuestionOrder.DEFAULT);
         model.addAttribute("candidateUrls", candidateUrls);
         model.addAttribute("checkExtraConditionParams", ConditionUrls.withoutVisibleCheckKeys(conditionParams));
         model.addAttribute("interpreted", interpreted != null && !interpreted.isBlank());

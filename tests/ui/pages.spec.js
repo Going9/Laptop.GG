@@ -16,6 +16,75 @@ test.beforeEach(async ({ context }) => {
     ? route.continue() : route.abort());
 });
 
+async function recommendationSectionOrder(page) {
+  return page.evaluate(() => [...document.querySelectorAll('.needs-form > fieldset, .needs-form > details')]
+    .map(node => {
+      if (node.id === 'field-os') return 'OS';
+      if (node.id === 'field-purpose') return 'PURPOSE';
+      if (node.id === 'field-carry') return 'CARRY';
+      if (node.id === 'field-budget') return 'BUDGET';
+      const legend = node.querySelector('legend')?.textContent.trim() || '';
+      if (legend.includes('함께 하는 일')) return 'ALSO';
+      if (node.querySelector('summary')?.textContent.trim() === '조건 더 정하기') return 'MORE';
+      return node.id || legend;
+    }));
+}
+
+async function recommendationKeyboardOrder(page) {
+  const first = page.locator('.needs-form input:not([type=hidden]), .needs-form select, .needs-form button, .needs-form summary').first();
+  await first.focus();
+  const order = [];
+  for (let index = 0; index < 80; index++) {
+    const key = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || !el.closest || !el.closest('.needs-form')) return 'OUT';
+      if (el.closest('.form-submit-bar')) return 'SUBMIT';
+      const fieldset = el.closest('fieldset');
+      if (fieldset) {
+        if (fieldset.id === 'field-os') return 'OS';
+        if (fieldset.id === 'field-purpose') return 'PURPOSE';
+        if (fieldset.id === 'field-carry') return 'CARRY';
+        if (fieldset.id === 'field-budget') return 'BUDGET';
+        if ((fieldset.querySelector('legend')?.textContent || '').includes('함께 하는 일')) return 'ALSO';
+      }
+      if (el.closest('details.more-conditions')) return 'MORE';
+      return 'OTHER';
+    });
+    if (key === 'OUT') break;
+    if (order.at(-1) !== key) order.push(key);
+    if (key === 'SUBMIT') break;
+    await page.keyboard.press('Tab');
+  }
+  return order;
+}
+
+async function checkKeyboardOrder(page) {
+  const first = page.locator('.check-form .check-choice-block input:not([type=hidden])').first();
+  await first.focus();
+  const order = [];
+  for (let index = 0; index < 80; index++) {
+    const key = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || !el.closest || !el.closest('.check-form')) return 'OUT';
+      if (el.closest('.form-actions')) return 'SUBMIT';
+      const block = el.closest('.check-choice-block');
+      if (!block) return 'OTHER';
+      const label = block.querySelector('.field-label')?.textContent.trim() || '';
+      if (label === '운영체제') return 'OS';
+      if (label === '주로 하는 일') return 'PURPOSE';
+      if (label === '함께 하는 일 (3개까지)') return 'ALSO';
+      if (label === '얼마나 들고 다니세요') return 'CARRY';
+      if (label === '최대 예산 (만원)') return 'BUDGET';
+      return 'OTHER';
+    });
+    if (key === 'OUT') break;
+    if (order.at(-1) !== key) order.push(key);
+    if (key === 'SUBMIT') break;
+    await page.keyboard.press('Tab');
+  }
+  return order;
+}
+
 test('home: entry points, examples, criteria and recent items', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/');
@@ -113,7 +182,10 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   expect(budgetChip).toBeGreaterThan(carryChip);
   const sectionOrder = await page.evaluate(() => [...document.querySelectorAll('.needs-form > fieldset, .needs-form > details')]
     .map(node => node.id || node.querySelector('legend')?.textContent.trim() || node.querySelector('summary')?.textContent.trim()));
-  expect(sectionOrder).toEqual(['field-purpose', '함께 하는 일 (3개까지)', 'field-carry', 'field-budget', 'field-os', '조건 더 정하기']);
+  expect(sectionOrder).toEqual([
+    'field-os', 'field-purpose', '함께 하는 일 (3개까지)', 'field-carry', 'field-budget', '조건 더 정하기',
+  ]);
+  expect(await recommendationKeyboardOrder(page)).toEqual(['OS', 'PURPOSE', 'ALSO', 'CARRY', 'BUDGET', 'MORE', 'SUBMIT']);
   await expect(page.getByLabel('최대 예산 (만원)')).toHaveValue('120');
   await expect(page.locator('input[name="purpose"][value="DOCUMENT"]')).toBeChecked();
   await expect(page.locator('input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
@@ -122,12 +194,9 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
   const askBadges = page.locator('.ask-badge');
   await expect(askBadges).toHaveCount(1);
-  await expect(askBadges).toHaveText('답해 주세요');
+  await expect(askBadges).toHaveText('확인해 주세요');
   await expect(page.locator('#field-os')).toHaveClass(/needs-answer/);
-  const jump = page.locator('.ask-jump-link');
-  await expect(jump).toHaveAttribute('href', '#field-os');
-  await expect(jump).toHaveText('운영체제부터 알려 주세요');
-  await expect(page.locator('#field-os')).toHaveAttribute('tabindex', '-1');
+  await expect(page.locator('.ask-jump, .ask-jump-link')).toHaveCount(0);
   await layout(page);
 
   await page.getByRole('button', { name: '추천 결과 보기', exact: true }).click();
@@ -632,8 +701,8 @@ test('form: sticky submit bar stays reachable and clears controls at 360x800', a
     parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom))).toBeGreaterThan(0);
 
   await page.goto('/recommends?from=text&ask=BUDGET&budget=&purpose=LIGHT_GAME&carry=SOMETIMES');
-  await page.locator('.ask-jump-link').click();
-  await expect(page).toHaveURL(/#field-budget$/);
+  await expect(page.locator('.ask-jump, .ask-jump-link')).toHaveCount(0);
+  await expect(page.locator('#field-budget .ask-badge')).toHaveText('답해 주세요');
   const [budgetBox, stickyTop] = await Promise.all([
     page.locator('#field-budget').boundingBox(),
     bar.boundingBox(),
@@ -688,8 +757,9 @@ test('form: question order, option cards and layout at 360 and 1440', async ({ p
   const sectionOrder = await page.evaluate(() => [...document.querySelectorAll('.needs-form > fieldset, .needs-form > details')]
     .map(node => node.id || node.querySelector('legend')?.textContent.trim() || node.querySelector('summary')?.textContent.trim()));
   expect(sectionOrder).toEqual([
-    'field-purpose', '함께 하는 일 (3개까지)', 'field-carry', 'field-budget', 'field-os', '조건 더 정하기',
+    'field-os', 'field-purpose', '함께 하는 일 (3개까지)', 'field-carry', 'field-budget', '조건 더 정하기',
   ]);
+  expect(await recommendationKeyboardOrder(page)).toEqual(['OS', 'PURPOSE', 'ALSO', 'CARRY', 'BUDGET', 'MORE', 'SUBMIT']);
   await expect(page.locator('#field-os .choice-copy strong')).toHaveText([
     '윈도우가 설치된 제품만', '윈도우를 따로 사서 설치할게요', '맥북도 괜찮아요',
   ]);
@@ -816,7 +886,50 @@ test('forms: selected primary purpose is hidden from 함께 하는 일 and spaci
   expect(errors).toEqual([]);
 });
 
-test('check: 내 조건 uses the same purpose-to-OS question order', async ({ page }) => {
+test('form: asked questions move to top in default order with matching keyboard order and badges', async ({ page }) => {
+  const errors = guardConsole(page);
+  const cases = [
+    {
+      url: '/recommends?from=text&ask=OS&budget=120&purpose=DOCUMENT&carry=DAILY',
+      order: ['OS', 'PURPOSE', 'ALSO', 'CARRY', 'BUDGET', 'MORE'],
+      badges: [['#field-os .ask-badge', '확인해 주세요']],
+    },
+    {
+      url: '/recommends?from=text&ask=BUDGET&budget=&purpose=LIGHT_GAME&carry=SOMETIMES',
+      order: ['BUDGET', 'OS', 'PURPOSE', 'ALSO', 'CARRY', 'MORE'],
+      badges: [['#field-budget .ask-badge', '답해 주세요']],
+    },
+    {
+      url: '/recommends?from=text&ask=OS&ask=CARRY&ask=BUDGET&budget=&purpose=LIGHT_GAME&carry=',
+      order: ['OS', 'CARRY', 'BUDGET', 'PURPOSE', 'ALSO', 'MORE'],
+      badges: [
+        ['#field-os .ask-badge', '확인해 주세요'],
+        ['#field-carry .ask-badge', '답해 주세요'],
+        ['#field-budget .ask-badge', '답해 주세요'],
+      ],
+    },
+    {
+      url: '/recommends?from=text&ask=PURPOSE&purpose=&budget=120&carry=SOMETIMES',
+      order: ['PURPOSE', 'ALSO', 'OS', 'CARRY', 'BUDGET', 'MORE'],
+      badges: [['#field-purpose .ask-badge', '답해 주세요']],
+    },
+  ];
+  for (const item of cases) {
+    await page.goto(item.url);
+    expect(await recommendationSectionOrder(page), item.url).toEqual(item.order);
+    expect(await recommendationKeyboardOrder(page), item.url).toEqual([...item.order, 'SUBMIT']);
+    await expect(page.locator('.ask-jump, .ask-jump-link')).toHaveCount(0);
+    await expect(page.locator('.ask-badge')).toHaveCount(item.badges.length);
+    for (const [selector, text] of item.badges) {
+      await expect(page.locator(selector), `${item.url} ${selector}`).toHaveText(text);
+    }
+    await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
+    await layout(page);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('check: 내 조건 uses the same OS-first question order', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/check');
   await expect(page.locator('.page-heading .section-lead')).toHaveCount(0);
@@ -835,11 +948,12 @@ test('check: 내 조건 uses the same purpose-to-OS question order', async ({ pa
     };
   });
   expect(order.labels).toEqual([
-    '주로 하는 일', '함께 하는 일 (3개까지)', '얼마나 들고 다니세요', '최대 예산 (만원)', '운영체제',
+    '운영체제', '주로 하는 일', '함께 하는 일 (3개까지)', '얼마나 들고 다니세요', '최대 예산 (만원)',
   ]);
   expect(order.osLabels).toEqual([
     '윈도우가 설치된 제품만', '윈도우를 따로 사서 설치할게요', '맥북도 괜찮아요',
   ]);
+  expect(await checkKeyboardOrder(page)).toEqual(['OS', 'PURPOSE', 'ALSO', 'CARRY', 'BUDGET', 'SUBMIT']);
   await expect(page.locator('#main-content')).not.toContainText('등록 상품으로 점검해요');
   await expect(page.locator('#main-content')).not.toContainText('3개까지 고를 수 있어요');
   await layout(page);
