@@ -2,7 +2,9 @@ package going9.laptopgg.recommendation;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -20,10 +22,11 @@ final class Relaxations {
         List<Relaxation> result = new ArrayList<>();
         List<LaptopOffer> safeOffers = offers == null ? List.of() : offers;
 
-        addBudget(needs, safeOffers, now, policy, result);
-        addSelfInstallAndRaiseBudget(needs, safeOffers, now, policy, result);
         addAllowedOs(needs, safeOffers, now, policy, result, OsChoice.WINDOWS_SELF_INSTALL,
                 Relaxation.Kind.ALLOW_SELF_INSTALL);
+        addDropSecondaryPurpose(needs, safeOffers, now, policy, result);
+        addBudget(needs, safeOffers, now, policy, result);
+        addSelfInstallAndRaiseBudget(needs, safeOffers, now, policy, result);
         addAllowedOs(needs, safeOffers, now, policy, result, OsChoice.MACOS,
                 Relaxation.Kind.ALLOW_MACOS);
         addRaiseWeight(needs, safeOffers, now, policy, result);
@@ -33,6 +36,50 @@ final class Relaxations {
         addWidenScreen(needs, safeOffers, now, policy, result);
 
         return result.size() <= 3 ? List.copyOf(result) : List.copyOf(result.subList(0, 3));
+    }
+
+    private static void addDropSecondaryPurpose(
+            BuyerNeeds needs,
+            List<LaptopOffer> offers,
+            Instant now,
+            EnginePolicy policy,
+            List<Relaxation> out
+    ) {
+        if (needs.secondaryPurposes().isEmpty()) {
+            return;
+        }
+        Relaxation best = null;
+        for (Purpose purpose : needs.secondaryPurposes().stream()
+                .sorted(Comparator.comparingInt(Enum::ordinal)).toList()) {
+            Set<Purpose> remaining = new HashSet<>(needs.secondaryPurposes());
+            remaining.remove(purpose);
+            BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(),
+                    needs.allowedOs(), needs.required(), needs.preferred(), remaining);
+            Optional<Candidate> candidate = bestCandidate(modified, offers, now, policy);
+            if (candidate.isEmpty()) {
+                continue;
+            }
+            Relaxation suggestion = new Relaxation(Relaxation.Kind.SECONDARY_PURPOSE,
+                    purpose.name(), candidate.get().offer().id(), candidate.get().totalCostWon());
+            if (best == null || isCheaperSuggestion(suggestion, best)) {
+                best = suggestion;
+            }
+        }
+        if (best != null) {
+            out.add(best);
+        }
+    }
+
+    private static boolean isCheaperSuggestion(Relaxation candidate, Relaxation current) {
+        if (candidate.exampleTotalCostWon() != current.exampleTotalCostWon()) {
+            return candidate.exampleTotalCostWon() < current.exampleTotalCostWon();
+        }
+        int candidatePurpose = Purpose.valueOf(candidate.value()).ordinal();
+        int currentPurpose = Purpose.valueOf(current.value()).ordinal();
+        if (candidatePurpose != currentPurpose) {
+            return candidatePurpose < currentPurpose;
+        }
+        return candidate.exampleLaptopId() < current.exampleLaptopId();
     }
 
     private static void addBudget(
@@ -103,9 +150,8 @@ final class Relaxations {
             }
             Assessor.Profile profile = Assessor.profile(offer);
             Exclusion exclusion = Evaluator.exclusionFor(needs, offer, profile, now, policy);
-            Fit primary = profile.assessment().fits().getOrDefault(needs.primaryPurpose(), Fit.UNKNOWN);
             if (exclusion == Exclusion.OVER_BUDGET
-                    && (primary == Fit.POSSIBLE || primary == Fit.SUFFICIENT)) {
+                    && Evaluator.allPurposesFit(needs, profile)) {
                 long cost = Evaluator.totalCost(needs, offer, profile.os(), policy);
                 if (cheapest == null || cost < cheapest.costWon()
                         || (cost == cheapest.costWon() && offer.id() < cheapest.offer().id())) {

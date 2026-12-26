@@ -30,6 +30,9 @@ public record RecommendationPickView(
         String resolutionLabel,
         String priceDate,
         String detailUrl,
-        String specLine
+        String performanceLine,
+        String capacityLine,
+        String bodyLine,
+        String unknownSummary
 ) {
 }

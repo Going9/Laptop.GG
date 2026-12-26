@@ -9,6 +9,7 @@ import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.EnginePolicy;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.LaptopOffer;
+import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.OfferStatus;
 import going9.laptopgg.recommendation.Pick;
 import going9.laptopgg.recommendation.Purpose;
@@ -56,7 +57,13 @@ class RecommendationPageModelFactoryTest {
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
                 "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%");
         Pick pick = new Pick(offer, 800_000L, false, Fit.SUFFICIENT,
-                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
+                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
+                List.of(new Note("PRIMARY_FIT_OK", "문서 작업에 충분해요."),
+                        new Note("OS_INCLUDED", "윈도우가 포함되어 있어 바로 사용할 수 있어요."),
+                        new Note("RAM_OK", "RAM이 16GB라 여러 프로그램을 함께 켜기에 무난해요."),
+                        new Note("MOBILITY_OK", "무게가 1.2kg이라 가끔 들고 다니기 부담이 적어요."),
+                        new Note("BATTERY_OK", "배터리가 오래가요.")),
+                List.of(), List.of(), List.of());
         when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
                 Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.empty()));
         when(advice.eligible(offer)).thenReturn(true);
@@ -67,6 +74,7 @@ class RecommendationPageModelFactoryTest {
                 Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));
         NeedsForm form = new NeedsForm();
         form.setBudget("1000000");
+        form.setPurpose("DOCUMENT");
 
         RecommendationResultPageModel page = factory.resultPage(form);
 
@@ -76,14 +84,18 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.a().totalCostWon()).isEqualTo(800_000L);
         assertThat(page.a().affiliateUrl()).isEqualTo("https://link.coupang.com/a/example");
         assertThat(page.a().resolutionLabel()).isEqualTo("FHD");
+        assertThat(page.selectedPurposes()).containsExactly("DOCUMENT");
+        assertThat(page.a().fits()).filteredOn(fit -> fit.purpose().equals("DOCUMENT"))
+                .singleElement()
+                .satisfies(fit -> {
+                    assertThat(fit.choiceLabel()).isEqualTo("문서·강의");
+                    assertThat(fit.fitLabel()).isEqualTo("충분");
+                });
+        assertThat(page.a().reasons()).extracting(NoteView::code)
+                .containsExactly("RAM_OK", "MOBILITY_OK");
         assertThat(page.b()).isNull();
         assertThat(page.noResultReasons()).isEmpty();
-        assertThat(page.adjustments()).hasSize(4);
-        assertThat(page.adjustments()).allMatch(adjustment -> adjustment.resultUrl() != null);
-        assertThat(page.adjustments()).extracting(ConditionAdjustmentView::label)
-                .containsExactly("예산을 10만원 낮추면", "더 가벼운 제품을 찾으면",
-                        "윈도우를 직접 설치하면", "충전기도 들고 다니면");
-        assertThat(page.adjustments().get(0).resultUrl()).contains("budget=900000");
+        assertThat(page.adjustments()).isEmpty();
         assertThat(page.conditionSummary()).anyMatch(line -> line.contains("예산 1,000,000원"));
     }
 
@@ -138,6 +150,32 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.cheaperTradeoff().label())
                 .isEqualTo("영상 편집을 빼면 HP 14-EP0312STU, 877,280원까지 내려가요.");
         assertThat(page.cheaperTradeoff().resultUrl()).isNotNull();
+    }
+
+    @Test
+    void secondaryPurposeDropSuggestionUsesExistingLabelAndRemovesOnlyThatAlso() {
+        Relaxation relaxation = new Relaxation(
+                Relaxation.Kind.SECONDARY_PURPOSE, "HEAVY_GAME", 8612L, 1_169_000L);
+        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+                Optional.empty(), Optional.empty(), Map.of(), List.of(relaxation), Optional.empty()));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("1700000");
+        form.setPurpose("CODING");
+        form.setAlso(List.of("PHOTO_DESIGN", "HEAVY_GAME"));
+        form.setCarry("SOMETIMES");
+        form.setOs(List.of("WINDOWS_PREINSTALLED"));
+
+        RecommendationResultPageModel page = factory.resultPage(form);
+
+        assertThat(page.errors()).isEmpty();
+        assertThat(page.a()).isNull();
+        assertThat(page.relaxations()).hasSize(1);
+        RelaxationSuggestionView suggestion = page.relaxations().get(0);
+        assertThat(suggestion.kind()).isEqualTo("SECONDARY_PURPOSE");
+        assertThat(suggestion.label()).isEqualTo("부가 용도 고사양 게임 빼기");
+        assertThat(suggestion.resultUrl())
+                .contains("also=PHOTO_DESIGN")
+                .doesNotContain("also=HEAVY_GAME");
     }
 
     @Test

@@ -195,6 +195,44 @@ class PurchaseCheckTest {
     }
 
     @Test
+    void secondaryPurposeInsufficientIsOtherOptionNotBuy() {
+        BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.HEAVY_GAME),
+                Carry.HOME, EnumSet.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
+                false, Constraints.none(), Constraints.none());
+        LaptopOffer weak = TestSupport.offer(5).price(900_000).cpu("255H")
+                .gpu("Intel Graphics").ram(16).storage(512).os("Windows 11 Home").build();
+        PurchaseCheck check = engine.check(needs, weak, List.of(), TestSupport.NOW);
+        assertThat(check.verdict()).isEqualTo(PurchaseCheck.Verdict.OTHER_OPTION);
+        assertThat(check.warnings()).extracting(Note::code).contains("SECONDARY_FIT_INSUFFICIENT");
+    }
+
+    @Test
+    void secondaryPurposeUnknownIsInsufficientInfo() {
+        BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.LIGHT_GAME),
+                Carry.HOME, EnumSet.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
+                false, Constraints.none(), Constraints.none());
+        LaptopOffer unknown = TestSupport.offer(5).price(900_000).cpu("120U")
+                .gpu(null).ram(16).storage(512).os("Windows 11 Home").build();
+        PurchaseCheck check = engine.check(needs, unknown, List.of(), TestSupport.NOW);
+        assertThat(check.verdict()).isEqualTo(PurchaseCheck.Verdict.INSUFFICIENT_INFO);
+        assertThat(check.unknowns()).extracting(Note::code).contains("PURPOSE_UNKNOWN");
+        assertThat(check.sellerQuestions()).anyMatch(question -> question.contains("부가 용도"));
+    }
+
+    @Test
+    void secondaryPurposeSatisfiedCanStillBeBuy() {
+        BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.CODING),
+                Carry.HOME, EnumSet.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
+                false, Constraints.none(), Constraints.none());
+        LaptopOffer strong = TestSupport.offer(5).price(900_000).cpu("255H")
+                .gpu("Intel Graphics").ram(16).storage(512).os("Windows 11 Home").build();
+        PurchaseCheck check = engine.check(needs, strong, List.of(), TestSupport.NOW);
+        assertThat(check.verdict()).isEqualTo(PurchaseCheck.Verdict.BUY);
+        assertThat(check.warnings()).extracting(Note::code)
+                .doesNotContain("SECONDARY_FIT_INSUFFICIENT");
+    }
+
+    @Test
     void purchasableOnlyForRegisteredFreshEligibleTarget() {
         BuyerNeeds needs = needs(Purpose.DOCUMENT, 2_000_000);
         LaptopOffer fresh = TestSupport.offer(5).price(900_000).cpu("125U").ram(16).build();

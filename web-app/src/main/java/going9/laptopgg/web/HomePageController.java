@@ -36,7 +36,7 @@ public class HomePageController {
     private static final List<String> EXAMPLE_PROMPTS = List.of(
             "대학생이고 매일 통학해요. 문서 작업과 가끔 롤을 해요. 예산은 100만원이에요.",
             "재택근무를 주로 하고 가끔 출장을 가요. 코딩을 해요. 예산은 170만원이에요.",
-            "영상 편집을 배우고 싶어요. 거의 집에서 써요. 예산은 150만원이에요.");
+            "사진 보정을 자주 해요. 가끔 들고 다녀요. 예산은 150만원이에요.");
 
     private final PublicCatalog catalog;
     private final NeedsInterpreter interpreter;

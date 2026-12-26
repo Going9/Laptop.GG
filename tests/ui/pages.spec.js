@@ -26,7 +26,7 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
   await expect(textarea).toHaveAttribute('maxlength', '500');
   await expect(textarea).toHaveAttribute('placeholder',
-    '대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.');
+    '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.');
   await expect(page.getByRole('button', { name: '조건 정리하기', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: '직접 고를게요', exact: true })).toHaveAttribute('href', '/recommends');
   const examples = page.locator('[data-example-text]');
@@ -85,7 +85,7 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('flow: sentence input, interpreted confirmation and A+B result', async ({ page }) => {
+test('flow: sentence input, interpreted confirmation and A+B result', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/');
   const sentence = '대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.';
@@ -118,30 +118,86 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
 
   await page.getByRole('button', { name: '추천 결과 보기', exact: true }).click();
   await expect(page).toHaveURL(/\/recommends\/result\?/);
-  const title = page.locator('h1.result-title');
-  await expect(title).toContainText('문서·강의');
-  await expect(title).toContainText('최대 120만원');
-  await expect(title).toContainText('매일 휴대');
-  await expect(title).toContainText('윈도우 포함');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+  const condition = page.locator('.condition-line');
+  await expect(condition).toContainText('문서·강의');
+  await expect(condition).toContainText('영상 편집');
+  await expect(condition).toContainText('롤·발로란트');
+  await expect(condition).toContainText('120만원');
+  await expect(condition).toContainText('매일 휴대');
+  await expect(condition).toContainText('윈도우');
+  await expect(condition).not.toContainText('최대');
+  await expect(condition).not.toContainText('포함');
   await expect(page.getByRole('link', { name: '조건 바꾸기', exact: true })).toHaveAttribute('href', /^\/recommends\?/);
-  await expect(page.locator('.pick-a .pick-heading')).toHaveText('조건에 맞는 가장 경제적인 선택');
-  await expect(page.locator('.pick-a .pick-name')).toContainText('EnglishLongProductNameWithoutSpaces');
-  await expect(page.locator('.pick-b .pick-name')).toHaveText('테스트 노트북 05');
+  await expect(page.getByRole('heading', { name: 'A, 가장 경제적인 선택', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'B, 더 낼 이유가 있는 대안', exact: true })).toBeVisible();
+  await expect(page.locator('.pick-a .pick-letter')).toHaveText('A');
+  await expect(page.locator('.pick-a .pick-letter')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('.pick-b .pick-letter')).toHaveText('B');
+  await expect(page.locator('.pick-a .pick-name')).toHaveText('MSI 모던 A16 LE J1M-R7');
+  await expect(page.locator('.pick-b .pick-name')).toHaveText('HP 옴니북 7 Aero 13-bg1043AU');
   await expect(page.locator('.pick-a .price-tag-amount')).toHaveText('840,000원');
   await expect(page.locator('.pick-b .price-tag-amount')).toHaveText('850,000원');
   await expect(page.locator('.pick-a .price-tag')).toContainText('가격 확인');
   await expect(page.locator('.pick-b .product-media img')).toHaveAttribute('src', '/image-placeholder.svg');
+  await expect(page.locator('.pick-a .facts:not(.notes) .fact').filter({ hasText: '성능' })).toContainText('338H · Arc B370');
+  await expect(page.locator('.pick-a .facts:not(.notes) .fact').filter({ hasText: '용량' })).toContainText('RAM 16GB · SSD 512GB');
+  await expect(page.locator('.pick-a .facts:not(.notes) .fact').filter({ hasText: '본체' })).toContainText('14형 · 1.2kg · 윈도우 11 홈');
+  await expect(page.locator('.pick-b .facts:not(.notes) .fact').filter({ hasText: '성능' })).toContainText('338H · Arc B370');
+  await expect(page.locator('.pick-b .facts:not(.notes) .fact').filter({ hasText: '용량' })).toContainText('RAM 32GB · SSD 512GB');
+  await expect(page.locator('.pick-b .facts:not(.notes) .fact').filter({ hasText: '본체' })).toContainText('16형 · 1.3kg · 윈도우 11 홈');
+  for (const pick of ['.pick-a', '.pick-b']) {
+    const fits = page.locator(`${pick} .fit-line li`);
+    await expect(fits).toHaveCount(3);
+    const fitTexts = (await fits.allTextContents()).map(text => text.trim().replace(/\s+/g, ' '));
+    const parsedFits = fitTexts.map(text => {
+      const match = text.match(/^(.+) (확인 필요|충분|가능|부족)$/);
+      expect(match, text).not.toBeNull();
+      return { label: match[1], verdict: match[2] };
+    });
+    expect(new Set(parsedFits.map(fit => fit.label))).toEqual(
+      new Set(['문서·강의', '영상 편집', '롤·발로란트']));
+    await expect(page.locator(`${pick} .fit-line .fit-mark`)).toHaveCount(3);
+    await expect(page.locator(`${pick} .fit-line`)).not.toContainText('사진·디자인');
+    await expect(page.locator(`${pick} .fit-line`)).not.toContainText('고사양 게임');
+  }
   await expect(page.locator('.pick-a .pick-cautions')).toContainText('감수할 점');
+  await expect(page.locator('.pick-a .pick-cautions')).toContainText('RAM을 나중에 못 늘려요.');
+  await expect(page.locator('.pick-b .pick-cautions')).toContainText('RAM을 나중에 못 늘려요.');
   await expect(page.locator('.pick-a .pick-unknowns')).toHaveCount(0);
   await expect(page.locator('.result-shell')).not.toContainText('확인하지 못한 점은 없어요');
   await expect(page.locator('.result-shell')).not.toContainText('감수할 점은 없어요');
-  await expect(page.locator('.delta-band')).toContainText('10,000원 더 내면');
-  await expect(page.locator('.delta-band')).toContainText('좋아지는 점');
-  await expect(page.locator('.delta-band')).toContainText('나빠지는 점');
-  await expect(page.locator('.delta-band')).toContainText('RAM이 16GB에서 32GB로 늘어요.');
-  await expect(page.locator('.delta-band')).toContainText('본체가 100g 무거워요.');
+  await expect(page.locator('.result-shell')).not.toContainText('윈도우가 포함되어 있어 바로 사용할 수 있어요');
+  const shortReasons = new Set([
+    '매일 들고 다니기 좋아요.', '가끔 들고 다니기 좋아요.', '여러 작업을 함께 하기 무난해요.',
+    '저장 공간이 넉넉해요.', '색역이 넓어 사진 작업에 좋아요.', '배터리 용량이 넉넉해요.',
+  ]);
+  for (const pick of ['.pick-a', '.pick-b']) {
+    const reasons = page.locator(`${pick} .pick-reasons li`);
+    const reasonCount = await reasons.count();
+    expect(reasonCount).toBeGreaterThanOrEqual(1);
+    expect(reasonCount).toBeLessThanOrEqual(2);
+    for (const text of await reasons.allTextContents()) {
+      expect(shortReasons.has(text.trim()), text).toBe(true);
+    }
+    await expect(page.locator(`${pick} .pick-reasons`)).not.toContainText('윈도우가 포함되어 있어');
+    await expect(page.locator(`${pick} .pick-reasons`)).not.toContainText('충분해요');
+  }
+  await expect(page.locator('.pick-b .delta-band')).toHaveCount(0);
+  await expect(page.locator('.comparison-grid > .delta-band')).toHaveCount(1);
+  await expect(page.locator('.comparison-grid > *')).toHaveCount(3);
+  await expect(page.locator('.comparison-grid > .delta-band .delta-advice')).toHaveCount(1);
+  await expect(page.locator('.delta-band')).toContainText('B는 10,000원 더 내면');
+  await expect(page.locator('.delta-band')).toContainText('좋아져요');
+  await expect(page.locator('.delta-band')).toContainText('나빠져요');
+  await expect(page.locator('.delta-band')).toContainText('달라져요');
+  await expect(page.locator('.delta-band')).toContainText('RAM 16 → 32GB');
+  await expect(page.locator('.delta-band')).toContainText('무게 1.2 → 1.3kg');
+  await expect(page.locator('.delta-band')).toContainText('화면 14 → 16형');
+  await expect(page.locator('.delta-band')).not.toContainText('RAM이 16GB에서 32GB로 늘어요.');
   await expect(page.locator('.delta-advice')).toContainText(/A/);
   await expect(page.locator('.delta-advice')).toContainText(/B/);
+  await expect(page.locator('.delta-advice')).not.toContainText('10,000원');
   expect(await page.locator('.delta-band').evaluate(node => getComputedStyle(node).backgroundColor))
     .toBe('rgb(255, 221, 51)');
 
@@ -152,41 +208,41 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'nofollow sponsored noopener');
   }
-  const note = page.locator('.affiliate-note');
-  await expect(note).toHaveCount(1);
-  await expect(note).toHaveText('이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
-  const firstBuy = await buyLinks.first().boundingBox();
-  const noteBox = await note.boundingBox();
-  expect(noteBox.y).toBeGreaterThan(firstBuy.y + firstBuy.height - 1);
-  await expect(page.locator('.pick-a .buy-row .text-link')).toHaveText('자세히 보기');
-  await expect(page.locator('.pick-a .buy-row .text-link')).toHaveAttribute('href', '/laptops/4');
-  await expect(page.locator('.pick-b .buy-row .text-link')).toHaveAttribute('href', '/laptops/5');
+  const topNote = page.locator('.top-note');
+  await expect(topNote).toHaveCount(1);
+  await expect(topNote).toHaveText('이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.');
+  await expect(page.locator('.pick .affiliate-note')).toHaveCount(0);
+  const noteBox = await topNote.boundingBox();
+  for (const [card, slot] of [['.pick-a', 'A'], ['.pick-b', 'B']]) {
+    const buy = page.locator(`${card} a[data-track-event="BUY_CLICK"]`);
+    await expect(buy).toHaveAttribute('data-track-slot', slot);
+    const buyBox = await buy.boundingBox();
+    expect(noteBox.y).toBeLessThan(buyBox.y);
+  }
+  await expect(page.locator('.pick-a .buy-row .button-secondary')).toHaveText('자세히 보기');
+  await expect(page.locator('.pick-a .buy-row .button-secondary')).toHaveAttribute('href', '/laptops/4');
+  await expect(page.locator('.pick-b .buy-row .button-secondary')).toHaveText('자세히 보기');
+  await expect(page.locator('.pick-b .buy-row .button-secondary')).toHaveAttribute('href', '/laptops/5');
 
-  await expect(page.locator('.adjust-list li')).toHaveCount(5);
-  await expect(page.locator('.adjustments')).toContainText('조건을 바꿔 보면');
-  await expect(page.locator('.adjust-link').first()).toContainText('예산을 10만원 낮추면');
-  await expect(page.locator('.adjust-link').first()).toContainText(/결과가 같아요|바뀌어요/);
-  await expect(page.locator('.adjust-link').filter({ hasText: '더 가벼운 제품을 찾으면' }))
-    .not.toContainText('결과가 같아요');
-  await expect(page.locator('.adjust-link').filter({ hasText: '충전기도 들고 다니면' }))
-    .toContainText('충전기 무게가 확인된 제품이 없어 비교하지 못해요');
+  await expect(page.locator('.adjustments')).toHaveCount(0);
   expect(await page.locator('.pick-a .product-media').first().evaluate(node => getComputedStyle(node).backgroundColor))
     .toBe('rgb(255, 255, 255)');
-  await expect(page.locator('.pick-b .pick-heading')).toHaveText('더 낼 이유가 있는 대안');
+  await expect(page.locator('.pick-b .pick-heading')).toContainText('더 낼 이유가 있는 대안');
   await expect(page.locator('.pick-a #a-reasons-title')).toHaveText('맞는 이유');
+  await expect(page.locator('.pick-b #b-reasons-title')).toHaveText('맞는 이유');
   const deltaCost = page.locator('.delta-cost');
   const deltaStyle = await deltaCost.evaluate(node => ({
     fontSize: parseFloat(getComputedStyle(node).fontSize),
     fontWeight: Number(getComputedStyle(node).fontWeight),
     whiteSpace: getComputedStyle(node).whiteSpace,
   }));
-  expect(deltaStyle.fontSize).toBeGreaterThanOrEqual(25.6);
-  expect(deltaStyle.fontSize).toBeLessThanOrEqual(30.4);
+  expect(deltaStyle.fontSize).toBeGreaterThanOrEqual(19.5);
+  expect(deltaStyle.fontSize).toBeLessThanOrEqual(20.5);
   expect(deltaStyle.fontWeight).toBeGreaterThanOrEqual(800);
   expect(deltaStyle.whiteSpace).toBe('nowrap');
   const deltaLongFit = await deltaCost.evaluate(node => {
     const original = node.textContent;
-    node.textContent = '1,250,000원 더 내면';
+    node.textContent = 'B는 1,250,000원 더 내면';
     const style = getComputedStyle(node);
     const result = {
       scrollWidth: node.scrollWidth, clientWidth: node.clientWidth,
@@ -198,6 +254,39 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   expect(deltaLongFit.scrollWidth).toBeLessThanOrEqual(deltaLongFit.clientWidth + 1);
   expect(deltaLongFit.height).toBeLessThanOrEqual(deltaLongFit.lineHeight + 1);
   await expect(page.getByRole('button', { name: '결과 공유하기', exact: true })).toBeVisible();
+  await expect(page.locator('.result-top [data-share-result]')).toHaveCount(0);
+  const shareBox = await page.getByRole('button', { name: '결과 공유하기', exact: true }).boundingBox();
+  const gridBox = await page.locator('.comparison-grid').boundingBox();
+  expect(shareBox.y).toBeGreaterThanOrEqual(gridBox.y + gridBox.height - 1);
+  const aBox = await page.locator('.pick-a').boundingBox();
+  const bBox = await page.locator('.pick-b').boundingBox();
+  const deltaBox = await page.locator('.delta-band').boundingBox();
+  if (info.project.use.viewport.width === 360) {
+    expect(deltaBox.y).toBeGreaterThanOrEqual(aBox.y + aBox.height - 1);
+    expect(bBox.y).toBeGreaterThanOrEqual(deltaBox.y + deltaBox.height - 1);
+    const firstScreen = await page.evaluate(() => {
+      const selectors = [
+        '.pick-a .pick-name', '.pick-a .price-tag-amount',
+        '.pick-a .fit-line', '.pick-a .buy-row a[data-track-event="BUY_CLICK"]',
+      ];
+      return {
+        scrollY: window.scrollY,
+        boxes: selectors.map(selector => {
+          const rect = document.querySelector(selector).getBoundingClientRect();
+          return { selector, top: rect.top, bottom: rect.bottom };
+        }),
+      };
+    });
+    expect(firstScreen.scrollY).toBe(0);
+    for (const box of firstScreen.boxes) {
+      expect(box.top, box.selector).toBeGreaterThanOrEqual(0);
+      expect(box.bottom, box.selector).toBeLessThanOrEqual(800);
+    }
+  } else {
+    expect(Math.abs(aBox.y - bBox.y)).toBeLessThan(5);
+    expect(bBox.x).toBeGreaterThanOrEqual(aBox.x + aBox.width - 1);
+    expect(deltaBox.y).toBeGreaterThanOrEqual(Math.max(aBox.y + aBox.height, bBox.y + bBox.height) - 1);
+  }
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -303,13 +392,43 @@ test('form: presets, limits, details, keyboard and share/tracking', async ({ pag
       budget: 1500000, carry: 'SOMETIMES', os: ['WINDOWS_PREINSTALLED'],
     },
   });
-  await page.locator('.adjust-link').first().evaluate(node => {
+  await page.goto('/recommends/result?budget=150&purpose=HEAVY_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED');
+  const adjust = page.locator('.adjust-link').first();
+  await expect(adjust).toContainText('게임을 하지 않으면');
+  await expect(adjust).toContainText('MSI 모던 A16 LE J1M-R7');
+  await expect(adjust).not.toContainText('WIN11');
+  await expect(adjust).not.toContainText('(16GB/512GB)');
+  await expect(adjust).toContainText('으로 바뀌어요');
+  await expect(page.locator('.adjust-list')).not.toContainText('결과가 같아요');
+  await expect(page.locator('.adjust-list')).not.toContainText('비교하지 못해요');
+  const adjustAmount = adjust.locator('.adjust-amount');
+  await expect(adjustAmount).toHaveText(/원$/);
+  expect(await adjustAmount.evaluate(node => getComputedStyle(node).whiteSpace)).toBe('nowrap');
+  await expect(adjust).toHaveAttribute('data-track-event', 'ADJUST_CLICK');
+  await expect(adjust).toHaveAttribute('data-track-slot', 'A');
+  await expect(adjust).toHaveAttribute('data-track-purpose', 'HEAVY_GAME');
+  await expect(adjust).toHaveAttribute('data-track-budget', '1500000');
+  await expect(adjust).toHaveAttribute('data-track-carry', 'DAILY');
+  await expect(adjust).toHaveAttribute('data-track-os', 'WINDOWS_PREINSTALLED');
+  await expect(adjust).toHaveAttribute('data-track-laptop-id', '3');
+  await page.evaluate(() => {
+    window.__beacons = [];
+    navigator.sendBeacon = (url, blob) => {
+      const entry = { url, type: blob.type };
+      window.__beacons.push(entry);
+      blob.text().then(text => { entry.body = JSON.parse(text); });
+      return true;
+    };
+  });
+  await adjust.evaluate(node => {
     node.addEventListener('click', event => event.preventDefault(), { once: true });
     node.click();
   });
-  await page.waitForFunction(() => window.__beacons.length === 2 && window.__beacons[1].body);
-  expect(await page.evaluate(() => window.__beacons[1].body)).toMatchObject({
-    event: 'ADJUST_CLICK', slot: 'A', laptopId: 4,
+  await page.waitForFunction(() => window.__beacons.length === 1 && window.__beacons[0].body);
+  const adjustBeacon = await page.evaluate(() => window.__beacons[0].body);
+  expect(adjustBeacon).toMatchObject({
+    event: 'ADJUST_CLICK', slot: 'A', laptopId: 3, purpose: 'HEAVY_GAME',
+    budget: 1500000, carry: 'DAILY', os: ['WINDOWS_PREINSTALLED'],
   });
   await layout(page);
   expect(errors).toEqual([]);
@@ -321,7 +440,11 @@ test('results: B absent, empty proposal link and long error screens', async ({ p
   await expect(page.locator('.delta-none')).toHaveText('더 비싼 제품을 권할 뚜렷한 이유를 찾지 못했어요.');
   await expect(page.locator('.delta-band')).toHaveCount(0);
   await expect(page.locator('.pick')).toHaveCount(1);
+  await expect(page.locator('.pick-a .pick-letter')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '가장 경제적인 선택', exact: true })).toBeVisible();
   await expect(page.locator('.pick-a .price-tag-amount')).toHaveText('840,000원');
+  await expect(page.locator('.condition-line')).toContainText('84만원');
+  await expect(page.locator('.top-note')).toHaveCount(1);
   const noneStyle = await page.locator('.delta-none').evaluate(node => {
     const style = getComputedStyle(node);
     return { background: style.backgroundColor, padding: style.paddingTop, border: style.borderTopWidth };
@@ -332,34 +455,91 @@ test('results: B absent, empty proposal link and long error screens', async ({ p
   if (info.project.use.viewport.width === 1440) {
     const card = await page.locator('.pick-a').boundingBox();
     const media = await page.locator('.pick-a .product-media').boundingBox();
-    const body = await page.locator('.pick-a .pick-body').boundingBox();
+    const price = await page.locator('.pick-a .price-tag').boundingBox();
+    const label = await page.locator('.pick-a .fact h4').first().boundingBox();
+    const content = await page.locator('.pick-a .fact ul').first().boundingBox();
     const note = await page.locator('.delta-none').boundingBox();
     expect(card.width).toBeGreaterThan(900);
-    expect(media.width).toBeLessThanOrEqual(280.5);
-    expect(body.x).toBeGreaterThanOrEqual(media.x + media.width - 1);
-    expect(Math.abs(body.y - media.y)).toBeLessThan(40);
+    expect(media.width).toBeLessThanOrEqual(88.5);
+    expect(Math.abs(media.x - label.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(price.x - content.x)).toBeLessThanOrEqual(1);
+    expect(content.x - label.x).toBeGreaterThan(50);
     expect(note.y).toBeGreaterThanOrEqual(card.y + card.height - 1);
-    expect(media.width).toBeLessThan(body.width);
+
+    const title = await page.locator('.pick-a .pick-title').boundingBox();
+    const hero = await page.locator('.pick-a .pick-hero').boundingBox();
+    const facts = await page.locator('.pick-a .facts:not(.notes)').boundingBox();
+    const buy = await page.locator('.pick-a .buy-row').boundingBox();
+    const buyButton = await page.locator('.pick-a .buy-row .button-primary').boundingBox();
+    const notes = await page.locator('.pick-a .facts.notes').boundingBox();
+    for (const leftItem of [hero, facts, buy]) {
+      expect(Math.abs(leftItem.x - title.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(leftItem.width - title.width)).toBeLessThanOrEqual(1);
+    }
+    expect(Math.abs(notes.width - title.width)).toBeLessThanOrEqual(1);
+    const columnGap = notes.x - (title.x + title.width);
+    expect(columnGap).toBeGreaterThanOrEqual(19);
+    expect(columnGap).toBeLessThanOrEqual(21);
+    expect(Math.abs(notes.y - title.y)).toBeLessThanOrEqual(1);
+    expect(buyButton.width).toBeLessThan(card.width / 2);
+    expect(await page.locator('.pick-a .facts.notes').evaluate(node =>
+      getComputedStyle(node).borderTopWidth)).toBe('0px');
   }
   await layout(page);
 
   await page.goto('/recommends/result?budget=10&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+  await expect(page.locator('.condition-line')).toContainText('10만원');
+  await expect(page.locator('.condition-line')).not.toContainText('최대');
+  await expect(page.locator('.top-note')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '조건에 맞는 제품을 찾지 못했어요' })).toBeVisible();
-  await expect(page.locator('.adjust-link').filter({ hasText: '예산을 10만원 낮추면' })).toHaveCount(0);
-  await expect(page.locator('.adjust-link').filter({ hasText: '더 가벼운 제품을 찾으면' })).toHaveCount(0);
-  await expect(page.locator('.adjust-link').filter({ hasText: '충전기도 들고 다니면' })).toHaveCount(0);
-  await expect(page.locator('.adjust-list')).toContainText('그래도 맞는 제품이 없어요');
+  await expect(page.locator('.adjustments')).toHaveCount(0);
+  await expect(page.locator('.result-shell')).not.toContainText('조건을 바꿔 보면');
+  await expect(page.locator('.result-shell')).not.toContainText('그래도 맞는 제품이 없어요');
   const reasons = page.locator('.reason-list li');
-  await expect(reasons).toHaveCount(2);
+  const reasonCount = await reasons.count();
+  expect(reasonCount).toBeGreaterThanOrEqual(1);
+  expect(reasonCount).toBeLessThanOrEqual(3);
   const counts = await page.locator('.reason-list .reason-count').allTextContents();
   const numbers = counts.map(text => Number(text.replace(/[^\d]/g, '')));
   expect(numbers).toEqual([...numbers].sort((a, b) => b - a));
-  const proposal = page.locator('.empty-result a.button-primary');
+  await expect(page.locator('.relaxation-title')).toHaveText('이렇게 바꾸면 있어요');
+  const proposal = page.locator('.empty-result .relaxation-link').first();
   await expect(proposal).toHaveAttribute('href', /^\/recommends\/result\?/);
-  await expect(page.getByRole('link', { name: '노트북 도감 보기', exact: true })).toHaveAttribute('href', '/laptops');
+  await expect(page.locator('.empty-footer')).toContainText('노트북 도감 보기');
+  await expect(page.locator('.empty-footer [data-share-result]')).toBeAttached();
+  const catalogLink = page.getByRole('link', { name: '노트북 도감 보기', exact: true });
+  await expect(catalogLink).toHaveAttribute('href', '/laptops');
+  const footer = await page.locator('.empty-footer').evaluate(node => {
+    const style = getComputedStyle(node);
+    return { columnGap: parseFloat(style.columnGap), rowGap: parseFloat(style.rowGap) };
+  });
+  expect(footer.columnGap).toBe(16);
+  expect(footer.rowGap).toBe(16);
   await proposal.click();
   await expect(page.locator('.pick-a .price-tag-amount')).toHaveText('840,000원');
   await expect(page.locator('.delta-none')).toBeVisible();
+
+  await page.goto('/recommends/result?budget=90&purpose=DOCUMENT&also=HEAVY_GAME&carry=HOME&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('heading', { name: '조건에 맞는 제품을 찾지 못했어요' })).toBeVisible();
+  await expect(page.locator('.relaxation-link')).toHaveCount(3);
+  const dropPurpose = page.locator('.relaxation-link').filter({ hasText: '고사양 게임 빼기' });
+  await expect(dropPurpose).toContainText('840,000원');
+  await expect(dropPurpose).toHaveAttribute('href', /purpose=DOCUMENT/);
+  await expect(dropPurpose).not.toHaveAttribute('href', /also=HEAVY_GAME/);
+  await expect(page.locator('.top-note')).toHaveCount(0);
+  await expect(page.locator('.adjustments')).toHaveCount(0);
+  await expect(page.locator('.result-shell')).not.toContainText('조건을 바꿔 보면');
+  if (info.project.use.viewport.width === 1440) {
+    const reasonList = await page.locator('.reason-list').boundingBox();
+    const relaxationPanel = await page.locator('.relaxation-panel').boundingBox();
+    const emptyTitle = await page.locator('#empty-title').boundingBox();
+    expect(Math.abs(reasonList.width - 530)).toBeLessThanOrEqual(1);
+    expect(Math.abs(relaxationPanel.width - 530)).toBeLessThanOrEqual(1);
+    expect(Math.abs(reasonList.x - emptyTitle.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(relaxationPanel.x - emptyTitle.x)).toBeLessThanOrEqual(1);
+  }
+  await layout(page);
 
   for (const [path, status] of [['/laptops/999999', 404], ['/laptops/invalid-id', 400]]) {
     const response = await page.goto(path);
@@ -375,6 +555,438 @@ test('results: B absent, empty proposal link and long error screens', async ({ p
   await expect(page.locator('.error-panel')).toContainText('예산은 0원보다 커야 해요');
   await layout(page);
   expect(errors.filter(message => !message.includes('Failed to load resource'))).toEqual([]);
+});
+
+test('empty result suggestions: three single-line links with aligned amounts at 360px', async ({ page }, info) => {
+  if (info.project.use.viewport.width !== 360) return;
+  const errors = guardConsole(page);
+  await page.goto('/recommends/result?budget=90&purpose=DOCUMENT&also=HEAVY_GAME&carry=HOME&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('heading', { name: '조건에 맞는 제품을 찾지 못했어요' })).toBeVisible();
+  await expect(page.locator('.relaxation-title')).toHaveText('이렇게 바꾸면 있어요');
+  const links = page.locator('.relaxation-link');
+  await expect(links).toHaveCount(3);
+  await expect(links.locator('.relaxation-label')).toHaveText([
+    '윈도우 직접 설치하기', '고사양 게임 빼기', '예산 올리기',
+  ]);
+  await expect(links.locator('.relaxation-amount')).toHaveText([
+    '700,000원 + 윈도우 구입비', '840,000원', '1,050,000원',
+  ]);
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute('data-track-event', 'ADJUST_CLICK');
+    await expect(link).toHaveAttribute('data-track-slot', 'A');
+    await expect(link).toHaveAttribute('data-track-purpose', 'DOCUMENT');
+    await expect(link).toHaveAttribute('data-track-budget', '900000');
+    await expect(link).toHaveAttribute('data-track-carry', 'HOME');
+    await expect(link).toHaveAttribute('data-track-os', 'WINDOWS_PREINSTALLED');
+    await expect(link).toHaveAttribute('href', /^\/recommends\/result\?/);
+    await expect(link).not.toHaveAttribute('data-track-laptop-id', /\d+/);
+  }
+  const metrics = await page.locator('.relaxation-link').evaluateAll(nodes => nodes.map(link => {
+    const rect = link.getBoundingClientRect();
+    const label = link.querySelector('.relaxation-label');
+    const amount = link.querySelector('.relaxation-amount');
+    const labelStyle = getComputedStyle(label);
+    const labelRange = document.createRange();
+    labelRange.selectNodeContents(label);
+    const amountRange = document.createRange();
+    amountRange.selectNodeContents(amount);
+    return {
+      height: rect.height,
+      labelLeft: label.getBoundingClientRect().left,
+      labelWeight: Number(labelStyle.fontWeight),
+      labelDecoration: labelStyle.textDecorationLine,
+      labelLines: new Set([...labelRange.getClientRects()].map(item => Math.round(item.top))).size,
+      amountLines: new Set([...amountRange.getClientRects()].map(item => Math.round(item.top))).size,
+      amountRight: amount.getBoundingClientRect().right,
+      amountWhiteSpace: getComputedStyle(amount).whiteSpace,
+      divider: getComputedStyle(link.parentElement).borderBottomWidth,
+    };
+  }));
+  for (const row of metrics) {
+    expect(row.height).toBeGreaterThanOrEqual(48);
+    expect(row.labelWeight).toBeGreaterThanOrEqual(700);
+    expect(row.labelDecoration).toBe('underline');
+    expect(row.labelLines).toBe(1);
+    expect(row.amountLines).toBe(1);
+    expect(row.amountWhiteSpace).toBe('nowrap');
+    expect(row.divider).toBe('1px');
+    expect(Math.abs(row.labelLeft - metrics[0].labelLeft)).toBeLessThanOrEqual(1);
+    expect(Math.abs(row.amountRight - metrics[0].amountRight)).toBeLessThanOrEqual(1);
+  }
+  const structure = await page.evaluate(() => ({
+    section: [...document.querySelector('.empty-result').children].map(node => node.className || node.id),
+    footer: [...document.querySelector('.empty-footer').children].map(node => node.className || node.tagName.toLowerCase()),
+  }));
+  expect(structure.section).toEqual(['empty-title', 'reason-list', 'relaxation-panel', 'empty-footer']);
+  expect(structure.footer).toEqual(['p', 'result-share']);
+  await expect(page.locator('.top-note')).toHaveCount(0);
+  await expect(page.locator('.adjustments')).toHaveCount(0);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('result alignment: label/content columns, spacing and shared desktop rows', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  const mobile = info.project.use.viewport.width === 360;
+  await page.goto('/recommends/result?budget=170&purpose=CODING&also=PHOTO_DESIGN&also=VIDEO_EDIT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.pick-a')).toBeVisible();
+  await expect(page.locator('.pick-b')).toBeVisible();
+  await expect(page.locator('.pick-a .fit-line li')).toHaveCount(3);
+  await expect(page.locator('.pick-b .fit-line li')).toHaveCount(3);
+  await expect(page.locator('.pick-a .pick-cautions')).toBeVisible();
+  await expect(page.locator('.pick-a .pick-unknowns')).toBeVisible();
+  await expect(page.locator('.pick-b .pick-cautions')).toBeVisible();
+  await expect(page.locator('.pick-b .pick-unknowns')).toBeVisible();
+  await layout(page);
+
+  const childClasses = await page.locator('.comparison-grid > *').evaluateAll(nodes =>
+    nodes.map(node => node.className.split(/\s+/).filter(Boolean).join(' ')));
+  expect(childClasses).toEqual(['pick pick-a', 'delta-band', 'pick pick-b']);
+
+  const alignment = await page.evaluate(() => {
+    const spread = values => Math.max(...values) - Math.min(...values);
+    const px = value => parseFloat(value);
+    const cards = ['.pick-a', '.pick-b'].map(card => {
+      const root = document.querySelector(card);
+      const labels = [...root.querySelectorAll('.pick-hero > .product-media, .fact > h4')]
+        .map(node => node.getBoundingClientRect().left);
+      const contents = [...root.querySelectorAll('.pick-hero > .price-tag, .fact > :not(h4)')]
+        .map(node => node.getBoundingClientRect().left);
+      const full = [...root.querySelectorAll(
+        ':scope > .pick-title, :scope > .pick-title .pick-heading, :scope > .pick-title .pick-name, ' +
+        ':scope > .buy-row, :scope > .buy-row .button-primary')]
+        .map(node => node.getBoundingClientRect().left);
+      const cardRect = root.getBoundingClientRect();
+      const style = getComputedStyle(root);
+      const innerRight = cardRect.right - px(style.borderRightWidth) - px(style.paddingRight);
+      const buy = root.querySelector('.buy-row .button-primary').getBoundingClientRect();
+      const detail = root.querySelector('.buy-row .button-secondary').getBoundingClientRect();
+      const factsStyle = getComputedStyle(root.querySelector('.facts'));
+      const factStyle = getComputedStyle(root.querySelector('.fact'));
+      const fitList = root.querySelector('.fit-line');
+      const fitStyle = getComputedStyle(fitList);
+      const fitItems = [...fitList.querySelectorAll('li')];
+      const markTextGaps = fitItems.map(item => {
+        const mark = item.querySelector('.fit-mark').getBoundingClientRect();
+        const text = item.querySelector('span:last-child').getBoundingClientRect();
+        return text.left - mark.right;
+      });
+      const fitItemGaps = fitItems.slice(1).map((item, index) => {
+        const previous = fitItems[index].getBoundingClientRect();
+        const current = item.getBoundingClientRect();
+        return Math.abs(previous.top - current.top) < 1 ? current.left - previous.right : null;
+      }).filter(gap => gap !== null);
+      return {
+        card,
+        labelSpread: spread(labels), labelLeft: Math.min(...labels),
+        contentSpread: spread(contents), contentLeft: Math.min(...contents),
+        fullSpread: spread(full), fullLeft: Math.min(...full),
+        buyHeight: buy.height, detailHeight: detail.height,
+        detailRightGap: innerRight - detail.right,
+        top: cardRect.top, bottom: cardRect.bottom,
+        spacing: {
+          padding: px(style.paddingTop),
+          rowGap: px(style.rowGap),
+          titleGap: px(getComputedStyle(root.querySelector('.pick-title')).rowGap),
+          factsGap: px(factsStyle.rowGap),
+          notesPadding: px(getComputedStyle(root.querySelector('.facts.notes')).paddingTop),
+          buyGap: px(getComputedStyle(root.querySelector('.buy-row')).columnGap),
+          labelGap: px(factStyle.columnGap),
+        },
+        fits: {
+          rowGap: px(fitStyle.rowGap),
+          columnGap: px(fitStyle.columnGap),
+          markTextGaps,
+          fitItemGaps,
+        },
+      };
+    });
+    const delta = document.querySelector('.delta-band');
+    const deltaStyle = getComputedStyle(delta);
+    const deltaFactsStyle = getComputedStyle(delta.querySelector('.facts'));
+    const deltaFactStyle = getComputedStyle(delta.querySelector('.fact'));
+    const deltaLabels = [...delta.querySelectorAll('.fact > h4')].map(node => node.getBoundingClientRect().left);
+    const deltaContents = [...delta.querySelectorAll('.fact > ul')].map(node => node.getBoundingClientRect().left);
+    const deltaFull = [delta.querySelector('.delta-cost'), delta.querySelector('.delta-advice')]
+      .map(node => node.getBoundingClientRect().left);
+    const deltaRect = delta.getBoundingClientRect();
+    const deltaGroups = [...delta.querySelectorAll('.delta-group')].map(node => {
+      const rect = node.getBoundingClientRect();
+      const label = node.querySelector('h4').getBoundingClientRect();
+      const content = node.querySelector('ul').getBoundingClientRect();
+      return { top: rect.top, left: rect.left, width: rect.width, labelLeft: label.left, contentLeft: content.left };
+    });
+    const deltaItems = [delta.querySelector('.delta-cost'), ...delta.querySelectorAll('.delta-group')].map(node => {
+      const rect = node.getBoundingClientRect();
+      return {
+        left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+        width: rect.width, centerY: (rect.top + rect.bottom) / 2,
+      };
+    });
+    const result = document.querySelector('.result-shell');
+    const top = document.querySelector('.result-top');
+    const grid = document.querySelector('.comparison-grid');
+    return {
+      cards,
+      delta: {
+        labelSpread: spread(deltaLabels), labelLeft: Math.min(...deltaLabels),
+        contentSpread: spread(deltaContents), contentLeft: Math.min(...deltaContents),
+        fullSpread: spread(deltaFull), fullLeft: Math.min(...deltaFull),
+        groups: deltaGroups,
+        items: deltaItems,
+        right: deltaRect.right,
+        top: deltaRect.top, bottom: deltaRect.bottom,
+        flexWrap: deltaStyle.flexWrap,
+        factsDisplay: deltaFactsStyle.display,
+        adviceBorderColor: getComputedStyle(delta.querySelector('.delta-advice')).borderTopColor,
+        spacing: {
+          padding: px(deltaStyle.paddingTop),
+          rowGap: px(deltaStyle.rowGap),
+          columnGap: px(deltaStyle.columnGap),
+          factsGap: px(deltaFactsStyle.rowGap),
+          factGap: px(deltaFactStyle.columnGap),
+          marginTop: px(deltaStyle.marginTop),
+        },
+      },
+      spacing: {
+        resultShellGap: px(getComputedStyle(result).rowGap),
+        resultTopGap: px(getComputedStyle(top).rowGap),
+        comparisonRowGap: px(getComputedStyle(grid).rowGap),
+        comparisonColumnGap: px(getComputedStyle(grid).columnGap),
+      },
+    };
+  });
+  for (const card of alignment.cards) {
+    expect(card.labelSpread, card.card).toBeLessThanOrEqual(1);
+    expect(card.contentSpread, card.card).toBeLessThanOrEqual(1);
+    expect(card.fullSpread, card.card).toBeLessThanOrEqual(1);
+    expect(Math.abs(card.fullLeft - card.labelLeft), card.card).toBeLessThanOrEqual(1);
+    expect(card.contentLeft - card.labelLeft, card.card).toBeGreaterThan(50);
+    expect(Math.abs(card.buyHeight - card.detailHeight), card.card).toBeLessThanOrEqual(1);
+    expect(card.detailRightGap, card.card).toBeLessThanOrEqual(1);
+    expect(card.detailRightGap, card.card).toBeGreaterThanOrEqual(-1);
+    expect(card.spacing.padding).toBe(mobile ? 16 : 20);
+    expect(card.spacing.rowGap).toBe(16);
+    expect(card.spacing.titleGap).toBe(8);
+    expect(card.spacing.factsGap).toBe(8);
+    expect(card.spacing.notesPadding).toBe(16);
+    expect(card.spacing.buyGap).toBe(8);
+    expect(card.spacing.labelGap).toBe(mobile ? 8 : 16);
+    expect(card.fits.rowGap).toBe(16);
+    expect(card.fits.columnGap).toBe(16);
+    expect(card.fits.markTextGaps.length).toBeGreaterThan(0);
+    for (const gap of card.fits.markTextGaps) {
+      expect(gap, `${card.card} fit mark-text gap`).toBeGreaterThanOrEqual(3);
+      expect(gap, `${card.card} fit mark-text gap`).toBeLessThanOrEqual(5);
+    }
+    for (const gap of card.fits.fitItemGaps) {
+      expect(gap, `${card.card} fit item gap`).toBeGreaterThanOrEqual(15);
+      expect(gap, `${card.card} fit item gap`).toBeLessThanOrEqual(17);
+    }
+  }
+  expect(alignment.delta.fullSpread).toBeLessThanOrEqual(1);
+  expect(Math.abs(alignment.delta.fullLeft - alignment.cards[0].fullLeft)).toBeLessThanOrEqual(1);
+  expect(alignment.delta.groups.length).toBeGreaterThanOrEqual(2);
+  expect(alignment.delta.spacing.padding).toBe(mobile ? 16 : 20);
+  expect(alignment.delta.spacing.rowGap).toBe(16);
+  expect(alignment.delta.spacing.factGap).toBe(8);
+  expect(alignment.spacing.resultShellGap).toBe(16);
+  expect(alignment.spacing.resultTopGap).toBe(8);
+  if (mobile) {
+    expect(alignment.delta.labelSpread).toBeLessThanOrEqual(1);
+    expect(alignment.delta.contentSpread).toBeLessThanOrEqual(1);
+    expect(Math.abs(alignment.delta.labelLeft - alignment.cards[0].labelLeft)).toBeLessThanOrEqual(1);
+    expect(Math.abs(alignment.delta.contentLeft - alignment.cards[0].contentLeft)).toBeLessThanOrEqual(1);
+    for (const group of alignment.delta.groups) {
+      expect(Math.abs(group.left - alignment.delta.groups[0].left)).toBeLessThanOrEqual(1);
+    }
+    expect(alignment.delta.groups[1].top).toBeGreaterThan(alignment.delta.groups[0].top);
+    expect(alignment.delta.top - alignment.cards[0].bottom).toBeGreaterThanOrEqual(15);
+    expect(alignment.delta.top - alignment.cards[0].bottom).toBeLessThanOrEqual(17);
+    expect(alignment.cards[1].top - alignment.delta.bottom).toBeGreaterThanOrEqual(15);
+    expect(alignment.cards[1].top - alignment.delta.bottom).toBeLessThanOrEqual(17);
+    expect(alignment.delta.spacing.factsGap).toBe(8);
+    expect(alignment.spacing.comparisonRowGap).toBe(16);
+  } else {
+    expect(alignment.delta.flexWrap).toBe('wrap');
+    expect(alignment.delta.factsDisplay).toBe('contents');
+    expect(alignment.delta.groups).toHaveLength(3);
+    expect(alignment.delta.spacing.columnGap).toBe(32);
+    expect(alignment.delta.spacing.rowGap).toBe(16);
+    expect(alignment.delta.items).toHaveLength(4);
+    for (let index = 0; index < alignment.delta.items.length - 1; index++) {
+      const current = alignment.delta.items[index];
+      const next = alignment.delta.items[index + 1];
+      expect(next.left - current.right).toBeGreaterThanOrEqual(31);
+      expect(next.left - current.right).toBeLessThanOrEqual(33);
+      expect(Math.abs(next.centerY - current.centerY)).toBeLessThanOrEqual(1);
+    }
+    expect(alignment.delta.items[0].left).toBeGreaterThanOrEqual(alignment.cards[0].fullLeft - 1);
+    expect(alignment.delta.items[0].left).toBeLessThanOrEqual(alignment.cards[0].fullLeft + 1);
+    for (const item of alignment.delta.items.slice(1)) {
+      expect(item.width).toBeLessThan(300);
+    }
+    expect(alignment.delta.adviceBorderColor).not.toBe('rgb(217, 222, 228)');
+    expect(alignment.delta.adviceBorderColor).not.toBe('rgb(23, 32, 43)');
+    expect(alignment.delta.spacing.marginTop).toBe(20);
+    expect(alignment.delta.top - Math.max(alignment.cards[0].bottom, alignment.cards[1].bottom))
+      .toBeGreaterThanOrEqual(19);
+    expect(alignment.delta.top - Math.max(alignment.cards[0].bottom, alignment.cards[1].bottom))
+      .toBeLessThanOrEqual(21);
+    expect(alignment.spacing.comparisonColumnGap).toBe(20);
+  }
+
+  await page.evaluate(() => {
+    document.querySelector('.pick-a .pick-name').textContent =
+      'MSI 모던 A16 LE J1M-R7 WIN11 (16GB/512GB) 16형 대학생 코딩 노트북 정품';
+  });
+  const wrapped = await page.evaluate(() => {
+    const nameLines = selector => {
+      const node = document.querySelector(`${selector} .pick-name`);
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
+    };
+    return {
+      aNameLines: nameLines('.pick-a'),
+      bNameLines: nameLines('.pick-b'),
+      overflow: document.documentElement.scrollWidth <= innerWidth,
+    };
+  });
+  expect(wrapped.aNameLines).toBeGreaterThanOrEqual(2);
+  expect(wrapped.overflow).toBe(true);
+
+  if (!mobile) {
+    const rows = await page.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const childTops = selector => [...document.querySelectorAll(`${selector} > *`)]
+        .map(node => node.getBoundingClientRect().top);
+      return {
+        aRows: childTops('.pick-a'), bRows: childTops('.pick-b'),
+        aNameTop: rect('.pick-a .pick-name').top, bNameTop: rect('.pick-b .pick-name').top,
+        aPriceTop: rect('.pick-a .price-tag').top, bPriceTop: rect('.pick-b .price-tag').top,
+        aBuyTop: rect('.pick-a .buy-row .button-primary').top,
+        bBuyTop: rect('.pick-b .buy-row .button-primary').top,
+        aDividerTop: rect('.pick-a .facts.notes').top,
+        bDividerTop: rect('.pick-b .facts.notes').top,
+        aBottom: rect('.pick-a').bottom, bBottom: rect('.pick-b').bottom,
+      };
+    });
+    expect(wrapped.bNameLines).toBe(1);
+    expect(rows.aRows).toHaveLength(5);
+    expect(rows.bRows).toHaveLength(5);
+    for (let index = 0; index < 5; index++) {
+      expect(Math.abs(rows.aRows[index] - rows.bRows[index])).toBeLessThanOrEqual(1);
+    }
+    expect(Math.abs(rows.aNameTop - rows.bNameTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rows.aPriceTop - rows.bPriceTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rows.aBuyTop - rows.bBuyTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rows.aDividerTop - rows.bDividerTop)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rows.aBottom - rows.bBottom)).toBeLessThanOrEqual(1);
+
+    const wrappedDelta = await page.evaluate(() => {
+      const facts = document.querySelector('.delta-band > .facts');
+      const first = facts.querySelector('.delta-group');
+      facts.append(first.cloneNode(true), first.cloneNode(true));
+      const items = [...facts.querySelectorAll('.delta-group')].map(node => Math.round(node.getBoundingClientRect().top));
+      return {
+        rows: new Set(items).size,
+        overflow: document.documentElement.scrollWidth <= innerWidth,
+      };
+    });
+    expect(wrappedDelta.rows).toBeGreaterThanOrEqual(2);
+    expect(wrappedDelta.overflow).toBe(true);
+  }
+  await layout(page);
+
+  await page.goto('/recommends/result?budget=170&purpose=CODING&also=DOCUMENT&also=PHOTO_DESIGN&also=VIDEO_EDIT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED&charger=true');
+  await expect(page.locator('.pick-a .fit-line li')).toHaveCount(4);
+  await expect(page.locator('.pick-b .fit-line li')).toHaveCount(4);
+  const fitLayout = await page.evaluate(() => [...document.querySelectorAll('.pick .fit-line')].map(list => {
+    const listRect = list.getBoundingClientRect();
+    const items = [...list.querySelectorAll('li')].map(li => li.getBoundingClientRect());
+    return {
+      lines: new Set(items.map(rect => Math.round(rect.top))).size,
+      overflow: items.some(rect => rect.right > listRect.right + 1 || rect.left < listRect.left - 1),
+    };
+  }));
+  for (const fit of fitLayout) {
+    expect(fit.overflow).toBe(false);
+    expect(fit.lines).toBeGreaterThanOrEqual(mobile ? 2 : 1);
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('result one-line copy at 360px', async ({ page }, info) => {
+  if (info.project.use.viewport.width !== 360) return;
+  const errors = guardConsole(page);
+  await page.goto('/recommends/result?budget=170&purpose=CODING&also=PHOTO_DESIGN&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.pick-a')).toBeVisible();
+  await expect(page.locator('.pick-b')).toBeVisible();
+  await expect(page.locator('.pick-a .fit-line li')).toHaveCount(2);
+  await expect(page.locator('.pick-b .fit-line li')).toHaveCount(2);
+  for (const card of ['.pick-a', '.pick-b']) {
+    await expect(page.locator(`${card} .pick-cautions`)).toBeVisible();
+    await expect(page.locator(`${card} .pick-unknowns`)).toBeVisible();
+    await expect(page.locator(`${card} .pick-reasons`)).toBeVisible();
+  }
+  const fitGeometry = await page.evaluate(() => [...document.querySelectorAll('.pick .fit-line')].map(list => {
+    const items = [...list.querySelectorAll('li')];
+    return {
+      texts: items.map(item => item.textContent.trim().replace(/\s+/g, ' ')),
+      rows: new Set(items.map(item => Math.round(item.getBoundingClientRect().top))).size,
+      between: items[1].getBoundingClientRect().left - items[0].getBoundingClientRect().right,
+      markText: items.map(item =>
+        item.querySelector('span:last-child').getBoundingClientRect().left
+        - item.querySelector('.fit-mark').getBoundingClientRect().right),
+    };
+  }));
+  expect(fitGeometry).toHaveLength(2);
+  for (const fits of fitGeometry) {
+    expect(new Set(fits.texts)).toEqual(new Set(['코딩 충분', '사진·디자인 가능']));
+    expect(fits.rows).toBe(1);
+    expect(fits.between).toBeGreaterThanOrEqual(15);
+    expect(fits.between).toBeLessThanOrEqual(17);
+    for (const gap of fits.markText) {
+      expect(gap).toBeGreaterThanOrEqual(3);
+      expect(gap).toBeLessThanOrEqual(5);
+    }
+  }
+  await layout(page);
+  const copy = await page.evaluate(() => {
+    const items = selector => [...document.querySelectorAll(selector)].map(element => {
+      const rect = element.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      return { text: element.textContent.trim(), height: rect.height, lineHeight };
+    });
+    return {
+      condition: items('.condition-line'),
+      fits: items('.pick .fit-line li'),
+      fitRows: [...document.querySelectorAll('.pick .fit-line')].map(list =>
+        new Set([...list.querySelectorAll('li')].map(li => Math.round(li.getBoundingClientRect().top))).size),
+      specs: items('.pick .facts:not(.notes) .spec-line'),
+      cautions: items('.pick .pick-cautions li'),
+      unknowns: items('.pick .unknown-line'),
+      reasons: items('.pick .pick-reasons li'),
+      delta: items('.delta-band .delta-group li'),
+    };
+  });
+  expect(copy.specs).toHaveLength(6);
+  expect(copy.cautions.length).toBeGreaterThanOrEqual(2);
+  expect(copy.reasons.length).toBeGreaterThanOrEqual(2);
+  expect(copy.delta.length).toBeGreaterThanOrEqual(2);
+  for (const group of ['condition', 'fits', 'specs', 'cautions', 'unknowns', 'reasons', 'delta']) {
+    expect(copy[group].length, group).toBeGreaterThan(0);
+    for (const item of copy[group]) {
+      expect(item.height, `${group}: ${item.text}`).toBeLessThanOrEqual(item.lineHeight + 1);
+    }
+  }
+  for (const rows of copy.fitRows) {
+    expect(rows).toBe(1);
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
 });
 
 test.describe('without JavaScript', () => {
@@ -413,17 +1025,27 @@ test('stress: long text, breakpoint edges and mobile header row', async ({ page 
   }
   await page.goto('/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMEDAYS&os=WINDOWS_PREINSTALLED');
   await expect(page.locator('.error-panel')).toBeVisible();
-  await page.goto('/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
-  await page.locator('.delta-advice').evaluate(node => {
-    node.textContent = '긴 안내 문장도 끝까지 읽을 수 있어야 합니다. '.repeat(12)
-      + 'https://example.invalid/' + 'longurl'.repeat(30);
-  });
+  const injectLongResultText = async () => {
+    await page.locator('.pick-a .pick-name').evaluate(node => {
+      node.textContent = '테스트 노트북 긴 제품명 문서 작업과 이동을 위한 가벼운 모델 2026 한글EnglishLongProductNameWithoutSpaces';
+    });
+    await page.locator('.delta-advice').evaluate(node => {
+      node.textContent = '긴 안내 문장도 끝까지 읽을 수 있어야 합니다. '.repeat(12)
+        + 'https://example.invalid/' + 'longurl'.repeat(30);
+    });
+  };
+  const resultUrl = '/recommends/result?budget=170&purpose=DOCUMENT&also=CODING&carry=SOMETIMES&os=WINDOWS_PREINSTALLED&charger=true';
+  await page.goto(resultUrl);
+  await injectLongResultText();
   await layout(page);
   if (info.project.use.viewport.width === 1440) {
     for (const state of ['home', 'form', 'result']) {
       if (state === 'home') await page.goto('/');
       else if (state === 'form') await page.goto('/recommends');
-      else await page.goto('/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+      else {
+        await page.goto(resultUrl);
+        await injectLongResultText();
+      }
       for (const width of [599, 600, 899, 900]) {
         await page.setViewportSize({ width, height: 900 });
         await layout(page);

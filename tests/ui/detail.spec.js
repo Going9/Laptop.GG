@@ -78,7 +78,7 @@ test('detail: stale price hides purchase buttons and shows reason in top and bot
 test('detail: fresh product exposes purchase buttons with rel and disclosure', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/laptops/4');
-  await expect(page.locator('h1')).toContainText('EnglishLongProductNameWithoutSpaces 4');
+  await expect(page.locator('h1')).toHaveText('MSI 모던 A16 LE J1M-R7 WIN11 (16GB/512GB)');
   await expect(page.locator('.detail-price')).toHaveText('840,000원');
   await expect(page.locator('.price-stale-note')).toHaveCount(0);
   const buy = page.locator('.detail-actions a.button-primary');
