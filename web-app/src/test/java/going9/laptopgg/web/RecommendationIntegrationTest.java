@@ -106,7 +106,7 @@ class RecommendationIntegrationTest {
         assertThat(page.conditionSummary()).anyMatch(line -> line.contains("예산"));
         assertThat(page.selectedPurposes()).containsExactly("DOCUMENT");
         assertThat(page.adjustments()).isEmpty();
-        assertThat(page.conditionLine()).contains("문서·강의", "95만원", "거의 집에서", "윈도우")
+        assertThat(page.conditionLine()).isEqualTo("문서·강의 · 거의 집에서 · 95만원 · 윈도우")
                 .doesNotContain("최대", "포함");
         assertThat(page.differenceBand()).isNotNull();
         assertThat(page.differenceBand().extraCostLabel()).isEqualTo("B는 200,000원 더 내면");
@@ -119,7 +119,7 @@ class RecommendationIntegrationTest {
                 .map(fit -> fit.choiceLabel() + " " + fit.fitLabel())
                 .findFirst().orElseThrow();
         String html = result.getResponse().getContentAsString();
-        assertThat(html).contains("추천 결과", "조건 바꾸기", "문서·강의 · 95만원",
+        assertThat(html).contains("추천 결과", "조건 바꾸기", "문서·강의 · 거의 집에서 · 95만원 · 윈도우",
                         "가장 경제적인 선택", documentFit, "쿠팡에서 가격 보기", "자세히 보기",
                         "rel=\"nofollow sponsored noopener\"", "target=\"_blank\"",
                         "이 사이트는 쿠팡 파트너스 활동의 일환으로", "A 노트북", "B 노트북",
@@ -249,6 +249,19 @@ class RecommendationIntegrationTest {
                 "name=\"maxWeight\"", "name=\"minRam\"", "name=\"ramUpgrade\"", "name=\"minStorage\"",
                 "name=\"minScreen\"", "name=\"maxScreen\"", "name=\"must\"", "value=\"123.4567\"");
         assertThat(html).doesNotContain("laptopRecommendationRequest.");
+        assertThat(html.indexOf("id=\"field-purpose\""))
+                .isLessThan(html.indexOf("함께 하는 일 (3개까지)"));
+        assertThat(html.indexOf("함께 하는 일 (3개까지)"))
+                .isLessThan(html.indexOf("id=\"field-carry\""));
+        assertThat(html.indexOf("id=\"field-carry\""))
+                .isLessThan(html.indexOf("id=\"field-budget\""));
+        assertThat(html.indexOf("id=\"field-budget\""))
+                .isLessThan(html.indexOf("id=\"field-os\""));
+        assertThat(html.indexOf("id=\"field-os\""))
+                .isLessThan(html.indexOf("조건 더 정하기"));
+        assertThat(html).contains("윈도우를 따로 사서 설치할게요")
+                .doesNotContain("윈도우를 직접 설치할 수 있어요", "과제, 인강, 사무처럼", "3개까지 고를 수 있어요",
+                        "꼭 필요해요를 체크하지 않은 조건은");
 
         mvc.perform(post("/recommends")
                         .param("budget", "950000")
@@ -494,6 +507,31 @@ class RecommendationIntegrationTest {
     }
 
     @Test
+    void freedosRecommendationUsesSalePriceLabelAndOmitsDuplicateWindowsCostUnknown() throws Exception {
+        long freedosId = insertLaptop("프리도스 추천 노트북", 700_000, "338H", "Arc B370", 16, 512, 15, 1.7,
+                "freedos", "AVAILABLE", "FAM-FREEDOS", true, null);
+        String html = mvc.perform(get("/recommends/result")
+                        .param("budget", "900000")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "HOME")
+                        .param("os", "WINDOWS_SELF_INSTALL"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("프리도스 추천 노트북", "판매가", "윈도우 구입비 별도", "총비용")
+                .doesNotContain("확인 못 함");
+        RecommendationResultPageModel page = (RecommendationResultPageModel) mvc.perform(get("/recommends/result")
+                        .param("budget", "900000")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "HOME")
+                        .param("os", "WINDOWS_SELF_INSTALL"))
+                .andReturn().getModelAndView().getModel().get("result");
+        assertThat(page.a().id()).isEqualTo(freedosId);
+        assertThat(page.a().windowsCostUnknown()).isTrue();
+        assertThat(page.a().unknowns()).noneMatch(unknown -> unknown.code().equals("WINDOWS_COST_UNKNOWN"));
+        assertThat(page.a().unknownSummary()).doesNotContain("윈도우 구입비");
+    }
+
+    @Test
     void manualPurchaseCheckNeverExportsAffiliateUrl() throws Exception {
         String html = mvc.perform(get("/check")
                         .param("name", "직접 입력 노트북")
@@ -614,7 +652,7 @@ class RecommendationIntegrationTest {
         assertThat(form.getCarry()).isEmpty();
         assertThat(form.getOs()).containsExactly("WINDOWS_PREINSTALLED");
         assertThat(formPage.getModelAndView().getModel().get("asked"))
-                .isEqualTo(List.of("BUDGET", "CARRY", "OS"));
+                .isEqualTo(List.of("CARRY", "BUDGET", "OS"));
     }
 
     @Test
@@ -901,7 +939,7 @@ class RecommendationIntegrationTest {
         assertThat(checkPage.form().getLicense()).isEqualTo("true");
         assertThat(checkPage.form().getCharger()).isEqualTo("true");
         assertThat(checkPage.result().conditionLine())
-                .contains("문서·강의, 롤·발로란트", "95만원", "거의 집에서", "윈도우, 맥");
+                .isEqualTo("문서·강의, 롤·발로란트 · 거의 집에서 · 95만원 · 윈도우, 맥");
         assertThat(checkResult.getResponse().getContentAsString())
                 .contains("name=\"also\"", "data-also-label=\"LIGHT_GAME\"",
                         "name=\"priority\"", "value=\"PORTABILITY\"",
@@ -939,7 +977,7 @@ class RecommendationIntegrationTest {
         assertThat(initialPage.form().getAlso()).containsExactly("LIGHT_GAME");
         assertThat(initialPage.result()).isNotNull();
         assertThat(initialPage.result().conditionLine())
-                .contains("문서·강의, 롤·발로란트", "120만원", "매일 휴대", "윈도우");
+                .isEqualTo("문서·강의, 롤·발로란트 · 매일 휴대 · 120만원 · 윈도우");
         String initialHtml = initial.getResponse().getContentAsString();
         assertThat(initialHtml).contains("함께 하는 일", "name=\"also\"", "data-also-label=\"LIGHT_GAME\"");
 
@@ -1109,25 +1147,28 @@ class RecommendationIntegrationTest {
         String html = mvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
+        String visibleBody = html.substring(html.indexOf("<body"));
         assertThat(html.indexOf("A 노트북")).isLessThan(html.indexOf("B 노트북"));
         assertThat(html).doesNotContain("보류 노트북");
-        assertThat(html).contains(
+        assertThat(visibleBody).contains(
                 "이 노트북, 사도 될까요?",
-                "하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.",
                 "어떤 노트북이 필요하세요?",
                 "maxlength=\"500\"",
-                "조건 정리하기",
+                "노트북 추천 받기",
                 "직접 고를게요",
                 "이미 봐 둔 노트북이 있나요?",
                 "사도 되는지 확인하기",
-                "48시간 안에 가격을 확인한 제품만 추천해요.",
                 "수수료는 추천 순서에 쓰지 않아요.",
-                "확인하지 못한 사양은 모른다고 알려 드려요.",
                 "가격 부담이 적은 노트북",
                 "노트북 도감 보기",
                 "이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
                 "인스타그램 모음")
-                .doesNotContain("AI가 조건을 정리할 때 OpenAI로 전송될 수 있어요.");
+                .doesNotContain("하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.",
+                        "이름이나 연락처는 적지 마세요. 적은 문장은 저장하지 않아요.",
+                        "48시간 안에 가격을 확인한 제품만 추천해요.",
+                        "확인하지 못한 사양은 모른다고 알려 드려요.",
+                        "추천 기준",
+                        "AI가 조건을 정리할 때 OpenAI로 전송될 수 있어요.");
     }
 
     private long insertLaptop(String name, int price, String cpu, String gpu, int ram, int storage,

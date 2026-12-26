@@ -4,6 +4,8 @@ test('instagram: stable bio link retains post positions and only links to public
   await page.goto('/instagram#design-fixture');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href','https://laptopgg.com/instagram');
   await expect(page.locator('h1')).toHaveText('인스타에서 본 노트북');
+  await expect(page.locator('.ig-intro .section-lead')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText('@IT.MUNG 게시물에서 소개한 노트북을 게시물 순서대로 모았어요.');
   const section=page.locator('#design-fixture');
   await expect(section.locator('h2')).toHaveText('디자인과 노트북 테스트');
   await expect(section.locator('li')).toHaveCount(3);

@@ -38,18 +38,6 @@ public final class Labels {
         };
     }
 
-    public static String needsPurposeDescription(Purpose purpose) {
-        return switch (purpose) {
-            case DOCUMENT -> "과제, 인강, 사무처럼 문서를 주로 다뤄요.";
-            case CODING -> "개발 도구를 쓰고 여러 작업을 함께 해요.";
-            case PHOTO_DESIGN -> "포토샵이나 피그마 같은 도구를 써요.";
-            case VIDEO_EDIT -> "영상을 자르고 색을 다듬어요.";
-            case LIGHT_GAME -> "롤이나 발로란트처럼 가벼운 게임을 해요.";
-            case HEAVY_GAME -> "배그처럼 무거운 게임을 해요.";
-            case CAD_3D -> "도면이나 3D 모델을 만들어요.";
-        };
-    }
-
     public static String carry(Carry carry) {
         return switch (carry) {
             case DAILY -> "매일 휴대";

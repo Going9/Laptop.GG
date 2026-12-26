@@ -218,7 +218,7 @@ test('check: also selection and edited conditions survive search, candidate clic
   const errors = guardConsole(page);
   await page.goto('/check?id=5&budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED');
   await expect(page.locator('.check-condition-line'))
-    .toContainText('문서·강의, 롤·발로란트 · 120만원 · 매일 휴대 · 윈도우');
+    .toHaveText('문서·강의, 롤·발로란트 · 매일 휴대 · 120만원 · 윈도우');
   await page.locator('.check-recheck > summary').click();
   await expect(page.locator('.check-form input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
   await page.locator('#budget').fill('130');
@@ -256,7 +256,7 @@ test('check: also selection and edited conditions survive search, candidate clic
   expect(resultUrl.searchParams.getAll('carry')).toEqual(['DAILY']);
   expect(resultUrl.searchParams.getAll('os')).toEqual(['WINDOWS_PREINSTALLED', 'MACOS']);
   await expect(page.locator('.check-condition-line'))
-    .toContainText('문서·강의 · 130만원 · 매일 휴대 · 윈도우, 맥');
+    .toHaveText('문서·강의 · 매일 휴대 · 130만원 · 윈도우, 맥');
   await expect(page.locator('.check-condition-line')).not.toContainText('롤·발로란트');
   await page.locator('.check-recheck > summary').click();
   await expect(page.locator('#budget')).toHaveValue('130');

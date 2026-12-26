@@ -40,7 +40,7 @@
                             <th:block th:replace="~{fragments/layout :: thumbnail(${pick.imageUrl}, ${pick.name}, true)}"></th:block>
                         </div>
                         <div class="price-tag">
-                            <span class="price-tag-label">총비용</span>
+                            <span class="price-tag-label" th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</span>
                             <strong class="price-tag-amount" th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
                             <span class="price-tag-date" th:if="${pick.priceDate != null}" th:text="${pick.priceDate} + ' 가격 확인'">2026-12-25 가격 확인</span>
                             <span class="price-tag-note" th:if="${pick.windowsCostUnknown}">윈도우 구입비 별도</span>
@@ -126,7 +126,7 @@
                             <th:block th:replace="~{fragments/layout :: thumbnail(${pick.imageUrl}, ${pick.name}, false)}"></th:block>
                         </div>
                         <div class="price-tag">
-                            <span class="price-tag-label">총비용</span>
+                            <span class="price-tag-label" th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</span>
                             <strong class="price-tag-amount" th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
                             <span class="price-tag-date" th:if="${pick.priceDate != null}" th:text="${pick.priceDate} + ' 가격 확인'">2026-12-25 가격 확인</span>
                             <span class="price-tag-note" th:if="${pick.windowsCostUnknown}">윈도우 구입비 별도</span>

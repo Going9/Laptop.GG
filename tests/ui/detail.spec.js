@@ -210,7 +210,7 @@ test('detail: valid recommendation conditions connect back to the result and pur
   expect(checkUrl.searchParams.getAll('carry')).toEqual(['DAILY']);
   expect(checkUrl.searchParams.getAll('os')).toEqual(['WINDOWS_PREINSTALLED']);
   await expect(page.locator('.check-condition-line'))
-    .toContainText('문서·강의, 롤·발로란트 · 120만원 · 매일 휴대 · 윈도우');
+    .toHaveText('문서·강의, 롤·발로란트 · 매일 휴대 · 120만원 · 윈도우');
   await page.locator('.check-recheck > summary').click();
   await expect(page.locator('.check-form input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
 

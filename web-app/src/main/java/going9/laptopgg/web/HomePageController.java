@@ -1,6 +1,5 @@
 package going9.laptopgg.web;
 
-import going9.laptopgg.ai.AiProperties;
 import going9.laptopgg.ai.InterpretedNeeds;
 import going9.laptopgg.ai.NeedsInterpreter;
 import going9.laptopgg.ai.Question;
@@ -14,10 +13,8 @@ import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Purpose;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,23 +38,11 @@ public class HomePageController {
     private final PublicCatalog catalog;
     private final NeedsInterpreter interpreter;
     private final InsightRecorder insights;
-    private final AiProperties aiProperties;
-    private final String openAiKey;
-    private final String openAiChatKey;
 
-    public HomePageController(
-            PublicCatalog catalog,
-            NeedsInterpreter interpreter,
-            InsightRecorder insights,
-            AiProperties aiProperties,
-            @Value("${spring.ai.openai.api-key:}") String openAiKey,
-            @Value("${spring.ai.openai.chat.api-key:}") String openAiChatKey) {
+    public HomePageController(PublicCatalog catalog, NeedsInterpreter interpreter, InsightRecorder insights) {
         this.catalog = catalog;
         this.interpreter = interpreter;
         this.insights = insights;
-        this.aiProperties = aiProperties;
-        this.openAiKey = openAiKey;
-        this.openAiChatKey = openAiChatKey;
     }
 
     @GetMapping("/")
@@ -92,12 +77,9 @@ public class HomePageController {
     }
 
     private Map<String, Object> homeModel(String interpretText, String interpretError) {
-        boolean aiEnabled = aiProperties != null && aiProperties.isEnabled()
-                && (StringUtils.hasText(openAiKey) || StringUtils.hasText(openAiChatKey));
         List<PublicCatalogCard> recent = catalog.affordableEligible(4);
         Map<String, Object> model = new LinkedHashMap<>();
         model.put("recent", recent);
-        model.put("aiEnabled", aiEnabled);
         model.put("interpretText", interpretText == null ? "" : interpretText);
         model.put("interpretError", interpretError);
         model.put("examplePrompts", EXAMPLE_PROMPTS);

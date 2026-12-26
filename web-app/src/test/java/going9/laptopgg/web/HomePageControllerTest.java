@@ -1,6 +1,5 @@
 package going9.laptopgg.web;
 
-import going9.laptopgg.ai.AiProperties;
 import going9.laptopgg.ai.InterpretedNeeds;
 import going9.laptopgg.ai.NeedsInterpreter;
 import going9.laptopgg.ai.Question;
@@ -31,22 +30,12 @@ class HomePageControllerTest {
     private final InsightRecorder insights = mock(InsightRecorder.class);
 
     @Test
-    void homeRequestsFourAffordableEligibleItemsAndShowsAiNoticeOnlyWhenEnabledWithKey() {
+    void homeRequestsFourAffordableEligibleItemsWithoutRemovedAiNoticeModel() {
         when(catalog.affordableEligible(4)).thenReturn(List.of());
-        AiProperties enabled = new AiProperties();
-        enabled.setEnabled(true);
-        ExtendedModelMap on = new ExtendedModelMap();
-        new HomePageController(catalog, interpreter, insights, enabled, "key", "").home(on);
-        assertThat(on.get("aiEnabled")).isEqualTo(true);
+        ExtendedModelMap model = new ExtendedModelMap();
+        new HomePageController(catalog, interpreter, insights).home(model);
+        assertThat(model.containsKey("aiEnabled")).isFalse();
         verify(catalog).affordableEligible(4);
-
-        ExtendedModelMap noKey = new ExtendedModelMap();
-        new HomePageController(catalog, interpreter, insights, enabled, "", "").home(noKey);
-        assertThat(noKey.get("aiEnabled")).isEqualTo(false);
-
-        ExtendedModelMap disabled = new ExtendedModelMap();
-        new HomePageController(catalog, interpreter, insights, new AiProperties(), "key", "").home(disabled);
-        assertThat(disabled.get("aiEnabled")).isEqualTo(false);
     }
 
     @Test
@@ -56,8 +45,7 @@ class HomePageControllerTest {
                 null, null, null, null, null, null, java.util.Set.of(), List.of(),
                 List.of(Question.BUDGET, Question.PURPOSE, Question.CARRY, Question.OS), Source.AI);
         when(interpreter.interpret(eq("노트북이 필요해요"), any())).thenReturn(interpreted);
-        HomePageController controller = new HomePageController(
-                catalog, interpreter, insights, new AiProperties(), "", "");
+        HomePageController controller = new HomePageController(catalog, interpreter, insights);
 
         ModelAndView mav = controller.interpret("노트북이 필요해요", new MockHttpServletRequest());
 
@@ -71,8 +59,7 @@ class HomePageControllerTest {
 
     @Test
     void interpretRejectsCrossSiteBeforeCallingInterpreter() {
-        HomePageController controller = new HomePageController(
-                catalog, interpreter, insights, new AiProperties(), "", "");
+        HomePageController controller = new HomePageController(catalog, interpreter, insights);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Sec-Fetch-Site", "cross-site");
 
