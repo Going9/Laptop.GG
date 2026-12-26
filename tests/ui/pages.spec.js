@@ -1095,8 +1095,10 @@ test('form: sticky submit bar stays reachable and clears controls at 360x800', a
   await page.evaluate(() => window.scrollTo(0, 0));
   const lastOs = page.locator('input[name="os"]').last();
   await lastOs.evaluate(node => node.focus());
-  const [lastOsBox, barBox] = await Promise.all([lastOs.boundingBox(), bar.boundingBox()]);
-  expect(lastOsBox.y + lastOsBox.height).toBeLessThanOrEqual(barBox.y + 1);
+  await expect.poll(async () => {
+    const [lastOsBox, barBox] = await Promise.all([lastOs.boundingBox(), bar.boundingBox()]);
+    return lastOsBox.y + lastOsBox.height - barBox.y;
+  }).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() =>
     parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom))).toBeGreaterThan(0);
 
