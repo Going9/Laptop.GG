@@ -49,12 +49,12 @@
                     <div class="catalog-card-body">
                         <h2 th:text="${item.name}">노트북 이름</h2>
                         <p class="catalog-specs" th:if="${!#lists.isEmpty(item.specs)}" th:text="${#strings.listJoin(item.specs, ' · ')}"></p>
-                        <span class="price-tag">
-                            <span class="price-tag-label">확인 가격</span>
-                            <span class="price-tag-amount" th:text="${item.visiblePrice == null ? '판매 페이지에서 가격 보기' : #numbers.formatInteger(item.visiblePrice,1,'COMMA') + '원'}">0원</span>
-                            <span class="price-tag-date" th:if="${item.priceDate != null}" th:text="|${item.priceDate} 확인|"></span>
-                            <span class="price-tag-note" th:if="${item.windowsCostSeparate}">윈도우 구입비 별도</span>
-                        </span>
+                        <div class="product-price">
+                            <span class="price-label">확인 가격</span>
+                            <span class="price-amount" th:text="${item.visiblePrice == null ? '판매 페이지에서 가격 보기' : #numbers.formatInteger(item.visiblePrice,1,'COMMA') + '원'}">0원</span>
+                            <span class="price-date" th:if="${item.priceDate != null}" th:text="|${item.priceDate} 확인|"></span>
+                            <span class="price-note" th:if="${item.windowsCostSeparate}">윈도우 구입비 별도</span>
+                        </div>
                     </div>
                 </a>
                 <div class="catalog-card-actions">

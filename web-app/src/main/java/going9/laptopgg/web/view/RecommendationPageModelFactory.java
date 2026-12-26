@@ -14,6 +14,7 @@ import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Exclusion;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.LaptopOffer;
+import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Pick;
 import going9.laptopgg.recommendation.Priority;
@@ -359,7 +360,8 @@ public class RecommendationPageModelFactory {
                 .filter(unknown -> !(pick.windowsCostUnknown() && "WINDOWS_COST_UNKNOWN".equals(unknown.code())))
                 .map(unknown -> new NoteView(unknown.code(), ResultShortCopy.unknownLabel(unknown)))
                 .toList();
-        String unknownSummary = unknowns.stream().map(NoteView::text).collect(Collectors.joining(" · "));
+        String unknownSummary = ResultShortCopy.unknownSentence(
+                unknowns.stream().map(NoteView::text).toList());
         return new RecommendationPickView(
                 offer.id(),
                 displayName,
@@ -378,6 +380,7 @@ public class RecommendationPageModelFactory {
                         .map(reason -> new NoteView(reason.code(), ResultShortCopy.reason(reason, carry)))
                         .toList(),
                 pick.cautions().stream()
+                        .filter(caution -> showCaution(caution, needs))
                         .map(caution -> new NoteView(caution.code(),
                                 ResultShortCopy.caution(caution, offer.ramGb(), offer.storageGb(), hasWindowsLicense)))
                         .toList(),
@@ -400,6 +403,17 @@ public class RecommendationPageModelFactory {
                 capacityLine,
                 bodyLine,
                 unknownSummary);
+    }
+
+    private static boolean showCaution(Note caution, BuyerNeeds needs) {
+        if (!"SRGB_LOW".equals(caution.code()) || needs == null) {
+            return true;
+        }
+        if (needs.primaryPurpose() == Purpose.PHOTO_DESIGN || needs.primaryPurpose() == Purpose.VIDEO_EDIT) {
+            return true;
+        }
+        return needs.secondaryPurposes().stream()
+                .anyMatch(purpose -> purpose == Purpose.PHOTO_DESIGN || purpose == Purpose.VIDEO_EDIT);
     }
 
     private static String detailUrl(long id, NeedsForm conditions) {

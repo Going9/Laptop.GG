@@ -6,6 +6,8 @@ import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.Relaxation;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ResultShortCopyTest {
@@ -71,6 +73,17 @@ class ResultShortCopyTest {
                 .isEqualTo("화면 크기");
         Note unlisted = note("NEW_UNKNOWN_CODE", "새 확인 항목");
         assertThat(ResultShortCopy.unknownLabel(unlisted)).isEqualTo("새 확인 항목");
+    }
+
+    @Test
+    void groupsUnknownLabelsIntoOneSentenceWithMatchingParticle() {
+        assertThat(ResultShortCopy.unknownSentence(List.of("화면 색 범위")))
+                .isEqualTo("화면 색 범위는 확인하지 못했어요.");
+        assertThat(ResultShortCopy.unknownSentence(List.of("화면 색 범위", "배터리 용량")))
+                .isEqualTo("화면 색 범위, 배터리 용량은 확인하지 못했어요.");
+        assertThat(ResultShortCopy.unknownSentence(List.of("배터리 용량", "화면 색 범위")))
+                .isEqualTo("배터리 용량, 화면 색 범위는 확인하지 못했어요.");
+        assertThat(ResultShortCopy.unknownSentence(List.of())).isEmpty();
     }
 
     @Test

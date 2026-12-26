@@ -6,12 +6,12 @@ import going9.laptopgg.ai.Question;
 import going9.laptopgg.ai.Source;
 import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.catalog.PublicCatalog;
-import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Purpose;
+import going9.laptopgg.web.view.HomeRecentItem;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
@@ -30,10 +30,16 @@ import java.util.Map;
 
 @PageController
 public class HomePageController {
-    private static final List<String> EXAMPLE_PROMPTS = List.of(
-            "대학생이고 매일 통학해요. 문서 작업과 가끔 롤을 해요. 예산은 100만원이에요.",
-            "재택근무를 주로 하고 가끔 출장을 가요. 코딩을 해요. 예산은 170만원이에요.",
-            "사진 보정을 자주 해요. 가끔 들고 다녀요. 예산은 150만원이에요.");
+    private static final List<ExamplePrompt> EXAMPLE_PROMPTS = List.of(
+            new ExamplePrompt("100만원 대학생",
+                    "대학생이고 매일 통학해요. 문서 작업과 가끔 롤을 해요. 예산은 100만원이에요."),
+            new ExamplePrompt("170만원 코딩",
+                    "재택근무를 주로 하고 가끔 출장을 가요. 코딩을 해요. 예산은 170만원이에요."),
+            new ExamplePrompt("150만원 사진",
+                    "사진 보정을 자주 해요. 가끔 들고 다녀요. 예산은 150만원이에요."));
+
+    public record ExamplePrompt(String label, String text) {
+    }
 
     private final PublicCatalog catalog;
     private final NeedsInterpreter interpreter;
@@ -84,7 +90,9 @@ public class HomePageController {
     }
 
     private Map<String, Object> homeModel(String interpretText, String interpretError) {
-        List<PublicCatalogCard> recent = catalog.affordableEligible(4);
+        List<HomeRecentItem> recent = catalog.affordableEligible(4).stream()
+                .map(HomeRecentItem::from)
+                .toList();
         Map<String, Object> model = new LinkedHashMap<>();
         model.put("recent", recent);
         model.put("interpretText", interpretText == null ? "" : interpretText);

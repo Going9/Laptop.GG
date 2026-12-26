@@ -7,6 +7,8 @@ public record RecommendationCardPageModel(
         String title,
         String field,
         String progress,
+        int step,
+        int total,
         List<Choice> choices,
         boolean budgetInput
 ) {

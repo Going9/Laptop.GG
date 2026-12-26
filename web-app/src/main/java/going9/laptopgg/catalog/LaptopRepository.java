@@ -38,7 +38,7 @@ public interface LaptopRepository extends JpaRepository<Laptop, Long> {
             select l.id as id, l.name as name, l.imageUrl as imageUrl, l.price as price,
                    l.cpu as cpu, l.ramSize as ramSize, l.storageCapacity as storageCapacity,
                    l.priceCheckedAt as priceCheckedAt, l.resolution as resolution,
-                   l.cpuManufacturer as cpuManufacturer, l.os as os
+                   l.cpuManufacturer as cpuManufacturer, l.os as os, l.screenSize as screenSize
             from Laptop l
             where l.affiliateActive = true and l.affiliateUrl is not null
             order by l.id desc
@@ -52,7 +52,7 @@ public interface LaptopRepository extends JpaRepository<Laptop, Long> {
     @Query("""
             select new going9.laptopgg.catalog.PublicCatalogCard(
                 l.id, l.name, l.imageUrl, l.price, l.cpu, l.ramSize, l.storageCapacity, l.priceCheckedAt,
-                l.resolution, l.cpuManufacturer, l.os)
+                l.resolution, l.cpuManufacturer, l.os, l.screenSize)
             from Laptop l
             where l.affiliateActive = true and l.affiliateUrl is not null and l.id in :ids
             """)
@@ -76,7 +76,7 @@ public interface LaptopRepository extends JpaRepository<Laptop, Long> {
     @Query(value = """
             select new going9.laptopgg.catalog.PublicCatalogCard(
                 l.id, l.name, l.imageUrl, l.price, l.cpu, l.ramSize, l.storageCapacity,
-                l.priceCheckedAt, l.resolution, l.cpuManufacturer, l.os)
+                l.priceCheckedAt, l.resolution, l.cpuManufacturer, l.os, l.screenSize)
             from Laptop l
             where l.affiliateActive = true and l.affiliateUrl is not null
             order by l.id desc
@@ -90,7 +90,7 @@ public interface LaptopRepository extends JpaRepository<Laptop, Long> {
     @Query(value = """
             select new going9.laptopgg.catalog.PublicCatalogCard(
                 l.id, l.name, l.imageUrl, l.price, l.cpu, l.ramSize, l.storageCapacity,
-                l.priceCheckedAt, l.resolution, l.cpuManufacturer, l.os)
+                l.priceCheckedAt, l.resolution, l.cpuManufacturer, l.os, l.screenSize)
             from Laptop l
             where l.affiliateActive = true and l.affiliateUrl is not null
             order by case when l.price is null then 1 else 0 end asc, l.price asc, l.id desc
@@ -104,7 +104,7 @@ public interface LaptopRepository extends JpaRepository<Laptop, Long> {
     @Query(value = """
             select new going9.laptopgg.catalog.PublicCatalogCard(
                 l.id, l.name, l.imageUrl, l.price, l.cpu, l.ramSize, l.storageCapacity,
-                l.priceCheckedAt, l.resolution, l.cpuManufacturer, l.os)
+                l.priceCheckedAt, l.resolution, l.cpuManufacturer, l.os, l.screenSize)
             from Laptop l
             where l.affiliateActive = true and l.affiliateUrl is not null
               and locate(lower(:query), lower(l.name)) > 0
@@ -120,7 +120,7 @@ public interface LaptopRepository extends JpaRepository<Laptop, Long> {
     @Query(value = """
             select new going9.laptopgg.catalog.PublicCatalogCard(
                 l.id, l.name, l.imageUrl, l.price, l.cpu, l.ramSize, l.storageCapacity,
-                l.priceCheckedAt, l.resolution, l.cpuManufacturer, l.os)
+                l.priceCheckedAt, l.resolution, l.cpuManufacturer, l.os, l.screenSize)
             from Laptop l
             where l.affiliateActive = true and l.affiliateUrl is not null
               and locate(lower(:query), lower(l.name)) > 0
@@ -157,5 +157,7 @@ public interface LaptopRepository extends JpaRepository<Laptop, Long> {
         String getCpuManufacturer();
 
         String getOs();
+
+        Integer getScreenSize();
     }
 }

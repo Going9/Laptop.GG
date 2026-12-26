@@ -177,11 +177,15 @@
             </div>
         </details>
 
+        <p class="sr-only" role="status" aria-live="polite" data-needs-status></p>
         <div class="form-submit-bar">
-            <button type="submit" class="button button-primary form-submit">추천 결과 보기</button>
+            <button type="submit" class="button button-primary form-submit" data-submit-button>
+                <span class="spin" aria-hidden="true" hidden></span>
+                <span data-submit-label>추천 결과 보기</span>
+            </button>
         </div>
     </form>
-    <p class="form-restart"><a class="text-link" href="/recommends">처음부터 다시 고르기</a></p>
+    <p class="form-restart"><a class="button" href="/recommends">처음부터 다시 고르기</a></p>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 <script defer th:src="@{/recommendation-form.js}"></script>

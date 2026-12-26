@@ -24,8 +24,12 @@ class FasterInterpretTest {
         Field field = HomePageController.class.getDeclaredField("EXAMPLE_PROMPTS");
         field.setAccessible(true);
         @SuppressWarnings("unchecked")
-        List<String> prompts = (List<String>) field.get(null);
+        List<HomePageController.ExamplePrompt> examples =
+                (List<HomePageController.ExamplePrompt>) field.get(null);
+        List<String> prompts = examples.stream().map(HomePageController.ExamplePrompt::text).toList();
 
+        assertThat(examples).extracting(HomePageController.ExamplePrompt::label)
+                .containsExactly("100만원 대학생", "170만원 코딩", "150만원 사진");
         assertThat(ExampleNeeds.prompts()).containsExactlyInAnyOrderElementsOf(prompts);
 
         record Expected(int budgetWon, Purpose primary, List<Purpose> secondary, Carry carry) {

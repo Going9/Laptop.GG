@@ -72,6 +72,25 @@ final class ResultShortCopy {
         };
     }
 
+    static String unknownSentence(List<String> labels) {
+        if (labels == null || labels.isEmpty()) {
+            return "";
+        }
+        String last = labels.get(labels.size() - 1);
+        return String.join(", ", labels) + topicParticle(last) + " 확인하지 못했어요.";
+    }
+
+    private static String topicParticle(String label) {
+        if (label == null || label.isBlank()) {
+            return "는";
+        }
+        char last = label.trim().charAt(label.trim().length() - 1);
+        if (last >= 0xAC00 && last <= 0xD7A3) {
+            return (last - 0xAC00) % 28 == 0 ? "는" : "은";
+        }
+        return "는";
+    }
+
     static String reason(Note note, Carry carry) {
         return switch (note.code()) {
             case "MOBILITY_OK" -> (carry == Carry.DAILY ? "매일" : "가끔") + " 들고 다니기 좋아요.";

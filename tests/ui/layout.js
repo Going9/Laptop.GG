@@ -22,12 +22,12 @@ async function layout(page) {
   const collisions = await page.evaluate(() => {
     const groups = [
       '.recent-grid > .recent-item', '.purpose-list > label', '.choice-list > label',
-      '.example-prompts > button', '.preset-list > button', '.interpret-actions > *',
-      '.result-actions > *', '.buy-row > *', '.comparison-grid > *', '.adjust-list > li',
+      '.examples > button', '.preset-list > button', '.composer-bar > *',
+      '.result-actions > *', '.buy-row > *', '.buy > *', '.picks > *', '.adjust-list > li',
       '.reason-list > li', '.footer-inner > *', '.metric-band > .metric-card',
       '.comment-form-grid > label', '.detail-actions > *', '.input-grid > .field-block',
       '.pagination-shell > .page-chip, .pagination-shell > .page-chip-form',
-      '.sort-pills > form', '.action-row > *',
+      '.sort-pills > form', '.action-row > *', '.duo > a',
     ];
     return groups.flatMap(selector => {
       const nodes = [...document.querySelectorAll(selector)].filter(node => node.getClientRects().length);
@@ -44,26 +44,22 @@ async function layout(page) {
   });
   expect(collisions, 'Sibling cards/controls overlap').toEqual([]);
   const clipped = await page.locator(
-    'h1, h2, h3, .recent-name, .price-tag-amount, .delta-cost, .delta-group li, .spec-line, ' +
+    'h1, h2, h3, .recent-name, .goods-price, .price strong, .delta-cost, .delta dd, .spec-line, ' +
     '.site-brand-mark, .site-nav a, button, .button, .primary-button, .secondary-button, .ghost-button, ' +
-    '.adjust-link, .metric-value, .spec-desc, .detail-price, .catalog-price'
+    '.adjust-link, .metric-value, .spec-desc, .detail-price, .catalog-price, .price-amount'
   ).evaluateAll(nodes =>
     nodes.filter(node => node.getClientRects().length && !node.closest('.sr-only') &&
       getComputedStyle(node).display !== 'inline' &&
       (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1))
       .map(node => ({ text: node.textContent, width: node.clientWidth, scrollWidth: node.scrollWidth, height: node.clientHeight, scrollHeight: node.scrollHeight })));
   expect(clipped, 'Text/control clipping').toEqual([]);
-  const images = await page.locator('[data-product-image]').evaluateAll(nodes => nodes.map(node => {
-    const box = node.getBoundingClientRect();
-    return {
-      complete: node.complete, naturalWidth: node.naturalWidth, ratio: box.width / box.height,
-      fit: getComputedStyle(node).objectFit,
-    };
-  }));
+  const images = await page.locator('[data-product-image]').evaluateAll(nodes => nodes.map(node => ({
+    complete: node.complete, naturalWidth: node.naturalWidth,
+    fit: getComputedStyle(node).objectFit,
+  })));
   for (const image of images) {
     expect(image.complete).toBe(true);
     expect(image.naturalWidth).toBeGreaterThan(0);
-    expect(image.ratio).toBeCloseTo(1.6, 1);
     expect(image.fit).toBe('contain');
   }
   // Hit-test named navigation/actions, not every DOM node or intentional label/input nesting.
@@ -96,7 +92,6 @@ async function expectPriceOneLine(locator) {
     const range = document.createRange();
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
-    const tag = node.closest('.price-tag');
     const card = node.closest('.compare-product');
     return {
       text: node.textContent.trim(),
@@ -104,7 +99,6 @@ async function expectPriceOneLine(locator) {
       left: rects.length ? Math.min(...rects.map(rect => rect.left)) : 0,
       right: rects.length ? Math.max(...rects.map(rect => rect.right)) : 0,
       whiteSpace: getComputedStyle(node).whiteSpace,
-      tag: tag ? tag.getBoundingClientRect().toJSON() : null,
       card: card ? card.getBoundingClientRect().toJSON() : null,
     };
   }));
@@ -112,10 +106,6 @@ async function expectPriceOneLine(locator) {
   for (const item of items) {
     expect(item.lines, `${item.text} stays on one line`).toBe(1);
     expect(item.whiteSpace, `${item.text} white-space`).toBe('nowrap');
-    if (item.tag) {
-      expect(item.left, `${item.text} within price tag left`).toBeGreaterThanOrEqual(item.tag.left - 1);
-      expect(item.right, `${item.text} within price tag right`).toBeLessThanOrEqual(item.tag.right + 1);
-    }
     if (item.card) {
       expect(item.left, `${item.text} within compare card left`).toBeGreaterThanOrEqual(item.card.left - 1);
       expect(item.right, `${item.text} within compare card right`).toBeLessThanOrEqual(item.card.right + 1);

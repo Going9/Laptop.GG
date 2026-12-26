@@ -28,7 +28,11 @@
                 <label class="field-label" for="product-text">상품 문구 (최대 500자)</label>
                 <textarea id="product-text" name="text" rows="4" maxlength="500" required
                           placeholder="예: 삼성 NT750X i5-1334U 16GB 512GB 14인치 1.2kg 80만원"></textarea>
-                <button type="submit" class="button button-secondary">문구에서 입력칸 채우기</button>
+                <button type="submit" class="button button-secondary check-interpret-submit" data-submit-button>
+                    <span class="spin" aria-hidden="true" hidden></span>
+                    <span data-submit-label>문구에서 입력칸 채우기</span>
+                </button>
+                <p class="sr-only" role="status" aria-live="polite" data-check-interpret-status></p>
             </form>
         </details>
     </section>

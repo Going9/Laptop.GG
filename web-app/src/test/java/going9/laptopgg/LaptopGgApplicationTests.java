@@ -38,6 +38,19 @@ class LaptopGgApplicationTests {
     }
 
     @Test
+    void unversionedIconUrlsAreServedWithTheirContentTypes() throws Exception {
+        mockMvc.perform(get("/favicon.ico"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/x-icon"));
+        mockMvc.perform(get("/favicon.svg"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/svg+xml"));
+        mockMvc.perform(get("/apple-touch-icon.png"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"));
+    }
+
+    @Test
     void webContextDoesNotLoadCrawlerBeans() {
         Set<String> beanNames = Set.of(beanFactory.getBeanDefinitionNames());
 

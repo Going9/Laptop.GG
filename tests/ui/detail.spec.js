@@ -159,7 +159,7 @@ test('detail: freedos shows separate windows cost note in top price and mobile p
   const errors = guardConsole(page);
   await page.goto('/laptops/2');
   await expect(page.locator('.detail-price')).toHaveText('700,000원');
-  await expect(page.locator('.detail-price-tag .price-tag-note')).toHaveText('윈도우 구입비 별도');
+  await expect(page.locator('.detail-price-block .price-note')).toHaveText('윈도우 구입비 별도');
   const sticky = page.locator('.detail-sticky-bar');
   if (info.project.use.viewport.width < 900) {
     await expect(sticky).toBeVisible();
@@ -182,9 +182,9 @@ test('detail: freedos shows separate windows cost note in top price and mobile p
   await layout(page);
 
   await page.goto('/laptops/3');
-  await expect(page.locator('.price-tag-note, .sticky-note')).toHaveCount(0);
+  await expect(page.locator('.price-note, .sticky-note')).toHaveCount(0);
   await page.goto('/laptops/29');
-  await expect(page.locator('.price-tag-note, .sticky-note')).toHaveCount(0);
+  await expect(page.locator('.price-note, .sticky-note')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -199,7 +199,7 @@ test('detail: valid recommendation conditions connect back to the result and pur
   const actionButtons = await page.locator('.detail-actions .button').all();
   expect(actionButtons).toHaveLength(3);
   for (const action of actionButtons) {
-    expect(Math.round((await action.boundingBox()).height)).toBe(48);
+    expect(Math.round((await action.boundingBox()).height)).toBe(52);
   }
   await checkLink.click();
   const checkUrl = new URL(page.url());
