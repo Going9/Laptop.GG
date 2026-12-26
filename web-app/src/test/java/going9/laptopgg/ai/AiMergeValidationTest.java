@@ -166,6 +166,9 @@ class AiMergeValidationTest {
 
             InterpretedNeeds noLicense = fixture.needs.interpret("윈도우 라이선스가 없어요", "client");
             assertThat(noLicense.allowedOs()).containsExactly(OsChoice.WINDOWS_PREINSTALLED);
+
+            InterpretedNeeds unrelatedInstall = fixture.needs.interpret("포토샵 프로그램을 직접 설치할 거예요", "client");
+            assertThat(unrelatedInstall.allowedOs()).isEmpty();
         }
 
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
@@ -184,13 +187,24 @@ class AiMergeValidationTest {
                 AiTestSupport.needsJson(
                         null, null, null, null, aiSelfInstallOnly, null,
                         null, null, null, null, null, null, null, null)))) {
+            int call = 0;
             for (String text : List.of(
                     "프리도스도 괜찮아요",
                     "윈도우는 직접 설치할게요",
                     "윈도우 없어도 돼요",
                     "윈도우 미포함도 괜찮아요",
-                    "윈도우 라이선스(제품키)가 있어요")) {
-                InterpretedNeeds result = fixture.needs.interpret(text, "client");
+                    "윈도우 라이선스(제품키)가 있어요",
+                    "프리도스도 상관없어요",
+                    "프리도스 가능",
+                    "윈도우는 제가 깔게요",
+                    "윈도우 설치는 직접 할 수 있어요",
+                    "윈도우 미포함 제품도 좋아요",
+                    "윈도우 없어도 상관없어요",
+                    "윈도우 정품키 있어요",
+                    "윈도우 라이선스 보유 중이에요",
+                    "OS 없는 제품도 괜찮아요",
+                    "노트북은 프리도스로 사서 윈도우 깔아 쓸 거예요")) {
+                InterpretedNeeds result = fixture.needs.interpret(text, "client-" + call++);
                 assertThat(result.source()).isEqualTo(Source.AI);
                 assertThat(result.allowedOs()).as(text).containsExactly(OsChoice.WINDOWS_SELF_INSTALL);
             }

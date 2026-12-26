@@ -125,17 +125,26 @@ final class NeedsRules {
                     + "(?<![가-힣])맥(?=$|[\\s,./!?]|"
                     + "(?:과|와|도|이|가|은|는|을|를|이랑|랑|하고|만|부터|까지|보다|처럼)(?![가-힣]))",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern OS_CONTEXT = Pattern.compile(
+            "윈도우|윈도|windows|운영체제|(?<![a-z])os(?![a-z])",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern MAC_REJECT = Pattern.compile(
+            "^\\s*(?:은|는|이|가|도)?\\s*(?:말고|빼고|제외|싫)",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern DIRECT_SELF_INSTALL = Pattern.compile(
-            "직접[^.!?。\\n]{0,12}(?:설치|셋업|깔)",
+            "직접[^.!?。\\n]{0,12}(?:설치|셋업|깔)"
+                    + "|(?:설치|셋업|깔)[^.!?。\\n]{0,10}직접"
+                    + "|(?:제가|내가|스스로)[^.!?。\\n]{0,6}(?:설치|셋업|깔)"
+                    + "|(?:윈도우|윈도|windows)[^.!?。\\n]{0,10}깔아",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern WINDOWS_ABSENCE_ACCEPTED = Pattern.compile(
-            "(?:윈도우|윈도|windows)[^.!?。\\n]{0,16}"
+            "(?:윈도우|윈도|windows|운영체제|(?<![a-z])os(?![a-z]))[^.!?。\\n]{0,16}"
                     + "(?:없어도|없이도|없는\\s*(?:것|제품|모델)?도?|미포함(?:도|은|는|이|가|을|를)?)"
                     + "[^.!?。\\n]{0,16}"
                     + "(?:괜찮|상관\\s*없|좋|허용|가능|돼|되|ok|fine)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern SELF_INSTALL_REJECT = Pattern.compile(
-            "싫|말고|빼고|제외|불필요|별로|꺼려|꺼림|불가|않|없|"
+            "싫|말고|빼고|제외|불필요|별로|꺼려|꺼림|불가|않|(?<!상관)(?<!문제)(?<!관계)없|"
                     + "(?:안|못)\\s*(?:돼|되|됨|할|해|함|쓰|써|사|살|가능|원|필요|좋|고)|"
                     + "not\\s+possible|don'?t\\s+want|no\\s+need|without\\s+(?:free\\s*dos|freedos)",
             Pattern.CASE_INSENSITIVE);
@@ -298,9 +307,8 @@ final class NeedsRules {
     private static List<OsChoice> interpretOs(String text) {
         LinkedHashSet<OsChoice> choices = new LinkedHashSet<>();
         boolean windows = WINDOWS.matcher(text).find();
-        boolean mac = MAC.matcher(text).find();
 
-        if (mac) {
+        if (hasAllowedMac(text)) {
             choices.add(OsChoice.MACOS);
         }
         if (windows) {
@@ -327,8 +335,10 @@ final class NeedsRules {
         }
         Matcher direct = DIRECT_SELF_INSTALL.matcher(text);
         while (direct.find()) {
-            if (!SELF_INSTALL_REJECT.matcher(windowAround(
-                    text, direct.start(), direct.end(), 4, 14)).find()) {
+            String sentence = sentenceAround(text, direct.start(), direct.end());
+            if (OS_CONTEXT.matcher(sentence).find()
+                    && !SELF_INSTALL_REJECT.matcher(windowAround(
+                            text, direct.start(), direct.end(), 4, 14)).find()) {
                 return true;
             }
         }
@@ -340,6 +350,29 @@ final class NeedsRules {
             }
         }
         return Boolean.TRUE.equals(interpretWindowsLicense(text));
+    }
+
+    private static boolean hasAllowedMac(String text) {
+        Matcher mac = MAC.matcher(text);
+        while (mac.find()) {
+            String after = windowAround(text, mac.end(), mac.end(), 0, 12);
+            if (!MAC_REJECT.matcher(after).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String sentenceAround(String text, int start, int end) {
+        int left = start;
+        while (left > 0 && !clauseBoundary(text.charAt(left - 1))) {
+            left--;
+        }
+        int right = end;
+        while (right < text.length() && !clauseBoundary(text.charAt(right))) {
+            right++;
+        }
+        return text.substring(left, right);
     }
 
     private static String windowAround(String text, int start, int end, int before, int after) {

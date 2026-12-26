@@ -77,51 +77,71 @@ class RulesInterpreterTest {
         assertThat(NeedsRules.interpret(text).carry()).isEqualTo(expected);
     }
 
-    @Test
-    void interpretsOsChoicesAndOnlyAllowsSelfInstallWithExplicitEvidence() {
-        assertThat(NeedsRules.interpret("윈도우 노트북").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
-        assertThat(NeedsRules.interpret("윈도우가 필요해요").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
-        assertThat(NeedsRules.interpret("맥북 원해요").allowedOs())
-                .containsExactly(OsChoice.MACOS);
-        assertThat(NeedsRules.interpret("맥과 윈도우").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS);
-        assertThat(NeedsRules.interpret("윈도우 포함").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
-        assertThat(NeedsRules.interpret("프리도스로 살게요").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_SELF_INSTALL);
+    static Stream<Arguments> osCases() {
+        return Stream.of(
+                Arguments.of("윈도우 노트북", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우가 필요해요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("맥북 원해요", List.of(OsChoice.MACOS)),
+                Arguments.of("맥과 윈도우", List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS)),
+                Arguments.of("윈도우 포함", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("프리도스로 살게요", List.of(OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("프리도스도 괜찮아요", List.of(OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우는 직접 설치할게요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우 없어도 돼요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우 미포함도 괜찮아요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우 라이선스(제품키)가 있어요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("프리도스는 싫어요", List.of()),
+                Arguments.of("프리도스 말고", List.of()),
+                Arguments.of("직접 설치하기 싫어요", List.of()),
+                Arguments.of("윈도우 설치된 걸로", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 라이선스가 없어요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 없어도 안 돼요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("예산 120만원", List.of()),
+                Arguments.of("윈도우 꼭 깔려 있어야 해요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 설치돼 있는 제품이면 좋겠어요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 없으면 안 돼요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 없는 건 싫어요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 설치 안 된 건 빼 주세요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("프리도스는 빼고 윈도우로", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 직접 설치는 못 해요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 설치할 줄 몰라요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 11 홈 포함", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("윈도우 키가 없어요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("맥 말고 윈도우요", List.of(OsChoice.WINDOWS_PREINSTALLED)),
+                Arguments.of("프리도스도 상관없어요", List.of(OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("프리도스 가능", List.of(OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우는 제가 깔게요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우 설치는 직접 할 수 있어요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우 미포함 제품도 좋아요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우 없어도 상관없어요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우 정품키 있어요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("윈도우 라이선스 보유 중이에요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("OS 없는 제품도 괜찮아요", List.of(OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("노트북은 프리도스로 사서 윈도우 깔아 쓸 거예요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL)),
+                Arguments.of("맥북이나 윈도우 둘 다 괜찮아요",
+                        List.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS)),
+                Arguments.of("코딩용 150만원 가끔 들고 다녀요", List.of()),
+                Arguments.of("포토샵 프로그램을 직접 설치할 거예요", List.of()),
+                Arguments.of("프리도스 제외", List.of()));
+    }
 
-        for (String text : List.of(
-                "프리도스도 괜찮아요",
-                "윈도우는 직접 설치할게요",
-                "윈도우 없어도 돼요",
-                "윈도우 미포함도 괜찮아요",
-                "윈도우 라이선스(제품키)가 있어요")) {
-            assertThat(NeedsRules.interpret(text).allowedOs()).as(text)
-                    .contains(OsChoice.WINDOWS_SELF_INSTALL);
-        }
-        assertThat(NeedsRules.interpret("프리도스도 괜찮아요").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_SELF_INSTALL);
-        for (String text : List.of(
-                "윈도우는 직접 설치할게요",
-                "윈도우 없어도 돼요",
-                "윈도우 미포함도 괜찮아요",
-                "윈도우 라이선스(제품키)가 있어요")) {
-            assertThat(NeedsRules.interpret(text).allowedOs()).as(text)
-                    .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL);
-        }
-
-        assertThat(NeedsRules.interpret("프리도스는 싫어요").allowedOs()).isEmpty();
-        assertThat(NeedsRules.interpret("프리도스 말고").allowedOs()).isEmpty();
-        assertThat(NeedsRules.interpret("직접 설치하기 싫어요").allowedOs()).isEmpty();
-        assertThat(NeedsRules.interpret("윈도우 설치된 걸로").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
-        assertThat(NeedsRules.interpret("윈도우 라이선스가 없어요").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
-        assertThat(NeedsRules.interpret("윈도우 없어도 안 돼요").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
-        assertThat(NeedsRules.interpret("예산 120만원").allowedOs()).isEmpty();
+    @ParameterizedTest
+    @MethodSource("osCases")
+    void interpretsOsChoices(String text, List<OsChoice> expected) {
+        assertThat(NeedsRules.interpret(text).allowedOs())
+                .as(text)
+                .containsExactlyElementsOf(expected);
     }
 
     @Test
