@@ -195,12 +195,6 @@
 
         <section class="empty-result" th:if="${result.a == null}" aria-labelledby="empty-title">
             <h2 id="empty-title">조건에 맞는 제품을 찾지 못했어요</h2>
-            <ul class="reason-list" th:if="${!#lists.isEmpty(result.noResultReasons)}">
-                <li th:each="reason : ${result.noResultReasons}">
-                    <span th:text="${reason.label}">예산을 넘어요</span>
-                    <span class="reason-count" th:text="${reason.count + '개'}">0개</span>
-                </li>
-            </ul>
             <div class="relaxation-panel" th:if="${!#lists.isEmpty(result.relaxations)}">
                 <h3 class="relaxation-title">이렇게 바꾸면 있어요</h3>
                 <ul class="relaxation-list">
@@ -211,6 +205,15 @@
                             <span class="relaxation-label" th:text="${suggestion.shortLabel}">예산 올리기</span>
                             <span class="relaxation-amount" th:text="${suggestion.amountText}">1,050,000원</span>
                         </a>
+                    </li>
+                </ul>
+            </div>
+            <div class="reason-panel" th:if="${!#lists.isEmpty(result.noResultReasons)}">
+                <h3 class="reason-title">맞지 않은 이유</h3>
+                <ul class="reason-list">
+                    <li th:each="reason : ${result.noResultReasons}">
+                        <span th:text="${reason.label}">예산을 넘어요</span>
+                        <span class="reason-count" th:text="${reason.count + '개'}">0개</span>
                     </li>
                 </ul>
             </div>
@@ -231,7 +234,7 @@
                        data-track-event="ADJUST_CLICK" data-track-slot="A"
                        th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">
                         <span class="adjust-label" th:text="${adjustment.label}">예산을 10만원 낮추면</span>
-                        <span class="adjust-result" th:if="${adjustment.adjustedAName != null}"><span th:text="${adjustment.adjustedAName}">A 노트북</span>, <span class="adjust-amount" th:text="${#numbers.formatInteger(adjustment.adjustedATotalCostWon, 1, 'COMMA') + '원'}">840,000원</span>으로 바뀌어요</span>
+                        <span class="adjust-result" th:if="${adjustment.adjustedAName != null}"><span th:text="${adjustment.adjustedAName}">A 노트북</span> · <span class="adjust-amount" th:text="${#numbers.formatInteger(adjustment.adjustedATotalCostWon, 1, 'COMMA') + '원'}">840,000원</span></span>
                         <span class="adjust-result" th:if="${adjustment.adjustedAName == null}" th:text="${adjustment.resultText}">결과가 같아요</span>
                     </a>
                 </li>

@@ -89,11 +89,12 @@
         </fieldset>
 
         <div class="form-divider" aria-hidden="true"></div>
-        <fieldset class="form-group" id="field-os" tabindex="-1"
+        <fieldset class="form-group" id="field-os" tabindex="-1" aria-describedby="os-error"
                   th:classappend="${asked != null and asked.contains('OS') ? 'needs-answer' : ''}">
             <legend>운영체제
                 <span class="ask-badge" th:if="${asked != null and asked.contains('OS')}">이 부분만 더 알려 주세요</span>
             </legend>
+            <p class="form-error field-error" id="os-error" role="alert" hidden></p>
             <div class="choice-list">
                 <label class="choice-inline" th:each="option : ${formPage.osOptions}">
                     <input type="checkbox" name="os" th:value="${option.value}"
@@ -184,11 +185,11 @@
             </div>
         </details>
 
-        <div class="form-actions">
+        <div class="form-submit-bar">
             <button type="submit" class="button button-primary form-submit">추천 결과 보기</button>
-            <a class="text-link" href="/recommends">처음부터 다시 고르기</a>
         </div>
     </form>
+    <p class="form-restart"><a class="text-link" href="/recommends">처음부터 다시 고르기</a></p>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 <script defer th:src="@{/recommendation-form.js}"></script>
