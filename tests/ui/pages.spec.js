@@ -831,6 +831,35 @@ test('sentence cards: option grid is one column at 360 and two equal single-line
   expect(errors).toEqual([]);
 });
 
+test('sentence cards: example prompt asks only the OS card', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  const example = page.locator('[data-example-text]').first();
+  const sentence = await example.getAttribute('data-example-text');
+  await example.click();
+  const textarea = page.getByLabel('원하는 노트북', { exact: true });
+  await expect(textarea).toHaveValue(sentence);
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/recommends\/ask\?/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('어떤 노트북이 좋으세요?');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.locator('.card-progress')).toHaveCount(0);
+  await expect(page.locator('.card-choice-form button')).toHaveText([
+    '윈도우 노트북', '맥북', '둘 다 괜찮아요', '윈도우를 따로 사서 설치할게요']);
+  expect(decodeURIComponent(page.url())).not.toContain(sentence);
+  await expect(page.locator('#main-content')).not.toContainText(sentence);
+  await layout(page);
+
+  await page.getByRole('button', { name: '윈도우 노트북', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+  await expect(page.locator('.condition-line')).toHaveText(
+    '문서·강의, 롤·발로란트 · 매일 휴대 · 100만원 · 윈도우');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('sentence cards: invalid edited value reasks that question and keeps valid conditions', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/recommends/ask?purpose=DOCUMENT&budget=1200000&carry=BAD_CARRY&os=WINDOWS_PREINSTALLED');
