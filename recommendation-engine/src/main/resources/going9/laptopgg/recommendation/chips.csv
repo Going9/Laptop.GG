@@ -22,6 +22,6 @@ GPU,ANY,(?<![A-Z0-9])RTX\s*(?:4060|5060|4070|3070|3080)(?![0-9]),4,RTX 4060·407
 GPU,ANY,(?<![A-Z0-9])RTX\s*(?:4050|5050|3060)(?![0-9])|(?<![A-Z0-9])(?:RADEON\s*)?(?:8050S|8060S)(?![A-Z0-9]),3,RTX 4050·5050·3060·Radeon 8050S·8060S
 GPU,ANY,(?<![A-Z0-9])(?:RTX\s*(?:2050|3050)(?:\s*TI)?|GTX\s*1650(?:\s*TI)?)(?![0-9])|ARC\s*B(?:370|390)(?![0-9]),2,RTX 2050·3050·GTX 1650·Arc B370·B390
 GPU,ANY,(?<![A-Z0-9])(?:RADEON\s*)?(?:680M|660M|740M|760M|780M|840M|860M|880M|890M)(?![A-Z0-9]),1,Radeon 고성능 내장
-GPU,ANY,ARC\s*(?:130V|140V|140T)(?![A-Z0-9]),1,Arc 고성능 내장
+GPU,ANY,ARC\s*(?:130V|140V|140T|130T|[78]\s*코어|[78]\s*-\s*CORE)(?![A-Z0-9]),1,Arc 고성능 내장
 GPU,ANY,ADRENO(?![A-Z]),1,Adreno
 GPU,ANY,INTEL\s+GRAPHICS|IRIS\s+XE|UHD\s+GRAPHICS|VEGA|(?<![A-Z0-9])(?:AMD\s+)?RADEON\s*(?:GRAPHICS|610M)(?![A-Z0-9])|(?<![A-Z0-9])ARC(?![A-Z0-9]),0,기본 내장
