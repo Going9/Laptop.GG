@@ -1150,9 +1150,13 @@ class RecommendationIntegrationTest {
         String visibleBody = html.substring(html.indexOf("<body"));
         assertThat(html.indexOf("A 노트북")).isLessThan(html.indexOf("B 노트북"));
         assertThat(html).doesNotContain("보류 노트북");
+        assertThat(html).contains(
+                "<title>Laptop.GG · 나에게 맞는 노트북 추천</title>",
+                "<meta name=\"description\" content=\"하는 일과 예산을 적으면 맞는 노트북과 감수할 점을 알려 드려요.\">");
         assertThat(visibleBody).contains(
-                "이 노트북, 사도 될까요?",
                 "어떤 노트북이 필요하세요?",
+                "원하는 노트북",
+                "placeholder=\"원하는 노트북을 적어 주세요. 하는 일과 예산, 들고 다니는지까지 적으면 좋아요.\"",
                 "maxlength=\"500\"",
                 "노트북 추천 받기",
                 "직접 고를게요",
@@ -1163,7 +1167,9 @@ class RecommendationIntegrationTest {
                 "노트북 도감 보기",
                 "이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
                 "인스타그램 모음")
-                .doesNotContain("하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.",
+                .doesNotContain("이 노트북, 사도 될까요?",
+                        "하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.",
+                        "하는 일과 예산을 적으면 맞는 노트북과 감수할 점을 알려 드려요.",
                         "이름이나 연락처는 적지 마세요. 적은 문장은 저장하지 않아요.",
                         "48시간 안에 가격을 확인한 제품만 추천해요.",
                         "확인하지 못한 사양은 모른다고 알려 드려요.",

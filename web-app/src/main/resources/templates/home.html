@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Laptop.GG · 이 노트북, 사도 될까요?')}"></head>
+<head th:replace="~{fragments/layout :: head('Laptop.GG · 나에게 맞는 노트북 추천')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 <main id="main-content" tabindex="-1" class="page-shell home-shell">
     <section class="home-hero" aria-labelledby="home-title">
-        <h1 id="home-title">이 노트북, 사도 될까요?</h1>
+        <h1 id="home-title">어떤 노트북이 필요하세요?</h1>
 
         <form method="post" action="/recommends/interpret" class="interpret-form">
             <p th:if="${interpretError != null}" class="form-error" role="alert" th:text="${interpretError}">할 말을 적어 주세요.</p>
-            <label class="field-label" for="needs-text">어떤 노트북이 필요하세요?</label>
+            <label class="sr-only" for="needs-text">원하는 노트북</label>
             <textarea id="needs-text" name="text" rows="5" maxlength="500" required
-                      placeholder="대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요."
+                      placeholder="원하는 노트북을 적어 주세요. 하는 일과 예산, 들고 다니는지까지 적으면 좋아요."
                       th:text="${interpretText}"></textarea>
             <div class="interpret-actions">
                 <button type="submit" class="button button-primary home-submit">노트북 추천 받기</button>
