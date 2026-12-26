@@ -30,7 +30,7 @@ class LaptopDetailServiceTest {
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     @Test
-    void staleLegacyPricesAreHiddenButDatedAffiliatePricesRemainVisible() {
+    void checkedPriceAndDateStayVisibleEvenWhenStaleOrNotLinkable() {
         LaptopRepository repository = mock(LaptopRepository.class);
         LaptopDetailService service = service(repository, false);
         Laptop fresh = laptop(1L, NOW);
@@ -39,16 +39,43 @@ class LaptopDetailServiceTest {
 
         Laptop stale = laptop(2L, NOW.minusSeconds(49 * 3600));
         when(repository.findById(2L)).thenReturn(Optional.of(stale));
-        LaptopDetail hidden = service.get(2L);
-        assertThat(hidden.price()).isNull();
+        LaptopDetail notLinkable = service.get(2L);
+        assertThat(notLinkable.price()).isEqualTo(1_490_000);
+        assertThat(notLinkable.affiliatePriceDate()).isEqualTo("2026-12-23");
+        assertThat(notLinkable.affiliatePriceFresh()).isFalse();
+        assertThat(notLinkable.priceStale()).isTrue();
+        assertThat(notLinkable.affiliateUrl()).isNull();
 
         stale.setAffiliateUrl("https://link.coupang.com/a/example");
         stale.setAffiliateActive(true);
-        LaptopDetail offer = service.get(2L);
-        assertThat(offer.price()).isEqualTo(1_490_000);
-        assertThat(offer.affiliatePriceDate()).isEqualTo("2026-12-23");
-        assertThat(offer.affiliatePriceFresh()).isFalse();
-        assertThat(offer.priceStale()).isTrue();
+        stale.setOfferStatus(OfferStatus.HELD);
+        LaptopDetail held = service.get(2L);
+        assertThat(held.price()).isEqualTo(1_490_000);
+        assertThat(held.affiliatePriceDate()).isEqualTo("2026-12-23");
+        assertThat(held.affiliatePriceFresh()).isFalse();
+        assertThat(held.priceStale()).isTrue();
+        assertThat(held.affiliateUrl()).isNull();
+        assertThat(held.purchaseBlockedReason()).contains("확인");
+    }
+
+    @Test
+    void uncheckedOrNonPositivePriceIsUnavailableWithoutStaleNote() {
+        LaptopRepository repository = mock(LaptopRepository.class);
+        LaptopDetailService service = service(repository, false);
+        Laptop unchecked = linkedLaptop(1L, null);
+        when(repository.findById(1L)).thenReturn(Optional.of(unchecked));
+        LaptopDetail uncheckedDetail = service.get(1L);
+        assertThat(uncheckedDetail.price()).isNull();
+        assertThat(uncheckedDetail.affiliatePriceDate()).isNull();
+        assertThat(uncheckedDetail.priceStale()).isFalse();
+
+        Laptop zero = linkedLaptop(2L, NOW.minusSeconds(49 * 3600));
+        zero.setPrice(0);
+        when(repository.findById(2L)).thenReturn(Optional.of(zero));
+        LaptopDetail zeroDetail = service.get(2L);
+        assertThat(zeroDetail.price()).isNull();
+        assertThat(zeroDetail.affiliatePriceDate()).isNull();
+        assertThat(zeroDetail.priceStale()).isFalse();
     }
 
     @Test
@@ -117,7 +144,8 @@ class LaptopDetailServiceTest {
         assertThat(uncheckedDetail.affiliatePriceDate()).isNull();
         assertThat(uncheckedDetail.purchaseBlockedReason())
                 .isEqualTo("최근에 확인한 가격이 없어 다시 확인하는 중이에요.");
-        assertThat(uncheckedDetail.priceStale()).isTrue();
+        assertThat(uncheckedDetail.price()).isNull();
+        assertThat(uncheckedDetail.priceStale()).isFalse();
     }
 
     @Test
