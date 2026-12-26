@@ -555,7 +555,7 @@ class RecommendationIntegrationTest {
 
     @Test
     void directoryCompareCheckAndSitemapUseNewEngineWithoutLeakingInternalMemo() throws Exception {
-        mvc.perform(get("/laptops").param("category", "OFFICE_STUDY").param("q", "A").param("sort", "price"))
+        mvc.perform(get("/laptops").param("category", "DOCUMENT").param("q", "A").param("sort", "price"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("A 노트북")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
@@ -566,9 +566,9 @@ class RecommendationIntegrationTest {
         assertThat(priceSorted).contains("보류 노트북", "A 노트북", "B 노트북");
         assertThat(priceSorted.indexOf("보류 노트북")).isLessThan(priceSorted.indexOf("A 노트북"));
         assertThat(priceSorted.indexOf("A 노트북")).isLessThan(priceSorted.indexOf("B 노트북"));
-        mvc.perform(get("/laptops").param("category", "AAA_GAME"))
+        mvc.perform(get("/laptops").param("category", "HEAVY_GAME"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("조건에 맞는 제품이 없어요.")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("찾는 노트북이 도감에 없어요")));
 
         String compare = mvc.perform(get("/compare").param("ids", String.valueOf(aId))
                         .param("ids", String.valueOf(bId)))
