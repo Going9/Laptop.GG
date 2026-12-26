@@ -166,15 +166,10 @@ final class AiTestSupport {
             String secondaryPurposesJson,
             String carry,
             String allowedOsJson,
+            Boolean hasWindowsLicense,
             String priority,
-            Double maxWeightKg,
-            Integer minRamGb,
             Boolean ramUpgradeable,
-            Integer minStorageGb,
-            Integer minScreenInch,
-            Integer maxScreenInch,
-            String mustJson,
-            String programsJson
+            String mustJson
     ) {
         return "{"
                 + "\"budgetWon\":" + literal(budgetWon) + ","
@@ -182,22 +177,15 @@ final class AiTestSupport {
                 + "\"secondaryPurposes\":" + (secondaryPurposesJson == null ? "null" : secondaryPurposesJson) + ","
                 + "\"carry\":" + quoted(carry) + ","
                 + "\"allowedOs\":" + (allowedOsJson == null ? "null" : allowedOsJson) + ","
-                + "\"hasWindowsLicense\":null,"
+                + "\"hasWindowsLicense\":" + literal(hasWindowsLicense) + ","
                 + "\"priority\":" + quoted(priority) + ","
-                + "\"maxWeightKg\":" + literal(maxWeightKg) + ","
-                + "\"minRamGb\":" + literal(minRamGb) + ","
                 + "\"ramUpgradeable\":" + literal(ramUpgradeable) + ","
-                + "\"minStorageGb\":" + literal(minStorageGb) + ","
-                + "\"minScreenInch\":" + literal(minScreenInch) + ","
-                + "\"maxScreenInch\":" + literal(maxScreenInch) + ","
-                + "\"must\":" + (mustJson == null ? "null" : mustJson) + ","
-                + "\"programs\":" + (programsJson == null ? "null" : programsJson)
+                + "\"must\":" + (mustJson == null ? "null" : mustJson)
                 + "}";
     }
 
     static String emptyNeedsJson() {
-        return needsJson(null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+        return needsJson(null, null, null, null, null, null, null, null, null);
     }
 
     static String productJson(

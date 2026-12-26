@@ -9,7 +9,7 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "laptopgg.ai")
 public class AiProperties {
     public static final String DEFAULT_MODEL = "gpt-6-luna";
-    public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(8);
+    public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(5);
     public static final int DEFAULT_MAX_COMPLETION_TOKENS = 400;
     public static final String DEFAULT_REASONING_EFFORT = "none";
 

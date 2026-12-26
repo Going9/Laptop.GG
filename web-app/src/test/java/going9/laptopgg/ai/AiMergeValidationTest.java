@@ -27,15 +27,10 @@ class AiMergeValidationTest {
                         "[\"LIGHT_GAME\",\"VIDEO_EDIT\"]",
                         "DAILY",
                         "[\"MACOS\"]",
+                        null,
                         "PERFORMANCE",
-                        1.4,
-                        16,
                         true,
-                        512,
-                        14,
-                        16,
-                        "[\"ram\"]",
-                        "[\"IntelliJ\"]")))) {
+                        "[\"ram\"]")))) {
 
             InterpretedNeeds result = fixture.needs.interpret(
                     "대학생이고 매일 통학합니다. 가끔 롤도 하고 영상 편집도 배워보고 싶어요. "
@@ -56,7 +51,7 @@ class AiMergeValidationTest {
             assertThat(result.minScreenInch()).isEqualTo(14);
             assertThat(result.maxScreenInch()).isEqualTo(16);
             assertThat(result.must()).containsExactly("ram");
-            assertThat(result.programs()).containsExactly("IntelliJ");
+            assertThat(result.programs()).containsExactly("롤");
             assertThat(result.questions()).isEmpty();
         }
     }
@@ -70,15 +65,10 @@ class AiMergeValidationTest {
                         "[\"ALSO_BAD\"]",
                         "TELEPORT",
                         "[\"WINDOWS_PREINSTALLED\",\"UNKNOWN_OS\"]",
-                        "GODLIKE",
-                        9.9,
-                        999,
                         null,
-                        10,
-                        30,
-                        1,
-                        "[\"weight\",\"ram\",\"bogus\"]",
-                        "null")))) {
+                        "GODLIKE",
+                        null,
+                        "[\"weight\",\"ram\",\"bogus\"]")))) {
 
             InterpretedNeeds result = fixture.needs.interpret(
                     "예산 120만원 램 16GB 저장공간 512GB 1.5kg 14인치",
@@ -106,9 +96,8 @@ class AiMergeValidationTest {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
                 AiTestSupport.needsJson(
                         null, null, null, null, null, null,
-                        null, null, null, null, null, null,
-                        "[\"weight\",\"ram\",\"ramUpgrade\",\"storage\",\"screen\"]",
-                        "null")))) {
+                        null, null,
+                        "[\"weight\",\"ram\",\"ramUpgrade\",\"storage\",\"screen\"]")))) {
 
             InterpretedNeeds result = fixture.needs.interpret("예산 120만원", "client");
 
@@ -124,7 +113,7 @@ class AiMergeValidationTest {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
                 AiTestSupport.needsJson(
                         1, null, null, null, null, null,
-                        null, null, null, null, null, null, null, null)))) {
+                        null, null, null)))) {
 
             InterpretedNeeds result = fixture.needs.interpret(input, "client");
 
@@ -142,7 +131,9 @@ class AiMergeValidationTest {
                     .contains("언급되지 않으면 null")
                     .contains("윈도우만 언급하면 WINDOWS_PREINSTALLED만 고른다")
                     .contains("직접 설치할 근거가 분명할 때만 WINDOWS_SELF_INSTALL을 함께 고른다")
-                    .contains("프리도스는 싫다거나");
+                    .contains("프리도스는 싫다거나")
+                    .doesNotContain("maxWeightKg", "minRamGb", "minStorageGb", "minScreenInch",
+                            "maxScreenInch", "programs");
             assertThat(messages.get(1).getText()).isEqualTo(input);
         }
     }
@@ -153,7 +144,7 @@ class AiMergeValidationTest {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
                 AiTestSupport.needsJson(
                         null, null, null, null, aiSelfInstallOnly, null,
-                        null, null, null, null, null, null, null, null)))) {
+                        null, null, null)))) {
 
             InterpretedNeeds windowsOnly = fixture.needs.interpret("윈도우가 필요해요", "client");
             assertThat(windowsOnly.source()).isEqualTo(Source.AI);
@@ -174,7 +165,7 @@ class AiMergeValidationTest {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
                 AiTestSupport.needsJson(
                         null, null, null, null, "[\"MACOS\",\"WINDOWS_SELF_INSTALL\"]", null,
-                        null, null, null, null, null, null, null, null)))) {
+                        null, null, null)))) {
             InterpretedNeeds macOnly = fixture.needs.interpret("맥북 원해요", "client");
             assertThat(macOnly.allowedOs()).containsExactly(OsChoice.MACOS);
         }
@@ -186,7 +177,7 @@ class AiMergeValidationTest {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
                 AiTestSupport.needsJson(
                         null, null, null, null, aiSelfInstallOnly, null,
-                        null, null, null, null, null, null, null, null)))) {
+                        null, null, null)))) {
             int call = 0;
             for (String text : List.of(
                     "프리도스도 괜찮아요",
@@ -403,13 +394,12 @@ class AiMergeValidationTest {
     }
 
     @Test
-    void ruleNumbersWinOverAiAndAiOnlyFillsMissingNumbersWithUnitContext() {
+    void rulesKeepNumbersAndAiOnlySuppliesJudgmentFields() {
         String source = "예산 120만원이고 무게 1.4kg 램 16GB 저장공간 512GB 14형입니다";
         InterpretedNeeds rules = NeedsRules.interpret(source);
         AiNeedsDraft conflicting = new AiNeedsDraft(
-                1_500_000, null, null, null, null, null, null,
-                1.8, 32, null, 1024, 15, 16,
-                java.util.List.of("weight", "ram", "bogus"), null);
+                1_500_000, null, null, null, null, null, null, null,
+                java.util.List.of("weight", "ram", "bogus"));
 
         InterpretedNeeds merged = AiNeedsMerger.merge(source, rules, conflicting);
 
@@ -422,33 +412,23 @@ class AiMergeValidationTest {
         assertThat(merged.must()).containsExactlyInAnyOrder("weight", "ram");
         assertThat(merged.must()).doesNotContain("bogus");
 
-        InterpretedNeeds emptyRules = new InterpretedNeeds(
-                null, null, List.of(), null, List.of(), null, null,
-                null, null, null, null, null, null, java.util.Set.of(), List.of(), List.of(), Source.RULES);
-        String groundedSource = "예산 120만원, 무게 1.4kg, 램 16GB, 저장공간 512GB, 14형, 1,200,000원";
-        AiNeedsDraft validDraft = new AiNeedsDraft(
-                1_200_000, null, null, null, null, null, null,
-                1.4, 16, null, 512, 14, 14, java.util.List.of("ram"), null);
-        InterpretedNeeds filled = AiNeedsMerger.merge(groundedSource, emptyRules, validDraft);
-        assertThat(filled.budgetWon()).isEqualTo(1_200_000);
-        assertThat(filled.maxWeightKg()).isEqualTo(1.4);
-        assertThat(filled.minRamGb()).isEqualTo(16);
-        assertThat(filled.minStorageGb()).isEqualTo(512);
-        assertThat(filled.minScreenInch()).isEqualTo(14);
-        assertThat(filled.maxScreenInch()).isEqualTo(14);
-        assertThat(filled.must()).containsExactly("ram");
-
-        String ungroundedSource = "예산 120만원, 1.4, 16, 512, 14, 1200000";
-        InterpretedNeeds ungrounded = AiNeedsMerger.merge(ungroundedSource, emptyRules, new AiNeedsDraft(
-                1_200_000, null, null, null, null, null, null,
-                1.4, 16, null, 512, 14, 14, java.util.List.of("weight", "screen"), null));
-        assertThat(ungrounded.budgetWon()).isEqualTo(1_200_000);
-        assertThat(ungrounded.maxWeightKg()).isNull();
-        assertThat(ungrounded.minRamGb()).isNull();
-        assertThat(ungrounded.minStorageGb()).isNull();
-        assertThat(ungrounded.minScreenInch()).isNull();
-        assertThat(ungrounded.maxScreenInch()).isNull();
-        assertThat(ungrounded.must()).isEmpty();
+        AiNeedsDraft emptyDraft = new AiNeedsDraft(null, null, null, null, null, null, null, null, null);
+        for (String sentence : List.of(
+                "예산 120만원이고 무게 1.4kg 램 16GB 저장공간 512GB 14형입니다",
+                "예산 120만원 램 16GB 저장공간 512GB 1.5kg 14인치",
+                "무게 1200g 이하",
+                "램 16GB 이상",
+                "SSD 1TB",
+                "14~16인치",
+                "화면 15.6인치")) {
+            InterpretedNeeds parsed = NeedsRules.interpret(sentence);
+            InterpretedNeeds withAi = AiNeedsMerger.merge(sentence, parsed, emptyDraft);
+            assertThat(withAi.maxWeightKg()).as(sentence).isEqualTo(parsed.maxWeightKg());
+            assertThat(withAi.minRamGb()).as(sentence).isEqualTo(parsed.minRamGb());
+            assertThat(withAi.minStorageGb()).as(sentence).isEqualTo(parsed.minStorageGb());
+            assertThat(withAi.minScreenInch()).as(sentence).isEqualTo(parsed.minScreenInch());
+            assertThat(withAi.maxScreenInch()).as(sentence).isEqualTo(parsed.maxScreenInch());
+        }
     }
 
     @Test
@@ -456,9 +436,8 @@ class AiMergeValidationTest {
         String source = "예산 120만원이고 무게 1.5kg, 램 16GB, 저장공간 512GB, 14형입니다";
         InterpretedNeeds rules = NeedsRules.interpret("꼭 램 16GB 이상 " + source);
         AiNeedsDraft draft = new AiNeedsDraft(
-                1_200_000, null, null, null, null, null, null,
-                1.5, 16, null, 512, 14, 14,
-                java.util.List.of("weight", "screen", "ramUpgrade"), null);
+                1_200_000, null, null, null, null, null, null, null,
+                java.util.List.of("weight", "screen", "ramUpgrade"));
 
         InterpretedNeeds merged = AiNeedsMerger.merge(source, rules, draft);
 

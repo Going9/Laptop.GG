@@ -28,9 +28,7 @@ public class NeedsInterpreter {
               포토샵 등 운영체제와 무관한 프로그램을 직접 설치한다는 말은 운영체제 직접 설치 근거가 아니다. 상관없·문제없·관계없은 거절이 아니라 수용이다.
               맥과 윈도우를 함께 적으면 MACOS와 WINDOWS_PREINSTALLED를 고른다. 운영체제를 적지 않으면 비워 둔다.
             - priority는 BALANCED, PERFORMANCE, PORTABILITY 중 하나다.
-            - maxWeightKg는 kg, minRamGb와 minStorageGb는 GB, minScreenInch와 maxScreenInch는 정수 인치다.
             - must는 weight, ram, ramUpgrade, storage, screen 중 사용자가 꼭·무조건·필수라고 말한 조건에만 넣는다.
-            - programs에는 문장에 나온 프로그램 이름만 넣는다.
             """;
     private static final BeanOutputConverter<AiNeedsDraft> CONVERTER =
             new BeanOutputConverter<>(AiNeedsDraft.class);
@@ -48,6 +46,10 @@ public class NeedsInterpreter {
 
     public InterpretedNeeds interpret(String text, String clientKey) {
         String prepared = AiText.prepare(text);
+        InterpretedNeeds example = ExampleNeeds.find(prepared);
+        if (example != null) {
+            return example;
+        }
         String key = AiText.cacheKey(prepared);
         InterpretedNeeds cached = cache.get(key);
         if (cached != null) {
