@@ -47,7 +47,7 @@
 
 ### 주소
 
-- `https://laptopgg.com/`(홈), `/laptops`, `/recommends`, `/check`, `/instagram`, `/sitemap.xml`, `/robots.txt`, 공개 상품 상세 `/laptops/{id}`가 열리고 레이아웃·가격·링크가 정상인지 확인한다.
+- `https://laptopgg.com/`(홈), `/laptops`, `/recommends`, `/instagram`, `/sitemap.xml`, `/robots.txt`, 공개 상품 상세 `/laptops/{id}`가 열리고 레이아웃·가격·링크가 정상인지 확인한다. 옛 `/check`는 `/laptops`로 301 되는지 확인한다.
 - 서버 내부에서 `http://127.0.0.1:8080/actuator/health/readiness`가 성공하고, 공개 Nginx/Cloudflare 경로에서 `/actuator/*`와 `/api/crawl/*`가 노출되지 않는지 확인한다. 배포 후 CDN을 거친 공개 브라우저에서 CSS·JS·폰트의 내용 해시 URL이 반영됐는지 확인한다.
 
 ### 관리자 API

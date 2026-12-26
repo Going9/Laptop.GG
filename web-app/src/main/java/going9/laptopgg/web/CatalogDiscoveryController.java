@@ -65,6 +65,9 @@ public class CatalogDiscoveryController {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
         }
+        if (requestedSort != null && requestedSort.equals(selected.defaultSort())) {
+            requestedSort = null;
+        }
         String effectiveSort = requestedSort == null ? selected.defaultSort() : requestedSort;
 
         List<PublicCatalog.PublishedLaptop> filtered = new ArrayList<>();
@@ -134,7 +137,7 @@ public class CatalogDiscoveryController {
     private static Comparator<PublicCatalog.PublishedLaptop> comparator(String sort) {
         return switch (sort) {
             case "price" -> Comparator
-                    .comparing((PublicCatalog.PublishedLaptop row) -> row.offer().priceWon(),
+                    .comparing((PublicCatalog.PublishedLaptop row) -> row.card().getVisiblePrice(),
                             Comparator.nullsLast(Integer::compareTo))
                     .thenComparing(row -> row.offer().id(), Comparator.reverseOrder());
             case "weight" -> Comparator
@@ -190,6 +193,27 @@ public class CatalogDiscoveryController {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
+    @GetMapping("/check")
+    public ResponseEntity<Void> legacyCheck(
+            @RequestParam(required = false) String id,
+            @RequestParam(required = false) String q) {
+        String target = "/laptops";
+        if (id != null && !id.isBlank()) {
+            String trimmed = id.trim();
+            if (trimmed.matches("[1-9][0-9]*")) {
+                target = "/laptops/" + trimmed;
+            }
+        } else if (q != null) {
+            String query = InputText.sanitize(q, InputText.SEARCH_MAX_LENGTH);
+            if (query != null && !query.isEmpty()) {
+                target = "/laptops?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+            }
+        }
+        return ResponseEntity.status(HttpStatus.MOVED_PERMANENTLY)
+                .location(URI.create(target))
+                .build();
+    }
+
     @GetMapping(value = "/sitemap.xml", produces = "application/xml;charset=UTF-8")
     @ResponseBody
     public String sitemap() {
@@ -198,7 +222,6 @@ public class CatalogDiscoveryController {
         loc(body, "/");
         loc(body, "/recommends");
         loc(body, "/laptops");
-        loc(body, "/check");
         loc(body, "/instagram");
         for (Long id : catalog.publishedIds()) {
             loc(body, "/laptops/" + id);

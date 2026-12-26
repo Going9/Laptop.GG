@@ -3,10 +3,8 @@ package going9.laptopgg.ai;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -91,26 +89,8 @@ final class TextFacts {
                     + "(?:이|가|은|는)?\\s*(?:가능|됨|할\\s*수|가능함|있음)",
             FLAGS);
 
-    private static final Pattern OS_FREEDOS = Pattern.compile("freedos|free\\s*dos|프리도스", FLAGS);
-    private static final Pattern OS_WINDOWS = Pattern.compile(
-            "(?:Windows|윈도우|윈도)\\s*(?:11|10)?\\s*(?:Home|Pro|홈|프로)?", FLAGS);
-    private static final Pattern OS_MAC = Pattern.compile(
-            "macOS(?:\\s*(?:Tahoe|Sequoia|Sonoma|Ventura|Monterey))?|Mac\\s*OS(?:\\s*X)?|맥\\s*OS",
-            FLAGS);
-    private static final Pattern OS_LINUX = Pattern.compile("Linux|리눅스|Ubuntu|우분투", FLAGS);
-
     private static final Pattern WON_UNIT = Pattern.compile(
             "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만원|만\\s+원|천원|천\\s+원|원)", FLAGS);
-    private static final Pattern WEIGHT_KG_UNIT = Pattern.compile(
-            "(?<![\\d,])(\\d+(?:\\.\\d+)?)\\s*(?:kg|킬로그램|킬로|키로)(?![a-z])", FLAGS);
-    private static final Pattern WEIGHT_GRAM_UNIT = Pattern.compile(
-            "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:g|그램)(?![a-z])", FLAGS);
-    private static final Pattern UNIT_GB = Pattern.compile(
-            "(?<![\\d,])(\\d{1,4}(?:\\.\\d+)?)\\s*(?:gb|기가바이트|기가|g(?![a-z]))", FLAGS);
-    private static final Pattern UNIT_TB = Pattern.compile(
-            "(?<![\\d,])(\\d+(?:\\.\\d+)?)\\s*(?:tb|테라바이트|테라)(?![a-z])", FLAGS);
-    private static final Pattern SCREEN_UNIT = Pattern.compile(
-            "(?<![\\d.])(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:인치|형|inch|\"|″)", FLAGS);
 
     private TextFacts() {
     }
@@ -507,40 +487,6 @@ final class TextFacts {
         return null;
     }
 
-    static String findOs(String text) {
-        List<PatternMatch> matches = new ArrayList<>();
-        addPatternMatch(text, OS_FREEDOS, matches);
-        addPatternMatch(text, OS_WINDOWS, matches);
-        addPatternMatch(text, OS_MAC, matches);
-        addPatternMatch(text, OS_LINUX, matches);
-        return matches.stream()
-                .min(Comparator.comparingInt(PatternMatch::start).thenComparingInt(match -> -match.text().length()))
-                .map(PatternMatch::text)
-                .orElse(null);
-    }
-
-    private static void addPatternMatch(String text, Pattern pattern, List<PatternMatch> matches) {
-        Matcher matcher = pattern.matcher(text);
-        if (matcher.find()) {
-            String matched = matcher.group().trim();
-            if (!matched.isEmpty()) {
-                matches.add(new PatternMatch(matcher.start(), matched));
-            }
-        }
-    }
-
-    static boolean containsStorageUnit(String text, double tb) {
-        String compact = text.replace(",", "");
-        String literal = java.math.BigDecimal.valueOf(tb).stripTrailingZeros().toPlainString();
-        return Pattern.compile("(?i)(?<!\\d)" + Pattern.quote(literal) + "\\s*(?:tb|테라)")
-                .matcher(compact)
-                .find();
-    }
-
-    static boolean containsSequence(String text, String sequence) {
-        return text != null && sequence != null && text.contains(sequence);
-    }
-
     static boolean hasWonUnit(String text, long won) {
         if (text == null) {
             return false;
@@ -564,96 +510,6 @@ final class TextFacts {
             }
         }
         return false;
-    }
-
-    static boolean hasWeightUnit(String text, double kg) {
-        if (text == null || !Double.isFinite(kg)) {
-            return false;
-        }
-        Matcher kgMatcher = WEIGHT_KG_UNIT.matcher(text);
-        while (kgMatcher.find()) {
-            Double value = parseDouble(kgMatcher.group(1));
-            if (value != null && Math.abs(value - kg) < 1e-6) {
-                return true;
-            }
-        }
-        Matcher gramMatcher = WEIGHT_GRAM_UNIT.matcher(text);
-        while (gramMatcher.find()) {
-            Double grams = parseDouble(gramMatcher.group(1));
-            if (grams != null && Math.abs(grams / 1000.0 - kg) < 1e-6) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static boolean hasRamUnit(String text, int gb) {
-        if (text == null) {
-            return false;
-        }
-        Matcher matcher = UNIT_GB.matcher(text);
-        while (matcher.find()) {
-            Double value = parseDouble(matcher.group(1));
-            if (value == null || Math.abs(value - gb) > 1e-9) {
-                continue;
-            }
-            String around = context(text, matcher.start(), matcher.end(), 12, 10);
-            if (GRAPHICS_HINT.matcher(around).find()) {
-                continue;
-            }
-            if (STORAGE_HINT.matcher(around).find() && !RAM_HINT.matcher(around).find()) {
-                continue;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    static boolean hasStorageUnitValue(String text, int gb) {
-        if (text == null) {
-            return false;
-        }
-        Matcher tb = UNIT_TB.matcher(text);
-        while (tb.find()) {
-            Double value = parseDouble(tb.group(1));
-            if (value != null && Math.abs(Math.round(value * 1024.0) - gb) < 1e-9) {
-                return true;
-            }
-        }
-        Matcher matcher = UNIT_GB.matcher(text);
-        while (matcher.find()) {
-            Double value = parseDouble(matcher.group(1));
-            if (value == null || Math.abs(value - gb) > 1e-9) {
-                continue;
-            }
-            String around = context(text, matcher.start(), matcher.end(), 12, 10);
-            if (GRAPHICS_HINT.matcher(around).find()) {
-                continue;
-            }
-            if (RAM_HINT.matcher(around).find() && !STORAGE_HINT.matcher(around).find()) {
-                continue;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    static boolean hasScreenUnit(String text, int inch) {
-        if (text == null) {
-            return false;
-        }
-        Matcher matcher = SCREEN_UNIT.matcher(text);
-        while (matcher.find()) {
-            Double value = parseDouble(matcher.group(1));
-            if (value != null && screenInt(value) == inch) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String context(String text, int start, int end, int before, int after) {
-        return text.substring(Math.max(0, start - before), Math.min(text.length(), end + after));
     }
 
     private static void markConsumed(boolean[] consumed, int start, int end) {
@@ -721,6 +577,4 @@ final class TextFacts {
     private record ScreenPart(Integer min, Integer max, boolean explicitMin, boolean explicitMax) {
     }
 
-    private record PatternMatch(int start, String text) {
-    }
 }

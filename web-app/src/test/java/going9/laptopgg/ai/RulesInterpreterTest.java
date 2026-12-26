@@ -238,65 +238,8 @@ class RulesInterpreterTest {
         })) {
             assertThatThrownBy(() -> fixture.needs.interpret("가".repeat(501), "client"))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> fixture.product.interpret("a".repeat(501), "client"))
-                    .isInstanceOf(IllegalArgumentException.class);
         }
         assertThat(AiText.prepare("  예산 120만원\u0007  ")).isEqualTo("예산 120만원");
-    }
-
-    @Test
-    void extractsProductFieldsByRulesAndLeavesMissingValuesNull() {
-        String text = "삼성전자 갤럭시북6 울트라 NT960XGK-K71A 16GB RAM 512GB SSD "
-                + "윈도우11홈 16인치 1.2kg 1,200,000원 램 증설 가능 코어 i5-1334U RTX 4060";
-
-        InterpretedProduct product = ProductRules.interpret(text);
-
-        assertThat(product.modelCode()).isEqualTo("NT960XGK-K71A");
-        assertThat(product.manufacturer()).isEqualTo("삼성전자");
-        assertThat(product.cpu()).isEqualTo("i5-1334U");
-        assertThat(product.gpu()).isEqualTo("RTX 4060");
-        assertThat(product.ramGb()).isEqualTo(16);
-        assertThat(product.storageGb()).isEqualTo(512);
-        assertThat(product.screenInch()).isEqualTo(16);
-        assertThat(product.weightKg()).isEqualTo(1.2);
-        assertThat(product.os()).isEqualTo("윈도우11홈");
-        assertThat(product.priceWon()).isEqualTo(1_200_000);
-        assertThat(product.ramUpgradeable()).isTrue();
-        assertThat(product.source()).isEqualTo(Source.RULES);
-
-        InterpretedProduct sparse = ProductRules.interpret("노트북 팝니다");
-        assertThat(sparse.modelCode()).isNull();
-        assertThat(sparse.manufacturer()).isNull();
-        assertThat(sparse.cpu()).isNull();
-        assertThat(sparse.gpu()).isNull();
-        assertThat(sparse.ramGb()).isNull();
-        assertThat(sparse.storageGb()).isNull();
-        assertThat(sparse.screenInch()).isNull();
-        assertThat(sparse.weightKg()).isNull();
-        assertThat(sparse.os()).isNull();
-        assertThat(sparse.priceWon()).isNull();
-        assertThat(sparse.ramUpgradeable()).isNull();
-        assertThat(sparse.source()).isEqualTo(Source.RULES);
-    }
-
-    @Test
-    void extractsAppleA18ProCpuToken() {
-        InterpretedProduct product = ProductRules.interpret("맥북 네오 A18 Pro 8GB");
-        assertThat(product.cpu()).isEqualTo("A18 Pro");
-        assertThat(product.ramGb()).isEqualTo(8);
-    }
-
-    @Test
-    void productWithOneTbStorageAndNoRamDoesNotInferMissingValues() {
-        InterpretedProduct product = ProductRules.interpret("LG전자 16Z90R-GA5BK 1TB SSD 2.1kg");
-        assertThat(product.modelCode()).isEqualTo("16Z90R-GA5BK");
-        assertThat(product.manufacturer()).isEqualTo("LG전자");
-        assertThat(product.storageGb()).isEqualTo(1024);
-        assertThat(product.weightKg()).isEqualTo(2.1);
-        assertThat(product.ramGb()).isNull();
-        assertThat(product.cpu()).isNull();
-        assertThat(product.screenInch()).isNull();
-        assertThat(product.priceWon()).isNull();
     }
 
     @Test
@@ -313,8 +256,6 @@ class RulesInterpreterTest {
         })) {
             String fiveHundred = "가".repeat(500);
             assertThat(fixture.needs.interpret("  " + fiveHundred + "  ", "client").source())
-                    .isEqualTo(Source.RULES);
-            assertThat(fixture.product.interpret("  " + fiveHundred + "  ", "client").source())
                     .isEqualTo(Source.RULES);
         }
     }

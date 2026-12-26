@@ -24,15 +24,11 @@ class AiKeylessContextTest {
     private NeedsInterpreter needsInterpreter;
 
     @Autowired
-    private ProductTextInterpreter productTextInterpreter;
-
-    @Autowired
     private AiUsageReport aiUsageReport;
 
     @Test
     void contextLoadsWithoutApiKeyAndFallsBackToRules() {
         assertThat(needsInterpreter).isNotNull();
-        assertThat(productTextInterpreter).isNotNull();
         assertThat(aiUsageReport).isNotNull();
         assertThat(context.getBeanNamesForType(ChatModel.class)).isNotEmpty();
         assertThat(context.getBeanNamesForType(AiWarmup.class)).isEmpty();
@@ -44,13 +40,6 @@ class AiKeylessContextTest {
         assertThat(needs.budgetWon()).isEqualTo(1_200_000);
         assertThat(needs.primaryPurpose()).isEqualTo(going9.laptopgg.recommendation.Purpose.DOCUMENT);
         assertThat(needs.questions()).containsExactly(Question.OS);
-
-        InterpretedProduct product = productTextInterpreter.interpret(
-                "삼성전자 NT960XGK-K71A 16GB 512GB", "context-client");
-        assertThat(product.source()).isEqualTo(Source.RULES);
-        assertThat(product.modelCode()).isEqualTo("NT960XGK-K71A");
-        assertThat(product.ramGb()).isEqualTo(16);
-        assertThat(product.storageGb()).isEqualTo(512);
     }
 
     @Test

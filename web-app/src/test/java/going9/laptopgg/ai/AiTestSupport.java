@@ -99,7 +99,6 @@ final class AiTestSupport {
         final AiUsageReport report;
         final AiClient client;
         final NeedsInterpreter needs;
-        final ProductTextInterpreter product;
 
         private Fixture(FakeChatModel model, Supplier<ChatModel> modelSupplier, boolean enabled, String apiKey) {
             this.model = model;
@@ -115,7 +114,6 @@ final class AiTestSupport {
             report = new AiUsageReport(store, props, clock);
             client = new AiClient(props, limiter, tracker, clock, modelSupplier, apiKey);
             needs = new NeedsInterpreter(client, clock);
-            product = new ProductTextInterpreter(client, clock);
         }
 
         static Fixture fake(Function<Prompt, ChatResponse> responder) {
@@ -186,34 +184,6 @@ final class AiTestSupport {
 
     static String emptyNeedsJson() {
         return needsJson(null, null, null, null, null, null, null, null, null);
-    }
-
-    static String productJson(
-            String modelCode,
-            String manufacturer,
-            String cpu,
-            String gpu,
-            Integer ramGb,
-            Integer storageGb,
-            Integer screenInch,
-            Double weightKg,
-            String os,
-            Integer priceWon,
-            Boolean ramUpgradeable
-    ) {
-        return "{"
-                + "\"modelCode\":" + quoted(modelCode) + ","
-                + "\"manufacturer\":" + quoted(manufacturer) + ","
-                + "\"cpu\":" + quoted(cpu) + ","
-                + "\"gpu\":" + quoted(gpu) + ","
-                + "\"ramGb\":" + literal(ramGb) + ","
-                + "\"storageGb\":" + literal(storageGb) + ","
-                + "\"screenInch\":" + literal(screenInch) + ","
-                + "\"weightKg\":" + literal(weightKg) + ","
-                + "\"os\":" + quoted(os) + ","
-                + "\"priceWon\":" + literal(priceWon) + ","
-                + "\"ramUpgradeable\":" + literal(ramUpgradeable)
-                + "}";
     }
 
     private static String literal(Object value) {

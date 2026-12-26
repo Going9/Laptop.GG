@@ -21,8 +21,6 @@ const publicScreens = [
   ['catalog', '/laptops', 200],
   ['detail', '/laptops/29', 200],
   ['compare', '/compare?ids=4&ids=5', 200],
-  ['check', '/check', 200],
-  ['check-search', '/check?q=%ED%85%8C%EC%8A%A4%ED%8A%B8', 200],
   ['instagram', '/instagram', 200],
   ['error', '/laptops/999999', 404],
   ['missing-route', '/nope', 404],

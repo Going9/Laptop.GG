@@ -202,17 +202,7 @@ test('detail: valid recommendation conditions connect back to the result and pur
     expect(Math.round((await action.boundingBox()).height)).toBe(52);
   }
   await checkLink.click();
-  const checkUrl = new URL(page.url());
-  expect(checkUrl.pathname).toBe('/check');
-  expect(checkUrl.searchParams.getAll('id')).toEqual(['4']);
-  expect(checkUrl.searchParams.getAll('budget')).toEqual(['120']);
-  expect(checkUrl.searchParams.getAll('also')).toEqual(['LIGHT_GAME']);
-  expect(checkUrl.searchParams.getAll('carry')).toEqual(['DAILY']);
-  expect(checkUrl.searchParams.getAll('os')).toEqual(['WINDOWS_PREINSTALLED']);
-  await expect(page.locator('.check-condition-line'))
-    .toHaveText('문서·강의, 롤·발로란트 · 매일 휴대 · 120만원 · 윈도우');
-  await page.locator('.check-recheck > summary').click();
-  await expect(page.locator('.check-form input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
+  await expect(page).toHaveURL(/\/laptops\/4$/);
 
   await page.goto('/laptops/4');
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);

@@ -61,48 +61,8 @@ final class AiText {
         }
     }
 
-    static String normalizeForMatch(String value) {
-        if (value == null) {
-            return "";
-        }
-        String normalized = Normalizer.normalize(value, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
-        return WHITESPACE.matcher(normalized).replaceAll("");
-    }
-
     static LocalDate seoulToday(Clock clock) {
         return LocalDate.ofInstant(clock.instant(), SEOUL);
-    }
-
-    static boolean numberPresent(String source, long number) {
-        if (source == null) {
-            return false;
-        }
-        String compact = source.replace(",", "");
-        String literal = Long.toString(number);
-        return Pattern.compile("(?<!\\d)" + Pattern.quote(literal) + "(?!\\d)")
-                .matcher(compact)
-                .find();
-    }
-
-    static boolean decimalPresent(String source, double value) {
-        if (source == null || !Double.isFinite(value)) {
-            return false;
-        }
-        String compact = source.replace(",", "");
-        if (Math.abs(value - Math.rint(value)) < 1e-9) {
-            if (numberPresent(compact, Math.round(value))) {
-                return true;
-            }
-        }
-        String plain = java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
-        String pattern = "(?<!\\d)" + Pattern.quote(plain) + "0*(?!\\d)";
-        if (Pattern.compile(pattern).matcher(compact).find()) {
-            return true;
-        }
-        long grams = Math.round(value * 1000.0);
-        return numberPresent(compact, grams) && Pattern.compile("(?i)(?<!\\d)" + grams + "\\s*(?:g|그램)")
-                .matcher(compact)
-                .find();
     }
 
     static String truncate(String value, int maxLength) {

@@ -310,90 +310,6 @@ class AiMergeValidationTest {
     }
 
     @Test
-    void productAiValuesAreGroundedAndFabricatedValuesDiscarded() {
-        String source = "삼성전자 갤럭시북6 울트라 NT960XGK-K71A 16GB RAM 512GB SSD "
-                + "윈도우11홈 16인치 1.2kg 1,200,000원 램 증설 가능 코어 i5-1334U RTX 4060";
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
-                AiTestSupport.productJson(
-                        "NT960XGK-K71A",
-                        "삼성전자",
-                        "Core i5-1334U",
-                        "NVIDIA GeForce RTX 4060",
-                        16,
-                        512,
-                        16,
-                        1.2,
-                        "Windows 11 Home",
-                        1_200_000,
-                        true)))) {
-
-            InterpretedProduct result = fixture.product.interpret(source, "client");
-
-            assertThat(result.source()).isEqualTo(Source.AI);
-            assertThat(result.modelCode()).isEqualTo("NT960XGK-K71A");
-            assertThat(result.manufacturer()).isEqualTo("삼성전자");
-            assertThat(result.cpu()).isEqualTo("i5-1334U");
-            assertThat(result.gpu()).isEqualTo("RTX 4060");
-            assertThat(result.ramGb()).isEqualTo(16);
-            assertThat(result.storageGb()).isEqualTo(512);
-            assertThat(result.screenInch()).isEqualTo(16);
-            assertThat(result.weightKg()).isEqualTo(1.2);
-            assertThat(result.os()).isEqualTo("Windows 11 Home");
-            assertThat(result.priceWon()).isEqualTo(1_200_000);
-            assertThat(result.ramUpgradeable()).isTrue();
-        }
-    }
-
-    @Test
-    void productFabricatedModelCodeAndUngroundedNumbersAreDiscarded() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
-                AiTestSupport.productJson(
-                        "FAKE-999",
-                        "삼성",
-                        "i9-9999X",
-                        "RTX 9999",
-                        32,
-                        2048,
-                        17,
-                        2.5,
-                        "Linux",
-                        999_999,
-                        true)))) {
-
-            InterpretedProduct result = fixture.product.interpret("삼성 노트북 16GB 512GB", "client");
-
-            assertThat(result.source()).isEqualTo(Source.AI);
-            assertThat(result.modelCode()).isNull();
-            assertThat(result.manufacturer()).isEqualTo("삼성");
-            assertThat(result.cpu()).isNull();
-            assertThat(result.gpu()).isNull();
-            assertThat(result.ramGb()).isEqualTo(16);
-            assertThat(result.storageGb()).isEqualTo(512);
-            assertThat(result.screenInch()).isNull();
-            assertThat(result.weightKg()).isNull();
-            assertThat(result.os()).isNull();
-            assertThat(result.priceWon()).isNull();
-            assertThat(result.ramUpgradeable()).isNull();
-        }
-    }
-
-    @Test
-    void productFallsBackToRealModelCodeWhenAiInventsAnotherCode() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> AiTestSupport.chatResponse(
-                AiTestSupport.productJson(
-                        "FAKE-999", null, null, null,
-                        null, null, null, null, null, null, null)))) {
-
-            InterpretedProduct result = fixture.product.interpret("삼성 NT960XGK-K71A 16GB 512GB", "client");
-
-            assertThat(result.source()).isEqualTo(Source.AI);
-            assertThat(result.modelCode()).isEqualTo("NT960XGK-K71A");
-            assertThat(result.ramGb()).isEqualTo(16);
-            assertThat(result.storageGb()).isEqualTo(512);
-        }
-    }
-
-    @Test
     void rulesKeepNumbersAndAiOnlySuppliesJudgmentFields() {
         String source = "예산 120만원이고 무게 1.4kg 램 16GB 저장공간 512GB 14형입니다";
         InterpretedNeeds rules = NeedsRules.interpret(source);
@@ -444,30 +360,6 @@ class AiMergeValidationTest {
         assertThat(rules.must()).contains("ram");
         assertThat(merged.must()).containsExactlyInAnyOrder("ram", "weight", "screen");
         assertThat(merged.must()).doesNotContain("ramUpgrade");
-    }
-
-    @Test
-    void productScreenIsNotInferredFromRamCapacityAndPriceNeedsWonUnit() {
-        String source = "삼성 노트북 16GB RAM 512GB SSD 1200000";
-        InterpretedProduct rules = ProductRules.interpret(source);
-        AiProductDraft draft = new AiProductDraft(
-                null, "삼성", null, null, 16, 512, 16, 1.4, null, 1_200_000, null);
-
-        InterpretedProduct merged = ProductAiMerger.merge(source, rules, draft);
-
-        assertThat(merged.ramGb()).isEqualTo(16);
-        assertThat(merged.storageGb()).isEqualTo(512);
-        assertThat(merged.screenInch()).isNull();
-        assertThat(merged.weightKg()).isNull();
-        assertThat(merged.priceWon()).isNull();
-
-        String withUnit = "삼성 노트북 16GB RAM 512GB SSD 16인치 1.4kg 120만원";
-        InterpretedProduct unitRules = ProductRules.interpret(withUnit);
-        InterpretedProduct unitMerged = ProductAiMerger.merge(withUnit, unitRules,
-                new AiProductDraft(null, "삼성", null, null, 16, 512, 16, 1.4, null, 1_200_000, null));
-        assertThat(unitMerged.screenInch()).isEqualTo(16);
-        assertThat(unitMerged.weightKg()).isEqualTo(1.4);
-        assertThat(unitMerged.priceWon()).isEqualTo(1_200_000);
     }
 
     @Test
