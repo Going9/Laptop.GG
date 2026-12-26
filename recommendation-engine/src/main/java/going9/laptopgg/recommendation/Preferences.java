@@ -6,8 +6,13 @@ import java.util.List;
 
 final class Preferences {
     private static final double EPS = 1e-9;
+    private static final double HEAVY_WEIGHT_KG = 2.0;
 
     private Preferences() {
+    }
+
+    static boolean isHeavyWeight(double weightKg) {
+        return weightKg >= HEAVY_WEIGHT_KG - EPS;
     }
 
     static Double carryWeightLimit(Carry carry) {

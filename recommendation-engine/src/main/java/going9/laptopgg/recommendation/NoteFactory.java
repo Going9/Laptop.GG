@@ -117,7 +117,7 @@ final class NoteFactory {
             cautions.add(new Note("SRGB_LOW",
                     "색 표현 범위가 좁아 사진 색을 맞추는 작업에는 맞지 않아요."));
         }
-        if (offer.weightKg() != null && offer.weightKg() >= 2.0 - EPS) {
+        if (offer.weightKg() != null && Preferences.isHeavyWeight(offer.weightKg())) {
             cautions.add(new Note("WEIGHT_HEAVY", "무게가 " + Numbers.compact(offer.weightKg())
                     + "kg이라 들고 다니기 부담스러울 수 있어요."));
         }
@@ -177,7 +177,7 @@ final class NoteFactory {
                     + "GB라 사진·게임이 많으면 부족할 수 있어요."));
         }
         if (needs.carry() != Carry.HOME && offer.weightKg() != null
-                && offer.weightKg() >= 2.0 - EPS) {
+                && Preferences.isHeavyWeight(offer.weightKg())) {
             cautions.add(new Note("WEIGHT_HEAVY", "무게가 " + Numbers.compact(offer.weightKg())
                     + "kg이라 들고 다니기 부담스러울 수 있어요."));
         }
