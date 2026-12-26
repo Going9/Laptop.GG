@@ -20,14 +20,24 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   const errors = guardConsole(page);
   await page.goto('/');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://laptopgg.com/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이 노트북, 사도 될까요?');
+  await expect(page).toHaveTitle('Laptop.GG · 나에게 맞는 노트북 추천');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content',
+    '하는 일과 예산을 적으면 맞는 노트북과 감수할 점을 알려 드려요.');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content',
+    'Laptop.GG · 나에게 맞는 노트북 추천');
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content',
+    '하는 일과 예산을 적으면 맞는 노트북과 감수할 점을 알려 드려요.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('어떤 노트북이 필요하세요?');
   await expect(page.locator('.home-lead')).toHaveCount(0);
   await expect(page.locator('#main-content')).not.toContainText(
-    '하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.');
-  const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
+    '하는 일과 예산을 적으면 맞는 노트북과 감수할 점을 알려 드려요.');
+  const label = page.locator('label[for="needs-text"]');
+  await expect(label).toHaveClass(/\bsr-only\b/);
+  await expect(label).toHaveText('원하는 노트북');
+  const textarea = page.getByLabel('원하는 노트북', { exact: true });
   await expect(textarea).toHaveAttribute('maxlength', '500');
   await expect(textarea).toHaveAttribute('placeholder',
-    '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.');
+    '원하는 노트북을 적어 주세요. 하는 일과 예산, 들고 다니는지까지 적으면 좋아요.');
   await expect(page.getByRole('button', { name: '노트북 추천 받기', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: '직접 고를게요', exact: true })).toHaveAttribute('href', '/recommends');
   const examples = page.locator('[data-example-text]');
@@ -89,11 +99,59 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('home: empty submit keeps focused input free of invalid red and form padding symmetric', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  const symmetry = await page.evaluate(() => {
+    const form = document.querySelector('.interpret-form');
+    const textarea = document.querySelector('#needs-text');
+    const style = getComputedStyle(form);
+    const visibleChildren = [...form.children].filter(child => child.getClientRects().length
+      && getComputedStyle(child).position !== 'absolute');
+    const formBox = form.getBoundingClientRect();
+    const first = textarea.getBoundingClientRect();
+    const last = visibleChildren.at(-1).getBoundingClientRect();
+    return {
+      paddingTop: style.paddingTop,
+      paddingBottom: style.paddingBottom,
+      topGap: first.top - formBox.top,
+      bottomGap: formBox.bottom - last.bottom,
+    };
+  });
+  expect(symmetry.paddingTop).toBe(symmetry.paddingBottom);
+  expect(Math.abs(symmetry.topGap - symmetry.bottomGap)).toBeLessThanOrEqual(1);
+
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  const textarea = page.locator('#needs-text');
+  await expect(textarea).toBeFocused();
+  const focused = await textarea.evaluate(node => {
+    const style = getComputedStyle(node);
+    return {
+      border: style.borderTopColor,
+      outlineColor: style.outlineColor,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth,
+      invalid: node.matches(':user-invalid'),
+    };
+  });
+  expect(focused.invalid).toBe(true);
+  expect(focused.border).toBe('rgb(217, 222, 228)');
+  expect(focused.outlineStyle).not.toBe('none');
+  expect(focused.outlineWidth).toBe('3px');
+  expect(focused.outlineColor).toBe('rgb(11, 92, 173)');
+
+  await textarea.evaluate(node => node.blur());
+  await expect.poll(() => textarea.evaluate(node => getComputedStyle(node).borderTopColor))
+    .toBe('rgb(179, 38, 30)');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('flow: sentence input, interpreted confirmation and A+B result', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/');
   const sentence = '대학생이고 매일 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.';
-  await page.getByLabel('어떤 노트북이 필요하세요?', { exact: true }).fill(sentence);
+  await page.getByLabel('원하는 노트북', { exact: true }).fill(sentence);
   await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
 
   await expect(page).toHaveURL(/\/recommends\?/);
@@ -468,7 +526,7 @@ test('home: pending submit state blocks double submit and restores after back', 
       if (window.__holdSubmit) event.preventDefault();
     });
   });
-  const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
+  const textarea = page.getByLabel('원하는 노트북', { exact: true });
   const button = page.locator('.home-submit');
   const status = page.locator('[data-interpret-status]');
   await expect(button).toHaveText('노트북 추천 받기');
@@ -540,7 +598,7 @@ test('home: pending submit state recovers after 15 seconds', async ({ page }) =>
       if (window.__holdSubmit) event.preventDefault();
     });
   });
-  const textarea = page.getByLabel('어떤 노트북이 필요하세요?', { exact: true });
+  const textarea = page.getByLabel('원하는 노트북', { exact: true });
   const button = page.locator('.home-submit');
   const status = page.locator('[data-interpret-status]');
   const sentence = '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.';
@@ -1528,10 +1586,10 @@ test.describe('without JavaScript', () => {
 
   test('direct selection still produces a result and JS-only controls stay hidden', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByLabel('어떤 노트북이 필요하세요?', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('원하는 노트북', { exact: true })).toBeVisible();
     await expect(page.locator('[data-example-text]')).toHaveCount(3);
     for (const button of await page.locator('[data-example-text]').all()) await expect(button).toBeHidden();
-    await page.getByLabel('어떤 노트북이 필요하세요?', { exact: true })
+    await page.getByLabel('원하는 노트북', { exact: true })
       .fill('대학생이고 매일 통학해요. 예산은 120만원이에요.');
     await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
     await expect(page).toHaveURL(/\/recommends\?/);

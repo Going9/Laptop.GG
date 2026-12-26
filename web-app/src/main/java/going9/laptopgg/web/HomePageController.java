@@ -84,8 +84,8 @@ public class HomePageController {
         model.put("interpretError", interpretError);
         model.put("examplePrompts", EXAMPLE_PROMPTS);
         model.put("seo", new CatalogSeo(
-                "Laptop.GG · 이 노트북, 사도 될까요?",
-                "하는 일과 예산을 알려 주시면 사도 되는 제품과 감수할 점을 함께 알려 드려요.",
+                "Laptop.GG · 나에게 맞는 노트북 추천",
+                "하는 일과 예산을 적으면 맞는 노트북과 감수할 점을 알려 드려요.",
                 CatalogSeo.SITE_ORIGIN + "/"));
         return model;
     }

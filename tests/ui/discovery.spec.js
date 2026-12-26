@@ -6,7 +6,7 @@ test.use({ trace: 'off' });
 test('catalog: discovery, canonical URL and dated affiliate prices', async ({ page }, info) => {
   await page.goto('/');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://laptopgg.com/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이 노트북, 사도 될까요?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('어떤 노트북이 필요하세요?');
   await expect(page.locator('.recent-item')).toHaveCount(4);
   await page.getByRole('link', { name: '노트북 도감', exact: true }).click();
   await expect(page).toHaveURL(/\/laptops$/);
