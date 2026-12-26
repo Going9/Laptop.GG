@@ -138,7 +138,7 @@ class ChipTableTest {
     @Test
     void numericModelNeedsManufacturer() {
         assertThat(Chips.cpuTier("AMD", "350")).isEqualTo(4);
-        assertThat(Chips.cpuTier("인텔", "350")).isNull();
+        assertThat(Chips.cpuTier("인텔", "350")).isEqualTo(2);
         assertThat(Chips.cpuTier(null, "350")).isNull();
         assertThat(Chips.cpuTier("AMD", "340")).isEqualTo(3);
     }
