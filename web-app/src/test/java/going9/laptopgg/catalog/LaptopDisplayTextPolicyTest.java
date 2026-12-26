@@ -49,6 +49,20 @@ class LaptopDisplayTextPolicyTest {
     }
 
     @Test
+    void productNameHtmlWrapsParenthesesAndEscapesMarkup() {
+        assertThat(LaptopDisplayTextPolicy.productNameHtml(
+                "레노버 LOQ 15IRX10 83JE01BHKR (16GB/512GB)"))
+                .isEqualTo("레노버 LOQ 15IRX10 83JE01BHKR <span class=\"name-group\">(16GB/512GB)</span>");
+        assertThat(LaptopDisplayTextPolicy.productNameHtml("모델 (8GB) (512GB)"))
+                .isEqualTo("모델 <span class=\"name-group\">(8GB)</span> <span class=\"name-group\">(512GB)</span>");
+        assertThat(LaptopDisplayTextPolicy.productNameHtml("A & <B> \"C\" 'D' (1&2)"))
+                .isEqualTo("A &amp; &lt;B&gt; &quot;C&quot; &#39;D&#39; <span class=\"name-group\">(1&amp;2)</span>");
+        assertThat(LaptopDisplayTextPolicy.productNameHtml("여는 괄호만 ("))
+                .isEqualTo("여는 괄호만 (");
+        assertThat(LaptopDisplayTextPolicy.productNameHtml(null)).isEmpty();
+    }
+
+    @Test
     void onlyConfirmedFreedosNeedsSeparateWindowsCostNote() {
         for (String os : List.of("freedos", "Free DOS", "DOS", "프리도스", " freeDos ")) {
             assertThat(LaptopDisplayTextPolicy.needsSeparateWindowsCost(os)).as(os).isTrue();

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { layout } = require('./layout');
+const { layout, expectPriceOneLine, expectParenthesesGrouped } = require('./layout');
 
 function guardConsole(page) {
   const errors = [];
@@ -61,6 +61,29 @@ test('check: result appears first in viewport, inputs fold, and verdict shows', 
       await expect(buy).toHaveClass(/button-secondary/);
     }
   }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('check: product name parentheses and price stay intact across result and search', async ({ page }) => {
+  const errors = guardConsole(page);
+  const name = '레노버 LOQ 15IRX10 83JE01BHKR (16GB/512GB)';
+  await page.goto('/check?id=27&budget=200&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.check-target strong')).toHaveText(name);
+  await expectParenthesesGrouped(page.locator('.check-target strong'));
+  await expectPriceOneLine(page.locator('.check-target .price-tag-inline'));
+  await layout(page);
+
+  await page.goto('/check?q=83JE01BHKR');
+  await expect(page.locator('.candidate-name')).toHaveText(name);
+  await expectParenthesesGrouped(page.locator('.candidate-name'));
+  await expectPriceOneLine(page.locator('.candidate-price'));
+  await layout(page);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/check?id=27&budget=200&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
+  await expectParenthesesGrouped(page.locator('.check-target strong'));
+  await expectPriceOneLine(page.locator('.check-target .price-tag-inline'));
   await layout(page);
   expect(errors).toEqual([]);
 });

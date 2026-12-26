@@ -18,7 +18,7 @@
                 <span th:text="${checkPage.result.verdictLabel}">사도 괜찮아요</span>
             </h2>
             <p class="check-target" th:if="${checkPage.result.targetName != null}">
-                <strong th:text="${checkPage.result.targetName}"></strong>
+                <strong th:utext="${productNameRenderer.html(checkPage.result.targetName)}"></strong>
                 <span th:if="${checkPage.result.targetPriceWon != null}" class="price-tag-inline" th:text="${#numbers.formatInteger(checkPage.result.targetPriceWon, 1, 'COMMA') + '원'}"></span>
             </p>
             <p class="condition-line check-condition-line" th:if="${!#strings.isEmpty(checkPage.result.conditionLine)}"
@@ -68,7 +68,7 @@
         <section class="better-option" th:if="${checkPage.result.betterOption != null}" aria-labelledby="better-option-title">
             <h3 id="better-option-title">더 나은 등록 상품</h3>
             <p class="better-option-link">
-                <a th:href="@{/laptops/{id}(id=${checkPage.result.betterOption.id})}" th:text="${checkPage.result.betterOption.name}">다른 상품</a>
+                <a th:href="@{/laptops/{id}(id=${checkPage.result.betterOption.id})}" th:utext="${productNameRenderer.html(checkPage.result.betterOption.name)}">다른 상품</a>
                 <span class="price-tag-inline" th:if="${checkPage.result.betterOption.priceWon != null}"
                       th:text="${#numbers.formatInteger(checkPage.result.betterOption.priceWon, 1, 'COMMA') + '원'}"></span>
             </p>

@@ -23,7 +23,7 @@
                     <div class="catalog-image">
                         <th:block th:replace="~{fragments/layout :: thumbnail(${product.imageUrl}, ${product.name}, true)}"></th:block>
                     </div>
-                    <h2 class="compare-name"><a th:href="${product.detailUrl}" th:text="${product.name}">제품 이름</a></h2>
+                    <h2 class="compare-name"><a th:href="${product.detailUrl}" th:utext="${productNameRenderer.html(product.name)}">제품 이름</a></h2>
                     <div class="price-tag" th:if="${product.priceWon != null}">
                         <span class="price-tag-label">확인 가격</span>
                         <strong class="price-tag-amount" th:text="${#numbers.formatInteger(product.priceWon, 1, 'COMMA') + '원'}">0원</strong>
@@ -61,7 +61,7 @@
                 <thead>
                 <tr>
                     <th scope="col">항목</th>
-                    <th scope="col" th:each="product : ${comparePage.products}" th:text="${product.name}">제품</th>
+                    <th scope="col" th:each="product : ${comparePage.products}" th:utext="${productNameRenderer.html(product.name)}">제품</th>
                 </tr>
                 </thead>
                 <tbody>
