@@ -30,10 +30,16 @@ import java.util.Map;
 
 @PageController
 public class HomePageController {
-    private static final List<String> EXAMPLE_PROMPTS = List.of(
-            "대학생이고 매일 통학해요. 문서 작업과 가끔 롤을 해요. 예산은 100만원이에요.",
-            "재택근무를 주로 하고 가끔 출장을 가요. 코딩을 해요. 예산은 170만원이에요.",
-            "사진 보정을 자주 해요. 가끔 들고 다녀요. 예산은 150만원이에요.");
+    private static final List<ExamplePrompt> EXAMPLE_PROMPTS = List.of(
+            new ExamplePrompt("100만원 대학생",
+                    "대학생이고 매일 통학해요. 문서 작업과 가끔 롤을 해요. 예산은 100만원이에요."),
+            new ExamplePrompt("170만원 코딩",
+                    "재택근무를 주로 하고 가끔 출장을 가요. 코딩을 해요. 예산은 170만원이에요."),
+            new ExamplePrompt("150만원 사진",
+                    "사진 보정을 자주 해요. 가끔 들고 다녀요. 예산은 150만원이에요."));
+
+    public record ExamplePrompt(String label, String text) {
+    }
 
     private final PublicCatalog catalog;
     private final NeedsInterpreter interpreter;

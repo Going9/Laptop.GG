@@ -214,4 +214,42 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.relaxations().get(0).label())
                 .isEqualTo("윈도우를 직접 설치하면 윈도우 구입비를 더해 1,599,000원부터 있어요.");
     }
+
+    @Test
+    void resultHidesPhotoColorCautionUnlessPhotoOrVideoPurposeIsSelected() {
+        LaptopOffer offer = new LaptopOffer(1L, "추천 노트북", "FAM", 800_000,
+                Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
+                "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
+                OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 62.5%");
+        Pick pick = new Pick(offer, 800_000L, false, Fit.SUFFICIENT,
+                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(),
+                List.of(new Note("SRGB_LOW", "색 표현 범위가 좁아 사진 작업에는 맞지 않아요."),
+                        new Note("RAM_LOW", "RAM이 8GB라 부족할 수 있어요.")),
+                List.of(), List.of());
+        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+                Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.empty()));
+        when(advice.eligible(offer)).thenReturn(true);
+        when(engine.assess(offer)).thenReturn(new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
+                4, 0, List.of()));
+        when(catalog.cardsByIds(List.of(1L))).thenReturn(Map.of(1L, new PublicCatalogCard(
+                1L, "추천 노트북", "/a.svg", 800_000, "Core Ultra 5 125H", 16, 512,
+                Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("1000000");
+        form.setPurpose("DOCUMENT");
+        form.setCarry("HOME");
+        form.setOs(List.of("WINDOWS_PREINSTALLED"));
+
+        RecommendationResultPageModel document = factory.resultPage(form);
+
+        assertThat(document.a().cautions()).extracting(NoteView::code)
+                .containsExactly("RAM_LOW");
+
+        form.setPurpose("PHOTO_DESIGN");
+        RecommendationResultPageModel photo = factory.resultPage(form);
+
+        assertThat(photo.a().cautions()).extracting(NoteView::code)
+                .containsExactly("SRGB_LOW", "RAM_LOW");
+    }
 }

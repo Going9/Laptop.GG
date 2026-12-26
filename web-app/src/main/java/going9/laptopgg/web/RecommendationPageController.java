@@ -167,26 +167,26 @@ public class RecommendationPageController {
         RecommendationFormPageModel formPage = factory.formPage();
         return switch (question) {
             case "PURPOSE" -> new RecommendationCardPageModel(
-                    "PURPOSE", "주로 무엇을 하세요?", "purpose", progress,
+                    "PURPOSE", "주로 무엇을 하세요?", "purpose", progress, index, total,
                     formPage.purposeOptions().stream()
                             .map(option -> new RecommendationCardPageModel.Choice(option.label(), List.of(option.value())))
                             .toList(),
                     false);
             case "BUDGET" -> new RecommendationCardPageModel(
-                    "BUDGET", "예산은 얼마까지 괜찮으세요?", "budget", progress,
+                    "BUDGET", "예산은 얼마까지 괜찮으세요?", "budget", progress, index, total,
                     formPage.budgetPresets().stream()
                             .map(preset -> new RecommendationCardPageModel.Choice(
                                     preset + "만원", List.of(String.valueOf((long) preset * 10_000))))
                             .toList(),
                     true);
             case "CARRY" -> new RecommendationCardPageModel(
-                    "CARRY", "얼마나 들고 다니세요?", "carry", progress,
+                    "CARRY", "얼마나 들고 다니세요?", "carry", progress, index, total,
                     formPage.carryOptions().stream()
                             .map(option -> new RecommendationCardPageModel.Choice(option.label(), List.of(option.value())))
                             .toList(),
                     false);
             case "OS" -> new RecommendationCardPageModel(
-                    "OS", "어떤 노트북이 좋으세요?", "os", progress,
+                    "OS", "어떤 노트북이 좋으세요?", "os", progress, index, total,
                     List.of(
                             new RecommendationCardPageModel.Choice("윈도우 노트북",
                                     List.of(OsChoice.WINDOWS_PREINSTALLED.name())),

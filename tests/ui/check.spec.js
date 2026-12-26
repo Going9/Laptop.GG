@@ -71,7 +71,7 @@ test('check: product name parentheses and price stay intact across result and se
   await page.goto('/check?id=27&budget=200&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
   await expect(page.locator('.check-target strong')).toHaveText(name);
   await expectParenthesesGrouped(page.locator('.check-target strong'));
-  await expectPriceOneLine(page.locator('.check-target .price-tag-inline'));
+  await expectPriceOneLine(page.locator('.check-target .price-inline'));
   await layout(page);
 
   await page.goto('/check?q=83JE01BHKR');
@@ -83,7 +83,7 @@ test('check: product name parentheses and price stay intact across result and se
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/check?id=27&budget=200&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED');
   await expectParenthesesGrouped(page.locator('.check-target strong'));
-  await expectPriceOneLine(page.locator('.check-target .price-tag-inline'));
+  await expectPriceOneLine(page.locator('.check-target .price-inline'));
   await layout(page);
   expect(errors).toEqual([]);
 });

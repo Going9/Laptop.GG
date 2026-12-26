@@ -55,7 +55,8 @@ public class PublicCatalog {
                 row.getPriceCheckedAt(),
                 row.getResolution(),
                 row.getCpuManufacturer(),
-                row.getOs())).toList();
+                row.getOs(),
+                row.getScreenSize())).toList();
         return new PublicCatalogPage(rows, page.getTotalElements(), page.getTotalPages());
     }
 
@@ -194,7 +195,8 @@ public class PublicCatalog {
                 laptop.getPriceCheckedAt(),
                 laptop.getResolution(),
                 laptop.getCpuManufacturer(),
-                laptop.getOs());
+                laptop.getOs(),
+                laptop.getScreenSize());
     }
 
     public record PublishedLaptop(LaptopOffer offer, PublicCatalogCard card) {

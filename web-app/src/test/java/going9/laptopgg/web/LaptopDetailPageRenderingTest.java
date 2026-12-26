@@ -253,7 +253,7 @@ class LaptopDetailPageRenderingTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(countOccurrences(html, "윈도우 구입비 별도")).isEqualTo(2);
-        assertThat(html).contains("price-tag-note", "sticky-note");
+        assertThat(html).contains("price-note", "sticky-note");
     }
 
     @Test

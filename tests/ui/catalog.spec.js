@@ -65,7 +65,7 @@ test('catalog: search, compare selection limit and compare table', async ({ page
   await expect(page.locator('.compare-product')).toHaveCount(2);
   await expect(page.locator('.compare-product .compare-name')).toHaveText(chosenNames);
   await expect(page.locator('.compare-table thead th')).toHaveText(['항목', ...chosenNames]);
-  await expect(page.locator('.compare-product .price-tag')).toHaveCount(2);
+  await expect(page.locator('.compare-product .product-price')).toHaveCount(2);
   await expect(page.locator('.compare-product .button-primary')).toHaveCount(2);
   await expect(page.locator('.compare-summary h2')).toHaveText('첫 번째 제품과 비교하면');
   await expect(page.locator('.compare-table tbody tr')).toHaveCount(10);
@@ -272,8 +272,8 @@ test('compare: prices stay on one line and parenthesized name groups stay togeth
   const errors = guardConsole(page);
   await page.goto('/compare?ids=27&ids=4&ids=5');
   await expect(page.locator('.compare-product')).toHaveCount(3);
-  await expect(page.locator('.compare-product .price-tag-amount').first()).toHaveText('12,345,000원');
-  await expectPriceOneLine(page.locator('.compare-product .price-tag-amount'));
+  await expect(page.locator('.compare-product .price-amount').first()).toHaveText('12,345,000원');
+  await expectPriceOneLine(page.locator('.compare-product .price-amount'));
   await expectParenthesesGrouped(page.locator('.compare-product .compare-name a'));
   await expectParenthesesGrouped(page.locator('.compare-table thead th:not(:first-child)'));
   await expectParenthesesGrouped(page.locator('.compare-diff-group h3'));
@@ -281,10 +281,10 @@ test('compare: prices stay on one line and parenthesized name groups stay togeth
 
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(page.locator('.compare-product')).toHaveCount(3);
-  await expectPriceOneLine(page.locator('.compare-product .price-tag-amount'));
+  await expectPriceOneLine(page.locator('.compare-product .price-amount'));
   await expectParenthesesGrouped(page.locator('.compare-product .compare-name a'));
   await expectParenthesesGrouped(page.locator('.compare-diff-group h3'));
-  const cardFits = await page.locator('.compare-product .price-tag').evaluateAll(tags => tags.map(tag => {
+  const cardFits = await page.locator('.compare-product .product-price').evaluateAll(tags => tags.map(tag => {
     const card = tag.closest('.compare-product').getBoundingClientRect();
     const box = tag.getBoundingClientRect();
     return box.left >= card.left - 1 && box.right <= card.right + 1;
@@ -296,7 +296,7 @@ test('compare: prices stay on one line and parenthesized name groups stay togeth
   await page.goto('/compare?ids=27&ids=4');
   await expect(page.locator('.compare-product')).toHaveCount(2);
   await layout(page);
-  await expectPriceOneLine(page.locator('.compare-product .price-tag-amount'));
+  await expectPriceOneLine(page.locator('.compare-product .price-amount'));
   await expectParenthesesGrouped(page.locator('.compare-product .compare-name a'));
   expect(errors).toEqual([]);
 });
@@ -306,23 +306,23 @@ test('catalog and compare: separate Windows cost note appears only for freedos s
   await page.goto('/laptops?q=' + encodeURIComponent('프리도스'));
   const freedosCard = page.locator('.catalog-card');
   await expect(freedosCard).toHaveCount(1);
-  await expect(freedosCard.locator('.price-tag-note')).toHaveText('윈도우 구입비 별도');
+  await expect(freedosCard.locator('.price-note')).toHaveText('윈도우 구입비 별도');
   await expect(page.getByRole('checkbox', { name: 'MSI 프리도스 게이밍 15 비교에 담기' })).toBeVisible();
   await layout(page);
 
   await page.goto('/laptops?q=' + encodeURIComponent('도감 노트북 29'));
   await expect(page.locator('.catalog-card')).toHaveCount(1);
-  await expect(page.locator('.catalog-card .price-tag-note')).toHaveCount(0);
+  await expect(page.locator('.catalog-card .price-note')).toHaveCount(0);
 
   await page.goto('/laptops?q=' + encodeURIComponent('테스트 노트북 06'));
   await expect(page.locator('.catalog-card')).toHaveCount(1);
-  await expect(page.locator('.catalog-card .price-tag-note')).toHaveCount(0);
+  await expect(page.locator('.catalog-card .price-note')).toHaveCount(0);
 
   await page.goto('/compare?ids=2&ids=3');
   const products = page.locator('.compare-product');
   await expect(products).toHaveCount(2);
-  await expect(products.nth(0).locator('.price-tag-note')).toHaveText('윈도우 구입비 별도');
-  await expect(products.nth(1).locator('.price-tag-note')).toHaveCount(0);
+  await expect(products.nth(0).locator('.price-note')).toHaveText('윈도우 구입비 별도');
+  await expect(products.nth(1).locator('.price-note')).toHaveCount(0);
   const priceRow = page.locator('.compare-table tbody tr').filter({ has: page.locator('th', { hasText: /^가격$/ }) });
   await expect(priceRow.locator('td').nth(0).locator('.compare-price-note')).toHaveText('윈도우 구입비 별도');
   await expect(priceRow.locator('td').nth(1).locator('.compare-price-note')).toHaveCount(0);

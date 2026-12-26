@@ -35,4 +35,26 @@ public record RecommendationPickView(
         String bodyLine,
         String unknownSummary
 ) {
+    public String priceDateLabel() {
+        if (priceDate == null || priceDate.isBlank()) {
+            return null;
+        }
+        try {
+            java.time.LocalDate date = java.time.LocalDate.parse(priceDate);
+            return date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 확인";
+        } catch (java.time.format.DateTimeParseException ex) {
+            return priceDate + " 확인";
+        }
+    }
+
+    public String cpuDisplay() {
+        return ResultShortCopy.performanceLine(cpu, null);
+    }
+
+    public String weightLabel() {
+        if (weightKg == null) {
+            return null;
+        }
+        return java.math.BigDecimal.valueOf(weightKg).stripTrailingZeros().toPlainString() + "kg";
+    }
 }

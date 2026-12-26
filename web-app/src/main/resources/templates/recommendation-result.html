@@ -3,9 +3,9 @@
 <head th:replace="~{fragments/layout :: head('Laptop.GG · 노트북 추천 결과')}"></head>
 <body class="page-recommend-result">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
-<main id="main-content" tabindex="-1" class="page-shell result-shell">
+<main id="main-content" tabindex="-1" class="result result-shell">
 
-    <section class="error-panel" th:if="${not #lists.isEmpty(result.errors)}" role="alert">
+    <section class="error-panel result-error" th:if="${not #lists.isEmpty(result.errors)}" role="alert">
         <h1>입력한 조건을 확인해 주세요</h1>
         <p th:each="error : ${result.errors}" th:text="${error}"></p>
         <div class="detail-actions">
@@ -15,231 +15,220 @@
     </section>
 
     <th:block th:if="${#lists.isEmpty(result.errors)}">
-        <section class="result-top">
-            <h1 class="result-title">추천 결과</h1>
-            <a class="condition-edit text-link" th:href="${result.editUrl}">조건 바꾸기</a>
-            <p class="condition-line" th:text="${result.conditionLine}">코딩, 사진·디자인 · 170만원 · 가끔 휴대 · 윈도우</p>
-            <p class="top-note" th:if="${(result.a != null and result.a.affiliateUrl != null) or (result.b != null and result.b.affiliateUrl != null)}">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
-        </section>
+        <div class="result-in" th:classappend="${result.a != null and result.b != null ? 'two' : ''}">
+            <section class="result-top">
+                <h1 class="result-title">추천 결과</h1>
+                <a class="button button-small condition-edit" th:href="${result.editUrl}">조건 바꾸기</a>
+                <p class="condition-line conds" th:text="${result.conditionLine}">코딩, 사진·디자인 · 170만원 · 가끔 휴대 · 윈도우</p>
+                <p class="top-note ad" th:if="${(result.a != null and result.a.affiliateUrl != null) or (result.b != null and result.b.affiliateUrl != null)}">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+            </section>
 
-        <th:block th:if="${result.a != null}">
-            <div class="comparison-grid" th:classappend="${result.b == null ? 'single' : ''}">
-                <article class="pick pick-a" th:with="pick=${result.a}" aria-labelledby="pick-a-title">
-                    <div class="pick-title">
-                        <h2 class="pick-heading" id="pick-a-title">
-                            <th:block th:if="${result.b != null}">
-                                <span class="pick-letter" aria-hidden="true">A</span>
-                                <span class="sr-only">A, </span>
-                            </th:block>
-                            <span th:text="${pick.primaryFit == 'POSSIBLE' ? '조건에 가장 가까운 선택' : '가장 경제적인 선택'}">가장 경제적인 선택</span>
-                        </h2>
-                        <h3 class="pick-name" th:text="${pick.name}">추천 노트북</h3>
-                    </div>
-                    <div class="pick-hero">
-                        <div class="product-media">
-                            <th:block th:replace="~{fragments/layout :: thumbnail(${pick.imageUrl}, ${pick.name}, true)}"></th:block>
+            <th:block th:if="${result.a != null}">
+                <div class="picks">
+                    <section class="delta" th:if="${result.differenceBand != null}" aria-labelledby="delta-title">
+                        <div class="duo">
+                            <a href="#pick-a" th:with="pick=${result.a}">
+                                <img th:src="${productImageUrl.resolve(pick.imageUrl)}" alt="" width="640" height="400">
+                                <span><span th:text="'A ' + ${pick.name}">A 추천 노트북</span></span>
+                                <strong th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
+                            </a>
+                            <a href="#pick-b" th:if="${result.b != null}" th:with="pick=${result.b}">
+                                <img th:src="${productImageUrl.resolve(pick.imageUrl)}" alt="" width="640" height="400">
+                                <span><span th:text="'B ' + ${pick.name}">B 다른 노트북</span></span>
+                                <strong th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
+                            </a>
                         </div>
-                        <div class="price-tag">
-                            <span class="price-tag-label" th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</span>
-                            <strong class="price-tag-amount" th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
-                            <span class="price-tag-date" th:if="${pick.priceDate != null}" th:text="${pick.priceDate} + ' 가격 확인'">2026-12-25 가격 확인</span>
-                            <span class="price-tag-note" th:if="${pick.windowsCostUnknown}">윈도우 구입비 별도</span>
-                        </div>
-                    </div>
-                    <div class="facts">
-                        <div class="fact">
-                            <h4>내 용도</h4>
-                            <ul class="fit-line" aria-label="용도별 판정">
-                                <li th:each="fit : ${pick.fits}" th:if="${result.selectedPurposes.contains(fit.purpose)}"
-                                    class="fit-badge" th:classappend="'fit-' + ${#strings.toLowerCase(fit.fit)}">
-                                    <span class="fit-mark" aria-hidden="true"></span>
-                                    <span th:text="${fit.choiceLabel + ' ' + fit.fitLabel}">코딩 충분</span>
-                                </li>
-                            </ul>
-                        </div>
-                        <div class="fact" th:if="${!#strings.isEmpty(pick.performanceLine)}">
-                            <h4>성능</h4>
-                            <p class="spec-line" th:text="${pick.performanceLine}">CPU · 그래픽</p>
-                        </div>
-                        <div class="fact" th:if="${!#strings.isEmpty(pick.capacityLine)}">
-                            <h4>용량</h4>
-                            <p class="spec-line" th:text="${pick.capacityLine}">RAM · SSD</p>
-                        </div>
-                        <div class="fact" th:if="${!#strings.isEmpty(pick.bodyLine)}">
-                            <h4>본체</h4>
-                            <p class="spec-line" th:text="${pick.bodyLine}">화면 · 무게 · 운영체제</p>
-                        </div>
-                    </div>
-                    <div class="buy-row">
-                        <a th:if="${pick.affiliateUrl != null}" th:href="${pick.affiliateUrl}"
-                           class="button button-primary" target="_blank" rel="nofollow sponsored noopener"
-                           data-track-event="BUY_CLICK" data-track-slot="A" th:attr="data-track-laptop-id=${pick.id},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">쿠팡에서 가격 보기</a>
-                        <a class="button button-secondary" th:href="${pick.detailUrl}">자세히 보기</a>
-                    </div>
-                    <div class="facts notes">
-                        <div class="fact pick-section pick-cautions" th:if="${!#lists.isEmpty(pick.cautions)}" aria-labelledby="a-cautions-title">
-                            <h4 id="a-cautions-title">감수할 점</h4>
-                            <ul><li th:each="caution : ${pick.cautions}" th:text="${caution.text}"></li></ul>
-                        </div>
-                        <div class="fact pick-section pick-unknowns" th:if="${!#strings.isEmpty(pick.unknownSummary)}" aria-labelledby="a-unknowns-title">
-                            <h4 id="a-unknowns-title">확인 못 함</h4>
-                            <p class="unknown-line" th:text="${pick.unknownSummary}">화면 색 범위</p>
-                        </div>
-                        <div class="fact pick-section pick-reasons" th:if="${!#lists.isEmpty(pick.reasons)}" aria-labelledby="a-reasons-title">
-                            <h4 id="a-reasons-title">맞는 이유</h4>
-                            <ul><li th:each="reason : ${pick.reasons}" th:text="${reason.text}"></li></ul>
-                        </div>
-                    </div>
-                </article>
+                        <h2 class="delta-cost" id="delta-title" th:text="${result.differenceBand.extraCostLabel}">B는 310,000원 더 내면</h2>
+                        <dl>
+                            <div th:each="diff : ${result.differenceBand.better}">
+                                <dt>좋아져요</dt>
+                                <dd th:text="${diff.text}">무게 1.49 → 0.998kg</dd>
+                            </div>
+                            <div th:each="diff : ${result.differenceBand.worse}">
+                                <dt>나빠져요</dt>
+                                <dd th:text="${diff.text}">배터리 58 → 43Wh</dd>
+                            </div>
+                            <div th:each="diff : ${result.differenceBand.neutral}">
+                                <dt>달라져요</dt>
+                                <dd th:text="${diff.text}">화면 16 → 13형</dd>
+                            </div>
+                        </dl>
+                        <p class="delta-advice" th:if="${!#strings.isEmpty(result.differenceBand.advice)}" th:text="${result.differenceBand.advice}">자주 들고 다니면 B, 가끔이면 A가 맞아요.</p>
+                    </section>
 
-                <section class="delta-band" th:if="${result.differenceBand != null}" aria-labelledby="delta-title">
-                    <h3 class="sr-only" id="delta-title">A와 B의 차이</h3>
-                    <p class="delta-cost" th:text="${result.differenceBand.extraCostLabel}">B는 120,000원 더 내면</p>
-                    <div class="facts">
-                        <div class="fact delta-group" th:if="${!#lists.isEmpty(result.differenceBand.better)}">
-                            <h4>좋아져요</h4>
-                            <ul><li th:each="diff : ${result.differenceBand.better}" th:text="${diff.text}"></li></ul>
+                    <article class="pick pick-a" id="pick-a" th:with="pick=${result.a}" aria-labelledby="pick-a-title">
+                        <div class="photo">
+                            <span class="badge" th:text="${(result.b != null ? 'A ' : '') + (pick.primaryFit == 'POSSIBLE' ? '조건에 가장 가까운 선택' : '가장 경제적인 선택')}">가장 경제적인 선택</span>
+                            <th:block th:replace="~{fragments/layout :: thumbnail(${pick.imageUrl}, '', true)}"></th:block>
                         </div>
-                        <div class="fact delta-group" th:if="${!#lists.isEmpty(result.differenceBand.worse)}">
-                            <h4>나빠져요</h4>
-                            <ul><li th:each="diff : ${result.differenceBand.worse}" th:text="${diff.text}"></li></ul>
+                        <h2 class="pick-name" id="pick-a-title" th:text="${pick.name}">추천 노트북</h2>
+                        <p class="price">
+                            <strong th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
+                            <span><th:block th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</th:block><th:block th:if="${pick.priceDateLabel != null}" th:text="' · ' + ${pick.priceDateLabel}"></th:block></span>
+                            <b th:if="${pick.windowsCostUnknown}">윈도우 구입비 별도</b>
+                        </p>
+                        <ul class="fits" aria-label="용도별 판정">
+                            <li th:each="fit : ${pick.fits}" th:if="${result.selectedPurposes.contains(fit.purpose)}"
+                                class="fit-badge" th:classappend="' fit-' + ${#strings.toLowerCase(fit.fit)}">
+                                <th:block th:replace="~{fragments/layout :: fitIcon(${fit.fit})}"></th:block>
+                                <span th:text="${fit.choiceLabel + ' ' + fit.fitLabel}">코딩 충분</span>
+                            </li>
+                        </ul>
+                        <dl class="tiles">
+                            <div th:if="${pick.weightKg != null}"><dt>무게</dt><dd th:text="${pick.weightLabel}">1.2kg</dd></div>
+                            <div th:if="${pick.screenInch != null}"><dt>화면</dt><dd th:text="${pick.screenInch + '형'}">14형</dd></div>
+                            <div th:if="${pick.ramGb != null}"><dt>RAM</dt><dd th:text="${pick.ramGb + 'GB'}">16GB</dd></div>
+                            <div th:if="${pick.storageGb != null}"><dt>SSD</dt><dd th:text="${pick.storageGb + 'GB'}">512GB</dd></div>
+                        </dl>
+                        <dl class="rows">
+                            <div th:if="${!#strings.isEmpty(pick.cpuDisplay)}"><dt>CPU</dt><dd th:text="${pick.cpuDisplay}">CPU</dd></div>
+                            <div th:if="${!#strings.isEmpty(pick.gpu)}"><dt>그래픽</dt><dd th:text="${pick.gpu}">그래픽</dd></div>
+                            <div th:if="${!#strings.isEmpty(pick.os)}"><dt>운영체제</dt><dd th:text="${pick.os}">운영체제</dd></div>
+                        </dl>
+                        <ul class="notes">
+                            <li th:each="note : ${pick.reasons}" class="note-reason">
+                                <th:block th:replace="~{fragments/layout :: iconCheck}"></th:block>
+                                <span><span class="sr-only">맞는 이유: </span><span th:text="${note.text}">이유</span></span>
+                            </li>
+                            <li th:each="note : ${pick.cautions}" class="note-caution">
+                                <th:block th:replace="~{fragments/layout :: iconWarn}"></th:block>
+                                <span><span class="sr-only">감수할 점: </span><span th:text="${note.text}">주의</span></span>
+                            </li>
+                            <li th:each="note : ${pick.unknowns}" class="note-unknown">
+                                <th:block th:replace="~{fragments/layout :: iconAsk}"></th:block>
+                                <span><span class="sr-only">확인 못 함: </span><span th:text="${note.text}">미확인</span></span>
+                            </li>
+                        </ul>
+                        <div class="buy">
+                            <a th:if="${pick.affiliateUrl != null}" th:href="${pick.affiliateUrl}"
+                               class="button button-primary" target="_blank" rel="nofollow sponsored noopener"
+                               data-track-event="BUY_CLICK" data-track-slot="A"
+                               th:attr="data-track-laptop-id=${pick.id},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">쿠팡에서 가격 보기</a>
+                            <a class="button" th:href="${pick.detailUrl}">자세히 보기</a>
                         </div>
-                        <div class="fact delta-group" th:if="${!#lists.isEmpty(result.differenceBand.neutral)}">
-                            <h4>달라져요</h4>
-                            <ul><li th:each="diff : ${result.differenceBand.neutral}" th:text="${diff.text}"></li></ul>
-                        </div>
-                    </div>
-                    <p class="delta-advice" th:if="${!#strings.isEmpty(result.differenceBand.advice)}" th:text="${result.differenceBand.advice}">자주 들고 다니면 B, 가끔이면 A가 맞아요.</p>
-                </section>
+                    </article>
 
-                <article class="pick pick-b" th:if="${result.b != null}" th:with="pick=${result.b}" aria-labelledby="pick-b-title">
-                    <div class="pick-title">
-                        <h2 class="pick-heading" id="pick-b-title">
-                            <span class="pick-letter" aria-hidden="true">B</span>
-                            <span class="sr-only">B, </span>
-                            <span>더 낼 이유가 있는 대안</span>
-                        </h2>
-                        <h3 class="pick-name" th:text="${pick.name}">다른 노트북</h3>
-                    </div>
-                    <div class="pick-hero">
-                        <div class="product-media">
-                            <th:block th:replace="~{fragments/layout :: thumbnail(${pick.imageUrl}, ${pick.name}, false)}"></th:block>
+                    <article class="pick pick-b" id="pick-b" th:if="${result.b != null}" th:with="pick=${result.b}" aria-labelledby="pick-b-title">
+                        <div class="photo">
+                            <span class="badge">B 더 낼 이유가 있는 대안</span>
+                            <th:block th:replace="~{fragments/layout :: thumbnail(${pick.imageUrl}, '', false)}"></th:block>
                         </div>
-                        <div class="price-tag">
-                            <span class="price-tag-label" th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</span>
-                            <strong class="price-tag-amount" th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
-                            <span class="price-tag-date" th:if="${pick.priceDate != null}" th:text="${pick.priceDate} + ' 가격 확인'">2026-12-25 가격 확인</span>
-                            <span class="price-tag-note" th:if="${pick.windowsCostUnknown}">윈도우 구입비 별도</span>
+                        <h2 class="pick-name" id="pick-b-title" th:text="${pick.name}">다른 노트북</h2>
+                        <p class="price">
+                            <strong th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
+                            <span><th:block th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</th:block><th:block th:if="${pick.priceDateLabel != null}" th:text="' · ' + ${pick.priceDateLabel}"></th:block></span>
+                            <b th:if="${pick.windowsCostUnknown}">윈도우 구입비 별도</b>
+                        </p>
+                        <ul class="fits" aria-label="용도별 판정">
+                            <li th:each="fit : ${pick.fits}" th:if="${result.selectedPurposes.contains(fit.purpose)}"
+                                class="fit-badge" th:classappend="' fit-' + ${#strings.toLowerCase(fit.fit)}">
+                                <th:block th:replace="~{fragments/layout :: fitIcon(${fit.fit})}"></th:block>
+                                <span th:text="${fit.choiceLabel + ' ' + fit.fitLabel}">코딩 충분</span>
+                            </li>
+                        </ul>
+                        <dl class="tiles">
+                            <div th:if="${pick.weightKg != null}"><dt>무게</dt><dd th:text="${pick.weightLabel}">1.2kg</dd></div>
+                            <div th:if="${pick.screenInch != null}"><dt>화면</dt><dd th:text="${pick.screenInch + '형'}">14형</dd></div>
+                            <div th:if="${pick.ramGb != null}"><dt>RAM</dt><dd th:text="${pick.ramGb + 'GB'}">16GB</dd></div>
+                            <div th:if="${pick.storageGb != null}"><dt>SSD</dt><dd th:text="${pick.storageGb + 'GB'}">512GB</dd></div>
+                        </dl>
+                        <dl class="rows">
+                            <div th:if="${!#strings.isEmpty(pick.cpuDisplay)}"><dt>CPU</dt><dd th:text="${pick.cpuDisplay}">CPU</dd></div>
+                            <div th:if="${!#strings.isEmpty(pick.gpu)}"><dt>그래픽</dt><dd th:text="${pick.gpu}">그래픽</dd></div>
+                            <div th:if="${!#strings.isEmpty(pick.os)}"><dt>운영체제</dt><dd th:text="${pick.os}">운영체제</dd></div>
+                        </dl>
+                        <ul class="notes">
+                            <li th:each="note : ${pick.reasons}" class="note-reason">
+                                <th:block th:replace="~{fragments/layout :: iconCheck}"></th:block>
+                                <span><span class="sr-only">맞는 이유: </span><span th:text="${note.text}">이유</span></span>
+                            </li>
+                            <li th:each="note : ${pick.cautions}" class="note-caution">
+                                <th:block th:replace="~{fragments/layout :: iconWarn}"></th:block>
+                                <span><span class="sr-only">감수할 점: </span><span th:text="${note.text}">주의</span></span>
+                            </li>
+                            <li th:each="note : ${pick.unknowns}" class="note-unknown">
+                                <th:block th:replace="~{fragments/layout :: iconAsk}"></th:block>
+                                <span><span class="sr-only">확인 못 함: </span><span th:text="${note.text}">미확인</span></span>
+                            </li>
+                        </ul>
+                        <div class="buy">
+                            <a th:if="${pick.affiliateUrl != null}" th:href="${pick.affiliateUrl}"
+                               class="button button-primary" target="_blank" rel="nofollow sponsored noopener"
+                               data-track-event="BUY_CLICK" data-track-slot="B"
+                               th:attr="data-track-laptop-id=${pick.id},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">쿠팡에서 가격 보기</a>
+                            <a class="button" th:href="${pick.detailUrl}">자세히 보기</a>
                         </div>
-                    </div>
-                    <div class="facts">
-                        <div class="fact">
-                            <h4>내 용도</h4>
-                            <ul class="fit-line" aria-label="용도별 판정">
-                                <li th:each="fit : ${pick.fits}" th:if="${result.selectedPurposes.contains(fit.purpose)}"
-                                    class="fit-badge" th:classappend="'fit-' + ${#strings.toLowerCase(fit.fit)}">
-                                    <span class="fit-mark" aria-hidden="true"></span>
-                                    <span th:text="${fit.choiceLabel + ' ' + fit.fitLabel}">코딩 충분</span>
-                                </li>
-                            </ul>
-                        </div>
-                        <div class="fact" th:if="${!#strings.isEmpty(pick.performanceLine)}">
-                            <h4>성능</h4>
-                            <p class="spec-line" th:text="${pick.performanceLine}">CPU · 그래픽</p>
-                        </div>
-                        <div class="fact" th:if="${!#strings.isEmpty(pick.capacityLine)}">
-                            <h4>용량</h4>
-                            <p class="spec-line" th:text="${pick.capacityLine}">RAM · SSD</p>
-                        </div>
-                        <div class="fact" th:if="${!#strings.isEmpty(pick.bodyLine)}">
-                            <h4>본체</h4>
-                            <p class="spec-line" th:text="${pick.bodyLine}">화면 · 무게 · 운영체제</p>
-                        </div>
-                    </div>
-                    <div class="buy-row">
-                        <a th:if="${pick.affiliateUrl != null}" th:href="${pick.affiliateUrl}"
-                           class="button button-primary" target="_blank" rel="nofollow sponsored noopener"
-                           data-track-event="BUY_CLICK" data-track-slot="B" th:attr="data-track-laptop-id=${pick.id},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">쿠팡에서 가격 보기</a>
-                        <a class="button button-secondary" th:href="${pick.detailUrl}">자세히 보기</a>
-                    </div>
-                    <div class="facts notes">
-                        <div class="fact pick-section pick-cautions" th:if="${!#lists.isEmpty(pick.cautions)}" aria-labelledby="b-cautions-title">
-                            <h4 id="b-cautions-title">감수할 점</h4>
-                            <ul><li th:each="caution : ${pick.cautions}" th:text="${caution.text}"></li></ul>
-                        </div>
-                        <div class="fact pick-section pick-unknowns" th:if="${!#strings.isEmpty(pick.unknownSummary)}" aria-labelledby="b-unknowns-title">
-                            <h4 id="b-unknowns-title">확인 못 함</h4>
-                            <p class="unknown-line" th:text="${pick.unknownSummary}">화면 색 범위</p>
-                        </div>
-                        <div class="fact pick-section pick-reasons" th:if="${!#lists.isEmpty(pick.reasons)}" aria-labelledby="b-reasons-title">
-                            <h4 id="b-reasons-title">맞는 이유</h4>
-                            <ul><li th:each="reason : ${pick.reasons}" th:text="${reason.text}"></li></ul>
-                        </div>
-                    </div>
-                </article>
-            </div>
+                    </article>
+                </div>
 
-            <p class="delta-none" th:if="${result.b == null}">더 비싼 제품을 권할 뚜렷한 이유를 찾지 못했어요.</p>
-        </th:block>
+                <p class="tradeoff-line" th:if="${result.cheaperTradeoff != null}">
+                    <a class="text-link" th:href="${result.cheaperTradeoff.resultUrl}" th:text="${result.cheaperTradeoff.label}"
+                       data-track-event="ADJUST_CLICK" data-track-slot="A"
+                       th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">영상 편집을 빼면 더 저렴한 제품, 0원까지 내려가요.</a>
+                </p>
 
-        <p class="tradeoff-line" th:if="${result.cheaperTradeoff != null}">
-            <a class="text-link" th:href="${result.cheaperTradeoff.resultUrl}" th:text="${result.cheaperTradeoff.label}"
-               data-track-event="ADJUST_CLICK" data-track-slot="A"
-               th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">영상 편집을 빼면 더 저렴한 제품, 0원까지 내려가요.</a>
-        </p>
-
-        <div class="result-share" th:if="${result.a != null}">
-            <button type="button" class="button button-secondary" data-share-result hidden>결과 공유하기</button>
-            <p class="share-status" role="status" aria-live="polite" data-share-status></p>
-        </div>
-
-        <section class="empty-result" th:if="${result.a == null}" aria-labelledby="empty-title">
-            <h2 id="empty-title">조건에 맞는 제품을 찾지 못했어요</h2>
-            <div class="relaxation-panel" th:if="${!#lists.isEmpty(result.relaxations)}">
-                <h3 class="relaxation-title">이렇게 바꾸면 있어요</h3>
-                <ul class="relaxation-list">
-                    <li th:each="suggestion : ${result.relaxations}">
-                        <a class="relaxation-link" th:href="${suggestion.resultUrl}"
-                           data-track-event="ADJUST_CLICK" data-track-slot="A"
-                           th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">
-                            <span class="relaxation-label" th:text="${suggestion.shortLabel}">예산 올리기</span>
-                            <span class="relaxation-amount" th:text="${suggestion.amountText}">1,050,000원</span>
-                        </a>
-                    </li>
-                </ul>
-            </div>
-            <div class="reason-panel" th:if="${!#lists.isEmpty(result.noResultReasons)}">
-                <h3 class="reason-title">맞지 않은 이유</h3>
-                <ul class="reason-list">
-                    <li th:each="reason : ${result.noResultReasons}">
-                        <span th:text="${reason.label}">예산을 넘어요</span>
-                        <span class="reason-count" th:text="${reason.count + '개'}">0개</span>
-                    </li>
-                </ul>
-            </div>
-            <div class="empty-footer">
-                <p><a class="text-link" href="/laptops">노트북 도감 보기</a></p>
-                <div class="result-share">
-                    <button type="button" class="button button-secondary" data-share-result hidden>결과 공유하기</button>
+                <div class="after result-share">
+                    <button type="button" class="button button-small" data-share-result hidden>
+                        <th:block th:replace="~{fragments/layout :: iconShare}"></th:block>
+                        결과 공유하기
+                    </button>
                     <p class="share-status" role="status" aria-live="polite" data-share-status></p>
                 </div>
-            </div>
-        </section>
 
-        <section class="adjustments" th:if="${result.a != null and !#lists.isEmpty(result.adjustments)}" aria-labelledby="adjustments-title">
-            <h2 id="adjustments-title">조건을 바꿔 보면</h2>
-            <ul class="adjust-list">
-                <li th:each="adjustment : ${result.adjustments}">
-                    <a class="adjust-link" th:href="${adjustment.resultUrl}"
-                       data-track-event="ADJUST_CLICK" data-track-slot="A"
-                       th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">
-                        <span class="adjust-label" th:text="${adjustment.label}">예산을 10만원 낮추면</span>
-                        <span class="adjust-result" th:if="${adjustment.adjustedAName != null}"><span th:text="${adjustment.adjustedAName}">A 노트북</span> · <span class="adjust-amount" th:text="${#numbers.formatInteger(adjustment.adjustedATotalCostWon, 1, 'COMMA') + '원'}">840,000원</span></span>
-                        <span class="adjust-result" th:if="${adjustment.adjustedAName == null}" th:text="${adjustment.resultText}">결과가 같아요</span>
-                    </a>
-                </li>
-            </ul>
-        </section>
+                <section class="alt adjustments" th:if="${!#lists.isEmpty(result.adjustments)}" aria-labelledby="adjustments-title">
+                    <h2 id="adjustments-title">조건을 바꿔 보면</h2>
+                    <ul class="adjust-list">
+                        <li th:each="adjustment : ${result.adjustments}">
+                            <a class="adjust-link" th:href="${adjustment.resultUrl}"
+                               data-track-event="ADJUST_CLICK" data-track-slot="A"
+                               th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">
+                                <b class="adjust-label" th:text="${adjustment.label}">예산을 10만원 낮추면</b>
+                                <span class="adjust-result" th:if="${adjustment.adjustedAName != null}"><span th:text="${adjustment.adjustedAName}">A 노트북</span> · <span class="adjust-amount" th:text="${#numbers.formatInteger(adjustment.adjustedATotalCostWon, 1, 'COMMA') + '원'}">840,000원</span></span>
+                                <span class="adjust-result" th:if="${adjustment.adjustedAName == null}" th:text="${adjustment.resultText}">결과가 같아요</span>
+                                <th:block th:replace="~{fragments/layout :: iconArrow}"></th:block>
+                            </a>
+                        </li>
+                    </ul>
+                </section>
+            </th:block>
+
+            <section class="empty-result" th:if="${result.a == null}" aria-labelledby="empty-title">
+                <h2 id="empty-title">조건에 맞는 제품을 찾지 못했어요</h2>
+                <div class="relaxation-panel" th:if="${!#lists.isEmpty(result.relaxations)}">
+                    <h3 class="relaxation-title">이렇게 바꾸면 있어요</h3>
+                    <ul class="relaxation-list">
+                        <li th:each="suggestion : ${result.relaxations}">
+                            <a class="relaxation-link" th:href="${suggestion.resultUrl}"
+                               data-track-event="ADJUST_CLICK" data-track-slot="A"
+                               th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">
+                                <span class="relaxation-label" th:text="${suggestion.shortLabel}">예산 올리기</span>
+                                <span class="relaxation-amount" th:text="${suggestion.amountText}">1,050,000원</span>
+                                <th:block th:replace="~{fragments/layout :: iconArrow}"></th:block>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+                <div class="reason-panel" th:if="${!#lists.isEmpty(result.noResultReasons)}">
+                    <h3 class="reason-title">맞지 않은 이유</h3>
+                    <ul class="reason-list">
+                        <li th:each="reason : ${result.noResultReasons}">
+                            <span th:text="${reason.label}">예산을 넘어요</span>
+                            <span class="reason-count" th:text="${reason.count + '개'}">0개</span>
+                        </li>
+                    </ul>
+                </div>
+                <div class="empty-footer">
+                    <p><a class="text-link" href="/laptops">노트북 도감 보기</a></p>
+                    <div class="result-share">
+                        <button type="button" class="button button-small" data-share-result hidden>
+                            <th:block th:replace="~{fragments/layout :: iconShare}"></th:block>
+                            결과 공유하기
+                        </button>
+                        <p class="share-status" role="status" aria-live="polite" data-share-status></p>
+                    </div>
+                </div>
+            </section>
+        </div>
     </th:block>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>

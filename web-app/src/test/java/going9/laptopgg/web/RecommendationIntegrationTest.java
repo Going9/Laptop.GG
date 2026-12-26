@@ -139,8 +139,9 @@ class RecommendationIntegrationTest {
                         .param("os", "WINDOWS_PREINSTALLED"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("더 비싼 제품을 권할 뚜렷한 이유를 찾지 못했어요.")
-                .doesNotContain("delta-band", "좋아져요", "나빠져요");
+        assertThat(html).contains("추천 결과", "가장 경제적인 선택")
+                .doesNotContain("더 비싼 제품을 권할 뚜렷한 이유를 찾지 못했어요.",
+                        "delta-band", "좋아져요", "나빠져요");
     }
 
     @Test
@@ -1156,15 +1157,15 @@ class RecommendationIntegrationTest {
         assertThat(visibleBody).contains(
                 "어떤 노트북이 필요하세요?",
                 "원하는 노트북",
-                "placeholder=\"원하는 노트북을 적어 주세요. 하는 일과 예산, 들고 다니는지까지 적으면 좋아요.\"",
+                "placeholder=\"원하는 노트북을 적어 주세요\"",
                 "maxlength=\"500\"",
                 "노트북 추천 받기",
                 "직접 고를게요",
                 "이미 봐 둔 노트북이 있나요?",
-                "사도 되는지 확인하기",
+                "확인하기",
                 "수수료는 추천 순서에 쓰지 않아요.",
                 "가격 부담이 적은 노트북",
-                "노트북 도감 보기",
+                "모두 보기",
                 "이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
                 "인스타그램 모음")
                 .doesNotContain("이 노트북, 사도 될까요?",

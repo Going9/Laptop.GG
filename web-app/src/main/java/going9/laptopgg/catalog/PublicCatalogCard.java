@@ -17,27 +17,35 @@ public record PublicCatalogCard(
         Instant priceCheckedAt,
         String resolution,
         String cpuManufacturer,
-        String os
+        String os,
+        Integer screenSize
 ) {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     public PublicCatalogCard(Long id, String name, String imageUrl, Integer price, String cpu,
                              Integer ramSize, Integer storageCapacity, Instant priceCheckedAt,
+                             String resolution, String cpuManufacturer, String os) {
+        this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, resolution,
+                cpuManufacturer, os, null);
+    }
+
+    public PublicCatalogCard(Long id, String name, String imageUrl, Integer price, String cpu,
+                             Integer ramSize, Integer storageCapacity, Instant priceCheckedAt,
                              String resolution, String cpuManufacturer) {
         this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, resolution,
-                cpuManufacturer, null);
+                cpuManufacturer, null, null);
     }
 
     public PublicCatalogCard(Long id, String name, String imageUrl, Integer price, String cpu,
                              Integer ramSize, Integer storageCapacity, Instant priceCheckedAt,
                              String resolution) {
         this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, resolution,
-                null, null);
+                null, null, null);
     }
 
     public PublicCatalogCard(Long id, String name, String imageUrl, Integer price, String cpu,
                              Integer ramSize, Integer storageCapacity, Instant priceCheckedAt) {
-        this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, null, null, null);
+        this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, null, null, null, null);
     }
 
     public boolean isWindowsCostSeparate() {
@@ -56,6 +64,25 @@ public record PublicCatalogCard(
     public String getPriceDateText() {
         LocalDate date = getPriceDate();
         return date == null ? null : date.toString();
+    }
+
+    public String getPriceDateLabel() {
+        LocalDate date = getPriceDate();
+        return date == null ? null : date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 확인";
+    }
+
+    public String getCardSpecLine() {
+        List<String> parts = new ArrayList<>();
+        if (screenSize != null) {
+            parts.add(screenSize + "형");
+        }
+        if (ramSize != null) {
+            parts.add(ramSize + "GB");
+        }
+        if (storageCapacity != null) {
+            parts.add(storageCapacity + "GB");
+        }
+        return String.join(" · ", parts);
     }
 
     public List<String> getSpecs() {

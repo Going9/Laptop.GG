@@ -28,7 +28,11 @@
 <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
 <header class="site-header">
     <a class="site-brand" href="/" aria-label="Laptop.GG 홈">
-        <span class="brand-tag" aria-hidden="true"></span>
+        <svg class="brand-mark" width="26" height="20" viewBox="0 0 26 20" aria-hidden="true">
+            <rect x="4" y="1" width="18" height="13" rx="2.5" fill="#17202B"/>
+            <rect class="brand-screen" x="6.5" y="3.5" width="13" height="8" rx="1"/>
+            <path d="M1 15.5h24l-1.6 2.6a1.8 1.8 0 0 1-1.5.9H4.1a1.8 1.8 0 0 1-1.5-.9z" fill="#17202B"/>
+        </svg>
         <span class="site-brand-mark">Laptop.GG</span>
     </a>
     <nav class="site-nav" aria-label="주 메뉴">
@@ -84,9 +88,24 @@
     <th:block th:replace="~{fragments/layout :: thumbnail(${url}, ${name}, false)}"></th:block>
 </th:block>
 <th:block th:fragment="thumbnail(url, name, lead)">
-    <img th:src="${#strings.isEmpty(url) ? '/image-placeholder.svg' : url}"
+    <img th:src="${productImageUrl.resolve(url)}"
          alt="" th:attrappend="alt=${name}" data-product-image
          th:attr="loading=${lead ? 'eager' : 'lazy'},fetchpriority=${lead ? 'high' : null}" decoding="async" width="640" height="400">
+</th:block>
+
+<svg th:fragment="iconCheck" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#0A6B45"/><path d="m6 10.3 2.7 2.7L14 7.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg th:fragment="iconHalf" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="#0A6B45" stroke-width="2"/><path d="m6.4 10.3 2.5 2.5 4.7-5" fill="none" stroke="#0A6B45" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg th:fragment="iconWarn" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.7 2.7a1.5 1.5 0 0 1 2.6 0l7 12.2a1.5 1.5 0 0 1-1.3 2.3H3a1.5 1.5 0 0 1-1.3-2.3z" fill="#8A4B00"/><path d="M10 7v4.2M10 14v.1" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+<svg th:fragment="iconAsk" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="#55606E" stroke-width="2"/><path d="M7.8 8a2.2 2.2 0 1 1 3.3 1.9c-.8.4-1.1.8-1.1 1.6M10 14v.1" fill="none" stroke="#55606E" stroke-width="1.8" stroke-linecap="round"/></svg>
+<svg th:fragment="iconArrow" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></svg>
+<svg th:fragment="iconShare" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V2.5M6.2 6 10 2.3 13.8 6M4 10.5v5a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<th:block th:fragment="fitIcon(fit)">
+    <th:block th:switch="${fit}">
+        <svg th:case="'SUFFICIENT'" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#0A6B45"/><path d="m6 10.3 2.7 2.7L14 7.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg th:case="'POSSIBLE'" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="#0A6B45" stroke-width="2"/><path d="m6.4 10.3 2.5 2.5 4.7-5" fill="none" stroke="#0A6B45" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg th:case="'INSUFFICIENT'" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.7 2.7a1.5 1.5 0 0 1 2.6 0l7 12.2a1.5 1.5 0 0 1-1.3 2.3H3a1.5 1.5 0 0 1-1.3-2.3z" fill="#8A4B00"/><path d="M10 7v4.2M10 14v.1" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg th:case="*" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="#55606E" stroke-width="2"/><path d="M7.8 8a2.2 2.2 0 1 1 3.3 1.9c-.8.4-1.1.8-1.1 1.6M10 14v.1" fill="none" stroke="#55606E" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </th:block>
 </th:block>
 </body>
 </html>

@@ -77,4 +77,42 @@
             checkForm.appendChild(input);
         }
     });
+
+    const interpretForm = document.querySelector('.interpret-check-form');
+    if (interpretForm) {
+        const submitButton = interpretForm.querySelector('[data-submit-button]');
+        const submitLabel = interpretForm.querySelector('[data-submit-label]');
+        const spinner = interpretForm.querySelector('.spin');
+        const status = document.querySelector('[data-check-interpret-status]');
+        const idleLabel = submitLabel ? submitLabel.textContent : '';
+        let submitting = false;
+        let recoveryTimer = null;
+        const recover = () => {
+            if (recoveryTimer !== null) {
+                window.clearTimeout(recoveryTimer);
+                recoveryTimer = null;
+            }
+            submitting = false;
+            interpretForm.removeAttribute('aria-busy');
+            if (submitButton) submitButton.removeAttribute('aria-disabled');
+            if (submitLabel) submitLabel.textContent = idleLabel;
+            if (spinner) spinner.hidden = true;
+            if (status) status.textContent = '';
+        };
+        interpretForm.addEventListener('submit', (event) => {
+            if (submitting) {
+                event.preventDefault();
+                return;
+            }
+            submitting = true;
+            interpretForm.setAttribute('aria-busy', 'true');
+            if (submitButton) submitButton.setAttribute('aria-disabled', 'true');
+            if (submitLabel) submitLabel.textContent = 'AI가 문장을 읽고 있어요';
+            if (spinner) spinner.hidden = false;
+            if (status) status.textContent = 'AI가 문장을 읽고 있어요';
+            if (recoveryTimer !== null) window.clearTimeout(recoveryTimer);
+            recoveryTimer = window.setTimeout(recover, 15000);
+        });
+        window.addEventListener('pageshow', recover);
+    }
 })();
