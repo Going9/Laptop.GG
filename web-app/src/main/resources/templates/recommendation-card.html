@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Laptop.GG · 노트북 추천')}"></head>
+<body class="page-recommend-card">
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1" class="page-shell card-page-shell">
+    <section class="question-card" aria-labelledby="card-title">
+        <p class="card-progress" th:if="${card.progress != null}" th:text="${card.progress}">1 / 2</p>
+        <h1 id="card-title" class="card-question" tabindex="-1" data-card-title th:text="${card.title}">주로 무엇을 하세요?</h1>
+        <div class="card-choices">
+            <form method="get" action="/recommends/ask" class="card-choice-form" th:each="choice : ${card.choices}">
+                <th:block th:each="entry : ${hiddenParams}">
+                    <input th:each="value : ${entry.value}" type="hidden" th:name="${entry.key}" th:value="${value}">
+                </th:block>
+                <input type="hidden" name="askTotal" th:value="${askTotal}">
+                <input type="hidden" th:each="value : ${choice.values}" th:name="${card.field}" th:value="${value}">
+                <button type="submit" class="button button-secondary card-choice" th:text="${choice.label}">문서·강의</button>
+            </form>
+        </div>
+        <form method="get" action="/recommends/ask" class="card-budget-form" th:if="${card.budgetInput}">
+            <th:block th:each="entry : ${hiddenParams}">
+                <input th:each="value : ${entry.value}" type="hidden" th:name="${entry.key}" th:value="${value}">
+            </th:block>
+            <input type="hidden" name="askTotal" th:value="${askTotal}">
+            <label class="sr-only" for="card-budget">예산 직접 입력 (만원)</label>
+            <input id="card-budget" name="budget" type="number" min="1" step="any" inputmode="decimal" placeholder="직접 입력" required>
+            <span class="input-unit" aria-hidden="true">만원</span>
+            <button type="submit" class="button button-secondary card-choice">확인</button>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+<script defer th:src="@{/recommendation-form.js}"></script>
+</body>
+</html>

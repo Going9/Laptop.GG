@@ -20,6 +20,7 @@ public class PrivatePageIndexing extends OncePerRequestFilter {
         String uri = request.getRequestURI();
         if (uri.equals("/admin") || uri.startsWith("/admin/") || uri.startsWith("/api/")
                 || uri.equals("/recommends/result") || uri.startsWith("/recommends/result/")
+                || uri.equals("/recommends/ask") || uri.startsWith("/recommends/ask/")
                 || uri.equals("/compare") || uri.startsWith("/compare/")) {
             response.setHeader("X-Robots-Tag", "noindex, nofollow");
         }

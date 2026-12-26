@@ -1,4 +1,11 @@
 (() => {
+    const cardTitle = document.querySelector("[data-card-title]");
+    if (cardTitle) {
+        const focusCardTitle = () => cardTitle.focus();
+        focusCardTitle();
+        window.addEventListener("pageshow", focusCardTitle);
+    }
+
     const textarea = document.getElementById("needs-text");
     document.querySelectorAll("[data-example-text]").forEach((button) => {
         button.hidden = false;
@@ -92,10 +99,10 @@
             submitting = true;
             interpretForm.setAttribute("aria-busy", "true");
             if (submit) {
-                submit.textContent = "조건을 정리하고 있어요";
+                submit.textContent = "노트북을 찾고 있어요";
                 submit.setAttribute("aria-disabled", "true");
             }
-            if (status) status.textContent = "조건을 정리하고 있어요";
+            if (status) status.textContent = "노트북을 찾고 있어요";
             if (recoveryTimer !== null) window.clearTimeout(recoveryTimer);
             recoveryTimer = window.setTimeout(recover, 15000);
         });

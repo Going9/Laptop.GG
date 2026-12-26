@@ -9,8 +9,11 @@ import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.web.view.Labels;
 import going9.laptopgg.web.view.NeedsSanitizer;
+import going9.laptopgg.web.view.RecommendationCardPageModel;
+import going9.laptopgg.web.view.RecommendationFormPageModel;
 import going9.laptopgg.web.view.RecommendationPageModelFactory;
 import going9.laptopgg.web.view.RecommendationResultPageModel;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.ui.Model;
@@ -20,12 +23,16 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.view.RedirectView;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @PageController
@@ -67,6 +74,147 @@ public class RecommendationPageController {
         model.addAttribute("firstAskLabel", fromText ? firstAskLabel(asked) : null);
         model.addAttribute("detailsOpen", detailsOpen(needsForm));
         return "recommendation-form";
+    }
+
+    @GetMapping("/recommends/ask")
+    public ModelAndView showQuestionCard(
+            Model model,
+            @ModelAttribute("needsForm") NeedsForm needsForm,
+            HttpServletRequest request) {
+        Map<String, String[]> params = request.getParameterMap();
+        boolean purposeValid = validPurpose(params, needsForm);
+        boolean budgetValid = validBudget(params, needsForm);
+        boolean carryValid = validCarry(params, needsForm);
+        boolean osValid = validOs(params, needsForm);
+        if (!purposeValid) needsForm.setPurpose("");
+        if (!budgetValid) needsForm.setBudget("");
+        if (!carryValid) needsForm.setCarry("");
+        if (!osValid) needsForm.setOs(new ArrayList<>());
+        NeedsSanitizer.dropPrimaryFromAlso(needsForm);
+
+        List<String> missing = new ArrayList<>();
+        if (!purposeValid) missing.add("PURPOSE");
+        if (!budgetValid) missing.add("BUDGET");
+        if (!carryValid) missing.add("CARRY");
+        if (!osValid) missing.add("OS");
+        if (missing.isEmpty()) {
+            return redirectView(cardResultUrl(needsForm));
+        }
+        int total = resolveTotal(params, missing.size());
+        int index = total - missing.size() + 1;
+        model.addAttribute("card", cardModel(missing.get(0), index, total));
+        model.addAttribute("hiddenParams", new LinkedHashMap<>(needsForm.toQueryParams()));
+        model.addAttribute("askTotal", total);
+        model.addAttribute("noindex", true);
+        return new ModelAndView("recommendation-card");
+    }
+
+    private static boolean validPurpose(Map<String, String[]> params, NeedsForm form) {
+        return hasParam(params, "purpose") && form.effectivePurpose() != null;
+    }
+
+    private static boolean validBudget(Map<String, String[]> params, NeedsForm form) {
+        if (!hasParam(params, "budget")) return false;
+        Integer won = form.effectiveBudgetWon();
+        return won != null && won > 0;
+    }
+
+    private static boolean validCarry(Map<String, String[]> params, NeedsForm form) {
+        return hasParam(params, "carry") && form.effectiveCarry() != null;
+    }
+
+    private static boolean validOs(Map<String, String[]> params, NeedsForm form) {
+        String[] values = params.get("os");
+        if (values == null) return false;
+        Set<OsChoice> parsed = new LinkedHashSet<>();
+        for (String value : values) {
+            if (value == null || value.isBlank()) continue;
+            try {
+                parsed.add(OsChoice.valueOf(value.trim().toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+        }
+        if (parsed.isEmpty()) return false;
+        Set<OsChoice> effective = form.effectiveOsChoices();
+        return effective.size() == parsed.size() && effective.containsAll(parsed);
+    }
+
+    private static boolean hasParam(Map<String, String[]> params, String key) {
+        String[] values = params.get(key);
+        if (values == null) return false;
+        for (String value : values) {
+            if (value != null && !value.isBlank()) return true;
+        }
+        return false;
+    }
+
+    private static int resolveTotal(Map<String, String[]> params, int missingCount) {
+        String[] values = params.get("askTotal");
+        if (values == null || values.length == 0 || values[0] == null) {
+            return missingCount;
+        }
+        try {
+            int parsed = Integer.parseInt(values[0].trim());
+            return parsed >= missingCount && parsed <= 4 ? parsed : missingCount;
+        } catch (NumberFormatException ex) {
+            return missingCount;
+        }
+    }
+
+    private RecommendationCardPageModel cardModel(String question, int index, int total) {
+        String progress = total >= 2 ? index + " / " + total : null;
+        RecommendationFormPageModel formPage = factory.formPage();
+        return switch (question) {
+            case "PURPOSE" -> new RecommendationCardPageModel(
+                    "PURPOSE", "주로 무엇을 하세요?", "purpose", progress,
+                    formPage.purposeOptions().stream()
+                            .map(option -> new RecommendationCardPageModel.Choice(option.label(), List.of(option.value())))
+                            .toList(),
+                    false);
+            case "BUDGET" -> new RecommendationCardPageModel(
+                    "BUDGET", "예산은 얼마까지 괜찮으세요?", "budget", progress,
+                    formPage.budgetPresets().stream()
+                            .map(preset -> new RecommendationCardPageModel.Choice(
+                                    preset + "만원", List.of(String.valueOf((long) preset * 10_000))))
+                            .toList(),
+                    true);
+            case "CARRY" -> new RecommendationCardPageModel(
+                    "CARRY", "얼마나 들고 다니세요?", "carry", progress,
+                    formPage.carryOptions().stream()
+                            .map(option -> new RecommendationCardPageModel.Choice(option.label(), List.of(option.value())))
+                            .toList(),
+                    false);
+            case "OS" -> new RecommendationCardPageModel(
+                    "OS", "어떤 노트북이 좋으세요?", "os", progress,
+                    List.of(
+                            new RecommendationCardPageModel.Choice("윈도우 노트북",
+                                    List.of(OsChoice.WINDOWS_PREINSTALLED.name())),
+                            new RecommendationCardPageModel.Choice("맥북",
+                                    List.of(OsChoice.MACOS.name())),
+                            new RecommendationCardPageModel.Choice("둘 다 괜찮아요",
+                                    List.of(OsChoice.WINDOWS_PREINSTALLED.name(), OsChoice.MACOS.name())),
+                            new RecommendationCardPageModel.Choice("윈도우를 따로 사서 설치할게요",
+                                    List.of(OsChoice.WINDOWS_PREINSTALLED.name(),
+                                            OsChoice.WINDOWS_SELF_INSTALL.name()))),
+                    false);
+            default -> throw new IllegalStateException("Unknown question: " + question);
+        };
+    }
+
+    private static String cardResultUrl(NeedsForm form) {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/recommends/result");
+        form.toQueryParams().forEach((key, values) -> values.forEach(value -> builder.queryParam(key, value)));
+        return builder.build().encode().toUriString();
+    }
+
+    private static ModelAndView redirectView(String location) {
+        RedirectView redirect = new RedirectView(location, true);
+        redirect.setStatusCode(HttpStatus.SEE_OTHER);
+        redirect.setExposeModelAttributes(false);
+        redirect.setExpandUriTemplateVariables(false);
+        redirect.setPropagateQueryParams(false);
+        return new ModelAndView(redirect);
     }
 
     @GetMapping("/recommends/result")

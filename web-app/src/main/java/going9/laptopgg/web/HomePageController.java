@@ -73,6 +73,13 @@ public class HomePageController {
             return badRequestHome(raw, "조건을 정리하지 못했어요. 다시 시도해 주세요.");
         }
         recordInterpret(interpreted);
+        if (interpreted.source() == Source.AI) {
+            boolean complete = interpreted.primaryPurpose() != null
+                    && interpreted.budgetWon() != null
+                    && interpreted.carry() != null
+                    && interpreted.allowedOs() != null && !interpreted.allowedOs().isEmpty();
+            return redirectToPath(complete ? "/recommends/result" : "/recommends/ask", interpreted);
+        }
         return redirectToForm(interpreted);
     }
 
@@ -122,7 +129,20 @@ public class HomePageController {
     }
 
     private ModelAndView redirectToForm(InterpretedNeeds interpreted) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/recommends");
+        UriComponentsBuilder builder = conditionBuilder("/recommends", interpreted);
+        builder.queryParam("from", "text");
+        for (Question question : interpreted.questions()) {
+            builder.queryParam("ask", question.name());
+        }
+        return redirect(builder);
+    }
+
+    private ModelAndView redirectToPath(String path, InterpretedNeeds interpreted) {
+        return redirect(conditionBuilder(path, interpreted));
+    }
+
+    private UriComponentsBuilder conditionBuilder(String path, InterpretedNeeds interpreted) {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromPath(path);
         builder.queryParam("budget", interpreted.budgetWon() == null ? "" : String.valueOf(interpreted.budgetWon()));
         builder.queryParam("purpose", interpreted.primaryPurpose() == null ? "" : interpreted.primaryPurpose().name());
         for (Purpose purpose : interpreted.secondaryPurposes()) {
@@ -161,10 +181,10 @@ public class HomePageController {
                 builder.queryParam("must", must);
             }
         }
-        builder.queryParam("from", "text");
-        for (Question question : interpreted.questions()) {
-            builder.queryParam("ask", question.name());
-        }
+        return builder;
+    }
+
+    private static ModelAndView redirect(UriComponentsBuilder builder) {
         String location = builder.build().encode().toUriString();
         RedirectView redirect = new RedirectView(location, true);
         redirect.setStatusCode(HttpStatus.SEE_OTHER);
