@@ -1247,6 +1247,55 @@ legend { padding: 0; }
 }
 .notice { padding: 10px 12px; margin-bottom: 12px; border-radius: var(--r-ctl); background: var(--good-wash); color: var(--good); font-weight: 600; }
 
+@media (min-width: 900px) {
+    .detail-hero.show { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 20px 56px; }
+}
+@media (max-width: 700px) {
+    .page, .page.narrow { width: min(100% - 32px, var(--content)); padding: 24px 0 56px; }
+    .page-catalog .catalog-shell { padding-bottom: 104px; }
+    .finder { grid-template-columns: minmax(0, 1fr) auto; }
+    .finder .field { grid-column: 1 / -1; }
+    .filters { margin-inline: -16px; padding-inline: 16px; }
+    .filters a { padding: 0 14px; font-size: 14px; }
+    .pickbox { top: 6px; right: 6px; padding: 0 11px 0 9px; font-size: 13px; }
+    .catalog-card .photo { padding: 30px 8% 6%; }
+    .catalog-name { font-size: 15px; }
+    .catalog-card .goods-price { font-size: 18px; }
+    .catalog-buy.button { min-height: 44px; padding: 0 8px; font-size: 14px; }
+    .js .compare-bar { bottom: 16px; }
+    .detail-top { padding-top: 24px; padding-bottom: 24px; }
+    .detail-hero.show { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .detail-title { font-size: 22px; }
+    .detail-copy .tiles { gap: 6px; margin-top: 16px; }
+    .detail-copy .tiles div { padding: 10px 2px; border-radius: 14px; }
+    .detail-copy .tiles dd { font-size: 15px; }
+    .detail-copy .tiles dt { font-size: 12px; }
+    .detail-lower .page { padding: 20px 0 56px; }
+    .card { padding: 22px 20px; }
+    .card.fold { padding: 0 20px; }
+    .card.fold[open] { padding-bottom: 20px; }
+    .detail-copy .rows div { grid-template-columns: 68px minmax(0, 1fr); }
+    .judge { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 6px; }
+    .judge li { grid-template-columns: 22px minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 10px; padding: 11px 0; border-radius: 0; background: none; text-align: left; }
+    .judge li + li { border-top: 1px solid var(--line); }
+    .judge svg { width: 20px; height: 20px; margin: 0; }
+    .sub-h { margin-top: 18px; }
+    .price-trend-summary { gap: 8px 20px; }
+    .metric-value { font-size: 16px; }
+    .specs { columns: 1; }
+    .specs .rows div { grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+    .related-list > li > a { grid-template-columns: 64px minmax(0, 1fr); padding: 10px 0; }
+    .related-list .photo { width: 64px; height: 60px; grid-row: 1 / span 2; }
+    .related-list > li > a > strong { grid-column: 2; }
+    .finds > li > a { grid-template-columns: 64px minmax(0, 1fr); padding: 12px; }
+    .finds .photo { width: 64px; height: 60px; grid-row: 1 / span 2; }
+    .finds > li > a > strong { grid-column: 2; font-size: 17px; }
+    .card.fold > summary { min-height: 60px; }
+    .comment-form > .button { justify-self: start; }
+    .compare-shell { gap: 16px; }
+    .compare-table-wrap { padding: 4px 8px; }
+}
+
 /* Instagram */
 .ig-shelf { display: grid; gap: 16px; max-width: 64rem; }
 .ig-intro { display: grid; gap: 8px; }
