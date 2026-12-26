@@ -64,21 +64,31 @@ test('catalog: search, compare selection limit and compare table', async ({ page
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 비교');
   await expect(page.locator('.compare-product')).toHaveCount(2);
   await expect(page.locator('.compare-product .compare-name')).toHaveText(chosenNames);
-  await expect(page.locator('.compare-table thead th')).toHaveText(['항목', ...chosenNames]);
+  await expect(page.locator('.compare-table thead th')).toHaveText(['', ...chosenNames]);
   await expect(page.locator('.compare-product .product-price')).toHaveCount(2);
   await expect(page.locator('.compare-product .button-primary')).toHaveCount(2);
-  await expect(page.locator('.compare-summary h2')).toHaveText('첫 번째 제품과 비교하면');
+  await expect(page.locator('.compare-summary, .compare-diff-group, .delta')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText('첫 번째 제품과 비교하면');
+  await expect(page.locator('#main-content')).not.toContainText('와의 차이');
+  await expect(page.locator('#main-content')).not.toContainText('판매가 기준');
   await expect(page.locator('.compare-table tbody tr')).toHaveCount(10);
   await expect(page.locator('.compare-table')).toContainText('확인되지 않았어요');
   const sticky = await page.locator('.compare-table tbody th').first().evaluate(node => getComputedStyle(node).position);
   expect(sticky).toBe('sticky');
-  const differing = page.locator('.compare-table td.is-different').first();
-  await expect(differing).toBeVisible();
-  expect(await differing.evaluate(node => Number(getComputedStyle(node).fontWeight))).toBeGreaterThanOrEqual(700);
-  const equal = page.locator('.compare-table td:not(.is-different)').first();
-  if (await equal.count()) {
-    expect(await equal.evaluate(node => Number(getComputedStyle(node).fontWeight))).toBeLessThan(700);
-  }
+  const win = page.locator('.compare-table .win').first();
+  const lose = page.locator('.compare-table .lose').first();
+  await expect(win).toBeVisible();
+  await expect(lose).toBeVisible();
+  expect(await win.evaluate(node => {
+    const style = getComputedStyle(node);
+    return { background: style.backgroundColor, color: style.color, weight: Number(style.fontWeight) };
+  })).toEqual({ background: 'rgb(232, 245, 238)', color: 'rgb(10, 107, 69)', weight: 800 });
+  expect(await lose.evaluate(node => {
+    const style = getComputedStyle(node);
+    return { background: style.backgroundColor, color: style.color, weight: Number(style.fontWeight) };
+  })).toEqual({ background: 'rgb(252, 239, 238)', color: 'rgb(179, 38, 30)', weight: 500 });
+  await expect(page.locator('.compare-table .win .sr-only').first()).toHaveText('우세');
+  await expect(page.locator('.compare-table .lose .sr-only').first()).toHaveText('열세');
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -196,7 +206,7 @@ test('catalog: back from detail restores selection, count, button and compared p
   await submit.click();
   await expect(page).toHaveURL(/\/compare\?ids=/);
   await expect(page.locator('.compare-product .compare-name')).toHaveText(names);
-  await expect(page.locator('.compare-table thead th')).toHaveText(['항목', ...names]);
+  await expect(page.locator('.compare-table thead th')).toHaveText(['', ...names]);
 
   await page.goBack();
   await expect(page).toHaveURL(/\/laptops\?q=/);
@@ -232,17 +242,16 @@ test('catalog: back from detail restores selection, count, button and compared p
   expect(errors).toEqual([]);
 });
 
-test('compare: two products fit 360 without table scroll; three reveal the next column', async ({ page }, info) => {
+test('compare: two products fit 360 without overflow; three scroll cards and table together with sticky first column', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/compare?ids=4&ids=10');
   await layout(page);
   const wrap = page.locator('.compare-table-wrap');
   const two = await wrap.evaluate(node => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }));
   expect(two.scrollWidth).toBeLessThanOrEqual(two.clientWidth);
-  const productStrip = await page.locator('.compare-scroll').evaluate(node => ({
-    scrollWidth: node.scrollWidth, clientWidth: node.clientWidth,
-  }));
-  expect(productStrip.scrollWidth).toBeLessThanOrEqual(productStrip.clientWidth);
+  const scroller = page.locator('.compare-scroll');
+  const twoScroller = await scroller.evaluate(node => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }));
+  expect(twoScroller.scrollWidth).toBeLessThanOrEqual(twoScroller.clientWidth);
   const table = await page.locator('.compare-table').evaluate(node => {
     const style = getComputedStyle(node);
     const headers = [...node.querySelectorAll('thead th')].map(cell => {
@@ -255,10 +264,10 @@ test('compare: two products fit 360 without table scroll; three reveal the next 
     return { fontSize: parseFloat(style.fontSize), headers };
   });
   if (info.project.use.viewport.width === 360) {
-    expect(table.fontSize).toBe(14);
+    expect(table.fontSize).toBe(15);
     expect(table.headers).toHaveLength(3);
-    expect(table.headers[0].width).toBeGreaterThanOrEqual(71);
-    expect(table.headers[0].width).toBeLessThanOrEqual(73.5);
+    expect(table.headers[0].width).toBeGreaterThanOrEqual(59);
+    expect(table.headers[0].width).toBeLessThanOrEqual(61);
     expect(Math.abs(table.headers[1].width - table.headers[2].width)).toBeLessThanOrEqual(1);
     expect(table.headers[1].lines).toBeGreaterThan(1);
     expect(table.headers[2].lines).toBeGreaterThan(1);
@@ -266,40 +275,54 @@ test('compare: two products fit 360 without table scroll; three reveal the next 
 
   await page.goto('/compare?ids=4&ids=5&ids=6');
   await layout(page);
+  const outer = page.locator('.compare-wide');
+  await expect(outer.locator('.versus')).toHaveCount(1);
+  await expect(outer.locator('.compare-table-wrap')).toHaveCount(1);
   const sticky = await page.locator('.compare-table tbody th').first()
     .evaluate(node => getComputedStyle(node).position);
   expect(sticky).toBe('sticky');
   if (info.project.use.viewport.width === 360) {
-    const three = await wrap.evaluate(node => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }));
+    const three = await outer.evaluate(node => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }));
     expect(three.scrollWidth).toBeGreaterThan(three.clientWidth);
-    const peek = await wrap.evaluate(node => {
-      const cells = [...node.querySelectorAll('thead th')];
-      const box = node.getBoundingClientRect();
-      const secondProduct = cells[2].getBoundingClientRect();
+    const readPositions = async scrollLeft => outer.evaluate((node, target) => {
+      node.scrollLeft = target;
+      const scrollerBox = node.getBoundingClientRect();
+      const card = node.querySelector('.compare-product').getBoundingClientRect();
+      const firstColumn = node.querySelector('.compare-table thead th:first-child').getBoundingClientRect();
+      const secondColumn = node.querySelector('.compare-table thead th:nth-child(2)').getBoundingClientRect();
       return {
-        wrapLeft: box.left, wrapRight: box.right,
-        firstLeft: cells[0].getBoundingClientRect().left,
-        secondLeft: secondProduct.left, secondRight: secondProduct.right,
+        scrollLeft: node.scrollLeft,
+        paddingLeft: parseFloat(getComputedStyle(node).paddingLeft),
+        cardLeft: card.left - scrollerBox.left,
+        firstLeft: firstColumn.left - scrollerBox.left,
+        firstRight: firstColumn.right - scrollerBox.left,
+        secondLeft: secondColumn.left - scrollerBox.left,
       };
-    });
-    expect(peek.firstLeft).toBeGreaterThanOrEqual(peek.wrapLeft - 1);
-    expect(peek.secondLeft).toBeLessThan(peek.wrapRight);
-    expect(peek.secondRight).toBeGreaterThan(peek.wrapRight);
+    }, scrollLeft);
+    const beforeScroll = await readPositions(0);
+    const scrollState = await readPositions(160);
+    expect(scrollState.scrollLeft).toBeGreaterThan(0);
+    expect(scrollState.cardLeft).toBeLessThan(0);
+    expect(Math.abs(scrollState.firstLeft - scrollState.paddingLeft)).toBeLessThanOrEqual(1);
+    expect(scrollState.firstRight - scrollState.firstLeft).toBeGreaterThanOrEqual(59);
+    expect(scrollState.secondLeft).toBeLessThan(beforeScroll.secondLeft - 100);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   }
   expect(errors).toEqual([]);
 });
 
-test('compare: names use the shared shortening rule and prices stay on one line at 360 and 320', async ({ page }) => {
+test('compare: names, labels and amount wrapping use the comparison rules at 360 and 320', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/compare?ids=27&ids=4&ids=5');
   await expect(page.locator('.compare-product')).toHaveCount(3);
   await expect(page.locator('.compare-product .compare-name')).toHaveText([
     '레노버 LOQ 15IRX10 83JE01BHKR', 'MSI 모던 A16 LE J1M-R7', 'HP 옴니북 7 Aero 13-bg1043AU']);
-  await expect(page.locator('.compare-diff-group')).toHaveCount(2);
-  await expect(page.locator('.compare-diff-group h3')).toHaveText([
-    'MSI 모던 A16 LE J1M-R7는', 'HP 옴니북 7 Aero 13-bg1043AU는']);
-  await expect(page.locator('.compare-summary')).not.toContainText('WIN11');
-  await expect(page.locator('.compare-summary')).not.toContainText('(16GB/512GB)');
+  await expect(page.locator('.compare-summary, .compare-diff-group, .delta')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText('WIN11');
+  await expect(page.locator('#main-content')).not.toContainText('(16GB/512GB)');
+  await expect(page.locator('.compare-table tbody th')).toHaveText([
+    '가격', '무게', 'CPU', '그래픽', '메모리', '저장 공간', '화면', '배터리', '운영체제', '색역']);
+  await expect(page.locator('.compare-table tbody tr').nth(2).locator('td')).toHaveText(['Core Ultra 5', '338H', '338H']);
   await expect(page.locator('.compare-product .price-amount').first()).toHaveText('12,345,000원');
   await expectPriceOneLine(page.locator('.compare-product .price-amount'));
 
@@ -319,6 +342,27 @@ test('compare: names use the shared shortening rule and prices stay on one line 
   await expect(page.locator('.compare-product')).toHaveCount(2);
   await layout(page);
   await expectPriceOneLine(page.locator('.compare-product .price-amount'));
+  const priceCells = page.locator('.compare-table tbody tr').first().locator('td');
+  await expect(priceCells).toHaveCount(2);
+  for (const cell of await priceCells.all()) {
+    await expect(cell).toContainText('원');
+    const fitted = await cell.evaluate(node => {
+      const target = node.querySelector('span') || node;
+      const rects = [];
+      const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+      let textNode;
+      while ((textNode = walker.nextNode())) {
+        if (textNode.parentElement.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(textNode);
+        rects.push(...range.getClientRects());
+      }
+      const lines = new Set(rects.filter(rect => rect.width > 0 && rect.height > 0)
+        .map(rect => Math.round(rect.top))).size;
+      return { lines, whiteSpace: getComputedStyle(node).whiteSpace };
+    });
+    expect(fitted).toEqual({ lines: 1, whiteSpace: 'nowrap' });
+  }
   expect(errors).toEqual([]);
 });
 
@@ -354,13 +398,38 @@ test('catalog and compare: separate Windows cost note appears only for freedos s
   ]);
   expect(Math.abs(noteBox.x - priceBox.x)).toBeLessThanOrEqual(1);
   expect(noteBox.y).toBeGreaterThanOrEqual(priceBox.y + priceBox.height - 1);
-  const summary = page.locator('.compare-summary');
-  await expect(summary.locator('.compare-price-basis')).toHaveText(
-    '가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.');
-  await expect(summary.locator('.diff-list')).toContainText('판매가가');
-  await expect(summary).not.toContainText('총비용');
+  await expect(priceRow.locator('.win, .lose')).toHaveCount(0);
+  await expect(page.locator('.compare-summary, .compare-diff-group, .compare-price-basis')).toHaveCount(0);
+  await expect(page.locator('#main-content')).not.toContainText('판매가 기준');
   await page.goto('/compare?ids=4&ids=5');
   await expect(page.locator('.compare-price-basis')).toHaveCount(0);
+  const twoPriceRow = page.locator('.compare-table tbody tr').first();
+  await expect(twoPriceRow.locator('.win')).toHaveCount(1);
+  await expect(twoPriceRow.locator('.lose')).toHaveCount(1);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('compare: table uses short names and engine direction marks for two products', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/compare?ids=4&ids=5');
+  await expect(page.locator('.compare-table tbody th')).toHaveText([
+    '가격', '무게', 'CPU', '그래픽', '메모리', '저장 공간', '화면', '배터리', '운영체제', '색역']);
+  const row = label => page.locator('.compare-table tbody tr').filter({ has: page.locator('th', { hasText: new RegExp('^' + label + '$') }) });
+  await expect(row('CPU').locator('td')).toHaveText(['338H', '338H']);
+  await expect(row('그래픽').locator('td')).toHaveText(['Arc B370', 'Arc B370']);
+  await expect(row('CPU').locator('.win, .lose')).toHaveCount(0);
+  await expect(row('그래픽').locator('.win, .lose')).toHaveCount(0);
+  await expect(row('화면').locator('td')).toHaveText(['14형', '16형']);
+  await expect(row('화면').locator('.win, .lose')).toHaveCount(0);
+  await expect(row('색역').locator('.win, .lose')).toHaveCount(0);
+  await expect(row('가격').locator('.win')).toHaveCount(1);
+  await expect(row('가격').locator('.lose')).toHaveCount(1);
+  await expect(row('가격').locator('td').nth(0).locator('.win')).toContainText('840,000원');
+  await expect(row('가격').locator('td').nth(0).locator('.win .sr-only')).toHaveText('우세');
+  await expect(row('가격').locator('td').nth(1).locator('.lose .sr-only')).toHaveText('열세');
+  await expect(row('메모리').locator('td').nth(0).locator('.lose')).toContainText('16GB');
+  await expect(row('메모리').locator('td').nth(1).locator('.win')).toContainText('32GB');
   await layout(page);
   expect(errors).toEqual([]);
 });

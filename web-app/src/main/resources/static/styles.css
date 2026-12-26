@@ -12,6 +12,7 @@
     --warn: #8A4B00;
     --warn-wash: #FFF3DF;
     --bad: #B3261E;
+    --bad-wash: #FCEFEE;
     --r-card: 24px;
     --r-ctl: 12px;
     --shadow: 0 1px 2px rgb(23 32 43 / .06), 0 16px 40px rgb(23 32 43 / .10);
@@ -1181,7 +1182,9 @@ legend { padding: 0; }
 .compare-shell { display: grid; gap: 20px; }
 .compare-shell > * { min-width: 0; }
 .compare-restart { background: var(--paper); }
+.compare-wide { position: relative; }
 .compare-scroll { overflow-x: auto; padding-bottom: 4px; }
+.compare-wide > * + * { margin-top: 20px; }
 .compare-products-grid.versus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; min-width: 0; }
 .compare-products-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .compare-product { display: flex; flex-direction: column; min-width: 0; padding: 0 28px 24px; border-radius: 28px; background: var(--paper); box-shadow: var(--shadow); }
@@ -1197,41 +1200,40 @@ legend { padding: 0; }
 .compare-product > .field-note { margin-top: auto; padding-top: 8px; }
 .compare-product .button { width: 100%; margin-top: 16px; padding-inline: 10px; }
 .compare-shell > .affiliate-note { margin-top: -4px; }
-.compare-summary.delta { display: grid; gap: 12px; min-width: 0; padding: 24px 32px; border-radius: var(--r-card); background: var(--tag); }
-.compare-diff-group h3 { font-size: clamp(21px, 2.6vw, 26px); font-weight: 800; letter-spacing: -.03em; line-height: 1.3; }
-.compare-diff-group + .compare-diff-group { padding-top: 14px; border-top: 1px solid rgb(23 32 43 / .15); }
-.diff-list { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 8px; padding: 0; font-size: 15px; font-weight: 700; }
-.diff-list li { list-style: none; }
-.compare-price-basis { color: var(--sub); }
-.compare-table-hint { margin-bottom: -8px; }
-.compare-table-wrap { overflow-x: auto; padding: 8px 24px; border-radius: var(--r-card); background: var(--paper); box-shadow: var(--shadow); }
-.compare-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 15px; }
-.compare-table.is-three { min-width: 560px; }
+.compare-table-wrap { padding: 8px 24px; border-radius: var(--r-card); background: var(--paper); box-shadow: var(--shadow); }
+.compare-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
 .compare-table th, .compare-table td { padding: 13px 8px; border: 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .compare-table tbody tr:last-child > * { border-bottom: 0; }
-.compare-table thead th { background: var(--paper); color: var(--ink); font-size: 15px; font-weight: 800; }
-.compare-table th[scope="row"] { position: sticky; left: 0; z-index: 1; width: 72px; min-width: 72px; max-width: 72px; padding-left: 0; background: var(--paper); color: var(--sub); font-weight: 500; }
-.compare-table thead th:first-child { position: sticky; left: 0; z-index: 2; width: 72px; min-width: 72px; max-width: 72px; padding-left: 0; background: var(--paper); color: var(--sub); font-size: 13px; font-weight: 700; }
-.compare-table td.is-different { font-weight: 800; }
-.compare-price-note { display: block; margin-left: 0; color: var(--sub); font-size: 12px; font-weight: 500; }
+.compare-table thead th { padding-left: 8px; background: var(--paper); color: var(--ink); font-size: 15px; font-weight: 800; }
+.compare-table th[scope="row"] { position: sticky; left: 0; z-index: 1; width: 110px; min-width: 110px; max-width: 110px; padding-left: 0; background: var(--paper); color: var(--sub); font-weight: 500; }
+.compare-table thead th:first-child { position: sticky; left: 0; z-index: 2; width: 110px; min-width: 110px; max-width: 110px; padding-left: 0; background: var(--paper); }
+.compare-table .win, .compare-table .lose { display: inline-block; margin: -3px 0 -3px -10px; padding: 3px 10px; border-radius: 9px; }
+.compare-table .win { background: var(--good-wash); color: var(--good); font-weight: 800; }
+.compare-table .lose { background: var(--bad-wash); color: var(--bad); font-weight: 500; }
+.compare-table td .compare-price-note { display: block; margin-top: 4px; color: var(--warn); font-size: 13px; font-weight: 700; }
 @media (min-width: 900px) {
     .compare-products-grid.versus { gap: 20px; }
-    .compare-table-hint { display: none; }
 }
 @media (max-width: 700px) {
-    .compare-products-grid.cols-3 { min-width: 520px; }
+    .compare-wide.is-three { margin-inline: -16px; padding: 0 16px 24px; }
+    .compare-wide.is-three > * { width: 620px; }
     .compare-product { padding: 0 12px 14px; border-radius: 20px; }
     .compare-photo { height: 150px; margin: 0; padding: 12px 0 0; }
     .compare-name { font-size: 15px; }
     .compare-product .product-price .price-amount { font-size: 20px; }
     .compare-product .product-price .price-date { font-size: 12px; }
     .compare-product .button { min-height: 44px; margin-top: 10px; padding: 0 6px; font-size: 14px; }
-    .compare-summary.delta { padding: 16px 16px 20px; }
-    .compare-diff-group h3 { font-size: 20px; }
-    .diff-list { display: grid; gap: 6px; }
-    .compare-table { font-size: 14px; }
-    .compare-table th, .compare-table td { padding: 8px 10px; }
-    .compare-table th[scope="row"] { padding-inline: 8px; }
+    .compare-table-wrap { padding: 4px 8px; }
+    .compare-table { font-size: 15px; }
+    .compare-table th, .compare-table td { padding: 11px 6px; }
+    .compare-table th { padding-left: 0; }
+    .compare-table thead th { padding-left: 8px; }
+    .compare-table td { padding-inline: 8px 2px; }
+    .compare-table th[scope="row"], .compare-table thead th:first-child { width: 60px; min-width: 60px; max-width: 60px; font-size: 14px; }
+    .compare-table thead th { font-size: 14px; }
+    .compare-table .win, .compare-table .lose { margin-left: -7px; padding: 3px 7px; letter-spacing: -.02em; }
+    .compare-table tbody tr:first-child td { white-space: nowrap; letter-spacing: -.03em; }
+    .compare-table tbody tr:first-child td .compare-price-note { white-space: normal; letter-spacing: normal; }
 }
 
 /* Check */

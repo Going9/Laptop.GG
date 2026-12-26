@@ -108,4 +108,25 @@ class LaptopDisplayTextPolicyTest {
         assertThat(LaptopDisplayTextPolicy.displayName("모델명 WIN11 (16GB/512GB)",
                 16, 512, null)).isEqualTo("모델명 WIN11");
     }
+
+    @Test
+    void shortCpuAndGpuNamesDropVendorWrappersForComparison() {
+        assertThat(LaptopDisplayTextPolicy.shortCpuName("AMD", "AMD Ryzen 9 8940HX"))
+                .isEqualTo("Ryzen 9 8940HX");
+        assertThat(LaptopDisplayTextPolicy.shortCpuName("Intel", "Intel Core Ultra 7 155H"))
+                .isEqualTo("Core Ultra 7 155H");
+        assertThat(LaptopDisplayTextPolicy.shortCpuName("인텔", "338H")).isEqualTo("338H");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("NVIDIA GeForce RTX 5070 Laptop GPU"))
+                .isEqualTo("RTX 5070");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("NVIDIA GeForce RTX 4060 Laptop GPU"))
+                .isEqualTo("RTX 4060");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("AMD Radeon 680M"))
+                .isEqualTo("Radeon 680M");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("Intel Arc B370"))
+                .isEqualTo("Arc B370");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("Intel Iris Xe Graphics"))
+                .isEqualTo("Iris Xe");
+        assertThat(LaptopDisplayTextPolicy.shortGpuName("Intel Graphics"))
+                .isEqualTo("Intel Graphics");
+    }
 }

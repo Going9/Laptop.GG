@@ -4,12 +4,29 @@ import java.util.List;
 
 public record ComparePageModel(
         List<CompareProductView> products,
-        List<DifferenceGroup> differenceGroups,
         List<CompareRow> rows,
         List<String> errors
 ) {
-    public boolean hasWindowsCostSeparate() {
-        return products.stream().anyMatch(CompareProductView::windowsCostSeparate);
+    public enum Standing {
+        WIN("win", "우세"),
+        LOSE("lose", "열세"),
+        NONE(null, null);
+
+        private final String cssClass;
+        private final String label;
+
+        Standing(String cssClass, String label) {
+            this.cssClass = cssClass;
+            this.label = label;
+        }
+
+        public String getCssClass() {
+            return cssClass;
+        }
+
+        public String getLabel() {
+            return label;
+        }
     }
 
     public record CompareProductView(
@@ -45,15 +62,9 @@ public record ComparePageModel(
         }
     }
 
-    public record DifferenceGroup(Long otherId, String otherName, List<DifferenceView> differences) {
+    public record CompareRow(String label, List<CompareCell> cells) {
     }
 
-    public record CompareRow(String label, List<CompareCell> cells, boolean different) {
-    }
-
-    public record CompareCell(String value, boolean different, String note) {
-        public CompareCell(String value, boolean different) {
-            this(value, different, null);
-        }
+    public record CompareCell(String value, String note, Standing standing) {
     }
 }

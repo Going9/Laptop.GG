@@ -1899,7 +1899,7 @@ test('layout: no 360px horizontal overflow across key pages', async ({ page }, i
     '/recommends/result?budget=84&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED',
     '/recommends/result?budget=10&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED',
     '/recommends/result?budget=0&purpose=NOPE',
-    '/laptops', '/laptops/4', '/compare?ids=4&ids=5', '/check',
+    '/laptops', '/laptops/4', '/compare?ids=4&ids=5', '/compare?ids=4&ids=5&ids=6', '/check',
     '/check?id=4&budget=120&purpose=DOCUMENT&carry=DAILY&os=WINDOWS_PREINSTALLED', '/instagram',
   ];
   for (const path of routes) {

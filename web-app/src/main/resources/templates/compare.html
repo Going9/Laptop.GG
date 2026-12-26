@@ -15,7 +15,11 @@
         </div>
 
         <th:block th:if="${not #lists.isEmpty(comparePage.products)}">
-            <div class="compare-scroll">
+            <p class="ad affiliate-note">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+
+            <div class="compare-scroll compare-wide"
+                 th:classappend="${#lists.size(comparePage.products) == 3 ? 'is-three' : 'is-two'}"
+                 th:attr="tabindex=${#lists.size(comparePage.products) == 3 ? '0' : null},role=${#lists.size(comparePage.products) == 3 ? 'region' : null},aria-label=${#lists.size(comparePage.products) == 3 ? '제품 비교, 가로로 스크롤할 수 있어요' : null}">
                 <div class="versus compare-products-grid" th:classappend="${#lists.size(comparePage.products) == 3 ? 'cols-3' : 'cols-2'}">
                     <article class="compare-product" th:each="product : ${comparePage.products}">
                         <div class="catalog-image compare-photo">
@@ -35,42 +39,30 @@
                            th:attr="data-track-laptop-id=${product.id}">쿠팡에서 보기</a>
                     </article>
                 </div>
-            </div>
 
-            <p class="ad affiliate-note">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
-
-            <section class="delta compare-summary" aria-labelledby="compare-summary-title">
-                <h2 class="sr-only" id="compare-summary-title">첫 번째 제품과 비교하면</h2>
-                <div class="compare-diff-group" th:each="group : ${comparePage.differenceGroups}">
-                    <h3 th:utext="${productNameRenderer.html(group.otherName) + '는'}">다른 제품은</h3>
-                    <ul class="diff-list" th:if="${not #lists.isEmpty(group.differences)}">
-                        <li th:each="diff : ${group.differences}" th:text="${diff.text}">차이 문장</li>
-                    </ul>
-                    <p class="field-note" th:if="${#lists.isEmpty(group.differences)}">큰 차이가 없어요.</p>
+                <div class="compare-table-wrap">
+                    <table class="table compare-table" th:classappend="${#lists.size(comparePage.products) == 3 ? 'is-three' : 'is-two'}">
+                        <caption class="sr-only">항목별 제품 비교</caption>
+                        <thead>
+                        <tr>
+                            <th scope="col"></th>
+                            <th scope="col" th:each="product : ${comparePage.products}" th:utext="${productNameRenderer.html(product.name)}">제품</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="row : ${comparePage.rows}">
+                            <th scope="row" th:text="${row.label}">가격</th>
+                            <td th:each="cell : ${row.cells}">
+                                <span th:if="${cell.standing.cssClass != null}" th:class="${cell.standing.cssClass}">
+                                    <th:block th:text="${cell.value}"></th:block><span class="sr-only" th:text="' ' + ${cell.standing.label}"></span>
+                                </span>
+                                <span th:unless="${cell.standing.cssClass != null}" th:text="${cell.value}"></span>
+                                <small class="compare-price-note" th:if="${cell.note != null}" th:text="${cell.note}"></small>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
                 </div>
-                <p class="field-note compare-price-basis" th:if="${comparePage.hasWindowsCostSeparate()}">가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.</p>
-            </section>
-
-            <p class="field-note compare-table-hint" th:if="${#lists.size(comparePage.products) == 3}">표를 옆으로 넘기면 세 제품을 모두 볼 수 있어요.</p>
-            <div class="compare-table-wrap" tabindex="0" role="region" aria-label="제품 비교표, 가로로 스크롤할 수 있어요">
-                <table class="table compare-table" th:classappend="${#lists.size(comparePage.products) == 3 ? 'is-three' : 'is-two'}">
-                    <caption class="sr-only">항목별 제품 비교</caption>
-                    <thead>
-                    <tr>
-                        <th scope="col">항목</th>
-                        <th scope="col" th:each="product : ${comparePage.products}" th:utext="${productNameRenderer.html(product.name)}">제품</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="row : ${comparePage.rows}" th:classappend="${row.different ? 'is-different' : ''}">
-                        <th scope="row" th:text="${row.label}">가격</th>
-                        <td th:each="cell : ${row.cells}" th:classappend="${cell.different ? 'is-different' : ''}">
-                            <span th:text="${cell.value}">확인되지 않았어요</span>
-                            <span class="compare-price-note" th:if="${cell.note != null}" th:text="${cell.note}"></span>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
             </div>
         </th:block>
     </div>

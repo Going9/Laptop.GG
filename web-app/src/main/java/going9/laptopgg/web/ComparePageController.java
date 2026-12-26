@@ -8,10 +8,9 @@ import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
-import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.web.view.ComparePageModel;
-import going9.laptopgg.web.view.DifferenceView;
+import going9.laptopgg.web.view.ComparePageModel.Standing;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -54,18 +54,11 @@ public class ComparePageController {
             List<ComparePageModel.CompareProductView> products = offers.stream()
                     .map(offer -> product(offer, cards.get(offer.id())))
                     .toList();
-            List<ComparePageModel.DifferenceGroup> groups = comparison.items().stream()
-                    .map(item -> new ComparePageModel.DifferenceGroup(
-                            item.offer().id(),
-                            displayName(item.offer()),
-                            item.differences().stream()
-                                    .map(difference -> compareDifference(
-                                            difference, comparison.base(), item.offer()))
-                                    .toList()))
-                    .toList();
-            page = new ComparePageModel(products, groups, rows(offers), List.of());
+            Map<String, List<Standing>> standings = CompareRatings.evaluate(
+                    offers, advice::compare);
+            page = new ComparePageModel(products, rows(offers, standings), List.of());
         } catch (InvalidCommandException ex) {
-            page = new ComparePageModel(List.of(), List.of(), List.of(), List.of(ex.getMessage()));
+            page = new ComparePageModel(List.of(), List.of(), List.of(ex.getMessage()));
         }
         model.addAttribute("comparePage", page);
         model.addAttribute("comparison", page);
@@ -88,8 +81,8 @@ public class ComparePageController {
                 offer.priceWon(),
                 card == null ? null : card.getPriceDateText(),
                 card == null ? null : card.imageUrl(),
-                LaptopDisplayTextPolicy.cpuLabel(offer.cpuManufacturer(), offer.cpu()),
-                offer.gpu(),
+                LaptopDisplayTextPolicy.shortCpuName(offer.cpuManufacturer(), offer.cpu()),
+                LaptopDisplayTextPolicy.shortGpuName(offer.gpu()),
                 offer.ramGb(),
                 offer.storageGb(),
                 offer.screenInch(),
@@ -107,84 +100,89 @@ public class ComparePageController {
                 LaptopDisplayTextPolicy.humanizeOs(offer.os()));
     }
 
-    private static DifferenceView compareDifference(Difference difference, LaptopOffer base, LaptopOffer other) {
-        DifferenceView view = DifferenceView.from(difference, base, other);
-        if ("price".equals(difference.field()) && view.text() != null && view.text().startsWith("가격이 ")) {
-            return new DifferenceView(view.field(), view.baseValue(), view.otherValue(),
-                    view.direction(), view.directionLabel(),
-                    "판매가가 " + view.text().substring("가격이 ".length()));
-        }
-        return view;
-    }
-
-    private static List<ComparePageModel.CompareRow> rows(List<LaptopOffer> offers) {
+    private static List<ComparePageModel.CompareRow> rows(
+            List<LaptopOffer> offers, Map<String, List<Standing>> standings) {
         List<ComparePageModel.CompareRow> rows = new ArrayList<>();
-        addRow(rows, "가격", offers.stream()
-                .map(offer -> offer.priceWon() == null || offer.priceWon() <= 0
-                        ? MISSING : String.format(Locale.KOREA, "%,d원", offer.priceWon()))
-                .toList(), offers.stream()
-                .map(offer -> LaptopDisplayTextPolicy.needsSeparateWindowsCost(offer.os())
-                        ? "윈도우 구입비 별도" : null)
-                .toList());
-        addRow(rows, "무게", offers.stream()
-                .map(offer -> offer.weightKg() == null ? MISSING : compact(offer.weightKg()) + "kg")
-                .toList());
-        addRow(rows, "CPU", offers.stream()
-                .map(offer -> {
-                    String cpu = LaptopDisplayTextPolicy.cpuLabel(offer.cpuManufacturer(), offer.cpu());
-                    return hasText(cpu) ? cpu : MISSING;
-                })
-                .toList());
-        addRow(rows, "GPU", offers.stream()
-                .map(offer -> hasText(offer.gpu()) ? offer.gpu() : MISSING)
-                .toList());
-        addRow(rows, "메모리", offers.stream()
-                .map(offer -> offer.ramGb() == null ? MISSING : offer.ramGb() + "GB")
-                .toList());
-        addRow(rows, "저장 공간", offers.stream()
-                .map(offer -> offer.storageGb() == null ? MISSING : offer.storageGb() + "GB")
-                .toList());
-        addRow(rows, "화면 크기", offers.stream()
-                .map(offer -> offer.screenInch() == null ? MISSING : offer.screenInch() + "형")
-                .toList());
-        addRow(rows, "배터리", offers.stream()
-                .map(offer -> offer.batteryWh() == null ? MISSING : compact(offer.batteryWh()) + "Wh")
-                .toList());
-        addRow(rows, "운영체제", offers.stream()
-                .map(offer -> {
-                    String os = LaptopDisplayTextPolicy.humanizeOs(offer.os());
-                    return hasText(os) ? os : MISSING;
-                })
-                .toList());
-        addRow(rows, "색역", offers.stream()
-                .map(offer -> hasText(offer.colorGamut()) ? offer.colorGamut() : MISSING)
-                .toList());
+        List<Standing> noStanding = Collections.nCopies(offers.size(), Standing.NONE);
+        addRow(rows, "가격",
+                offers.stream()
+                        .map(offer -> offer.priceWon() == null || offer.priceWon() <= 0
+                                ? MISSING : String.format(Locale.KOREA, "%,d원", offer.priceWon()))
+                        .toList(),
+                offers.stream()
+                        .map(offer -> LaptopDisplayTextPolicy.needsSeparateWindowsCost(offer.os())
+                                ? "윈도우 구입비 별도" : null)
+                        .toList(),
+                standings.get(CompareRatings.PRICE));
+        addRow(rows, "무게",
+                offers.stream()
+                        .map(offer -> offer.weightKg() == null ? MISSING : compact(offer.weightKg()) + "kg")
+                        .toList(),
+                standings.get(CompareRatings.WEIGHT));
+        addRow(rows, "CPU",
+                offers.stream()
+                        .map(offer -> textOrMissing(
+                                LaptopDisplayTextPolicy.shortCpuName(offer.cpuManufacturer(), offer.cpu())))
+                        .toList(),
+                standings.get(CompareRatings.CPU_TIER));
+        addRow(rows, "그래픽",
+                offers.stream()
+                        .map(offer -> textOrMissing(LaptopDisplayTextPolicy.shortGpuName(offer.gpu())))
+                        .toList(),
+                standings.get(CompareRatings.GPU_TIER));
+        addRow(rows, "메모리",
+                offers.stream()
+                        .map(offer -> offer.ramGb() == null ? MISSING : offer.ramGb() + "GB")
+                        .toList(),
+                standings.get(CompareRatings.RAM));
+        addRow(rows, "저장 공간",
+                offers.stream()
+                        .map(offer -> offer.storageGb() == null ? MISSING : offer.storageGb() + "GB")
+                        .toList(),
+                standings.get(CompareRatings.STORAGE));
+        addRow(rows, "화면",
+                offers.stream()
+                        .map(offer -> offer.screenInch() == null ? MISSING : offer.screenInch() + "형")
+                        .toList(),
+                noStanding);
+        addRow(rows, "배터리",
+                offers.stream()
+                        .map(offer -> offer.batteryWh() == null ? MISSING : compact(offer.batteryWh()) + "Wh")
+                        .toList(),
+                standings.get(CompareRatings.BATTERY));
+        addRow(rows, "운영체제",
+                offers.stream()
+                        .map(offer -> textOrMissing(LaptopDisplayTextPolicy.humanizeOs(offer.os())))
+                        .toList(),
+                standings.get(CompareRatings.OS));
+        addRow(rows, "색역",
+                offers.stream()
+                        .map(offer -> textOrMissing(offer.colorGamut()))
+                        .toList(),
+                noStanding);
         return List.copyOf(rows);
     }
 
-    private static void addRow(List<ComparePageModel.CompareRow> rows, String label, List<String> values) {
-        addRow(rows, label, values, List.of());
+    private static void addRow(List<ComparePageModel.CompareRow> rows, String label,
+                               List<String> values, List<Standing> standings) {
+        addRow(rows, label, values, List.of(), standings);
     }
 
-    private static void addRow(List<ComparePageModel.CompareRow> rows, String label, List<String> values,
-                               List<String> notes) {
-        String base = values.isEmpty() ? MISSING : values.get(0);
+    private static void addRow(List<ComparePageModel.CompareRow> rows, String label,
+                               List<String> values, List<String> notes, List<Standing> standings) {
         List<ComparePageModel.CompareCell> cells = new ArrayList<>();
-        boolean anyDifferent = false;
         for (int index = 0; index < values.size(); index++) {
             String value = values.get(index);
-            boolean different = !value.equals(base);
-            if (different) {
-                anyDifferent = true;
-            }
             String note = index < notes.size() ? notes.get(index) : null;
-            cells.add(new ComparePageModel.CompareCell(value, different, note));
+            Standing standing = MISSING.equals(value)
+                    ? Standing.NONE : standings.get(index);
+            cells.add(new ComparePageModel.CompareCell(value, note, standing));
         }
-        rows.add(new ComparePageModel.CompareRow(label, List.copyOf(cells), anyDifferent));
+        rows.add(new ComparePageModel.CompareRow(label, List.copyOf(cells)));
     }
 
-    private static boolean hasText(String value) {
-        return value != null && !value.isBlank();
+    private static String textOrMissing(String value) {
+        return value == null || value.isBlank() ? MISSING : value.trim();
     }
 
     private static String compact(double value) {
