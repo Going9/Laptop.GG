@@ -249,8 +249,6 @@ class RecommendationIntegrationTest {
                 "name=\"maxWeight\"", "name=\"minRam\"", "name=\"ramUpgrade\"", "name=\"minStorage\"",
                 "name=\"minScreen\"", "name=\"maxScreen\"", "name=\"must\"", "value=\"123.4567\"");
         assertThat(html).doesNotContain("laptopRecommendationRequest.");
-        assertThat(html.indexOf("id=\"field-os\""))
-                .isLessThan(html.indexOf("id=\"field-purpose\""));
         assertThat(html.indexOf("id=\"field-purpose\""))
                 .isLessThan(html.indexOf("함께 하는 일 (3개까지)"));
         assertThat(html.indexOf("함께 하는 일 (3개까지)"))
@@ -258,6 +256,8 @@ class RecommendationIntegrationTest {
         assertThat(html.indexOf("id=\"field-carry\""))
                 .isLessThan(html.indexOf("id=\"field-budget\""));
         assertThat(html.indexOf("id=\"field-budget\""))
+                .isLessThan(html.indexOf("id=\"field-os\""));
+        assertThat(html.indexOf("id=\"field-os\""))
                 .isLessThan(html.indexOf("조건 더 정하기"));
         assertThat(html).contains("윈도우를 따로 사서 설치할게요")
                 .doesNotContain("윈도우를 직접 설치할 수 있어요", "과제, 인강, 사무처럼", "3개까지 고를 수 있어요",
@@ -652,9 +652,9 @@ class RecommendationIntegrationTest {
         assertThat(form.getCarry()).isEmpty();
         assertThat(form.getOs()).containsExactly("WINDOWS_PREINSTALLED");
         assertThat(formPage.getModelAndView().getModel().get("asked"))
-                .isEqualTo(List.of("OS", "CARRY", "BUDGET"));
+                .isEqualTo(List.of("CARRY", "BUDGET", "OS"));
         assertThat(formPage.getModelAndView().getModel().get("questionOrder"))
-                .isEqualTo(List.of("OS", "CARRY", "BUDGET", "PURPOSE", "MORE"));
+                .isEqualTo(List.of("CARRY", "BUDGET", "OS", "PURPOSE", "MORE"));
         assertThat(formPage.getResponse().getContentAsString())
                 .doesNotContain("ask-jump")
                 .contains(">확인해 주세요</span>");

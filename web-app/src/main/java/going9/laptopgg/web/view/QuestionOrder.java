@@ -5,8 +5,8 @@ import java.util.Collection;
 import java.util.List;
 
 public final class QuestionOrder {
-    public static final List<String> DEFAULT = List.of("OS", "PURPOSE", "CARRY", "BUDGET", "MORE");
-    public static final List<String> ASKABLE = List.of("OS", "PURPOSE", "CARRY", "BUDGET");
+    public static final List<String> DEFAULT = List.of("PURPOSE", "CARRY", "BUDGET", "OS", "MORE");
+    public static final List<String> ASKABLE = List.of("PURPOSE", "CARRY", "BUDGET", "OS");
 
     private QuestionOrder() {
     }
