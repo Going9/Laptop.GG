@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -134,6 +135,14 @@ class CatalogDiscoveryIntegrationTest {
             assertThat(documentHtml)
                     .contains("문서·강의 6", "href=\"/laptops?category=CODING\"", "href=\"/laptops?category=LIGHTWEIGHT\"")
                     .doesNotContain("sort=price", "q=&", "sort=&");
+            String defaultSortHtml = mvc.perform(get("/laptops?category=DOCUMENT&sort=price"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(defaultSortHtml).doesNotContain("sort=price", "q=&", "sort=&");
+            String defaultWeightHtml = mvc.perform(get("/laptops?category=LIGHTWEIGHT&sort=weight"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(defaultWeightHtml).doesNotContain("sort=weight", "q=&", "sort=&");
             var explicitSort = mvc.perform(get("/laptops?category=DOCUMENT&sort=weight"))
                     .andExpect(status().isOk())
                     .andReturn();
@@ -213,6 +222,54 @@ class CatalogDiscoveryIntegrationTest {
                 catalog.disable(id);
             }
         }
+    }
+
+    @Test
+    void priceSortUsesVisiblePriceAndPutsHiddenPriceLast() throws Exception {
+        List<Long> ids = new ArrayList<>();
+        try {
+            long visible = create("보이는 가격", 500_000, "125U", 16, 512, 1.2, "Intel Graphics", 14);
+            long hidden = create("숨긴 가격", 100_000, "125U", 16, 512, 1.2, "Intel Graphics", 14);
+            long expensive = create("비싼 가격", 900_000, "125U", 16, 512, 1.2, "Intel Graphics", 14);
+            jdbc.update("update laptop set price = 0 where id = ?", hidden);
+            ids.addAll(List.of(visible, hidden, expensive));
+
+            assertThat(categoryNames("DOCUMENT")).containsExactly("보이는 가격", "비싼 가격", "숨긴 가격");
+        } finally {
+            for (Long id : ids) {
+                catalog.disable(id);
+            }
+        }
+    }
+
+    @Test
+    void legacyCheckAddressesRedirectPermanentlyToCatalog() throws Exception {
+        mvc.perform(get("/check"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/laptops"));
+        mvc.perform(get("/check?id=123"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/laptops/123"));
+        mvc.perform(get("/check?id=abc"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/laptops"));
+        mvc.perform(get("/check?id=0"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/laptops"));
+        String encoded = URLEncoder.encode("LG 그램 16", StandardCharsets.UTF_8);
+        mvc.perform(get("/check?q=LG 그램 16"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/laptops?q=" + encoded));
+        mvc.perform(get("/check?id=123&q=foo"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/laptops/123"));
+        mvc.perform(get("/check?id=abc&q=foo"))
+                .andExpect(status().isMovedPermanently())
+                .andExpect(header().string("Location", "/laptops"));
+        mvc.perform(post("/check/interpret")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("text", "삼성 노트북"))
+                .andExpect(status().isNotFound());
     }
 
     private long create(String name, int price, String cpu, Integer ram, Integer storage,

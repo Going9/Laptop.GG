@@ -290,11 +290,12 @@ class LaptopDetailPageRenderingTest {
 
         assertThat(html).doesNotContain("추천 결과로 돌아가기")
                 .contains("<link rel=\"canonical\" href=\"https://laptopgg.com/laptops/10\">",
-                        "href=\"/check?id=10\"");
+                        "href=\"/recommends\"",
+                        "내 조건으로 추천받기");
     }
 
     @Test
-    void validConditionsAddReturnAndCheckLinksWithoutChangingCanonicalUrl() throws Exception {
+    void validConditionsAddReturnAndRecommendLinksWithoutChangingCanonicalUrl() throws Exception {
         when(detailService.getPage(10L)).thenReturn(pageData(detail(10L, 1_490_000, 0)));
         when(commentService.listByLaptop(10L)).thenReturn(List.of());
 
@@ -322,7 +323,7 @@ class LaptopDetailPageRenderingTest {
                 "<link rel=\"canonical\" href=\"https://laptopgg.com/laptops/10\">",
                 "추천 결과로 돌아가기",
                 "href=\"/recommends/result?budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&os=MACOS&license=true&priority=PORTABILITY&charger=true&maxWeight=1.5&minRam=16&ramUpgrade=true&minStorage=512&minScreen=14&maxScreen=16&must=weight&must=ram\"",
-                "href=\"/check?id=10&budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&os=MACOS&license=true&priority=PORTABILITY&charger=true&maxWeight=1.5&minRam=16&ramUpgrade=true&minStorage=512&minScreen=14&maxScreen=16&must=weight&must=ram\"");
+                "href=\"/recommends?budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&os=MACOS&license=true&priority=PORTABILITY&charger=true&maxWeight=1.5&minRam=16&ramUpgrade=true&minStorage=512&minScreen=14&maxScreen=16&must=weight&must=ram\"");
     }
 
     @Test
@@ -341,7 +342,7 @@ class LaptopDetailPageRenderingTest {
 
             assertThat(html).as(query)
                     .doesNotContain("추천 결과로 돌아가기", "evil.example", "/recommends/result?")
-                    .contains("href=\"/check?id=10\"");
+                    .contains("href=\"/recommends\"");
         }
     }
 

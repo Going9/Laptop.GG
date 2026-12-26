@@ -29,7 +29,7 @@ public record LaptopDetailPageModel(
         List<String> cautions,
         boolean purchasable,
         String unavailableReason,
-        String checkUrl,
+        String recommendsUrl,
         String recommendedResultUrl,
         boolean windowsCostSeparate
 ) {
