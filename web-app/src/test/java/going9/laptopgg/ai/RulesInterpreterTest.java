@@ -78,15 +78,50 @@ class RulesInterpreterTest {
     }
 
     @Test
-    void interpretsOsChoices() {
+    void interpretsOsChoicesAndOnlyAllowsSelfInstallWithExplicitEvidence() {
         assertThat(NeedsRules.interpret("윈도우 노트북").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL);
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
+        assertThat(NeedsRules.interpret("윈도우가 필요해요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
         assertThat(NeedsRules.interpret("맥북 원해요").allowedOs())
                 .containsExactly(OsChoice.MACOS);
-        assertThat(NeedsRules.interpret("프리도스로 살게요").allowedOs())
-                .containsExactly(OsChoice.WINDOWS_SELF_INSTALL);
+        assertThat(NeedsRules.interpret("맥과 윈도우").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS);
         assertThat(NeedsRules.interpret("윈도우 포함").allowedOs())
                 .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
+        assertThat(NeedsRules.interpret("프리도스로 살게요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_SELF_INSTALL);
+
+        for (String text : List.of(
+                "프리도스도 괜찮아요",
+                "윈도우는 직접 설치할게요",
+                "윈도우 없어도 돼요",
+                "윈도우 미포함도 괜찮아요",
+                "윈도우 라이선스(제품키)가 있어요")) {
+            assertThat(NeedsRules.interpret(text).allowedOs()).as(text)
+                    .contains(OsChoice.WINDOWS_SELF_INSTALL);
+        }
+        assertThat(NeedsRules.interpret("프리도스도 괜찮아요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_SELF_INSTALL);
+        for (String text : List.of(
+                "윈도우는 직접 설치할게요",
+                "윈도우 없어도 돼요",
+                "윈도우 미포함도 괜찮아요",
+                "윈도우 라이선스(제품키)가 있어요")) {
+            assertThat(NeedsRules.interpret(text).allowedOs()).as(text)
+                    .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.WINDOWS_SELF_INSTALL);
+        }
+
+        assertThat(NeedsRules.interpret("프리도스는 싫어요").allowedOs()).isEmpty();
+        assertThat(NeedsRules.interpret("프리도스 말고").allowedOs()).isEmpty();
+        assertThat(NeedsRules.interpret("직접 설치하기 싫어요").allowedOs()).isEmpty();
+        assertThat(NeedsRules.interpret("윈도우 설치된 걸로").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
+        assertThat(NeedsRules.interpret("윈도우 라이선스가 없어요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
+        assertThat(NeedsRules.interpret("윈도우 없어도 안 돼요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED);
+        assertThat(NeedsRules.interpret("예산 120만원").allowedOs()).isEmpty();
     }
 
     @Test
