@@ -126,6 +126,44 @@ class CatalogDiscoveryIntegrationTest {
         assertThat(catalog.get(record.id()).active()).isFalse();
     }
 
+    @Test
+    void directoryCompareCheckboxLabelsDistinguishDuplicateNamesWithSpecs() throws Exception {
+        List<Long> ids = new ArrayList<>();
+        try {
+            for (String[] variant : new String[][]{
+                    {"Core Ultra 5 125H", "16", "512"},
+                    {"i5-1334U", "8", "256"}}) {
+                ids.add(catalog.create(new CatalogInput(
+                        "중복 노트북",
+                        "https://link.coupang.com/a/duplicate-" + ids.size(),
+                        700000,
+                        null,
+                        variant[0],
+                        Integer.valueOf(variant[1]),
+                        Integer.valueOf(variant[2]),
+                        1.2,
+                        "Intel Graphics",
+                        null,
+                        null,
+                        null,
+                        null)).id());
+            }
+            ids.add(catalog.create(new CatalogInput(
+                    "단일 노트북", "https://link.coupang.com/a/single-label", 700000)).id());
+            String html = mvc.perform(get("/laptops").param("q", "노트북"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(html)
+                    .contains("aria-label=\"중복 노트북 (Core Ultra 5 125H · 메모리 16GB · 저장공간 512GB) 비교에 담기\"")
+                    .contains("aria-label=\"중복 노트북 (i5-1334U · 메모리 8GB · 저장공간 256GB) 비교에 담기\"")
+                    .contains("aria-label=\"단일 노트북 비교에 담기\"");
+        } finally {
+            for (Long id : ids) {
+                catalog.disable(id);
+            }
+        }
+    }
+
     private String body(String path) throws Exception {
         return mvc.perform(get(path)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

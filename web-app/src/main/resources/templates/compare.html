@@ -28,6 +28,7 @@
                         <span class="price-tag-label">확인 가격</span>
                         <strong class="price-tag-amount" th:text="${#numbers.formatInteger(product.priceWon, 1, 'COMMA') + '원'}">0원</strong>
                         <span class="price-tag-date" th:if="${product.priceDate != null}" th:text="${product.priceDate} + ' 확인'"></span>
+                        <span class="price-tag-note" th:if="${product.windowsCostSeparate}">윈도우 구입비 별도</span>
                     </div>
                     <p class="field-note" th:if="${product.priceWon == null}">가격을 확인하지 못했어요.</p>
                     <a th:if="${product.affiliateUrl != null}" th:href="${product.affiliateUrl}"
@@ -43,6 +44,7 @@
 
         <section class="compare-summary" aria-labelledby="compare-summary-title">
             <h2 id="compare-summary-title">첫 번째 제품과 비교하면</h2>
+            <p class="field-note compare-price-basis">가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.</p>
             <div class="compare-diff-group" th:each="group : ${comparePage.differenceGroups}">
                 <h3 th:text="${group.otherName + '와의 차이'}">B와의 차이</h3>
                 <ul class="diff-list" th:if="${not #lists.isEmpty(group.differences)}">
@@ -65,7 +67,10 @@
                 <tbody>
                 <tr th:each="row : ${comparePage.rows}" th:classappend="${row.different ? 'is-different' : ''}">
                     <th scope="row" th:text="${row.label}">가격</th>
-                    <td th:each="cell : ${row.cells}" th:classappend="${cell.different ? 'is-different' : ''}" th:text="${cell.value}">확인되지 않았어요</td>
+                    <td th:each="cell : ${row.cells}" th:classappend="${cell.different ? 'is-different' : ''}">
+                        <span th:text="${cell.value}">확인되지 않았어요</span>
+                        <span class="compare-price-note" th:if="${cell.note != null}" th:text="${cell.note}"></span>
+                    </td>
                 </tr>
                 </tbody>
             </table>

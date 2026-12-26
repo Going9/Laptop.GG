@@ -23,6 +23,7 @@ public record ComparePageModel(
             Double weightKg,
             Double batteryWh,
             String os,
+            boolean windowsCostSeparate,
             String colorGamut,
             String affiliateUrl,
             String detailUrl
@@ -35,6 +36,9 @@ public record ComparePageModel(
     public record CompareRow(String label, List<CompareCell> cells, boolean different) {
     }
 
-    public record CompareCell(String value, boolean different) {
+    public record CompareCell(String value, boolean different, String note) {
+        public CompareCell(String value, boolean different) {
+            this(value, different, null);
+        }
     }
 }

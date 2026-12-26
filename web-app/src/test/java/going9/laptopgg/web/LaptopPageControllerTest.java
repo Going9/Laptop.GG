@@ -1,5 +1,6 @@
 package going9.laptopgg.web;
 
+import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.catalog.DisplayColor;
 import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDetailPageData;
@@ -41,7 +42,8 @@ class LaptopPageControllerTest {
                 List.of(new CommentModels.CommentResult(1L, "iggy", "좋아요")));
         ExtendedModelMap model = new ExtendedModelMap();
 
-        String viewName = controller.showLaptopDetail(10L, model, new MockHttpServletRequest());
+        String viewName = controller.showLaptopDetail(
+                10L, new NeedsForm(), model, new MockHttpServletRequest());
 
         assertThat(viewName).isEqualTo("laptop-detail");
         LaptopDetailPageModel page = (LaptopDetailPageModel) model.get("laptopPage");

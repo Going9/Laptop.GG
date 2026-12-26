@@ -109,6 +109,10 @@ public final class LaptopDisplayTextPolicy {
         return trimmed;
     }
 
+    public static boolean needsSeparateWindowsCost(String rawOs) {
+        return "프리도스".equals(humanizeOs(rawOs));
+    }
+
     private static Integer parseInteger(String value) {
         try {
             return Integer.parseInt(value);

@@ -16,6 +16,7 @@ import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.PurchaseCheck;
 import going9.laptopgg.web.view.CheckPageModel;
+import going9.laptopgg.web.view.ConditionUrls;
 import going9.laptopgg.web.view.Labels;
 import going9.laptopgg.web.view.NeedsSanitizer;
 import going9.laptopgg.web.view.NoteView;
@@ -83,7 +84,9 @@ public class CheckPageController {
         boolean searched = query != null && !query.isEmpty();
         List<PublicCatalogCard> candidates = searched
                 ? catalog.searchPublished(query) : List.of();
-        Map<Long, String> candidateUrls = candidateUrls(form, query, candidates);
+        Map<String, List<String>> conditionParams = ConditionUrls.distinctConditionParams(
+                form, blankProvidedConditionKeys(request));
+        Map<Long, String> candidateUrls = candidateUrls(query, candidates, conditionParams);
 
         CheckPageModel.CheckResultView result = null;
         if (form.getId() != null && !form.getId().isBlank()) {
@@ -111,6 +114,7 @@ public class CheckPageController {
         model.addAttribute("needsForm", form);
         model.addAttribute("formPage", pageModelFactory.formPage());
         model.addAttribute("candidateUrls", candidateUrls);
+        model.addAttribute("checkExtraConditionParams", ConditionUrls.withoutVisibleCheckKeys(conditionParams));
         model.addAttribute("aiEnabled", aiEnabled());
         model.addAttribute("interpreted", interpreted != null && !interpreted.isBlank());
         model.addAttribute("seo", new CatalogSeo(
@@ -203,28 +207,43 @@ public class CheckPageController {
         }
     }
 
-    private Map<Long, String> candidateUrls(CheckForm form, String query, List<PublicCatalogCard> candidates) {
+    private static Map<Long, String> candidateUrls(
+            String query, List<PublicCatalogCard> candidates, Map<String, List<String>> conditionParams) {
         Map<Long, String> urls = new LinkedHashMap<>();
         if (candidates.isEmpty()) {
             return urls;
         }
-        Map<String, List<String>> params = form.toQueryParams();
         for (PublicCatalogCard candidate : candidates) {
-            UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/check");
-            builder.queryParam("id", candidate.id());
-            for (Map.Entry<String, List<String>> entry : params.entrySet()) {
-                for (String value : entry.getValue()) {
-                    if (value != null && !value.isBlank()) {
-                        builder.queryParam(entry.getKey(), value);
-                    }
-                }
-            }
-            if (query != null && !query.isBlank()) {
-                builder.queryParam("q", query);
-            }
-            urls.put(candidate.id(), builder.build().encode().toUriString());
+            Map<String, List<String>> params = ConditionUrls.withIdAndQuery(
+                    candidate.id(), conditionParams, query);
+            urls.put(candidate.id(), ConditionUrls.withConditions("/check", params));
         }
         return urls;
+    }
+
+    private static Set<String> blankProvidedConditionKeys(HttpServletRequest request) {
+        Map<String, String[]> parameters = request.getParameterMap();
+        Set<String> keys = new java.util.LinkedHashSet<>();
+        for (String key : ConditionUrls.CONDITION_ORDER) {
+            if (!parameters.containsKey(key)) {
+                continue;
+            }
+            String[] values = parameters.get(key);
+            if (values == null || values.length == 0) {
+                continue;
+            }
+            boolean allBlank = true;
+            for (String value : values) {
+                if (value != null && !value.isBlank()) {
+                    allBlank = false;
+                    break;
+                }
+            }
+            if (allBlank) {
+                keys.add(key);
+            }
+        }
+        return keys;
     }
 
     private boolean aiEnabled() {
@@ -270,6 +289,7 @@ public class CheckPageController {
                 targetId,
                 targetName,
                 targetPrice,
+                RecommendationPageModelFactory.conditionLine(form.toBuyerNeeds()),
                 check.evaluated().map(pageModelFactory::pickView).orElse(null),
                 check.passed().stream().map(NoteView::from).toList(),
                 check.warnings().stream().map(NoteView::from).toList(),

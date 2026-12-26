@@ -151,6 +151,116 @@ test('check: direct product text interpretation fills fields without leaking raw
   expect(errors).toEqual([]);
 });
 
+test('check: also selection and edited conditions survive search, candidate click and recheck', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/check?id=5&budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED');
+  await expect(page.locator('.check-condition-line'))
+    .toContainText('문서·강의, 롤·발로란트 · 120만원 · 매일 휴대 · 윈도우');
+  await page.locator('.check-recheck > summary').click();
+  await expect(page.locator('.check-form input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
+  await page.locator('#budget').fill('130');
+  await page.locator('.check-form input[name="also"][value="LIGHT_GAME"]').uncheck();
+  await page.locator('.check-form input[name="os"][value="MACOS"]').check();
+  await page.locator('.check-search input#q').fill('HP 옴니북 7 Aero');
+  await page.getByRole('button', { name: '검색', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/check\?/);
+  const searchUrl = new URL(page.url());
+  expect(searchUrl.searchParams.getAll('budget')).toEqual(['130']);
+  expect(searchUrl.searchParams.getAll('purpose')).toEqual(['DOCUMENT']);
+  expect(searchUrl.searchParams.getAll('also')).toEqual([]);
+  expect(searchUrl.searchParams.getAll('carry')).toEqual(['DAILY']);
+  expect(searchUrl.searchParams.getAll('os')).toEqual(['WINDOWS_PREINSTALLED', 'MACOS']);
+  expect(searchUrl.searchParams.getAll('q')).toEqual(['HP 옴니북 7 Aero']);
+  expect(searchUrl.searchParams.getAll('priority')).toEqual(['BALANCED']);
+  const candidate = page.locator('.candidate-link').filter({ hasText: 'HP 옴니북 7 Aero 13-bg1043AU' });
+  await expect(candidate).toBeVisible();
+  const candidateUrl = new URL(await candidate.getAttribute('href'), 'http://127.0.0.1:18080');
+  expect(candidateUrl.searchParams.getAll('id')).toEqual(['5']);
+  expect(candidateUrl.searchParams.getAll('budget')).toEqual(['130']);
+  expect(candidateUrl.searchParams.getAll('purpose')).toEqual(['DOCUMENT']);
+  expect(candidateUrl.searchParams.getAll('also')).toEqual([]);
+  expect(candidateUrl.searchParams.getAll('carry')).toEqual(['DAILY']);
+  expect(candidateUrl.searchParams.getAll('os')).toEqual(['WINDOWS_PREINSTALLED', 'MACOS']);
+  expect(candidateUrl.searchParams.getAll('q')).toEqual(['HP 옴니북 7 Aero']);
+  await candidate.click();
+
+  await expect(page).toHaveURL(/\/check\?/);
+  const resultUrl = new URL(page.url());
+  expect(resultUrl.searchParams.getAll('id')).toEqual(['5']);
+  expect(resultUrl.searchParams.getAll('budget')).toEqual(['130']);
+  expect(resultUrl.searchParams.getAll('also')).toEqual([]);
+  expect(resultUrl.searchParams.getAll('carry')).toEqual(['DAILY']);
+  expect(resultUrl.searchParams.getAll('os')).toEqual(['WINDOWS_PREINSTALLED', 'MACOS']);
+  await expect(page.locator('.check-condition-line'))
+    .toContainText('문서·강의 · 130만원 · 매일 휴대 · 윈도우, 맥');
+  await expect(page.locator('.check-condition-line')).not.toContainText('롤·발로란트');
+  await page.locator('.check-recheck > summary').click();
+  await expect(page.locator('#budget')).toHaveValue('130');
+  await expect(page.locator('.check-form input[name="purpose"][value="DOCUMENT"]')).toBeChecked();
+  await expect(page.locator('.check-form input[name="carry"][value="DAILY"]')).toBeChecked();
+  await expect(page.locator('.check-form input[name="also"]:checked')).toHaveCount(0);
+  await expect(page.locator('.check-form input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
+  await expect(page.locator('.check-form input[name="os"][value="MACOS"]')).toBeChecked();
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('check: together purposes follow three-item limit and primary purpose rules', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/check?id=5&budget=120&purpose=DOCUMENT&carry=DAILY&os=WINDOWS_PREINSTALLED');
+  await page.locator('.check-recheck > summary').click();
+  const also = value => page.locator(`.check-form input[name="also"][value="${value}"]`);
+  await expect(page.locator('.check-form label[data-also-label="DOCUMENT"]')).toBeHidden();
+  await also('CODING').check();
+  await also('PHOTO_DESIGN').check();
+  await also('VIDEO_EDIT').check();
+  await expect(also('LIGHT_GAME')).toBeDisabled();
+  await also('VIDEO_EDIT').uncheck();
+  await expect(also('LIGHT_GAME')).toBeEnabled();
+  await page.locator('.check-form input[name="purpose"][value="PHOTO_DESIGN"]').check();
+  await expect(also('PHOTO_DESIGN')).not.toBeChecked();
+  await expect(page.locator('.check-form label[data-also-label="PHOTO_DESIGN"]')).toBeHidden();
+  await expect(also('CODING')).toBeChecked();
+  await expect(also('LIGHT_GAME')).toBeEnabled();
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('check: clearing also and OS values is not restored by search or resubmit', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/check?id=5&budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED');
+  await page.locator('.check-recheck > summary').click();
+  await page.locator('.check-form input[name="also"][value="LIGHT_GAME"]').uncheck();
+  for (const box of await page.locator('.check-form input[name="os"]').all()) {
+    await box.uncheck();
+  }
+  await page.locator('.check-search input#q').fill('HP 옴니북 7 Aero');
+  await page.getByRole('button', { name: '검색', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/check\?/);
+  const searchUrl = new URL(page.url());
+  expect(searchUrl.searchParams.getAll('also')).toEqual([]);
+  expect(searchUrl.searchParams.getAll('os')).toEqual(['']);
+  const candidate = page.locator('.candidate-link').filter({ hasText: 'HP 옴니북 7 Aero 13-bg1043AU' });
+  const candidateUrl = new URL(await candidate.getAttribute('href'), 'http://127.0.0.1:18080');
+  expect(candidateUrl.searchParams.getAll('also')).toEqual([]);
+  expect(candidateUrl.searchParams.getAll('os')).toEqual(['']);
+  await candidate.click();
+
+  await expect(page.locator('.error-list')).toContainText('사용할 운영체제를 하나 이상 선택해 주세요.');
+  await expect(page.locator('.check-form input[name="os"]:checked')).toHaveCount(0);
+  await expect(page.locator('.check-form input[name="also"]:checked')).toHaveCount(0);
+  await page.getByRole('button', { name: '구매 전 점검하기', exact: true }).click();
+  await expect(page).toHaveURL(/\/check\?/);
+  const resubmitted = new URL(page.url());
+  expect(resubmitted.searchParams.getAll('os')).toEqual(['']);
+  expect(resubmitted.searchParams.getAll('also')).toEqual([]);
+  await expect(page.locator('.error-list')).toContainText('사용할 운영체제를 하나 이상 선택해 주세요.');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('check: rejects blank, too long and cross-site interpretation', async ({ page }) => {
   const tooLong = await page.request.post('/check/interpret', { form: { text: '가'.repeat(501) } });
   expect(tooLong.status()).toBe(400);

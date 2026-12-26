@@ -22,6 +22,7 @@
             <div class="price-tag detail-price-tag">
                 <span class="price-tag-label">확인 가격</span>
                 <strong class="price-tag-amount detail-price" th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
+                <span class="price-tag-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 구입비 별도</span>
             </div>
             <p class="field-note price-stale-note" th:if="${detail.priceStale}">가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.</p>
             <p class="field-note" th:if="${detail.affiliatePriceDate != null}">
@@ -38,6 +39,8 @@
                 <p class="unavailable-reason" th:if="${!laptopPage.purchasable}" th:text="${laptopPage.unavailableReason}">지금은 구매할 수 없어요.</p>
                 <a th:if="${!detail.affiliateManaged and detail.detailPage != null}" th:href="${detail.detailPage}"
                    class="button button-secondary" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
+                <a th:if="${laptopPage.recommendedResultUrl != null}"
+                   th:href="${laptopPage.recommendedResultUrl}" class="button button-secondary">추천 결과로 돌아가기</a>
                 <a th:href="${laptopPage.checkUrl}" class="button button-secondary">내 조건에 맞는지 확인하기</a>
             </div>
             <p class="affiliate-note" th:if="${detail.affiliateUrl != null}">
@@ -336,6 +339,7 @@
     <div class="sticky-price">
         <span class="sticky-label">확인 가격</span>
         <strong th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
+        <span class="sticky-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 구입비 별도</span>
     </div>
     <a th:if="${laptopPage.purchasable}" th:href="${detail.affiliateUrl}"
        class="button button-primary" target="_blank" rel="nofollow sponsored noopener noreferrer"

@@ -16,19 +16,32 @@ public record PublicCatalogCard(
         Integer storageCapacity,
         Instant priceCheckedAt,
         String resolution,
-        String cpuManufacturer
+        String cpuManufacturer,
+        String os
 ) {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     public PublicCatalogCard(Long id, String name, String imageUrl, Integer price, String cpu,
                              Integer ramSize, Integer storageCapacity, Instant priceCheckedAt,
+                             String resolution, String cpuManufacturer) {
+        this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, resolution,
+                cpuManufacturer, null);
+    }
+
+    public PublicCatalogCard(Long id, String name, String imageUrl, Integer price, String cpu,
+                             Integer ramSize, Integer storageCapacity, Instant priceCheckedAt,
                              String resolution) {
-        this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, resolution, null);
+        this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, resolution,
+                null, null);
     }
 
     public PublicCatalogCard(Long id, String name, String imageUrl, Integer price, String cpu,
                              Integer ramSize, Integer storageCapacity, Instant priceCheckedAt) {
-        this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, null, null);
+        this(id, name, imageUrl, price, cpu, ramSize, storageCapacity, priceCheckedAt, null, null, null);
+    }
+
+    public boolean isWindowsCostSeparate() {
+        return LaptopDisplayTextPolicy.needsSeparateWindowsCost(os);
     }
 
     public Integer getVisiblePrice() {

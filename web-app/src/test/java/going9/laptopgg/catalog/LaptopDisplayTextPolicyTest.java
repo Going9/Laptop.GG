@@ -2,6 +2,8 @@ package going9.laptopgg.catalog;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class LaptopDisplayTextPolicyTest {
@@ -44,6 +46,27 @@ class LaptopDisplayTextPolicyTest {
                 "i3-1315U", "i9-14900HX"}) {
             assertThat(LaptopDisplayTextPolicy.cpuLabel("다른제조사", marked)).as(marked).isEqualTo(marked);
         }
+    }
+
+    @Test
+    void onlyConfirmedFreedosNeedsSeparateWindowsCostNote() {
+        for (String os : List.of("freedos", "Free DOS", "DOS", "프리도스", " freeDos ")) {
+            assertThat(LaptopDisplayTextPolicy.needsSeparateWindowsCost(os)).as(os).isTrue();
+        }
+        for (String os : java.util.Arrays.asList("Windows 11 Home", "윈도우11홈", "macOS Tahoe",
+                "Linux", "Ubuntu", "리눅스", "Windows 미포함", "미포함", "ChromeOS",
+                null, "", "   ", "알 수 없음")) {
+            assertThat(LaptopDisplayTextPolicy.needsSeparateWindowsCost(os)).as(String.valueOf(os)).isFalse();
+        }
+        PublicCatalogCard freedos = new PublicCatalogCard(
+                1L, "프리도스", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔", "freedos");
+        PublicCatalogCard windows = new PublicCatalogCard(
+                2L, "윈도우", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔", "Windows 11 Home");
+        PublicCatalogCard linux = new PublicCatalogCard(
+                3L, "리눅스", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔", "Linux");
+        assertThat(freedos.isWindowsCostSeparate()).isTrue();
+        assertThat(windows.isWindowsCostSeparate()).isFalse();
+        assertThat(linux.isWindowsCostSeparate()).isFalse();
     }
 
     @Test

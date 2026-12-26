@@ -21,6 +21,8 @@
                 <strong th:text="${checkPage.result.targetName}"></strong>
                 <span th:if="${checkPage.result.targetPriceWon != null}" class="price-tag-inline" th:text="${#numbers.formatInteger(checkPage.result.targetPriceWon, 1, 'COMMA') + '원'}"></span>
             </p>
+            <p class="condition-line check-condition-line" th:if="${!#strings.isEmpty(checkPage.result.conditionLine)}"
+               th:text="${checkPage.result.conditionLine}"></p>
         </div>
 
         <section class="check-note-block" th:if="${not #lists.isEmpty(checkPage.result.passed)}">
@@ -96,6 +98,7 @@
     </div>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+<script defer th:src="@{/check-form.js}"></script>
 
 </body>
 </html>
