@@ -12,13 +12,7 @@ public record AiNeedsDraft(
         @Nullable List<@Nullable String> allowedOs,
         @Nullable Boolean hasWindowsLicense,
         @Nullable String priority,
-        @Nullable Double maxWeightKg,
-        @Nullable Integer minRamGb,
         @Nullable Boolean ramUpgradeable,
-        @Nullable Integer minStorageGb,
-        @Nullable Integer minScreenInch,
-        @Nullable Integer maxScreenInch,
-        @Nullable List<@Nullable String> must,
-        @Nullable List<@Nullable String> programs
+        @Nullable List<@Nullable String> must
 ) {
 }

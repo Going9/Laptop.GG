@@ -56,6 +56,29 @@ public class AiClient implements AutoCloseable {
             String jsonSchema,
             BeanOutputConverter<T> converter
     ) {
+        long startedNanos = System.nanoTime();
+        CallSummary summary = new CallSummary();
+        try {
+            Optional<T> result = callInternal(
+                    feature, clientKey, systemPrompt, userMessage, jsonSchema, converter, summary);
+            summary.success = result.isPresent();
+            return result;
+        } finally {
+            long elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000L;
+            log.info("AI call: feature={} durationMs={} outputTokens={} success={}",
+                    feature.key(), elapsedMs, summary.outputTokens, summary.success);
+        }
+    }
+
+    private <T> Optional<T> callInternal(
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema,
+            BeanOutputConverter<T> converter,
+            CallSummary summary
+    ) {
         if (!properties.isEnabled()) {
             log.debug("AI call fallback: {}", FailureKind.DISABLED.name());
             return Optional.empty();
@@ -112,6 +135,7 @@ public class AiClient implements AutoCloseable {
         }
 
         Usage usage = usageOf(response);
+        summary.outputTokens = outputTokensOf(usage);
         String content;
         try {
             content = responseContent(response);
@@ -190,6 +214,14 @@ public class AiClient implements AutoCloseable {
         return response.getMetadata().getUsage();
     }
 
+    private static long outputTokensOf(Usage usage) {
+        if (usage == null) {
+            return 0;
+        }
+        Integer completion = usage.getCompletionTokens();
+        return completion == null ? 0 : Math.max(0, completion);
+    }
+
     private static FailureKind classify(Throwable throwable) {
         for (Throwable cursor = throwable; cursor != null; cursor = cursor.getCause()) {
             if (isRateLimit(cursor)) {
@@ -243,6 +275,11 @@ public class AiClient implements AutoCloseable {
     @Override
     public void close() {
         executor.shutdownNow();
+    }
+
+    private static final class CallSummary {
+        long outputTokens;
+        boolean success;
     }
 
     private enum FailureKind {

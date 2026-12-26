@@ -25,7 +25,7 @@ class AiHttpWireTest {
         AtomicReference<String> requestPath = new AtomicReference<>();
         String modelContent = AiTestSupport.needsJson(
                 1_200_000, "DOCUMENT", "[\"LIGHT_GAME\"]", "DAILY", null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null);
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
             requestPath.set(exchange.getRequestURI().getPath());
@@ -98,10 +98,9 @@ class AiHttpWireTest {
         assertThat(schema).isNotNull();
         @SuppressWarnings("unchecked")
         Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
-        assertThat(properties).containsKeys(
+        assertThat(properties).containsOnlyKeys(
                 "budgetWon", "primaryPurpose", "secondaryPurposes", "carry", "allowedOs",
-                "priority", "maxWeightKg", "minRamGb", "ramUpgradeable", "minStorageGb",
-                "minScreenInch", "maxScreenInch", "must", "programs");
+                "hasWindowsLicense", "priority", "ramUpgradeable", "must");
         assertThat(schema.get("additionalProperties")).isEqualTo(Boolean.FALSE);
 
         @SuppressWarnings("unchecked")
