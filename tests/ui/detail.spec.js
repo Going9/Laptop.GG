@@ -171,6 +171,11 @@ test('detail: valid recommendation conditions connect back to the result and pur
     .toHaveAttribute('href', '/recommends/result?' + query);
   const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
   await expect(checkLink).toHaveAttribute('href', '/check?id=4&' + query);
+  const actionButtons = await page.locator('.detail-actions .button').all();
+  expect(actionButtons).toHaveLength(3);
+  for (const action of actionButtons) {
+    expect(Math.round((await action.boundingBox()).height)).toBe(48);
+  }
   await checkLink.click();
   const checkUrl = new URL(page.url());
   expect(checkUrl.pathname).toBe('/check');

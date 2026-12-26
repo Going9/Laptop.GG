@@ -293,6 +293,13 @@ test('catalog and compare: separate Windows cost note appears only for freedos s
   const priceRow = page.locator('.compare-table tbody tr').filter({ has: page.locator('th', { hasText: /^가격$/ }) });
   await expect(priceRow.locator('td').nth(0).locator('.compare-price-note')).toHaveText('윈도우 구입비 별도');
   await expect(priceRow.locator('td').nth(1).locator('.compare-price-note')).toHaveCount(0);
+  const priceCell = priceRow.locator('td').nth(0);
+  const [priceBox, noteBox] = await Promise.all([
+    priceCell.locator('span').first().boundingBox(),
+    priceCell.locator('.compare-price-note').boundingBox(),
+  ]);
+  expect(Math.abs(noteBox.x - priceBox.x)).toBeLessThanOrEqual(1);
+  expect(noteBox.y).toBeGreaterThanOrEqual(priceBox.y + priceBox.height - 1);
   const summary = page.locator('.compare-summary');
   await expect(summary.locator('.compare-price-basis')).toHaveText(
     '가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.');
