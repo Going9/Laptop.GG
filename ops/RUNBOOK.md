@@ -23,6 +23,9 @@ The web app uses Spring Boot graceful shutdown with a 20s shutdown phase timeout
 4. Run `sudo nginx -t && sudo systemctl reload nginx`.
 5. Confirm public pages are reachable.
 6. Confirm `/actuator/*` and `/api/crawl/*` are not publicly reachable.
+7. Maintenance screen: install `ops/nginx/maintenance.html` at `/var/www/laptopgg/maintenance.html`, and copy `laptopgg-http.conf` and `laptopgg-headers.conf` to their nginx locations plus the updated proxy/location blocks from `laptopgg.conf` (keep existing Certbot TLS lines).
+   Back up the current nginx files first, run `sudo nginx -t && sudo systemctl reload nginx`, and confirm the 503 maintenance screen while the app is stopped.
+   Rollback: restore the backed-up nginx files, then run `sudo nginx -t && sudo systemctl reload nginx`.
 
 The deploy profile binds Spring to `127.0.0.1`; external requests must pass through Nginx.
 Nginx accepts at most 16KiB request bodies and limits comment writes to 10/minute per visitor IP,
