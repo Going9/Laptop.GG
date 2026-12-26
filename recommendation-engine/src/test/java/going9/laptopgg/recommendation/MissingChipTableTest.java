@@ -17,8 +17,23 @@ class MissingChipTableTest {
                 // Intel tier 2
                 Arguments.of("인텔", "Intel Core 7 350", 2),
                 Arguments.of("인텔", "Intel Core 7 360", 2),
+                Arguments.of("인텔", "Intel Core 5 315", 2),
+                Arguments.of("인텔", "Intel Core 5 330", 2),
+                Arguments.of("인텔", "Intel Core 5 220U", 2),
+                Arguments.of("인텔", "Intel Core 7 250U", 2),
+                Arguments.of("인텔", "Intel Core i5-1245U", 2),
+                Arguments.of("인텔", "Intel Core i7-1265U", 2),
+                Arguments.of("인텔", "Intel Core i5-1345U", 2),
+                Arguments.of("인텔", "Intel Core i7-1365U", 2),
+                Arguments.of("인텔", "Intel Core i5-1250P", 2),
+                Arguments.of("인텔", "Intel Core i7-1270P", 2),
                 // Intel tier 3
                 Arguments.of("인텔", "Intel Core i5-12600H", 3),
+                Arguments.of("인텔", "Intel Core Ultra 5 235U", 3),
+                Arguments.of("인텔", "Intel Core i5-1340P", 3),
+                Arguments.of("인텔", "Intel Core i5-1350P", 3),
+                Arguments.of("인텔", "Intel Core i7-1370P", 3),
+                Arguments.of("인텔", "Intel Core i5-12450HX", 3),
                 // Intel tier 4
                 Arguments.of("인텔", "Intel Core i7-12650H", 4),
                 Arguments.of("인텔", "Intel Core i7-12800H", 4),
@@ -27,6 +42,7 @@ class MissingChipTableTest {
                 Arguments.of("인텔", "Intel Core 7 220H", 4),
                 Arguments.of("인텔", "Intel Core 7 250H", 4),
                 Arguments.of("인텔", "Intel Core 7 270H", 4),
+                Arguments.of("인텔", "Intel Core i9-14900H", 4),
                 // Intel tier 5
                 Arguments.of("인텔", "Intel Core i5-12600HX", 5),
                 Arguments.of("인텔", "Intel Core i7-12650HX", 5),
@@ -44,6 +60,7 @@ class MissingChipTableTest {
                 Arguments.of("인텔", "Intel Core Ultra 7 270HX", 5),
                 Arguments.of("인텔", "Intel Core Ultra 7 285HX", 5),
                 Arguments.of("인텔", "Intel Core Ultra 9 290HX", 5),
+                Arguments.of("인텔", "Intel Core i9-12950HX", 5),
                 // AMD tier 1
                 Arguments.of("AMD", "AMD Ryzen 3 30", 1),
                 Arguments.of("AMD", "AMD Ryzen 5 110", 1),
@@ -81,6 +98,8 @@ class MissingChipTableTest {
                 Arguments.of("AMD", "AMD Ryzen AI 7 388", 5),
                 Arguments.of("AMD", "AMD Ryzen AI 9 392", 5),
                 Arguments.of("AMD", "AMD Ryzen AI 9 475", 5),
+                Arguments.of("AMD", "AMD Ryzen 7 7840HX", 5),
+                Arguments.of("AMD", "AMD Ryzen 9 7940HX", 5),
                 // Apple and Qualcomm additions
                 Arguments.of("애플(ARM)", "Apple M6", 4),
                 Arguments.of("Apple", "M6", 4),
@@ -102,6 +121,11 @@ class MissingChipTableTest {
                 Arguments.of("NVIDIA RTX PRO 3000 Blackwell", 5),
                 Arguments.of("NVIDIA RTX PRO 4000 Blackwell", 6),
                 Arguments.of("NVIDIA RTX PRO 5000 Blackwell", 6),
+                Arguments.of("NVIDIA RTX A500", 2),
+                Arguments.of("NVIDIA RTX A3000", 3),
+                Arguments.of("NVIDIA RTX 5000 Ada", 6),
+                Arguments.of("RTX PRO 500", 2),
+                Arguments.of("RTX PRO 5000", 6),
                 Arguments.of("Radeon 820M", 0),
                 Arguments.of("AMD Radeon 820M", 0));
     }
