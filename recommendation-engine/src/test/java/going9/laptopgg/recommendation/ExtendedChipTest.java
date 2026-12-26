@@ -24,7 +24,8 @@ class ExtendedChipTest {
                 Arguments.of("인텔", "i3-1215U", 1), Arguments.of("인텔", "i3-1315U", 1),
                 // AMD tier 1
                 Arguments.of("AMD", "Athlon Silver 7120U", 1), Arguments.of("AMD", "Ryzen 3 7320U", 1),
-                Arguments.of("AMD", "Ryzen 5 7520U", 1),
+                Arguments.of("AMD", "Ryzen 5 7520U", 1), Arguments.of("AMD", "Ryzen 5 40", 1),
+                Arguments.of("AMD", "40", 1),
                 // Intel tier 2
                 Arguments.of("인텔", "i5-1135G7", 2), Arguments.of("인텔", "i5-1155G7", 2),
                 Arguments.of("인텔", "i5-1235U", 2), Arguments.of("인텔", "i5-1240P", 2),
@@ -49,7 +50,9 @@ class ExtendedChipTest {
                 Arguments.of("인텔", "332", 3), Arguments.of("인텔", "335", 3),
                 Arguments.of("인텔", "365", 3),
                 // AMD tier 3
-                Arguments.of("AMD", "Ryzen 5 6600H", 3), Arguments.of("AMD", "Ryzen 5 7535H", 3),
+                Arguments.of("AMD", "Ryzen 5 6600H", 3), Arguments.of("AMD", "Ryzen 5 7533HS", 3),
+                Arguments.of("AMD", "Ryzen 5 150", 3), Arguments.of("AMD", "150", 3),
+                Arguments.of("AMD", "Ryzen 5 7535H", 3),
                 Arguments.of("AMD", "Ryzen 5 7540U", 3), Arguments.of("AMD", "Ryzen 5 7640U", 3),
                 Arguments.of("AMD", "Ryzen 5 8640U", 3), Arguments.of("AMD", "Ryzen 5 8645HS", 3),
                 Arguments.of("AMD", "Ryzen 5 240", 3), Arguments.of("AMD", "Ryzen AI 5 330", 3),
@@ -73,8 +76,10 @@ class ExtendedChipTest {
                 Arguments.of("AMD", "Ryzen 7 8845HS", 4), Arguments.of("AMD", "Ryzen 7 255", 4),
                 Arguments.of("AMD", "Ryzen 9 7940HS", 4), Arguments.of("AMD", "Ryzen 9 8945HS", 4),
                 Arguments.of("AMD", "Ryzen 9 270", 4), Arguments.of("AMD", "Ryzen AI 9 365", 4),
+                Arguments.of("AMD", "Ryzen AI 7 350 40 TOPS", 4),
                 // Intel tier 5
                 Arguments.of("인텔", "i5-13450HX", 5), Arguments.of("인텔", "i5-14450HX", 5),
+                Arguments.of("인텔", "i5-14500HX", 5),
                 Arguments.of("인텔", "i7-13650HX", 5), Arguments.of("인텔", "i7-13700HX", 5),
                 Arguments.of("인텔", "i7-14700HX", 5), Arguments.of("인텔", "i9-13980HX", 5),
                 Arguments.of("인텔", "i9-14900HX", 5), Arguments.of("인텔", "Ultra 7 255HX", 5),
@@ -102,7 +107,8 @@ class ExtendedChipTest {
                 Arguments.of("RTX 3070", 4), Arguments.of("RTX 3080", 4),
                 Arguments.of("Radeon 610M", 0), Arguments.of("Radeon Vega 8", 0),
                 Arguments.of("Intel UHD Graphics", 0), Arguments.of("UHD Graphics", 0),
-                Arguments.of("Radeon 880M", 1), Arguments.of("Radeon 8050S", 3),
+                Arguments.of("Radeon 880M", 1), Arguments.of("Radeon 660M", 1),
+                Arguments.of("Radeon 8050S", 3),
                 Arguments.of("Radeon 8060S", 3));
     }
 
