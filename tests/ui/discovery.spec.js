@@ -44,14 +44,14 @@ test('catalog: discovery, canonical URL and dated affiliate prices', async ({ pa
   expect(data.name).toBe(await page.locator('h1').innerText());
   expect(data.offers).toBeUndefined();
   await expect(page.locator('.detail-price')).toHaveText('1,000,000원');
-  await expect(page.locator('.field-note time')).toHaveText('2026-10-01');
+  await expect(page.locator('.field-note time')).toHaveText('10월 1일 확인');
+  await expect(page.locator('.field-note time')).toHaveAttribute('datetime', '2026-10-01');
   await expect(page.locator('.price-stale-note'))
     .toHaveText('가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.');
   await expect(page.getByRole('link', { name: '쿠팡에서 보기' })).toHaveCount(0);
   await expect(page.locator('.detail-actions .unavailable-reason'))
     .toHaveText('최근에 확인한 가격이 없어 다시 확인하는 중이에요.');
-  await expect(page.locator('.sticky-reason'))
-    .toHaveText('최근에 확인한 가격이 없어 다시 확인하는 중이에요.');
+  await expect(page.locator('.detail-sticky-bar')).toHaveCount(0);
   expect(data.aggregateRating).toBeUndefined();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://laptopgg.com/laptops/29');
   expect((await page.request.get('/laptops?page=9999')).status()).toBe(404);

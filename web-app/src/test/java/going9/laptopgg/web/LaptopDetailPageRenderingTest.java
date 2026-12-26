@@ -94,7 +94,8 @@ class LaptopDetailPageRenderingTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(html).contains("https://link.coupang.com/a/test123", "쿠팡에서 보기", "일정액의 수수료",
-                "sponsored noopener noreferrer", "2026-12-22")
+                "sponsored noopener noreferrer", "datetime=\"2026-12-22\"", "12월 22일 확인",
+                "detail-actions has-buy")
                 .doesNotContain("다나와에서 보기");
     }
 
@@ -232,7 +233,7 @@ class LaptopDetailPageRenderingTest {
     }
 
     @Test
-    void freedosDetailShowsWindowsCostSeparateInTopPriceAndMobileBar() throws Exception {
+    void freedosDetailShowsWindowsCostSeparateInTopPriceAndHidesUnavailableStickyBar() throws Exception {
         when(detailService.getPage(25L)).thenReturn(pageData(detailWithOs(25L, "프리도스")));
         when(commentService.listByLaptop(25L)).thenReturn(List.of());
 
@@ -240,8 +241,9 @@ class LaptopDetailPageRenderingTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(countOccurrences(html, "윈도우 직접 설치 필요")).isEqualTo(2);
-        assertThat(html).contains("price-note", "sticky-note");
+        assertThat(countOccurrences(html, "윈도우 직접 설치 필요")).isEqualTo(1);
+        assertThat(html).contains("price-note").doesNotContain("sticky-note", "detail-sticky-bar",
+                "구매하러 가기");
     }
 
     @Test
@@ -349,9 +351,9 @@ class LaptopDetailPageRenderingTest {
         String html = mockMvc.perform(get("/laptops/19"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("감수할 점", "caution-mark",
+        assertThat(html).contains("감수할 점", "caution-list", "fill=\"#8A4B00\"",
                 "RAM이 8GB라 여러 프로그램을 함께 켜면 부족할 수 있어요.")
-                .doesNotContain("고사양 게임에는 성능이 부족해요.");
+                .doesNotContain("caution-mark", "고사양 게임에는 성능이 부족해요.");
     }
 
     private static long countOccurrences(String text, String needle) {

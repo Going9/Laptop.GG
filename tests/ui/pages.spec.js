@@ -1361,6 +1361,13 @@ test('errors: unknown path shows Korean error screen with 404 status', async ({ 
   await expect(page.locator('body')).not.toContainText('No static resource');
   await expect(page.locator('.site-header')).toBeVisible();
   await expect(page.locator('.site-footer')).toContainText('수수료는 추천 순서에 쓰지 않아요.');
+  const homeLink = page.getByRole('link', { name: '홈으로 가기', exact: true });
+  await expect(homeLink).toHaveClass(/\bbutton\b/);
+  await expect(homeLink).toHaveClass(/button-secondary/);
+  await expect(homeLink).not.toHaveClass(/text-link/);
+  const errorDescription = page.locator('.error-panel .section-lead');
+  await expect(errorDescription).toHaveText('대상이 삭제되었거나 주소가 바뀌었을 수 있어요.');
+  expect(await errorDescription.evaluate(node => getComputedStyle(node).color)).toBe('rgb(85, 96, 110)');
   const apiError = await page.request.get('/api/not-a-route', { headers: { Accept: 'application/json' } });
   expect(apiError.status()).toBe(404);
   expect(apiError.headers()['content-type']).toContain('application/json');

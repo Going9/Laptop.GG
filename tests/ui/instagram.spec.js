@@ -16,6 +16,10 @@ test('instagram: stable bio link retains post positions and only links to public
   await expect(section.locator('.ig-price')).toHaveCount(2); // last verified price, with date
   await expect(section.locator('.catalog-image img')).toHaveCount(2);
   await expect(page.locator('.ig-disclosure')).toContainText('쿠팡 파트너스');
+  const cta = section.locator('.ig-cta').first();
+  await expect(cta).toHaveText('제품 상세 보기 →');
+  await expect(cta).toHaveClass(/secondary-button/);
+  expect(await cta.evaluate(node => getComputedStyle(node).textDecorationLine)).toBe('none');
   await layout(page);
   await section.locator('.ig-product').first().click();
   await expect(page).toHaveURL(/\/laptops\/28$/);

@@ -21,7 +21,7 @@
                 <div class="price detail-price-block">
                     <strong class="price-amount detail-price" th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
                     <p class="field-note detail-date" th:if="${detail.affiliatePriceDate != null}">
-                        <time th:datetime="${detail.affiliatePriceDate}" th:text="${detail.affiliatePriceDate}"></time> 확인
+                        <time th:datetime="${detail.affiliatePriceDate}" th:text="${laptopPage.affiliatePriceDateLabel}">12월 27일 확인</time>
                     </p>
                     <span class="price-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 직접 설치 필요</span>
                 </div>
@@ -65,18 +65,18 @@
                     이 사이트는 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받습니다.
                 </p>
 
-                <div class="detail-actions">
+                <div class="detail-actions" th:classappend="${laptopPage.purchasable ? 'has-buy' : 'no-buy'}">
                     <a th:if="${laptopPage.purchasable}"
                        th:href="${detail.affiliateUrl}" class="button button-primary"
                        target="_blank" rel="nofollow sponsored noopener noreferrer"
                        data-track-event="BUY_CLICK" data-track-slot="detail"
                        th:attr="data-track-laptop-id=${detail.id}">쿠팡에서 보기</a>
                     <p class="unavailable-reason" th:if="${!laptopPage.purchasable}" th:text="${laptopPage.unavailableReason}">지금은 구매할 수 없어요.</p>
-                    <a th:if="${!detail.affiliateManaged and detail.detailPage != null}" th:href="${detail.detailPage}"
-                       class="button button-secondary" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
+                    <a th:href="${laptopPage.recommendsUrl}" class="button button-secondary detail-recommend">내 조건으로 추천받기</a>
                     <a th:if="${laptopPage.recommendedResultUrl != null}"
-                       th:href="${laptopPage.recommendedResultUrl}" class="button button-secondary">추천 결과로 돌아가기</a>
-                    <a th:href="${laptopPage.recommendsUrl}" class="button button-secondary">내 조건으로 추천받기</a>
+                       th:href="${laptopPage.recommendedResultUrl}" class="button button-secondary detail-extra">추천 결과로 돌아가기</a>
+                    <a th:if="${!detail.affiliateManaged and detail.detailPage != null}" th:href="${detail.detailPage}"
+                       class="button button-secondary detail-extra" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
                 </div>
             </div>
         </section>
@@ -97,7 +97,7 @@
                     <h3 class="sub-h">감수할 점</h3>
                     <ul class="notes caution-list">
                         <li th:each="caution : ${laptopPage.cautions}">
-                            <span class="caution-mark" aria-hidden="true"></span>
+                            <th:block th:replace="~{fragments/layout :: iconWarn}"></th:block>
                             <span th:text="${caution}"></span>
                         </li>
                     </ul>
@@ -339,17 +339,16 @@
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
 
-<div class="detail-sticky-bar" aria-label="구매 바로가기">
+<div class="detail-sticky-bar" aria-label="구매 바로가기" th:if="${laptopPage.purchasable}">
     <div class="sticky-price">
         <span class="sticky-label">확인 가격</span>
         <strong th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
         <span class="sticky-note" th:if="${laptopPage.windowsCostSeparate}">윈도우 직접 설치 필요</span>
     </div>
-    <a th:if="${laptopPage.purchasable}" th:href="${detail.affiliateUrl}"
+    <a th:href="${detail.affiliateUrl}"
        class="button button-primary" target="_blank" rel="nofollow sponsored noopener noreferrer"
        data-track-event="BUY_CLICK" data-track-slot="detail"
        th:attr="data-track-laptop-id=${detail.id}">구매하러 가기</a>
-    <span class="sticky-reason" th:if="${!laptopPage.purchasable}" th:text="${laptopPage.unavailableReason}">구매할 수 없어요.</span>
 </div>
 
 </body>

@@ -89,6 +89,11 @@ test('catalog: search, compare selection limit and compare table', async ({ page
   })).toEqual({ background: 'rgb(252, 239, 238)', color: 'rgb(179, 38, 30)', weight: 500 });
   await expect(page.locator('.compare-table .win .sr-only').first()).toHaveText('우세');
   await expect(page.locator('.compare-table .lose .sr-only').first()).toHaveText('열세');
+  const disclosure = page.locator('.compare-shell > .affiliate-note');
+  const [disclosureBox, firstCard] = await Promise.all([
+    disclosure.boundingBox(), page.locator('.compare-product').first().boundingBox(),
+  ]);
+  expect(disclosureBox.y + disclosureBox.height).toBeLessThanOrEqual(firstCard.y);
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -278,12 +283,15 @@ test('compare: two products fit 360 without overflow; three scroll cards and tab
   const outer = page.locator('.compare-wide');
   await expect(outer.locator('.versus')).toHaveCount(1);
   await expect(outer.locator('.compare-table-wrap')).toHaveCount(1);
+  await expect(page.locator('#main-content')).not.toContainText('표를 옆으로');
+  await expect(outer.locator('.compare-table-wrap')).toBeVisible();
   const sticky = await page.locator('.compare-table tbody th').first()
     .evaluate(node => getComputedStyle(node).position);
   expect(sticky).toBe('sticky');
   if (info.project.use.viewport.width === 360) {
     const three = await outer.evaluate(node => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }));
     expect(three.scrollWidth).toBeGreaterThan(three.clientWidth);
+    expect(await outer.locator('.compare-table-wrap').evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     const readPositions = async scrollLeft => outer.evaluate((node, target) => {
       node.scrollLeft = target;
       const scrollerBox = node.getBoundingClientRect();

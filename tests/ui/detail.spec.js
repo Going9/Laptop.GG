@@ -43,21 +43,20 @@ test('detail: product name parentheses and price stay intact at 360 and 320', as
   await expect(page.locator('.detail-title')).toHaveText('레노버 LOQ 15IRX10 83JE01BHKR');
   await expectParenthesesGrouped(page.locator('.detail-title'));
   await expectPriceOneLine(page.locator('.detail-price'));
-  if (info.project.use.viewport.width < 900) {
-    await expectPriceOneLine(page.locator('.detail-sticky-bar .sticky-price strong'));
+  await expect(page.locator('.detail-sticky-bar')).toHaveCount(0);
+  const photoRatio = async () => page.locator('.detail-media-stage').evaluate(node => {
+    const box = node.getBoundingClientRect();
+    return box.width / box.height;
+  });
+  if (info.project.use.viewport.width === 360) {
+    expect(await photoRatio()).toBeCloseTo(1.25, 1);
+  } else {
+    expect(await photoRatio()).toBeCloseTo(1, 1);
   }
   await page.setViewportSize({ width: 320, height: 800 });
   await expectParenthesesGrouped(page.locator('.detail-title'));
   await expectPriceOneLine(page.locator('.detail-price'));
-  await expectPriceOneLine(page.locator('.detail-sticky-bar .sticky-price strong'));
-  const stickyFits = await page.locator('.detail-sticky-bar').evaluate(bar => {
-    const price = bar.querySelector('.sticky-price').getBoundingClientRect();
-    const other = bar.querySelector('.sticky-reason, .button')?.getBoundingClientRect();
-    const overlap = Boolean(other) && Math.min(price.right, other.right) - Math.max(price.left, other.left) > 1
-      && Math.min(price.bottom, other.bottom) - Math.max(price.top, other.top) > 1;
-    return { overlap, overflow: bar.scrollWidth > bar.clientWidth + 1 };
-  });
-  expect(stickyFits).toEqual({ overlap: false, overflow: false });
+  expect(await photoRatio()).toBeCloseTo(1.25, 1);
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -68,12 +67,14 @@ test('detail: stale price hides purchase buttons and shows reason in top and bot
   const reason = '최근에 확인한 가격이 없어 다시 확인하는 중이에요.';
   await expect(page.locator('h1')).toHaveText('도감 노트북 29');
   await expect(page.locator('.detail-price')).toHaveText('1,000,000원');
-  await expect(page.locator('.field-note time')).toHaveText('2026-10-01');
+  const staleDate = page.locator('.detail-price-block .field-note time');
+  await expect(staleDate).toHaveText('10월 1일 확인');
+  await expect(staleDate).toHaveAttribute('datetime', '2026-10-01');
   await expect(page.locator('.price-stale-note'))
     .toHaveText('가격을 확인한 지 48시간이 넘었어요. 현재 가격과 다를 수 있어요.');
   await expect(page.locator('a[href*="link.coupang.com"]')).toHaveCount(0);
   await expect(page.locator('.detail-actions .unavailable-reason')).toHaveText(reason);
-  await expect(page.locator('.sticky-reason')).toHaveText(reason);
+  await expect(page.locator('.detail-sticky-bar')).toHaveCount(0);
   await expect(page.locator('.detail-copy .affiliate-note')).toHaveCount(0);
   const recommendLink = page.getByRole('link', { name: '내 조건으로 추천받기', exact: true });
   await expect(recommendLink).toHaveAttribute('href', '/recommends');
@@ -82,21 +83,7 @@ test('detail: stale price hides purchase buttons and shows reason in top and bot
   await expect(page.locator('body')).not.toContainText('추천 이유');
   await expect(page.locator('body')).not.toContainText('색 정확도');
   await expect(page.locator('body')).not.toContainText('ΔE');
-  const sticky = page.locator('.detail-sticky-bar');
-  if (info.project.use.viewport.width < 900) {
-    await expect(sticky).toBeVisible();
-    await expect(sticky).toContainText('1,000,000원');
-    await expect(sticky.getByRole('link', { name: '구매하러 가기' })).toHaveCount(0);
-    await expect(sticky.locator('.sticky-reason')).toBeVisible();
-    await expect(sticky.locator('.sticky-reason')).toHaveText(reason);
-    const bar = await sticky.boundingBox();
-    expect(bar.y + bar.height).toBeLessThanOrEqual(info.project.use.viewport.height + 1);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const bottomSpace = await page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom));
-    expect(bottomSpace).toBeGreaterThanOrEqual(80);
-  } else {
-    await expect(sticky).toBeHidden();
-  }
+  await expect(page.locator('.detail-sticky-bar')).toHaveCount(0);
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -120,6 +107,16 @@ test('detail: fresh product exposes purchase buttons with rel and disclosure', a
   await expect(page.locator('.detail-copy .affiliate-note')).toContainText('일정액의 수수료를 제공받습니다');
   const recommendLink = page.getByRole('link', { name: '내 조건으로 추천받기', exact: true });
   await expect(recommendLink).toHaveAttribute('href', '/recommends');
+  const freshPriceDate = page.locator('.detail-price-block .field-note time');
+  await expect(freshPriceDate).toHaveText(/^\d+월 \d+일 확인$/);
+  const actions = page.locator('.detail-actions');
+  const [actionBox, primaryBox, recommendBox] = await Promise.all([
+    actions.boundingBox(), buy.boundingBox(), recommendLink.boundingBox(),
+  ]);
+  expect(Math.round(primaryBox.height)).toBe(58);
+  expect(Math.round(recommendBox.height)).toBe(58);
+  expect(Math.abs(primaryBox.y - recommendBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs((primaryBox.width + recommendBox.width + 8) - actionBox.width)).toBeLessThanOrEqual(1);
   const sticky = page.locator('.detail-sticky-bar');
   if (info.project.use.viewport.width < 900) {
     await expect(sticky).toBeHidden();
@@ -133,7 +130,16 @@ test('detail: fresh product exposes purchase buttons with rel and disclosure', a
   } else {
     await expect(sticky).toBeHidden();
   }
+  await page.setViewportSize({ width: 320, height: 800 });
   await layout(page);
+  const actionFits = await page.locator('.detail-actions').evaluate(node => {
+    const parent = node.getBoundingClientRect();
+    return [...node.children].every(child => {
+      const box = child.getBoundingClientRect();
+      return box.left >= parent.left - 1 && box.right <= parent.right + 1;
+    });
+  });
+  expect(actionFits).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -153,6 +159,7 @@ test('detail: sections follow the new order and are folded where asked', async (
   await expect(page.locator('.purpose-card')).not.toContainText('이런 분께 맞아요');
   await expect(page.locator('details.evidence-panel')).toHaveCount(0);
   await expect(page.locator('#main-content')).not.toContainText('근거와 확인 시점');
+  await expect(page.locator('.judge li.fit-insufficient svg circle').first()).toHaveAttribute('fill', '#B3261E');
   const commentPanel = page.locator('details.comment-panel');
   await expect(commentPanel).toHaveJSProperty('open', false);
   await commentPanel.locator(':scope > summary').click();
@@ -161,10 +168,8 @@ test('detail: sections follow the new order and are folded where asked', async (
   expect(await relatedImages.count()).toBeGreaterThan(0);
   const cautions = page.locator('.caution-list li');
   expect(await cautions.count()).toBeGreaterThan(0);
-  expect(await page.locator('.caution-list .caution-mark').count()).toBe(await cautions.count());
-  for (const item of await cautions.all()) {
-    expect(await item.evaluate(node => parseFloat(getComputedStyle(node).borderLeftWidth))).toBe(0);
-  }
+  expect(await page.locator('.caution-list li svg').count()).toBe(await cautions.count());
+  await expect(page.locator('.caution-list li svg path').first()).toHaveAttribute('fill', '#8A4B00');
 });
 
 test('detail: freedos shows separate windows cost note in top price and mobile purchase bar', async ({ page }, info) => {
@@ -213,8 +218,18 @@ test('detail: valid recommendation conditions connect back to the result and rec
   const actionButtons = await page.locator('.detail-actions .button').all();
   expect(actionButtons).toHaveLength(3);
   for (const action of actionButtons) {
-    expect(Math.round((await action.boundingBox()).height)).toBe(52);
+    expect(Math.round((await action.boundingBox()).height)).toBe(58);
   }
+  const actions = page.locator('.detail-actions');
+  const extra = page.getByRole('link', { name: '추천 결과로 돌아가기', exact: true });
+  const [actionBox, buyBox, recommendBox, extraBox] = await Promise.all([
+    actions.boundingBox(), page.locator('.detail-actions .button-primary').boundingBox(),
+    recommendLink.boundingBox(), extra.boundingBox(),
+  ]);
+  expect(Math.abs(buyBox.y - recommendBox.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs((buyBox.width + recommendBox.width + 8) - actionBox.width)).toBeLessThanOrEqual(1);
+  expect(extraBox.y).toBeGreaterThan(buyBox.y + buyBox.height);
+  expect(Math.abs(extraBox.width - actionBox.width)).toBeLessThanOrEqual(1);
   await recommendLink.click();
   await expect(page).toHaveURL(/\/recommends\?/);
 
@@ -230,10 +245,32 @@ test('detail: valid recommendation conditions connect back to the result and rec
   expect(errors).toEqual([]);
 });
 
-test('detail: price trend', async ({ page }) => {
+test('detail: price trend', async ({ page }, info) => {
   await page.goto('/laptops/29');
   const trend = page.locator('.price-trend');
   await expect(trend.locator('.metric-value')).toHaveText(['1,000,000원', '950,000원', '1,200,000원']);
+  const detailsSummary = trend.locator('.price-trend-details summary');
+  await expect(detailsSummary).toHaveText('변동 내역 3건');
+  await expect.poll(() => detailsSummary.evaluate(node => {
+    const arrow = getComputedStyle(node, '::after');
+    return { content: arrow.content, width: parseFloat(arrow.width), height: parseFloat(arrow.height) };
+  })).toEqual({ content: '""', width: 10, height: 10 });
+  if (info.project.use.viewport.width === 360) {
+    const summary = await trend.locator('.price-trend-summary').evaluate(node => [...node.children].map(child => {
+      const box = child.getBoundingClientRect();
+      const value = child.querySelector('.metric-value');
+      const range = document.createRange();
+      range.selectNodeContents(value);
+      const lines = new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size;
+      return { top: Math.round(box.top), lines, clientWidth: value.clientWidth, scrollWidth: value.scrollWidth };
+    }));
+    expect(summary).toHaveLength(3);
+    expect(new Set(summary.map(item => item.top)).size).toBe(1);
+    for (const item of summary) {
+      expect(item.lines).toBe(1);
+      expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth + 1);
+    }
+  }
   await expect(trend.getByRole('img', { name: /2026-09-01부터 2026-10-01까지/ })).toBeVisible();
   await expect(trend.locator('.price-chart-hit')).toHaveCount(4);
   const lineBox = await trend.locator('.price-chart-line').boundingBox();

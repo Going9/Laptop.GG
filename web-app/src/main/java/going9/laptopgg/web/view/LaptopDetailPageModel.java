@@ -7,6 +7,8 @@ import going9.laptopgg.web.LaptopDetailResponse;
 import going9.laptopgg.web.dto.request.CommentRequest;
 import going9.laptopgg.web.dto.response.CommentResponse;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 public record LaptopDetailPageModel(
@@ -38,5 +40,18 @@ public record LaptopDetailPageModel(
     public String getDisplayName() {
         return LaptopDisplayTextPolicy.displayName(laptopDetail.name(), laptopDetail.ramSize(),
                 laptopDetail.storageCapacity(), laptopDetail.os());
+    }
+
+    public String getAffiliatePriceDateLabel() {
+        String raw = laptopDetail.affiliatePriceDate();
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            LocalDate date = LocalDate.parse(raw);
+            return date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 확인";
+        } catch (DateTimeParseException ex) {
+            return raw + " 확인";
+        }
     }
 }
