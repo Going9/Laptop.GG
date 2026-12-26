@@ -673,8 +673,8 @@ class RecommendationIntegrationTest {
         assertThat(page.adjustments()).extracting(ConditionAdjustmentView::key)
                 .doesNotContain("include-charger");
         String html = result.getResponse().getContentAsString();
-        assertThat(html).contains("프리도스 게임 노트북", "class=\"adjust-amount\">1,300,000원", "으로 바뀌어요")
-                .doesNotContain("충전기 무게가 확인된 제품이 없어 비교하지 못해요", "결과가 같아요");
+        assertThat(html).contains("프리도스 게임 노트북", "class=\"adjust-amount\">1,300,000원", " · ")
+                .doesNotContain("으로 바뀌어요", "충전기 무게가 확인된 제품이 없어 비교하지 못해요", "결과가 같아요");
     }
 
     @Test

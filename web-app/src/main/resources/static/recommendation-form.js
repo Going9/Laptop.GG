@@ -63,4 +63,71 @@
         purposeInputs.forEach((input) => input.addEventListener("change", syncPrimaryPurpose));
         syncPrimaryPurpose();
     }
+
+    const interpretForm = document.querySelector(".interpret-form");
+    if (interpretForm) {
+        const submit = interpretForm.querySelector(".home-submit");
+        const status = interpretForm.querySelector("[data-interpret-status]");
+        const idleLabel = submit ? submit.textContent : "";
+        let submitting = false;
+        interpretForm.addEventListener("submit", (event) => {
+            if (submitting) {
+                event.preventDefault();
+                return;
+            }
+            submitting = true;
+            interpretForm.setAttribute("aria-busy", "true");
+            if (submit) {
+                submit.textContent = "조건을 정리하고 있어요";
+                submit.setAttribute("aria-disabled", "true");
+            }
+            if (status) status.textContent = "조건을 정리하고 있어요";
+        });
+        window.addEventListener("pageshow", () => {
+            submitting = false;
+            interpretForm.removeAttribute("aria-busy");
+            if (submit) {
+                submit.textContent = idleLabel;
+                submit.removeAttribute("aria-disabled");
+            }
+            if (status) status.textContent = "";
+        });
+    }
+
+    const needsForm = document.querySelector("[data-needs-form]");
+    if (needsForm) {
+        const osField = document.getElementById("field-os");
+        const osInputs = [...needsForm.querySelectorAll('input[name="os"]')];
+        const osError = document.getElementById("os-error");
+        const showOsError = () => {
+            if (osError) {
+                osError.hidden = false;
+                osError.textContent = "운영체제를 하나 이상 골라 주세요.";
+            }
+            if (osField) {
+                osField.setAttribute("aria-invalid", "true");
+                osField.focus();
+            }
+        };
+        const clearOsError = () => {
+            if (osError) {
+                osError.textContent = "";
+                osError.hidden = true;
+            }
+            if (osField) osField.removeAttribute("aria-invalid");
+        };
+        if (osInputs.length > 0) {
+            osInputs.forEach((input) => input.addEventListener("change", () => {
+                if (osInputs.some((item) => item.checked)) clearOsError();
+            }));
+            needsForm.addEventListener("submit", (event) => {
+                if (osInputs.some((item) => item.checked)) {
+                    clearOsError();
+                    return;
+                }
+                event.preventDefault();
+                showOsError();
+            });
+        }
+    }
 })();
