@@ -8,6 +8,7 @@ import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
+import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.web.view.ComparePageModel;
 import going9.laptopgg.web.view.DifferenceView;
@@ -58,7 +59,7 @@ public class ComparePageController {
                             item.offer().id(),
                             item.offer().name(),
                             item.differences().stream()
-                                    .map(difference -> DifferenceView.from(
+                                    .map(difference -> compareDifference(
                                             difference, comparison.base(), item.offer()))
                                     .toList()))
                     .toList();
@@ -95,9 +96,20 @@ public class ComparePageController {
                 offer.weightKg(),
                 offer.batteryWh(),
                 LaptopDisplayTextPolicy.humanizeOs(offer.os()),
+                LaptopDisplayTextPolicy.needsSeparateWindowsCost(offer.os()),
                 offer.colorGamut(),
                 advice.eligible(offer) ? offer.affiliateUrl() : null,
                 "/laptops/" + offer.id());
+    }
+
+    private static DifferenceView compareDifference(Difference difference, LaptopOffer base, LaptopOffer other) {
+        DifferenceView view = DifferenceView.from(difference, base, other);
+        if ("price".equals(difference.field()) && view.text() != null && view.text().startsWith("가격이 ")) {
+            return new DifferenceView(view.field(), view.baseValue(), view.otherValue(),
+                    view.direction(), view.directionLabel(),
+                    "판매가가 " + view.text().substring("가격이 ".length()));
+        }
+        return view;
     }
 
     private static List<ComparePageModel.CompareRow> rows(List<LaptopOffer> offers) {
@@ -105,6 +117,9 @@ public class ComparePageController {
         addRow(rows, "가격", offers.stream()
                 .map(offer -> offer.priceWon() == null || offer.priceWon() <= 0
                         ? MISSING : String.format(Locale.KOREA, "%,d원", offer.priceWon()))
+                .toList(), offers.stream()
+                .map(offer -> LaptopDisplayTextPolicy.needsSeparateWindowsCost(offer.os())
+                        ? "윈도우 구입비 별도" : null)
                 .toList());
         addRow(rows, "무게", offers.stream()
                 .map(offer -> offer.weightKg() == null ? MISSING : compact(offer.weightKg()) + "kg")
@@ -143,15 +158,22 @@ public class ComparePageController {
     }
 
     private static void addRow(List<ComparePageModel.CompareRow> rows, String label, List<String> values) {
+        addRow(rows, label, values, List.of());
+    }
+
+    private static void addRow(List<ComparePageModel.CompareRow> rows, String label, List<String> values,
+                               List<String> notes) {
         String base = values.isEmpty() ? MISSING : values.get(0);
         List<ComparePageModel.CompareCell> cells = new ArrayList<>();
         boolean anyDifferent = false;
-        for (String value : values) {
+        for (int index = 0; index < values.size(); index++) {
+            String value = values.get(index);
             boolean different = !value.equals(base);
             if (different) {
                 anyDifferent = true;
             }
-            cells.add(new ComparePageModel.CompareCell(value, different));
+            String note = index < notes.size() ? notes.get(index) : null;
+            cells.add(new ComparePageModel.CompareCell(value, different, note));
         }
         rows.add(new ComparePageModel.CompareRow(label, List.copyOf(cells), anyDifferent));
     }

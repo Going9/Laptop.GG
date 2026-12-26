@@ -414,6 +414,36 @@ class RecommendationIntegrationTest {
     }
 
     @Test
+    void freedosCatalogCardAndMixedCompareMarkSalePriceBasisWithoutTotalCostClaim() throws Exception {
+        jdbc.update("update laptop set os = 'freedos' where id = ?", aId);
+        String catalogHtml = mvc.perform(get("/laptops").param("q", "노트북"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(catalogHtml).contains("윈도우 구입비 별도");
+        assertThat(catalogHtml.split("윈도우 구입비 별도", -1).length - 1).isEqualTo(1);
+
+        MvcResult compare = mvc.perform(get("/compare")
+                        .param("ids", String.valueOf(aId))
+                        .param("ids", String.valueOf(bId)))
+                .andExpect(status().isOk())
+                .andReturn();
+        ComparePageModel page = (ComparePageModel) compare.getModelAndView().getModel().get("comparePage");
+        assertThat(page.products()).extracting(ComparePageModel.CompareProductView::windowsCostSeparate)
+                .containsExactly(true, false);
+        ComparePageModel.CompareRow priceRow = page.rows().stream()
+                .filter(row -> "가격".equals(row.label())).findFirst().orElseThrow();
+        assertThat(priceRow.cells()).extracting(ComparePageModel.CompareCell::note)
+                .containsExactly("윈도우 구입비 별도", null);
+        String html = compare.getResponse().getContentAsString();
+        assertThat(html)
+                .contains("가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.")
+                .contains("판매가가 20만원 비싸요.")
+                .doesNotContain("가격이 20만원 비싸요.")
+                .doesNotContain("총비용");
+        assertThat(html.split("윈도우 구입비 별도", -1).length - 1).isEqualTo(2);
+    }
+
+    @Test
     void manualPurchaseCheckNeverExportsAffiliateUrl() throws Exception {
         String html = mvc.perform(get("/check")
                         .param("name", "직접 입력 노트북")

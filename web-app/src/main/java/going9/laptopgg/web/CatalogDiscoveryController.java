@@ -128,12 +128,47 @@ public class CatalogDiscoveryController {
         model.addAttribute("nextUrl", pageUrl(useCase, query, normalizedSort, page + 1));
         String categoryTitle = useCase == null ? "" : " · " + label(useCase);
         model.addAttribute("catalog", result);
+        model.addAttribute("compareLabels", compareLabels(result.rows()));
         model.addAttribute("page", page);
         model.addAttribute("seo", new CatalogSeo(
                 "노트북 도감" + categoryTitle + (page > 1 ? " · " + page + "페이지" : "") + " | LaptopGG",
                 "현재 공개 중인 노트북을 모았습니다. 모델별 확인 가격과 CPU, 메모리, 저장 공간을 비교해 보세요.",
                 CatalogSeo.SITE_ORIGIN + pageUrl(useCase, query, normalizedSort, page)));
         return "catalog";
+    }
+
+    private static Map<Long, String> compareLabels(List<PublicCatalogCard> rows) {
+        Map<String, Integer> nameCounts = new LinkedHashMap<>();
+        for (PublicCatalogCard card : rows) {
+            nameCounts.merge(displayName(card), 1, Integer::sum);
+        }
+        Map<Long, String> bases = new LinkedHashMap<>();
+        Map<String, Integer> baseCounts = new LinkedHashMap<>();
+        for (PublicCatalogCard card : rows) {
+            String base = displayName(card);
+            if (nameCounts.getOrDefault(base, 0) > 1) {
+                String specs = String.join(" · ", card.getSpecs());
+                if (!specs.isBlank()) {
+                    base = base + " (" + specs + ")";
+                }
+            }
+            bases.put(card.id(), base);
+            baseCounts.merge(base, 1, Integer::sum);
+        }
+        Map<Long, String> labels = new LinkedHashMap<>();
+        for (PublicCatalogCard card : rows) {
+            String base = bases.get(card.id());
+            if (baseCounts.getOrDefault(base, 0) > 1) {
+                base = base + " (상품 " + card.id() + ")";
+            }
+            labels.put(card.id(), base + " 비교에 담기");
+        }
+        return Map.copyOf(labels);
+    }
+
+    private static String displayName(PublicCatalogCard card) {
+        String name = card.name() == null ? "" : card.name().trim();
+        return name.isEmpty() ? "상품 " + card.id() : name;
     }
 
     private boolean meetsPurpose(LaptopOffer offer, Purpose purpose) {

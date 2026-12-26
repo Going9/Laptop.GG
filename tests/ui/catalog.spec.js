@@ -29,29 +29,42 @@ test('catalog: search, compare selection limit and compare table', async ({ page
 
   await page.goto('/laptops?q=없는상품검색어');
   await expect(page.locator('.empty-state')).toHaveText('조건에 맞는 제품이 없어요.');
-  await expect(page.locator('[data-compare-bar]')).toBeHidden();
+  await expect(page.locator('[data-compare-bar]')).toHaveCount(0);
 
   await page.goto('/laptops?q=%ED%85%8C%EC%8A%A4%ED%8A%B8');
   const cards = page.locator('.catalog-card');
   const checkboxes = page.locator('[data-compare-checkbox]');
+  const bar = page.locator('[data-compare-bar]');
+  const status = page.locator('[data-compare-status]');
   await expect(checkboxes.first()).toBeVisible();
-  await expect(page.getByRole('button', { name: '2개 비교하기' })).toHaveCount(0);
-  await expect(page.locator('[data-compare-bar]')).toBeHidden();
+  await expect(checkboxes.first()).toHaveAccessibleName(
+    (await cards.first().locator('h2').textContent()).trim() + ' 비교에 담기');
+  await expect(bar).toBeVisible();
+  await expect(status).toContainText('0개 선택');
+  await expect(page.getByRole('button', { name: '비교하기', exact: true })).toBeDisabled();
+
   await checkboxes.nth(0).check();
-  await expect(page.locator('[data-compare-bar]')).toBeHidden();
+  await expect(bar).toBeVisible();
+  await expect(status).toContainText('1개 선택');
+  await expect(page.getByRole('button', { name: '비교하기', exact: true })).toBeDisabled();
   await checkboxes.nth(1).check();
-  await expect(page.locator('[data-compare-bar]')).toBeVisible();
-  await expect(page.getByRole('button', { name: '2개 비교하기', exact: true })).toBeVisible();
+  await expect(status).toContainText('2개 선택');
+  await expect(page.getByRole('button', { name: '2개 비교하기', exact: true })).toBeEnabled();
   await checkboxes.nth(2).check();
-  await expect(page.getByRole('button', { name: '3개 비교하기', exact: true })).toBeVisible();
+  await expect(status).toContainText('3개 선택');
+  await expect(page.getByRole('button', { name: '3개 비교하기', exact: true })).toBeEnabled();
   await expect(checkboxes.nth(3)).toBeDisabled();
   await checkboxes.nth(2).uncheck();
+  await expect(status).toContainText('2개 선택');
   await expect(checkboxes.nth(3)).toBeEnabled();
-  await expect(page.getByRole('button', { name: '2개 비교하기', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '2개 비교하기', exact: true })).toBeEnabled();
+  const chosenNames = (await cards.locator('h2').allTextContents()).slice(0, 2).map(name => name.trim());
   await page.getByRole('button', { name: '2개 비교하기', exact: true }).click();
   await expect(page).toHaveURL(/\/compare\?ids=/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 비교');
   await expect(page.locator('.compare-product')).toHaveCount(2);
+  await expect(page.locator('.compare-product .compare-name')).toHaveText(chosenNames);
+  await expect(page.locator('.compare-table thead th')).toHaveText(['항목', ...chosenNames]);
   await expect(page.locator('.compare-product .price-tag')).toHaveCount(2);
   await expect(page.locator('.compare-product .button-primary')).toHaveCount(2);
   await expect(page.locator('.compare-summary h2')).toHaveText('첫 번째 제품과 비교하면');
@@ -66,6 +79,134 @@ test('catalog: search, compare selection limit and compare table', async ({ page
   if (await equal.count()) {
     expect(await equal.evaluate(node => Number(getComputedStyle(node).fontWeight))).toBeLessThan(700);
   }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('catalog: compare bar stays visible near deep selections without covering the last card', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops');
+  const bar = page.locator('[data-compare-bar]');
+  const submit = page.getByRole('button', { name: /비교하기$/ });
+  const cards = page.locator('.catalog-card');
+  const cardCount = await cards.count();
+  const lastCard = cards.nth(cardCount - 1);
+  const lastCheckbox = lastCard.locator('[data-compare-checkbox]');
+  const secondLastCard = cards.nth(cardCount - 2);
+  await lastCheckbox.scrollIntoViewIfNeeded();
+  await lastCheckbox.focus();
+  await page.keyboard.press('Space');
+  await expect(lastCheckbox).toBeChecked();
+  await expect(bar).toBeVisible();
+  const barBox = await bar.boundingBox();
+  const viewport = page.viewportSize();
+  expect(barBox.y).toBeGreaterThanOrEqual(0);
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(viewport.height);
+  await expect(page.locator('[data-compare-status]')).toContainText('1개 선택');
+
+  const secondCheckbox = secondLastCard.locator('[data-compare-checkbox]');
+  await secondCheckbox.scrollIntoViewIfNeeded();
+  await secondCheckbox.focus();
+  await page.keyboard.press('Space');
+  await expect(secondCheckbox).toBeChecked();
+  await expect(bar).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await expect(submit).toHaveText('2개 비교하기');
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(bar).toBeVisible();
+  const geometry = await page.evaluate(() => {
+    const rect = node => {
+      const box = node.getBoundingClientRect();
+      return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+    };
+    const barNode = document.querySelector('[data-compare-bar]');
+    const card = [...document.querySelectorAll('.catalog-card')].at(-1);
+    const checkbox = card.querySelector('[data-compare-checkbox]');
+    const label = checkbox.closest('label');
+    const buy = card.querySelector('.catalog-buy');
+    const overlap = (a, b) => !(a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right);
+    return {
+      bar: rect(barNode),
+      checkbox: rect(checkbox),
+      label: rect(label),
+      buy: rect(buy),
+      overlapsCheckbox: overlap(rect(barNode), rect(checkbox)),
+      overlapsLabel: overlap(rect(barNode), rect(label)),
+      overlapsBuy: overlap(rect(barNode), rect(buy)),
+      checkboxHit: document.elementFromPoint(
+        rect(checkbox).left + (rect(checkbox).right - rect(checkbox).left) / 2,
+        rect(checkbox).top + (rect(checkbox).bottom - rect(checkbox).top) / 2) === checkbox,
+      submitHit: (() => {
+        const button = document.querySelector('[data-compare-submit]');
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return hit === button || button.contains(hit);
+      })(),
+    };
+  });
+  expect(geometry.overlapsCheckbox).toBe(false);
+  expect(geometry.overlapsLabel).toBe(false);
+  expect(geometry.overlapsBuy).toBe(false);
+  expect(geometry.checkboxHit).toBe(true);
+  expect(geometry.submitHit).toBe(true);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('catalog: back from detail restores selection, count, button and compared products within one visit', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops?q=%ED%85%8C%EC%8A%A4%ED%8A%B8');
+  const cards = page.locator('.catalog-card');
+  const boxes = page.locator('[data-compare-checkbox]');
+  const status = page.locator('[data-compare-status]');
+  const names = (await cards.locator('h2').allTextContents()).slice(0, 2).map(name => name.trim());
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  await cards.nth(0).locator('.catalog-card-link').click();
+  await expect(page).toHaveURL(/\/laptops\/\d+$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/laptops\?q=/);
+  await expect(boxes.nth(0)).toBeChecked();
+  await expect(boxes.nth(1)).toBeChecked();
+  await expect(boxes.nth(2)).not.toBeChecked();
+  await expect(status).toContainText('2개 선택');
+  const submit = page.getByRole('button', { name: '2개 비교하기', exact: true });
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(page).toHaveURL(/\/compare\?ids=/);
+  await expect(page.locator('.compare-product .compare-name')).toHaveText(names);
+  await expect(page.locator('.compare-table thead th')).toHaveText(['항목', ...names]);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/laptops\?q=/);
+  await expect(boxes.nth(0)).toBeChecked();
+  await expect(boxes.nth(1)).toBeChecked();
+  await boxes.nth(1).uncheck();
+  await expect(status).toContainText('1개 선택');
+  await expect(page.getByRole('button', { name: '비교하기', exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(boxes.nth(0)).toBeChecked();
+  await expect(boxes.nth(1)).not.toBeChecked();
+  await expect(status).toContainText('1개 선택');
+
+  await page.getByLabel('정렬').selectOption('price');
+  await page.getByRole('button', { name: '찾기', exact: true }).click();
+  await expect(page).toHaveURL(/sort=price/);
+  await expect(page.locator('[data-compare-checkbox]').first()).not.toBeChecked();
+  await expect(status).toContainText('0개 선택');
+
+  await page.goto('/laptops?q=%ED%85%8C%EC%8A%A4%ED%8A%B8');
+  const staleId = await page.evaluate(() => {
+    const first = document.querySelector('[data-compare-checkbox]');
+    const current = history.state && typeof history.state === 'object' ? history.state : {};
+    history.replaceState({ ...current, catalogCompareIds: [first.value, '999999'] }, '');
+    return first.value;
+  });
+  await page.reload();
+  await expect(page.locator('[data-compare-checkbox]').first()).toBeChecked();
+  await expect(page.locator('[data-compare-status]')).toContainText('1개 선택');
+  expect(await page.evaluate(() => history.state.catalogCompareIds)).toEqual([staleId]);
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -127,18 +268,54 @@ test('compare: two products fit 360 without table scroll; three reveal the next 
   expect(errors).toEqual([]);
 });
 
+test('catalog and compare: separate Windows cost note appears only for freedos sale prices', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/laptops?q=' + encodeURIComponent('프리도스'));
+  const freedosCard = page.locator('.catalog-card');
+  await expect(freedosCard).toHaveCount(1);
+  await expect(freedosCard.locator('.price-tag-note')).toHaveText('윈도우 구입비 별도');
+  await expect(page.getByRole('checkbox', { name: 'MSI 프리도스 게이밍 15 비교에 담기' })).toBeVisible();
+  await layout(page);
+
+  await page.goto('/laptops?q=' + encodeURIComponent('도감 노트북 29'));
+  await expect(page.locator('.catalog-card')).toHaveCount(1);
+  await expect(page.locator('.catalog-card .price-tag-note')).toHaveCount(0);
+
+  await page.goto('/laptops?q=' + encodeURIComponent('테스트 노트북 06'));
+  await expect(page.locator('.catalog-card')).toHaveCount(1);
+  await expect(page.locator('.catalog-card .price-tag-note')).toHaveCount(0);
+
+  await page.goto('/compare?ids=2&ids=3');
+  const products = page.locator('.compare-product');
+  await expect(products).toHaveCount(2);
+  await expect(products.nth(0).locator('.price-tag-note')).toHaveText('윈도우 구입비 별도');
+  await expect(products.nth(1).locator('.price-tag-note')).toHaveCount(0);
+  const priceRow = page.locator('.compare-table tbody tr').filter({ has: page.locator('th', { hasText: /^가격$/ }) });
+  await expect(priceRow.locator('td').nth(0).locator('.compare-price-note')).toHaveText('윈도우 구입비 별도');
+  await expect(priceRow.locator('td').nth(1).locator('.compare-price-note')).toHaveCount(0);
+  const summary = page.locator('.compare-summary');
+  await expect(summary.locator('.compare-price-basis')).toHaveText(
+    '가격과 가격 차이는 판매가 기준이며, 윈도우 구입비 등 추가 비용은 포함하지 않았어요.');
+  await expect(summary.locator('.diff-list')).toContainText('판매가가');
+  await expect(summary).not.toContainText('총비용');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('catalog: keyboard can add products to compare', async ({ page }) => {
   await page.goto('/laptops');
   const checkboxes = page.locator('[data-compare-checkbox]');
+  const submit = page.getByRole('button', { name: '2개 비교하기', exact: true });
   await checkboxes.nth(0).focus();
   await page.keyboard.press('Space');
   await expect(checkboxes.nth(0)).toBeChecked();
-  await expect(page.locator('[data-compare-bar]')).toBeHidden();
+  await expect(page.locator('[data-compare-status]')).toContainText('1개 선택');
+  await expect(page.getByRole('button', { name: '비교하기', exact: true })).toBeDisabled();
   await checkboxes.nth(1).focus();
   await page.keyboard.press('Space');
   await expect(checkboxes.nth(1)).toBeChecked();
-  const submit = page.getByRole('button', { name: '2개 비교하기', exact: true });
   await expect(submit).toBeVisible();
+  await expect(submit).toBeEnabled();
   await submit.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/compare\?ids=/);
