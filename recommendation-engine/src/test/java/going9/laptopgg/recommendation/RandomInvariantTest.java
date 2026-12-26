@@ -60,6 +60,14 @@ class RandomInvariantTest {
                     assertThat(b.totalCostWon()).isGreaterThan(a.totalCostWon());
                     assertThat(b.primaryFit().ordinal()).isGreaterThanOrEqualTo(a.primaryFit().ordinal());
                     assertThat(b.differences()).isNotEmpty();
+                    if (needs.carry() == Carry.DAILY) {
+                        double weight = b.offer().weightKg();
+                        double aWeight = a.offer().weightKg();
+                        assertThat(weight >= 2.0 - 1e-9 && weight > aWeight)
+                                .as("daily B must not be 2.0kg+ and heavier than A (A="
+                                        + aWeight + "kg, B=" + weight + "kg)")
+                                .isFalse();
+                    }
                 });
             }
         }

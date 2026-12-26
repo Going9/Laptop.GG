@@ -205,6 +205,9 @@ final class Evaluator {
             if (candidate == a || candidate.offer().id() == a.offer().id()) {
                 continue;
             }
+            if (needs.carry() == Carry.DAILY && isHeavyAlternative(a, candidate)) {
+                continue;
+            }
             if (candidate.totalCostWon() <= a.totalCostWon()) {
                 continue;
             }
@@ -232,6 +235,13 @@ final class Evaluator {
             }
         }
         return Optional.ofNullable(best);
+    }
+
+    private static boolean isHeavyAlternative(Candidate a, Candidate candidate) {
+        Double weight = candidate.offer().weightKg();
+        Double baseWeight = a.offer().weightKg();
+        return weight != null && baseWeight != null
+                && Preferences.isHeavyWeight(weight) && weight > baseWeight;
     }
 
     static boolean fitsNoWorse(BuyerNeeds needs, Candidate base, Candidate other) {
