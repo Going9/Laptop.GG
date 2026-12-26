@@ -2,7 +2,8 @@ package going9.laptopgg.ai;
 
 public enum AiFeature {
     NEEDS("needs"),
-    PRODUCT("product");
+    PRODUCT("product"),
+    WARMUP("warmup");
 
     private final String key;
 

@@ -12,6 +12,7 @@ import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
@@ -56,11 +57,27 @@ public class AiClient implements AutoCloseable {
             String jsonSchema,
             BeanOutputConverter<T> converter
     ) {
+        return call(
+                feature, clientKey, systemPrompt, userMessage, jsonSchema, converter,
+                properties.effectiveTimeout(), true);
+    }
+
+    <T> Optional<T> call(
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema,
+            BeanOutputConverter<T> converter,
+            Duration timeout,
+            boolean applyRateLimit
+    ) {
         long startedNanos = System.nanoTime();
         CallSummary summary = new CallSummary();
         try {
             Optional<T> result = callInternal(
-                    feature, clientKey, systemPrompt, userMessage, jsonSchema, converter, summary);
+                    feature, clientKey, systemPrompt, userMessage, jsonSchema, converter,
+                    timeout, applyRateLimit, summary);
             summary.success = result.isPresent();
             return result;
         } finally {
@@ -70,6 +87,10 @@ public class AiClient implements AutoCloseable {
         }
     }
 
+    boolean isWarmupConfigured() {
+        return properties.isEnabled() && apiKey != null && !apiKey.isBlank();
+    }
+
     private <T> Optional<T> callInternal(
             AiFeature feature,
             String clientKey,
@@ -77,6 +98,8 @@ public class AiClient implements AutoCloseable {
             String userMessage,
             String jsonSchema,
             BeanOutputConverter<T> converter,
+            Duration timeout,
+            boolean applyRateLimit,
             CallSummary summary
     ) {
         if (!properties.isEnabled()) {
@@ -104,16 +127,16 @@ public class AiClient implements AutoCloseable {
             log.warn("AI call fallback: {}", FailureKind.BUDGET_LIMIT.name());
             return Optional.empty();
         }
-        if (!limiter.tryAcquire(clientKey)) {
+        if (applyRateLimit && !limiter.tryAcquire(clientKey)) {
             usageTracker.release(reservation);
             log.warn("AI call fallback: {}", FailureKind.RATE_LIMIT.name());
             return Optional.empty();
         }
 
-        Prompt prompt = buildPrompt(systemPrompt, userMessage, jsonSchema);
+        Prompt prompt = buildPrompt(systemPrompt, userMessage, jsonSchema, timeout);
         ChatResponse response;
         try {
-            response = invokeWithTimeout(chatModel, prompt);
+            response = invokeWithTimeout(chatModel, prompt, timeout);
         } catch (TimeoutException ex) {
             usageTracker.complete(reservation, false, null);
             log.warn("AI call fallback: {}", FailureKind.TIMEOUT.name());
@@ -159,7 +182,7 @@ public class AiClient implements AutoCloseable {
         }
     }
 
-    private Prompt buildPrompt(String systemPrompt, String userMessage, String jsonSchema) {
+    private Prompt buildPrompt(String systemPrompt, String userMessage, String jsonSchema, Duration timeout) {
         OpenAiChatModel.ResponseFormat responseFormat = OpenAiChatModel.ResponseFormat.builder()
                 .type(OpenAiChatModel.ResponseFormat.Type.JSON_SCHEMA)
                 .jsonSchema(jsonSchema)
@@ -170,14 +193,14 @@ public class AiClient implements AutoCloseable {
                 .maxCompletionTokens(properties.effectiveMaxCompletionTokens())
                 .reasoningEffort(properties.effectiveReasoningEffort())
                 .store(properties.isStore())
-                .timeout(properties.effectiveTimeout())
+                .timeout(timeout)
                 .maxRetries(0)
                 .responseFormat(responseFormat)
                 .build();
         return new Prompt(List.of(new SystemMessage(systemPrompt), new UserMessage(userMessage)), options);
     }
 
-    private ChatResponse invokeWithTimeout(ChatModel chatModel, Prompt prompt)
+    private ChatResponse invokeWithTimeout(ChatModel chatModel, Prompt prompt, Duration timeout)
             throws InterruptedException, ExecutionException, TimeoutException {
         Future<ChatResponse> future;
         try {
@@ -186,7 +209,7 @@ public class AiClient implements AutoCloseable {
             throw new IllegalStateException("executor rejected call", ex);
         }
         try {
-            return future.get(properties.effectiveTimeout().toMillis(), TimeUnit.MILLISECONDS);
+            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException ex) {
             future.cancel(true);
             throw ex;
