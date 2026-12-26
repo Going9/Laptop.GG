@@ -43,6 +43,7 @@ class MissingChipTableTest {
                 Arguments.of("인텔", "Intel Core 7 220H", 4),
                 Arguments.of("인텔", "Intel Core 7 250H", 4),
                 Arguments.of("인텔", "Intel Core 7 270H", 4),
+                Arguments.of("인텔", "Intel Core Ultra X9 378H", 4),
                 Arguments.of("인텔", "Intel Core i9-14900H", 4),
                 // Intel tier 5
                 Arguments.of("인텔", "Intel Core i5-12600HX", 5),
@@ -76,6 +77,8 @@ class MissingChipTableTest {
                 Arguments.of("AMD", "AMD Ryzen 7 7535U", 2),
                 // AMD tier 3
                 Arguments.of("AMD", "AMD Ryzen 7 155", 3),
+                Arguments.of("AMD", "AMD Ryzen 7 7445HS", 3),
+                Arguments.of("AMD", "AMD Ryzen 7 7445H", 3),
                 Arguments.of("AMD", "AMD Ryzen AI 7 345", 3),
                 Arguments.of("AMD", "AMD Ryzen 5 160", 3),
                 Arguments.of("AMD", "AMD Ryzen 5 440", 3),
