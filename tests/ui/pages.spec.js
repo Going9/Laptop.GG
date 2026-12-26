@@ -122,7 +122,7 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
   const askBadges = page.locator('.ask-badge');
   await expect(askBadges).toHaveCount(1);
-  await expect(askBadges).toHaveText('이 부분만 더 알려 주세요');
+  await expect(askBadges).toHaveText('답해 주세요');
   await expect(page.locator('#field-os')).toHaveClass(/needs-answer/);
   const jump = page.locator('.ask-jump-link');
   await expect(jump).toHaveAttribute('href', '#field-os');
@@ -773,6 +773,44 @@ test('form: question order, option cards and layout at 360 and 1440', async ({ p
   expect(Math.abs(screenRange.checkboxLeft - screenRange.labelLeft)).toBeLessThanOrEqual(1);
   if (screenRange.labelTop >= screenRange.inputsBottom - 1) {
     expect(Math.abs(screenRange.labelLeft - screenRange.rangeLeft)).toBeLessThanOrEqual(1);
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('forms: selected primary purpose is hidden from 함께 하는 일 and spacing matches other groups', async ({ page }) => {
+  const errors = guardConsole(page);
+  for (const path of ['/recommends', '/check']) {
+    await page.goto(path);
+    if (path === '/check') {
+      // The check form renders directly when no result is present.
+    }
+    const formSelector = path === '/check' ? '.check-form' : '.needs-form';
+    const checkHidden = async value => {
+      const label = page.locator(`${formSelector} .compact-list label[data-also-label="${value}"]`);
+      await expect(label).toBeHidden();
+      const box = await label.boundingBox();
+      expect(box).toBeNull();
+    };
+    await checkHidden('DOCUMENT');
+    await page.locator(`${formSelector} input[name="purpose"][value="CODING"]`).check();
+    await checkHidden('CODING');
+    await expect(page.locator(`${formSelector} .compact-list label[data-also-label="DOCUMENT"]`)).toBeVisible();
+    const firstGroup = path === '/check' ? '#field-purpose' : null;
+    const metrics = await page.evaluate(selector => {
+      const purpose = document.querySelector(`${selector} input[name="purpose"]`).closest('.choice-list');
+      const also = document.querySelector(`${selector} .compact-list`);
+      const purposeHeading = document.querySelector(`${selector} input[name="purpose"]`).closest('fieldset, .check-choice-block').querySelector('legend, .field-label');
+      const alsoHeading = also.closest('fieldset, .check-choice-block').querySelector('legend, .field-label');
+      const visibleAlso = [...also.querySelectorAll('label')].find(label => !label.hidden && label.getClientRects().length);
+      const purposeBox = purpose.querySelector('label').getBoundingClientRect();
+      const alsoBox = visibleAlso.getBoundingClientRect();
+      return {
+        purposeGap: Math.round(purposeBox.top - purposeHeading.getBoundingClientRect().bottom),
+        alsoGap: Math.round(alsoBox.top - alsoHeading.getBoundingClientRect().bottom),
+      };
+    }, formSelector);
+    expect(Math.abs(metrics.alsoGap - metrics.purposeGap), path).toBeLessThanOrEqual(1);
   }
   await layout(page);
   expect(errors).toEqual([]);

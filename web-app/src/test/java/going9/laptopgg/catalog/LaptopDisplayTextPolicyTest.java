@@ -70,9 +70,16 @@ class LaptopDisplayTextPolicyTest {
     }
 
     @Test
-    void catalogCardSpecsUseDisplayCpuLabel() {
+    void catalogCardSpecsUseDisplayCpuLabelAndCompactCapacity() {
         PublicCatalogCard card = new PublicCatalogCard(
                 1L, "테스트", null, 1_000_000, "356H", 16, 512, null, "1920x1200", "인텔");
-        assertThat(card.getSpecs()).containsExactly("인텔 356H", "RAM 16GB", "SSD 512GB");
+        assertThat(card.getSpecs()).containsExactly("인텔 356H", "16GB/512GB");
+        assertThat(card.getAccessibleSpecs()).containsExactly("인텔 356H", "RAM 16GB", "SSD 512GB");
+        PublicCatalogCard ramOnly = new PublicCatalogCard(
+                2L, "램만", null, 1_000_000, "356H", 16, null, null, "1920x1200", "인텔");
+        assertThat(ramOnly.getSpecs()).containsExactly("인텔 356H", "16GB");
+        PublicCatalogCard storageOnly = new PublicCatalogCard(
+                3L, "저장만", null, 1_000_000, "356H", null, 512, null, "1920x1200", "인텔");
+        assertThat(storageOnly.getSpecs()).containsExactly("인텔 356H", "512GB");
     }
 }

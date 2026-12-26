@@ -22,7 +22,7 @@
         <fieldset class="form-group" id="field-purpose" tabindex="-1"
                   th:classappend="${asked != null and asked.contains('PURPOSE') ? 'needs-answer' : ''}">
             <legend>주로 하는 일
-                <span class="ask-badge" th:if="${asked != null and asked.contains('PURPOSE')}">이 부분만 더 알려 주세요</span>
+                <span class="ask-badge" th:if="${asked != null and asked.contains('PURPOSE')}">답해 주세요</span>
             </legend>
             <div class="choice-list purpose-list">
                 <label class="choice-card" th:each="option : ${formPage.purposeOptions}">
@@ -51,7 +51,7 @@
         <fieldset class="form-group" id="field-carry" tabindex="-1"
                   th:classappend="${asked != null and asked.contains('CARRY') ? 'needs-answer' : ''}">
             <legend>얼마나 들고 다니세요
-                <span class="ask-badge" th:if="${asked != null and asked.contains('CARRY')}">이 부분만 더 알려 주세요</span>
+                <span class="ask-badge" th:if="${asked != null and asked.contains('CARRY')}">답해 주세요</span>
             </legend>
             <div class="choice-list">
                 <label class="choice-inline" th:each="option : ${formPage.carryOptions}">
@@ -68,7 +68,7 @@
         <fieldset class="form-group" id="field-budget" tabindex="-1"
                   th:classappend="${asked != null and asked.contains('BUDGET') ? 'needs-answer' : ''}">
             <legend>최대 예산
-                <span class="ask-badge" th:if="${asked != null and asked.contains('BUDGET')}">이 부분만 더 알려 주세요</span>
+                <span class="ask-badge" th:if="${asked != null and asked.contains('BUDGET')}">답해 주세요</span>
             </legend>
             <label class="sr-only" for="budget">최대 예산 (만원)</label>
             <div class="budget-row">
@@ -86,7 +86,7 @@
         <fieldset class="form-group" id="field-os" tabindex="-1" aria-describedby="os-error"
                   th:classappend="${asked != null and asked.contains('OS') ? 'needs-answer' : ''}">
             <legend>운영체제
-                <span class="ask-badge" th:if="${asked != null and asked.contains('OS')}">이 부분만 더 알려 주세요</span>
+                <span class="ask-badge" th:if="${asked != null and asked.contains('OS')}">답해 주세요</span>
             </legend>
             <p class="form-error field-error" id="os-error" role="alert" hidden></p>
             <div class="choice-list">

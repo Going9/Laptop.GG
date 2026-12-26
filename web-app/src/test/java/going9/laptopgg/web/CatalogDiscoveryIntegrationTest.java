@@ -156,7 +156,9 @@ class CatalogDiscoveryIntegrationTest {
             assertThat(html)
                     .contains("aria-label=\"중복 노트북 (Core Ultra 5 125H · RAM 16GB · SSD 512GB) 비교에 담기\"")
                     .contains("aria-label=\"중복 노트북 (i5-1334U · RAM 8GB · SSD 256GB) 비교에 담기\"")
-                    .contains("aria-label=\"단일 노트북 비교에 담기\"");
+                    .contains("aria-label=\"단일 노트북 비교에 담기\"")
+                    .contains("Core Ultra 5 125H · 16GB/512GB")
+                    .contains("i5-1334U · 8GB/256GB");
         } finally {
             for (Long id : ids) {
                 catalog.disable(id);

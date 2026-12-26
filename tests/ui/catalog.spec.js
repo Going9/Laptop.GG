@@ -343,7 +343,7 @@ test.describe('without JavaScript', () => {
 });
 
 
-test('catalog and instagram: RAM/SSD specs stay on one line at 360px', async ({ page }, info) => {
+test('catalog, check search and instagram: compact specs fit on one line at 360px', async ({ page }, info) => {
   if (info.project.use.viewport.width !== 360) return;
   const errors = guardConsole(page);
   const metrics = async selector => page.locator(selector).evaluateAll(nodes => nodes.map(node => {
@@ -360,9 +360,22 @@ test('catalog and instagram: RAM/SSD specs stay on one line at 360px', async ({ 
   const catalog = await metrics('.catalog-card .catalog-specs');
   expect(catalog.length).toBeGreaterThan(0);
   for (const row of catalog) {
-    expect(row.text).toContain('RAM 16GB · SSD 512GB');
-    expect(row.text).not.toContain('메모리');
-    expect(row.text).not.toContain('저장공간');
+    expect(row.text).toBe('Core Ultra 5 · 16GB/512GB');
+    expect(row.text).not.toContain('RAM');
+    expect(row.text).not.toContain('SSD');
+    expect(row.lines).toBe(1);
+    expect(row.scrollWidth).toBeLessThanOrEqual(row.width + 1);
+  }
+  const catalogFont = await page.locator('.catalog-card .catalog-specs').first()
+    .evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+  expect(catalogFont).toBeGreaterThanOrEqual(13.5);
+  await page.goto('/check?q=' + encodeURIComponent('테스트'));
+  const search = await metrics('.candidate-link .candidate-meta');
+  expect(search.length).toBeGreaterThan(0);
+  for (const row of search) {
+    expect(row.text).toMatch(/ · \d+GB\/\d+GB$/);
+    expect(row.text).not.toContain('RAM');
+    expect(row.text).not.toContain('SSD');
     expect(row.lines).toBe(1);
     expect(row.scrollWidth).toBeLessThanOrEqual(row.width + 1);
   }
@@ -370,7 +383,7 @@ test('catalog and instagram: RAM/SSD specs stay on one line at 360px', async ({ 
   const instagram = await metrics('.ig-copy .catalog-specs');
   expect(instagram.length).toBeGreaterThan(0);
   for (const row of instagram) {
-    expect(row.text).toContain('RAM 16GB · SSD 512GB');
+    expect(row.text).toBe('Core Ultra 5 · 16GB/512GB');
     expect(row.lines).toBe(1);
     expect(row.scrollWidth).toBeLessThanOrEqual(row.width + 1);
   }
