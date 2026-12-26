@@ -20,10 +20,12 @@ final class ResultShortCopy {
     private ResultShortCopy() {
     }
 
-    static String caution(Note note, Integer ramGb, Integer storageGb) {
+    static String caution(Note note, Integer ramGb, Integer storageGb, boolean hasWindowsLicense) {
         return switch (note.code()) {
             case "PRIMARY_FIT_POSSIBLE" -> "주 용도에 여유가 크지 않아요.";
-            case "WINDOWS_PURCHASE_REQUIRED" -> "윈도우 값은 따로 들어요.";
+            case "WINDOWS_PURCHASE_REQUIRED" -> hasWindowsLicense
+                    ? "윈도우를 직접 설치해야 해요."
+                    : "윈도우를 따로 사서 설치해야 해요.";
             case "RAM_UPGRADE_FIXED" -> "RAM을 나중에 못 늘려요.";
             case "RAM_LOW" -> ramGb == null ? note.text() : "RAM " + ramGb + "GB는 부족할 수 있어요.";
             case "STORAGE_LOW" -> storageGb == null

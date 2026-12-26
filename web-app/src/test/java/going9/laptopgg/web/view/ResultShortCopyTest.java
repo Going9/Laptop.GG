@@ -14,31 +14,33 @@ class ResultShortCopyTest {
     @Test
     void shortensEveryCautionCodeAndKeepsOriginalTextForUnknownCodes() {
         assertThat(ResultShortCopy.caution(note("PRIMARY_FIT_POSSIBLE", "코딩을 하기에는 가능한 수준이지만 여유가 크지 않아요."),
-                null, null)).isEqualTo("주 용도에 여유가 크지 않아요.");
+                null, null, false)).isEqualTo("주 용도에 여유가 크지 않아요.");
         assertThat(ResultShortCopy.caution(note("WINDOWS_PURCHASE_REQUIRED", "윈도우가 포함되지 않아 별도로 구매해 설치해야 해요."),
-                null, null)).isEqualTo("윈도우 값은 따로 들어요.");
+                null, null, false)).isEqualTo("윈도우를 따로 사서 설치해야 해요.");
+        assertThat(ResultShortCopy.caution(note("WINDOWS_PURCHASE_REQUIRED", "윈도우가 포함되지 않아 직접 설치해야 해요."),
+                null, null, true)).isEqualTo("윈도우를 직접 설치해야 해요.");
         assertThat(ResultShortCopy.caution(note("RAM_UPGRADE_FIXED", "RAM을 나중에 늘릴 수 없어요."),
-                null, null)).isEqualTo("RAM을 나중에 못 늘려요.");
+                null, null, false)).isEqualTo("RAM을 나중에 못 늘려요.");
         assertThat(ResultShortCopy.caution(note("RAM_LOW", "RAM이 8GB라 부족할 수 있어요."),
-                8, null)).isEqualTo("RAM 8GB는 부족할 수 있어요.");
+                8, null, false)).isEqualTo("RAM 8GB는 부족할 수 있어요.");
         assertThat(ResultShortCopy.caution(note("STORAGE_LOW", "저장 공간이 256GB라 부족할 수 있어요."),
-                null, 256)).isEqualTo("저장 256GB는 부족할 수 있어요.");
+                null, 256, false)).isEqualTo("저장 256GB는 부족할 수 있어요.");
         assertThat(ResultShortCopy.caution(note("BRIGHTNESS_LOW", "밝은 곳에서는 화면이 어둡게 보일 수 있어요."),
-                null, null)).isEqualTo("밝은 곳에선 어두울 수 있어요.");
+                null, null, false)).isEqualTo("밝은 곳에선 어두울 수 있어요.");
         assertThat(ResultShortCopy.caution(note("SRGB_LOW", "색 표현 범위가 좁아 사진 색을 맞추는 작업에는 맞지 않아요."),
-                null, null)).isEqualTo("사진 색을 맞추는 데는 안 맞아요.");
+                null, null, false)).isEqualTo("사진 색을 맞추는 데는 안 맞아요.");
         assertThat(ResultShortCopy.caution(note("WEIGHT_HEAVY", "무게가 2kg이라 들고 다니기 부담스러울 수 있어요."),
-                null, null)).isEqualTo("들고 다니기 무거울 수 있어요.");
+                null, null, false)).isEqualTo("들고 다니기 무거울 수 있어요.");
         assertThat(ResultShortCopy.caution(note("CARRY_WEIGHT", "무게가 2.5kg이라 이동 기준 2.3kg을 넘어요."),
-                null, null)).isEqualTo("이동 기준 2.3kg을 넘어요.");
+                null, null, false)).isEqualTo("이동 기준 2.3kg을 넘어요.");
         assertThat(ResultShortCopy.caution(note("SNAPDRAGON_COMPAT", "일부 프로그램이 동작하지 않을 수 있어요."),
-                null, null)).isEqualTo("일부 프로그램이 안 될 수 있어요.");
+                null, null, false)).isEqualTo("일부 프로그램이 안 될 수 있어요.");
         assertThat(ResultShortCopy.caution(note("MAC_COMPAT", "윈도우 전용 프로그램은 바로 쓸 수 없어요."),
-                null, null)).isEqualTo("윈도우 전용 앱은 바로 못 써요.");
+                null, null, false)).isEqualTo("윈도우 전용 앱은 바로 못 써요.");
         Note unlisted = note("SECONDARY_FIT_INSUFFICIENT", "사진 보정과 디자인 작업도 함께 하기에는 성능이 부족해요.");
-        assertThat(ResultShortCopy.caution(unlisted, 16, 512)).isEqualTo(unlisted.text());
+        assertThat(ResultShortCopy.caution(unlisted, 16, 512, false)).isEqualTo(unlisted.text());
         Note unknown = note("NEW_CAUTION_CODE", "새 주의 문구");
-        assertThat(ResultShortCopy.caution(unknown, 16, 512)).isEqualTo("새 주의 문구");
+        assertThat(ResultShortCopy.caution(unknown, 16, 512, false)).isEqualTo("새 주의 문구");
     }
 
     @Test
