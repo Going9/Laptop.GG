@@ -576,7 +576,7 @@ class RecommendationIntegrationTest {
                 .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("noindex,nofollow")))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(compare).contains("A 노트북", "B 노트북", "와의 차이");
+        assertThat(compare).contains("A 노트북", "B 노트북", "B 노트북는");
         mvc.perform(get("/compare").param("ids", String.valueOf(aId)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("2~3개")));
@@ -997,7 +997,7 @@ class RecommendationIntegrationTest {
         Map<Long, String> urls = (Map<Long, String>) searched.getModelAndView().getModel().get("candidateUrls");
         assertThat(urls.get(bId)).isEqualTo("/check?id=" + bId
                 + "&budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED"
-                + "&priority=PERFORMANCE&charger=true&q=B");
+                + "&priority=PERFORMANCE&charger=true&q=B&step=conditions");
 
         String clearedHtml = searched.getResponse().getContentAsString();
         assertThat(clearedHtml).contains("data-check-search", "data-check-form");

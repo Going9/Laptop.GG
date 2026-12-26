@@ -50,7 +50,7 @@ public class LaptopDetailPageModelFactory {
                 .map(row -> new LaptopDetailPageModel.EvidenceView(
                         row.field(),
                         Labels.field(row.field()),
-                        row.value(),
+                        Labels.evidenceValue(row.field(), row.value()),
                         row.sourceType(),
                         Labels.sourceType(row.sourceType()),
                         row.sourceUrl(),

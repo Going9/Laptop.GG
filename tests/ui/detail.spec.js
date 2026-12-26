@@ -21,17 +21,18 @@ test('detail: long product name, price tag, legacy link and sections', async ({ 
   await expect(page.locator('.detail-price')).toHaveText('810,000원');
   await expect(page.locator('.eyebrow')).toHaveCount(0);
   await expect(page.getByRole('link', { name: '다나와에서 보기' })).toHaveAttribute('rel', 'noopener noreferrer');
-  await expect(page.locator('.fit-table tbody tr')).toHaveCount(7);
-  for (const row of await page.locator('.fit-table tbody tr').all()) {
-    await expect(row.locator('.fit-badge')).toBeVisible();
-    await expect(row.locator('.fit-mark')).toHaveCount(1);
-    await expect(row.locator('.fit-badge')).toHaveText(/충분|가능|부족|확인 필요/);
+  const judge = page.locator('.judge li');
+  await expect(judge).toHaveCount(7);
+  for (const row of await judge.all()) {
+    await expect(row.locator('svg')).toBeVisible();
+    await expect(row.locator('b')).not.toBeEmpty();
+    await expect(row.locator('small')).toHaveText(/충분|가능|부족|확인 필요/);
   }
   await expect(page.locator('#detail-title')).toBeVisible();
   expect(await page.locator('.detail-media-stage').evaluate(node => {
     const style = getComputedStyle(node);
     return { background: style.backgroundColor, border: style.borderTopWidth };
-  })).toEqual({ background: 'rgb(255, 255, 255)', border: '0px' });
+  })).toEqual({ background: 'rgb(243, 245, 247)', border: '0px' });
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -39,7 +40,7 @@ test('detail: long product name, price tag, legacy link and sections', async ({ 
 test('detail: product name parentheses and price stay intact at 360 and 320', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/laptops/27');
-  await expect(page.locator('.detail-title')).toHaveText('레노버 LOQ 15IRX10 83JE01BHKR (16GB/512GB)');
+  await expect(page.locator('.detail-title')).toHaveText('레노버 LOQ 15IRX10 83JE01BHKR');
   await expectParenthesesGrouped(page.locator('.detail-title'));
   await expectPriceOneLine(page.locator('.detail-price'));
   if (info.project.use.viewport.width < 900) {
@@ -74,7 +75,7 @@ test('detail: stale price hides purchase buttons and shows reason in top and bot
   await expect(page.locator('.detail-actions .unavailable-reason')).toHaveText(reason);
   await expect(page.locator('.sticky-reason')).toHaveText(reason);
   await expect(page.locator('.detail-copy .affiliate-note')).toHaveCount(0);
-  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
+  const checkLink = page.getByRole('link', { name: '내 조건 확인', exact: true });
   await expect(checkLink).toHaveAttribute('href', '/check?id=29');
   await expect(page.locator('.spec-table')).toContainText('확인되지 않았어요');
   await expect(page.locator('body')).not.toContainText('공개하지 않는 내부 추천 메모');
@@ -103,7 +104,7 @@ test('detail: stale price hides purchase buttons and shows reason in top and bot
 test('detail: fresh product exposes purchase buttons with rel and disclosure', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/laptops/4');
-  await expect(page.locator('h1')).toHaveText('MSI 모던 A16 LE J1M-R7 WIN11 (16GB/512GB)');
+  await expect(page.locator('h1')).toHaveText('MSI 모던 A16 LE J1M-R7');
   await expect(page.locator('.detail-price')).toHaveText('840,000원');
   await expect(page.locator('.price-stale-note')).toHaveCount(0);
   const buy = page.locator('.detail-actions a.button-primary');
@@ -117,14 +118,18 @@ test('detail: fresh product exposes purchase buttons with rel and disclosure', a
   await expect(buy).toHaveAttribute('data-track-event', 'BUY_CLICK');
   await expect(buy).toHaveAttribute('data-track-slot', 'detail');
   await expect(page.locator('.detail-copy .affiliate-note')).toContainText('일정액의 수수료를 제공받습니다');
-  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
+  const checkLink = page.getByRole('link', { name: '내 조건 확인', exact: true });
   await expect(checkLink).toHaveAttribute('href', '/check?id=4');
   const sticky = page.locator('.detail-sticky-bar');
   if (info.project.use.viewport.width < 900) {
+    await expect(sticky).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(sticky).toBeVisible();
     await expect(sticky).toContainText('840,000원');
     await expect(sticky.getByRole('link', { name: '구매하러 가기' }))
       .toHaveAttribute('href', 'https://link.coupang.com/a/ui-4');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(sticky).toBeHidden();
   } else {
     await expect(sticky).toBeHidden();
   }
@@ -132,21 +137,34 @@ test('detail: fresh product exposes purchase buttons with rel and disclosure', a
   expect(errors).toEqual([]);
 });
 
-test('detail: sections follow the new order', async ({ page }) => {
+test('detail: sections follow the new order and are folded where asked', async ({ page }) => {
   await page.goto('/laptops/4');
-  const headings = await page.locator('main h2').allTextContents();
-  const order = ['이런 분께 맞아요', '할 수는 있지만 여유가 적어요', '이런 분께는 맞지 않아요', '용도별 판정', '감수할 점',
-    '사양', '같은 모델의 다른 구성', '비슷한 제품', '근거와 확인 시점', '사용자 의견'];
-  let last = -1;
-  for (const expected of order) {
-    const index = headings.findIndex(text => text.includes(expected));
-    if (index < 0) continue;
-    expect(index, expected).toBeGreaterThan(last);
-    last = index;
-  }
+  const order = await page.evaluate(() => [...document.querySelectorAll('.detail-lower .stack > *')]
+    .map(node => node.className));
+  const purpose = order.findIndex(name => name.includes('purpose-card'));
+  const specs = order.findIndex(name => name.includes('specs-card'));
+  const related = order.findIndex(name => name.includes('related-panel'));
+  const evidence = order.findIndex(name => name.includes('evidence-panel'));
+  const comments = order.findIndex(name => name.includes('comment-panel'));
+  expect(purpose).toBe(0);
+  expect(specs).toBeGreaterThan(purpose);
+  expect(related).toBeGreaterThan(specs);
+  expect(evidence).toBeGreaterThan(related);
+  expect(comments).toBeGreaterThan(evidence);
+  await expect(page.locator('.purpose-card')).toContainText('용도별 판정');
+  await expect(page.locator('.purpose-card')).not.toContainText('이런 분께 맞아요');
+  const panel = page.locator('details.evidence-panel');
+  await expect(panel).toHaveJSProperty('open', false);
+  await expect(page.locator('details.comment-panel')).toHaveJSProperty('open', false);
+  await panel.locator(':scope > summary').click();
+  await expect(panel).toHaveJSProperty('open', true);
   await expect(page.locator('.evidence-list')).toContainText('해상도 1920x1200');
-  await expect(page.locator('.evidence-list time')).toHaveAttribute('datetime', '2026-12-20T03:00:00Z');
-  await expect(page.locator('.evidence-list time')).toHaveText('2026-12-20 확인');
+  await expect(page.locator('.evidence-list')).toContainText('RAM 교체 불가');
+  await expect(page.locator('.evidence-list')).not.toContainText('false');
+  await expect(page.locator('.evidence-list time').first()).toHaveAttribute('datetime', '2026-12-20T03:00:00Z');
+  await expect(page.locator('.evidence-list time').first()).toHaveText('2026-12-20 확인');
+  const relatedImages = page.locator('.related-panel .photo img[data-product-image]');
+  expect(await relatedImages.count()).toBeGreaterThan(0);
   const cautions = page.locator('.caution-list li');
   expect(await cautions.count()).toBeGreaterThan(0);
   expect(await page.locator('.caution-list .caution-mark').count()).toBe(await cautions.count());
@@ -162,6 +180,8 @@ test('detail: freedos shows separate windows cost note in top price and mobile p
   await expect(page.locator('.detail-price-block .price-note')).toHaveText('윈도우 구입비 별도');
   const sticky = page.locator('.detail-sticky-bar');
   if (info.project.use.viewport.width < 900) {
+    await expect(sticky).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(sticky).toBeVisible();
     await expect(sticky).toContainText('700,000원');
     const stickyNote = sticky.locator('.sticky-note');
@@ -194,7 +214,7 @@ test('detail: valid recommendation conditions connect back to the result and pur
   await page.goto('/laptops/4?' + query);
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기', exact: true }))
     .toHaveAttribute('href', '/recommends/result?' + query);
-  const checkLink = page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true });
+  const checkLink = page.getByRole('link', { name: '내 조건 확인', exact: true });
   await expect(checkLink).toHaveAttribute('href', '/check?id=4&' + query);
   const actionButtons = await page.locator('.detail-actions .button').all();
   expect(actionButtons).toHaveLength(3);
@@ -216,11 +236,11 @@ test('detail: valid recommendation conditions connect back to the result and pur
 
   await page.goto('/laptops/4');
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true }))
+  await expect(page.getByRole('link', { name: '내 조건 확인', exact: true }))
     .toHaveAttribute('href', '/check?id=4');
   await page.goto('/laptops/4?budget=abc&purpose=DOCUMENT');
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '내 조건에 맞는지 확인하기', exact: true }))
+  await expect(page.getByRole('link', { name: '내 조건 확인', exact: true }))
     .toHaveAttribute('href', '/check?id=4');
   await layout(page);
   expect(errors).toEqual([]);
@@ -254,12 +274,12 @@ test('detail: price trend', async ({ page }) => {
 test('detail: missing image, price and specifications', async ({ page }) => {
   await page.goto('/laptops/26');
   await expect(page.locator('.detail-price')).toHaveText('가격 확인 불가');
-  await expect(page.locator('[data-product-image]')).toHaveAttribute('src', '/image-placeholder.svg');
+  await expect(page.locator('.detail-media-stage [data-product-image]')).toHaveAttribute('src', '/image-placeholder.svg');
   await expect(page.locator('.spec-table')).toContainText('확인되지 않았어요');
   await expect(page.locator('.spec-table')).not.toContainText('확인 불가');
   await layout(page);
   await page.goto('/laptops/2');
-  await page.locator('[data-product-image]').evaluate(node => { node.src = '/ui/unavailable-image.png'; });
-  await expect(page.locator('[data-product-image]')).toHaveAttribute('src', '/image-placeholder.svg');
+  await page.locator('.detail-media-stage [data-product-image]').evaluate(node => { node.src = '/ui/unavailable-image.png'; });
+  await expect(page.locator('.detail-media-stage [data-product-image]')).toHaveAttribute('src', '/image-placeholder.svg');
   await layout(page);
 });

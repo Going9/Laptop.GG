@@ -1,6 +1,5 @@
 package going9.laptopgg.web.view;
 
-import going9.laptopgg.catalog.BetterOption;
 import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.web.CheckForm;
 
@@ -11,8 +10,20 @@ public record CheckPageModel(
         boolean searched,
         List<PublicCatalogCard> candidates,
         CheckResultView result,
-        List<String> errors
+        List<String> errors,
+        ProductCardView chosenProduct,
+        String step
 ) {
+    public record ProductCardView(
+            Long id,
+            String name,
+            String imageUrl,
+            String metaLine,
+            Integer priceWon,
+            boolean windowsCostSeparate
+    ) {
+    }
+
     public record CheckResultView(
             String verdict,
             String verdictLabel,
@@ -25,9 +36,11 @@ public record CheckPageModel(
             List<NoteView> warnings,
             List<NoteView> unknowns,
             List<String> sellerQuestions,
-            BetterOption betterOption,
+            ProductCardView betterOption,
             boolean purchasable,
-            String purchaseUrl
+            String purchaseUrl,
+            ProductCardView product,
+            String recommendationUrl
     ) {
     }
 }

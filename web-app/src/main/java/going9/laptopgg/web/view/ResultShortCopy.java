@@ -14,10 +14,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class ResultShortCopy {
-    private static final Pattern TRAILING_CAPACITY = Pattern.compile(
-            "\\s*\\(\\s*(\\d+)\\s*GB\\s*/\\s*(\\d+)\\s*GB\\s*\\)\\s*$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern WINDOWS_11_TOKEN = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9])(?:WIN\\s*11|W11)(?![A-Za-z0-9])");
     private static final Pattern CARRY_WEIGHT_TARGET = Pattern.compile(
             "이동 기준\\s*([0-9]+(?:\\.[0-9]+)?)kg");
 
@@ -158,20 +154,7 @@ final class ResultShortCopy {
     }
 
     static String displayName(String name, Integer ramGb, Integer storageGb, String bodyLine) {
-        if (name == null) {
-            return null;
-        }
-        String result = name.trim();
-        Matcher capacity = TRAILING_CAPACITY.matcher(result);
-        if (capacity.find() && ramGb != null && storageGb != null
-                && Integer.parseInt(capacity.group(1)) == ramGb
-                && Integer.parseInt(capacity.group(2)) == storageGb) {
-            result = result.substring(0, capacity.start()).trim();
-        }
-        if (bodyLine != null && bodyLine.replaceAll("\\s+", "").contains("윈도우11")) {
-            result = WINDOWS_11_TOKEN.matcher(result).replaceAll(" ");
-        }
-        return result.replaceAll("\\s+", " ").trim();
+        return going9.laptopgg.catalog.LaptopDisplayTextPolicy.displayName(name, ramGb, storageGb, bodyLine);
     }
 
     static String performanceLine(String cpuLabel, String gpu) {

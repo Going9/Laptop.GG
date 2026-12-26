@@ -57,7 +57,7 @@ public class ComparePageController {
             List<ComparePageModel.DifferenceGroup> groups = comparison.items().stream()
                     .map(item -> new ComparePageModel.DifferenceGroup(
                             item.offer().id(),
-                            item.offer().name(),
+                            displayName(item.offer()),
                             item.differences().stream()
                                     .map(difference -> compareDifference(
                                             difference, comparison.base(), item.offer()))
@@ -83,7 +83,7 @@ public class ComparePageController {
     private ComparePageModel.CompareProductView product(LaptopOffer offer, PublicCatalogCard card) {
         return new ComparePageModel.CompareProductView(
                 offer.id(),
-                offer.name(),
+                displayName(offer),
                 offer.modelFamily(),
                 offer.priceWon(),
                 card == null ? null : card.getPriceDateText(),
@@ -100,6 +100,11 @@ public class ComparePageController {
                 offer.colorGamut(),
                 advice.eligible(offer) ? offer.affiliateUrl() : null,
                 "/laptops/" + offer.id());
+    }
+
+    private static String displayName(LaptopOffer offer) {
+        return LaptopDisplayTextPolicy.displayName(offer.name(), offer.ramGb(), offer.storageGb(),
+                LaptopDisplayTextPolicy.humanizeOs(offer.os()));
     }
 
     private static DifferenceView compareDifference(Difference difference, LaptopOffer base, LaptopOffer other) {

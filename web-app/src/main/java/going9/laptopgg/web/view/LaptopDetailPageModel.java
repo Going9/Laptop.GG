@@ -37,6 +37,11 @@ public record LaptopDetailPageModel(
         return LaptopDisplayTextPolicy.cpuLabel(laptopDetail.cpuManufacturer(), laptopDetail.cpu());
     }
 
+    public String getDisplayName() {
+        return LaptopDisplayTextPolicy.displayName(laptopDetail.name(), laptopDetail.ramSize(),
+                laptopDetail.storageCapacity(), laptopDetail.os());
+    }
+
     public record EvidenceView(
             String field,
             String fieldLabel,

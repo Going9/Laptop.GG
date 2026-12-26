@@ -209,6 +209,11 @@ public final class UiTestServer {
                                     timestamp with time zone '2026-12-20 03:00:00+00')
                                 """, id);
                     }
+                    insert(connection, """
+                            insert into laptop_spec_evidence (laptop_id, field, "value", source_type, source_url, verified_at)
+                            values (4, 'ramReplaceable', 'false', 'MANUFACTURER', 'https://example.com/ui-spec',
+                                timestamp with time zone '2026-12-20 03:00:00+00')
+                            """);
                     // Fixed visible dates keep directory/detail screenshots reproducible; these stale fixtures
                     // remain public in the directory but are not recommendation candidates.
                     for (int id = 27; id <= 29; id++) {

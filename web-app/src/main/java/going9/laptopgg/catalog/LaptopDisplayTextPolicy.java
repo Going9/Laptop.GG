@@ -9,6 +9,10 @@ import java.util.regex.Pattern;
 public final class LaptopDisplayTextPolicy {
     private static final Pattern RESOLUTION_REGEX = Pattern.compile("(\\d{3,4})\\s*[xX]\\s*(\\d{3,4})");
     private static final Pattern PARENTHESIZED = Pattern.compile("\\([^()]*\\)");
+    private static final Pattern TRAILING_CAPACITY = Pattern.compile(
+            "\\s*\\(\\s*(\\d+)\\s*GB\\s*/\\s*(\\d+)\\s*GB\\s*\\)\\s*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern WINDOWS_11_TOKEN = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9])(?:WIN\\s*11|W11)(?![A-Za-z0-9])");
     private static final Pattern CPU_MANUFACTURER_MARKER = Pattern.compile(
             "(?i)(?:intel|인텔|core|amd|ryzen|apple|애플|snapdragon|퀄컴"
                     + "|(?<![a-z0-9])i[3-9](?![0-9])|(?<![a-z0-9])m[1-9](?![0-9]))");
@@ -114,6 +118,23 @@ public final class LaptopDisplayTextPolicy {
 
     public static boolean needsSeparateWindowsCost(String rawOs) {
         return "프리도스".equals(humanizeOs(rawOs));
+    }
+
+    public static String displayName(String name, Integer ramGb, Integer storageGb, String bodyLine) {
+        if (name == null) {
+            return null;
+        }
+        String result = name.trim();
+        Matcher capacity = TRAILING_CAPACITY.matcher(result);
+        if (capacity.find() && ramGb != null && storageGb != null
+                && Integer.parseInt(capacity.group(1)) == ramGb
+                && Integer.parseInt(capacity.group(2)) == storageGb) {
+            result = result.substring(0, capacity.start()).trim();
+        }
+        if (bodyLine != null && bodyLine.replaceAll("\\s+", "").contains("윈도우11")) {
+            result = WINDOWS_11_TOKEN.matcher(result).replaceAll(" ");
+        }
+        return result.replaceAll("\\s+", " ").trim();
     }
 
     public static String productNameHtml(String name) {

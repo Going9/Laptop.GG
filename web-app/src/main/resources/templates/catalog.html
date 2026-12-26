@@ -3,81 +3,72 @@
 <head th:replace="~{fragments/layout :: head('노트북 도감')}"></head>
 <body class="page-catalog">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
-<main id="main-content" tabindex="-1" class="page-shell catalog-shell">
-    <section class="collection-heading directory-head">
-        <div>
-            <h1 class="hero-title">노트북 도감</h1>
-        </div>
-        <a href="/recommends" class="secondary-button">내 조건으로 좁히기 →</a>
-    </section>
+<main id="main-content" tabindex="-1" class="page catalog-shell">
+    <div class="page-top">
+        <h1>노트북 도감</h1>
+        <a href="/recommends" class="button">내 조건으로 추천받기</a>
+    </div>
 
-    <form method="get" action="/laptops" class="catalog-search">
-        <div class="field-block">
-            <label class="field-label" for="q">이름 검색</label>
-            <input id="q" name="q" type="search" th:value="${q}" placeholder="모델명이나 제품명">
-        </div>
-        <input th:if="${category != null}" type="hidden" name="category" th:value="${category}">
-        <div class="field-block">
-            <label class="field-label" for="sort">정렬</label>
-            <select id="sort" name="sort">
-                <option value="newest" th:selected="${sort == 'newest'}">최신순</option>
-                <option value="price" th:selected="${sort == 'price'}">낮은 가격순</option>
-            </select>
-        </div>
-        <button type="submit" class="button button-secondary">찾기</button>
+    <form method="get" action="/laptops" class="finder catalog-search">
+        <label class="sr-only" for="q">이름 검색</label>
+        <input id="q" name="q" type="search" th:value="${q}" placeholder="모델명이나 제품명" class="field">
+        <label class="sr-only" for="sort">정렬</label>
+        <select id="sort" name="sort" class="select">
+            <option value="newest" th:selected="${sort == 'newest'}">최신순</option>
+            <option value="price" th:selected="${sort == 'price'}">낮은 가격순</option>
+        </select>
+        <button type="submit" class="button button-primary">찾기</button>
     </form>
 
-    <nav class="sort-pills catalog-filters" aria-label="용도별 노트북 분류">
-        <a class="sort-button" href="/laptops" th:classappend="${category == null ? 'is-active' : ''}" th:attr="aria-current=${category == null ? 'page' : null}">전체</a>
-        <a class="sort-button" th:each="option : ${categories}"
+    <nav class="filters" aria-label="용도별 노트북 분류">
+        <a href="/laptops" th:classappend="${category == null ? 'is-active' : ''}"
+           th:attr="aria-current=${category == null ? 'page' : null}">전체</a>
+        <a th:each="option : ${categories}"
            th:href="@{/laptops(category=${option.value.name()}, q=${q == '' ? null : q}, sort=${sort == 'newest' ? null : sort})}"
-           th:classappend="${category == option.value.name() ? 'is-active' : ''}" th:attr="aria-current=${category == option.value.name() ? 'page' : null}"
+           th:classappend="${category == option.value.name() ? 'is-active' : ''}"
+           th:attr="aria-current=${category == option.value.name() ? 'page' : null}"
            th:text="${option.label}"></a>
     </nav>
 
+    <p class="ad catalog-disclosure" th:if="${!affiliateUrls.isEmpty()}">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+
     <form method="get" action="/compare" class="compare-form" data-compare-form>
-        <div class="compare-bar" data-compare-bar th:if="${not #lists.isEmpty(catalog.rows)}">
-            <p class="compare-status" data-compare-status aria-live="polite">2~3개를 고르면 비교할 수 있어요.</p>
-            <button type="submit" class="button button-primary" data-compare-submit>비교하기</button>
-        </div>
-        <div class="catalog-grid" th:unless="${#lists.isEmpty(catalog.rows)}">
-            <article class="catalog-card" th:each="item, itemStat : ${catalog.rows}">
-                <a class="catalog-card-link" th:href="@{/laptops/{id}(id=${item.id})}">
-                    <div class="catalog-image">
+        <ul class="catalog-grid shop" th:unless="${#lists.isEmpty(catalog.rows)}">
+            <li class="catalog-card" th:each="item, itemStat : ${catalog.rows}">
+                <a class="catalog-card-link goods" th:href="@{/laptops/{id}(id=${item.id})}">
+                    <span class="photo catalog-image">
                         <th:block th:replace="~{fragments/layout :: thumbnail(${item.imageUrl}, '', ${itemStat.first})}"></th:block>
-                    </div>
-                    <div class="catalog-card-body">
-                        <h2 th:text="${item.name}">노트북 이름</h2>
-                        <p class="catalog-specs" th:if="${!#lists.isEmpty(item.specs)}" th:text="${#strings.listJoin(item.specs, ' · ')}"></p>
-                        <div class="product-price">
-                            <span class="price-label">확인 가격</span>
-                            <span class="price-amount" th:text="${item.visiblePrice == null ? '판매 페이지에서 가격 보기' : #numbers.formatInteger(item.visiblePrice,1,'COMMA') + '원'}">0원</span>
-                            <span class="price-date" th:if="${item.priceDate != null}" th:text="|${item.priceDate} 확인|"></span>
-                            <span class="price-note" th:if="${item.windowsCostSeparate}">윈도우 구입비 별도</span>
-                        </div>
-                    </div>
+                    </span>
+                    <h2 class="goods-name catalog-name" th:text="${item.displayName}">노트북 이름</h2>
+                    <span class="goods-spec catalog-specs" th:if="${!#lists.isEmpty(item.specs)}" th:text="${#strings.listJoin(item.specs, ' · ')}"></span>
+                    <span class="goods-price" th:text="${item.visiblePrice == null ? '판매 페이지에서 가격 보기' : #numbers.formatInteger(item.visiblePrice,1,'COMMA') + '원'}">0원</span>
+                    <span class="price-note" th:if="${item.windowsCostSeparate}">윈도우 구입비 별도</span>
+                    <span class="goods-date" th:if="${item.priceDate != null}" th:text="${item.priceDateLabel}"></span>
                 </a>
-                <div class="catalog-card-actions">
-                    <label class="compare-check">
-                        <input type="checkbox" name="ids" th:value="${item.id}" data-compare-checkbox
-                               th:attr="aria-label=${compareLabels[item.id]}">
-                        <span>비교에 담기</span>
-                    </label>
-                    <a class="catalog-buy" th:if="${affiliateUrls.containsKey(item.id)}"
-                       th:href="${affiliateUrls[item.id]}" target="_blank"
-                       rel="nofollow sponsored noopener noreferrer"
-                       data-track-event="BUY_CLICK" data-track-slot="catalog"
-                       th:attr="data-track-laptop-id=${item.id}">쿠팡에서 보기</a>
-                </div>
-            </article>
+                <label class="compare-check pickbox">
+                    <input type="checkbox" name="ids" th:value="${item.id}" data-compare-checkbox
+                           th:attr="aria-label=${compareLabels[item.id]}">
+                    <span>비교</span>
+                </label>
+                <a class="button button-small catalog-buy" th:if="${affiliateUrls.containsKey(item.id)}"
+                   th:href="${affiliateUrls[item.id]}" target="_blank"
+                   rel="nofollow sponsored noopener noreferrer"
+                   data-track-event="BUY_CLICK" data-track-slot="catalog"
+                   th:attr="data-track-laptop-id=${item.id}">쿠팡에서 보기</a>
+            </li>
+        </ul>
+        <div class="compare-bar" data-compare-bar th:if="${not #lists.isEmpty(catalog.rows)}">
+            <p class="compare-status" data-compare-status aria-live="polite">2~3대를 고르면 비교할 수 있어요.</p>
+            <button type="submit" class="button button-small" data-compare-submit>비교하기</button>
         </div>
-        <p class="empty-state" th:if="${#lists.isEmpty(catalog.rows)}">조건에 맞는 제품이 없어요.</p>
     </form>
 
-    <nav class="pagination-shell" aria-label="도감 페이지 이동" th:if="${catalog.pages > 1}">
+    <p class="empty-state" th:if="${#lists.isEmpty(catalog.rows)}">조건에 맞는 제품이 없어요.</p>
+
+    <nav class="pagination-shell pages" aria-label="도감 페이지 이동" th:if="${catalog.pages > 1}">
         <a class="page-chip" rel="prev" th:if="${page > 1}" th:href="${previousUrl}">이전</a>
         <span class="page-status" th:text="|${page} / ${catalog.pages}|"></span>
-        <a class="page-chip" rel="next" th:if="${page < catalog.pages}" th:href="${nextUrl}">다음</a>
+        <a class="button button-small" rel="next" th:if="${page < catalog.pages}" th:href="${nextUrl}">다음</a>
     </nav>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>

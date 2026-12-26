@@ -1,3 +1,5 @@
+document.documentElement.classList.add('js');
+
 document.querySelectorAll('[data-product-image]').forEach((image) => {
     const showPlaceholder = () => {
         if (image.getAttribute('src') === '/image-placeholder.svg') return;
@@ -97,24 +99,21 @@ document.addEventListener('click', (event) => {
 const compareForm = document.querySelector('[data-compare-form]');
 if (compareForm) {
     const boxes = [...compareForm.querySelectorAll('[data-compare-checkbox]')];
+    const bar = compareForm.querySelector('[data-compare-bar]');
     const status = compareForm.querySelector('[data-compare-status]');
     const submit = compareForm.querySelector('[data-compare-submit]');
     const stateKey = 'catalogCompareIds';
     const checkedCount = () => boxes.filter((box) => box.checked).length;
-    const statusText = (count) => {
-        if (count >= 3) return '3개 선택 · 3개까지 골랐어요. 다른 제품은 하나를 해제하고 고르세요.';
-        if (count === 2) return '2개 선택 · 1개 더 고르면 3개까지 비교할 수 있어요.';
-        if (count === 1) return '1개 선택 · 1개 더 고르면 비교할 수 있어요.';
-        return '0개 선택 · 2개 이상 고르면 비교할 수 있어요.';
-    };
+    const statusText = (count) => `${count}대 골랐어요`;
     const syncCompare = (message) => {
         const count = checkedCount();
         boxes.forEach((box) => {
             box.disabled = !box.checked && count >= 3;
         });
+        if (bar) bar.hidden = count < 1;
         if (submit) {
             submit.disabled = count < 2 || count > 3;
-            submit.textContent = count >= 2 ? `${count}개 비교하기` : '비교하기';
+            submit.textContent = '비교하기';
         }
         if (status) status.textContent = message || statusText(count);
     };
@@ -162,7 +161,7 @@ if (compareForm) {
         const count = checkedCount();
         if (count < 2 || count > 3) {
             event.preventDefault();
-            syncCompare('2개에서 3개를 골라 주세요.');
+            syncCompare('2~3대를 골라 주세요.');
         }
     });
     // Back/forward cache can restore the page without re-running the script.
@@ -223,4 +222,21 @@ document.querySelectorAll('[data-copy-sentence]').forEach((button) => {
         const sentence = item ? item.querySelector('.question-text') : null;
         if (sentence) copyText(sentence.textContent.trim(), button);
     });
+});
+
+const detailStickyBar = document.querySelector('.detail-sticky-bar');
+const detailTopBuy = document.querySelector('.detail-actions .button-primary');
+if (detailStickyBar && detailTopBuy && 'IntersectionObserver' in window) {
+    detailStickyBar.hidden = true;
+    const stickyObserver = new IntersectionObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        detailStickyBar.hidden = Boolean(entry && entry.isIntersecting);
+    }, { threshold: 0 });
+    stickyObserver.observe(detailTopBuy);
+}
+
+document.querySelectorAll('details').forEach((details) => {
+    if (!details.open && details.querySelector('[role="alert"]:not([hidden]), .form-error:not([hidden]), .error-list')) {
+        details.open = true;
+    }
 });

@@ -156,7 +156,7 @@ public final class Labels {
             case "brightness" -> "밝기";
             case "refreshRate" -> "화면 주사율";
             case "ramType" -> "RAM 종류";
-            case "ramReplaceable" -> "RAM 교체 가능";
+            case "ramReplaceable" -> "RAM 교체";
             case "tgp" -> "GPU 전력";
             case "thunderboltCount" -> "썬더볼트 포트";
             case "usbCCount" -> "USB-C 포트";
@@ -168,6 +168,44 @@ public final class Labels {
             case "modelFamily" -> "모델 계열";
             default -> field == null ? "" : field;
         };
+    }
+
+
+    public static String evidenceValue(String field, String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String value = raw.trim();
+        if (value.isEmpty()) {
+            return value;
+        }
+        String key = field == null ? "" : field;
+        String lower = value.toLowerCase(Locale.ROOT);
+        boolean yes = lower.equals("true") || lower.equals("1") || lower.equals("yes")
+                || lower.equals("on") || lower.equals("y");
+        boolean no = lower.equals("false") || lower.equals("0") || lower.equals("no")
+                || lower.equals("off") || lower.equals("n");
+        return switch (key) {
+            case "ramReplaceable" -> yes ? "가능" : no ? "불가" : value;
+            case "supportsPdCharging" -> yes ? "지원" : no ? "미지원" : value;
+            case "tgp" -> lower.equals("0") || lower.equals("0.0") ? "내장 그래픽"
+                    : appendUnit(value, "W");
+            case "brightness" -> appendUnit(value, "니트");
+            case "refreshRate" -> appendUnit(value, "Hz");
+            case "batteryCapacity" -> appendUnit(value, "Wh");
+            case "weight" -> appendUnit(value, "kg");
+            case "storageCapacity", "ramSize" -> appendUnit(value, "GB");
+            case "screenSize" -> appendUnit(value, "형");
+            case "thunderboltCount", "usbCCount", "usbACount", "storageSlotCount" -> appendUnit(value, "개");
+            default -> yes ? "예" : no ? "아니요" : value;
+        };
+    }
+
+    private static String appendUnit(String value, String unit) {
+        if (value.endsWith(unit) || value.toLowerCase(Locale.ROOT).endsWith(unit.toLowerCase(Locale.ROOT))) {
+            return value;
+        }
+        return value + unit;
     }
 
     private static String purposeOrRaw(String value) {

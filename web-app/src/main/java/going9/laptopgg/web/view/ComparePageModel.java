@@ -8,6 +8,10 @@ public record ComparePageModel(
         List<CompareRow> rows,
         List<String> errors
 ) {
+    public boolean hasWindowsCostSeparate() {
+        return products.stream().anyMatch(CompareProductView::windowsCostSeparate);
+    }
+
     public record CompareProductView(
             Long id,
             String name,
@@ -28,6 +32,17 @@ public record ComparePageModel(
             String affiliateUrl,
             String detailUrl
     ) {
+        public String priceDateLabel() {
+            if (priceDate == null || priceDate.isBlank()) {
+                return null;
+            }
+            try {
+                java.time.LocalDate date = java.time.LocalDate.parse(priceDate);
+                return date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 확인";
+            } catch (java.time.format.DateTimeParseException ex) {
+                return priceDate + " 확인";
+            }
+        }
     }
 
     public record DifferenceGroup(Long otherId, String otherName, List<DifferenceView> differences) {

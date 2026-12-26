@@ -135,7 +135,7 @@ class LaptopDetailPageRenderingTest {
                     .andReturn().getResponse().getContentAsString();
             String expected = labels[i].equals("확인 불가") ? "확인되지 않았어요" : labels[i];
             assertThat(html).containsPattern(
-                    "<th scope=\"row\" class=\"spec-term\">그래픽 전력 정보</th>\\s*<td>\\s*"
+                    "<dt class=\"spec-term\">그래픽 전력 정보</dt>\\s*<dd>\\s*"
                             + "<span class=\"spec-desc\">" + expected + "</span>");
         }
     }
@@ -188,21 +188,12 @@ class LaptopDetailPageRenderingTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("용도별 판정", "문서 작업", "충분", "코딩", "가능", "고사양 게임", "부족",
-                "이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+        assertThat(html).contains("용도별 판정", "class=\"judge\"", "문서 작업", "충분", "코딩", "가능", "고사양 게임", "부족",
                 "같은 모델의 다른 구성", "패밀리 구성",
                 "비슷한 제품", "비슷한 노트북", "근거와 확인 시점", "해상도 1920x1200",
                 "제조사", "https://example.com/spec", "2026-12-20T03:00:00Z", "2026-12-20 확인")
-                .doesNotContain("감수할 점", "고사양 게임에는 성능이 부족해요.");
-        int good = html.indexOf("fit-column fit-good");
-        int possible = html.indexOf("fit-column fit-possible");
-        int bad = html.indexOf("fit-column fit-bad");
-        assertThat(good).isGreaterThanOrEqualTo(0);
-        assertThat(possible).isGreaterThan(good);
-        assertThat(bad).isGreaterThan(possible);
-        assertThat(html.substring(good, possible)).contains("문서 작업").doesNotContain("코딩");
-        assertThat(html.substring(possible, bad)).contains("코딩").doesNotContain("문서 작업");
-        assertThat(html.substring(bad)).contains("고사양 게임");
+                .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+                        "fit-summary", "fit-column", "감수할 점", "고사양 게임에는 성능이 부족해요.");
     }
 
     @Test
@@ -221,26 +212,26 @@ class LaptopDetailPageRenderingTest {
 
         String sufficient = mockMvc.perform(get("/laptops/21"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(sufficient).contains("이런 분께 맞아요", "문서 작업", "fit-column fit-good")
-                .doesNotContain("할 수는 있지만 여유가 적어요", "fit-column fit-possible",
-                        "이런 분께는 맞지 않아요", "fit-column fit-bad");
+        assertThat(sufficient).contains("용도별 판정", "class=\"judge\"", "문서 작업", "충분", "fit-sufficient")
+                .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+                        "fit-summary", "fit-column");
 
         String possible = mockMvc.perform(get("/laptops/22"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(possible).contains("할 수는 있지만 여유가 적어요", "문서 작업", "fit-column fit-possible")
-                .doesNotContain("이런 분께 맞아요", "fit-column fit-good",
-                        "이런 분께는 맞지 않아요", "fit-column fit-bad");
+        assertThat(possible).contains("용도별 판정", "class=\"judge\"", "문서 작업", "가능", "fit-possible")
+                .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+                        "fit-summary", "fit-column");
 
         String insufficient = mockMvc.perform(get("/laptops/23"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(insufficient).contains("이런 분께는 맞지 않아요", "문서 작업", "fit-column fit-bad")
-                .doesNotContain("이런 분께 맞아요", "fit-column fit-good",
-                        "할 수는 있지만 여유가 적어요", "fit-column fit-possible");
+        assertThat(insufficient).contains("용도별 판정", "class=\"judge\"", "문서 작업", "부족", "fit-insufficient")
+                .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
+                        "fit-summary", "fit-column");
 
         String empty = mockMvc.perform(get("/laptops/24"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(empty).doesNotContain("fit-summary", "fit-column fit-good",
-                "fit-column fit-possible", "fit-column fit-bad");
+        assertThat(empty).contains("용도별 판정", "class=\"judge\"", "확인 필요")
+                .doesNotContain("fit-summary", "fit-column");
     }
 
     @Test
@@ -383,6 +374,31 @@ class LaptopDetailPageRenderingTest {
         assertThat(html).contains("감수할 점", "caution-mark",
                 "RAM이 8GB라 여러 프로그램을 함께 켜면 부족할 수 있어요.")
                 .doesNotContain("고사양 게임에는 성능이 부족해요.");
+    }
+
+    @Test
+    void evidenceValuesAreHumanizedWithoutRawBooleanValues() throws Exception {
+        LaptopDetail base = detail(33L, 1_490_000, 0);
+        LaptopDetailPageData data = new LaptopDetailPageData(
+                base, List.of(), Instant.parse("2026-12-25T00:00:00Z"),
+                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()),
+                List.of(), List.of(),
+                List.of(
+                        new LaptopSpecsView.SpecEvidenceView("ramReplaceable", "false", "MANUFACTURER",
+                                null, Instant.parse("2026-12-20T03:00:00Z")),
+                        new LaptopSpecsView.SpecEvidenceView("supportsPdCharging", "true", "MANUFACTURER",
+                                null, Instant.parse("2026-12-20T03:00:00Z")),
+                        new LaptopSpecsView.SpecEvidenceView("brightness", "300", "MANUFACTURER",
+                                null, Instant.parse("2026-12-20T03:00:00Z"))));
+        when(detailService.getPage(33L)).thenReturn(data);
+        when(commentService.listByLaptop(33L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/33"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("RAM 교체 불가", "USB-C 충전 지원", "밝기 300니트")
+                .doesNotContain("RAM 교체 가능 false", "supportsPdCharging", "USB-C 충전 true");
     }
 
     private static long countOccurrences(String text, String needle) {

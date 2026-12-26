@@ -1252,12 +1252,11 @@ test('form: question order, option cards and layout at 360 and 1440', async ({ p
 
 test('forms: selected primary purpose is hidden from 함께 하는 일 and spacing matches other groups', async ({ page }) => {
   const errors = guardConsole(page);
-  for (const path of ['/recommends', '/check']) {
+  for (const { path, formSelector } of [
+    { path: '/recommends', formSelector: '.needs-form' },
+    { path: '/check?id=4&step=conditions', formSelector: '.check-form' },
+  ]) {
     await page.goto(path);
-    if (path === '/check') {
-      // The check form renders directly when no result is present.
-    }
-    const formSelector = path === '/check' ? '.check-form' : '.needs-form';
     const checkHidden = async value => {
       const label = page.locator(`${formSelector} .compact-list label[data-also-label="${value}"]`);
       await expect(label).toBeHidden();
@@ -1268,7 +1267,6 @@ test('forms: selected primary purpose is hidden from 함께 하는 일 and spaci
     await page.locator(`${formSelector} input[name="purpose"][value="CODING"]`).check();
     await checkHidden('CODING');
     await expect(page.locator(`${formSelector} .compact-list label[data-also-label="DOCUMENT"]`)).toBeVisible();
-    const firstGroup = path === '/check' ? '#field-purpose' : null;
     const metrics = await page.evaluate(selector => {
       const purpose = document.querySelector(`${selector} input[name="purpose"]`).closest('.choice-list');
       const also = document.querySelector(`${selector} .compact-list`);
@@ -1288,26 +1286,25 @@ test('forms: selected primary purpose is hidden from 함께 하는 일 and spaci
   expect(errors).toEqual([]);
 });
 
-test('check: 내 조건 uses the same purpose-to-OS question order', async ({ page }) => {
+test('check: 내 조건 uses the same purpose-to-OS question order and cards', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/check');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('봐 둔 노트북을 찾아 주세요');
   await expect(page.locator('.page-heading .section-lead')).toHaveCount(0);
   await expect(page.locator('#main-content')).not.toContainText(
     '사려는 상품을 고르고 내 조건을 넣으면, 사도 되는지와 판매자에게 물어볼 점을 정리해 드려요.');
   await expect(page.locator('.direct-input .field-note')).toHaveText(
     '상품 소개나 판매 옵션 문구를 붙여넣으면 이름·가격·사양 칸을 채워 드려요.');
-  const order = await page.evaluate(() => {
-    const legend = [...document.querySelectorAll('.check-form legend')]
-      .find(node => node.textContent.trim() === '내 조건');
-    const fieldset = legend.closest('fieldset');
-    return {
-      labels: [...fieldset.querySelectorAll('.check-choice-block .field-label')].map(node => node.textContent.trim()),
-      osLabels: [...fieldset.querySelectorAll('input[name="os"]')]
-        .map(input => input.closest('label').querySelector('strong').textContent.trim()),
-    };
-  });
-  expect(order.labels).toEqual([
-    '주로 하는 일', '함께 하는 일 (3개까지)', '얼마나 들고 다니세요', '최대 예산 (만원)', '운영체제',
+  await expect(page.locator('.check-form')).toBeHidden();
+
+  await page.goto('/check?id=4&step=conditions');
+  const order = await page.evaluate(() => ({
+    legends: [...document.querySelectorAll('.check-form legend')].map(node => node.textContent.trim()),
+    osLabels: [...document.querySelectorAll('.check-form input[name="os"]')]
+      .map(input => input.closest('label').querySelector('strong').textContent.trim()),
+  }));
+  expect(order.legends).toEqual([
+    '주로 하는 일', '함께 하는 일 (3개까지)', '얼마나 들고 다니세요', '최대 예산', '운영체제',
   ]);
   expect(order.osLabels).toEqual([
     '윈도우가 설치된 제품만', '윈도우를 따로 사서 설치할게요', '맥북도 괜찮아요',
@@ -1318,15 +1315,16 @@ test('check: 내 조건 uses the same purpose-to-OS question order', async ({ pa
     const legend = fieldset.querySelector('legend');
     const card = fieldset.getBoundingClientRect();
     const title = legend.getBoundingClientRect();
-    const text = legend.textContent.trim();
     return {
-      text,
+      text: legend.textContent.trim(),
       inside: title.top >= card.top + 8 && title.left >= card.left + 8
         && title.right <= card.right - 8 && title.bottom <= card.bottom - 8,
       topGap: title.top - card.top,
     };
   }));
-  expect(legendGeometry.map(item => item.text)).toEqual(['상품 정보', '내 조건']);
+  expect(legendGeometry.map(item => item.text)).toEqual([
+    '주로 하는 일', '함께 하는 일 (3개까지)', '얼마나 들고 다니세요', '최대 예산', '운영체제',
+  ]);
   for (const item of legendGeometry) {
     expect(item.inside, item.text).toBe(true);
     expect(item.topGap, item.text).toBeGreaterThanOrEqual(12);

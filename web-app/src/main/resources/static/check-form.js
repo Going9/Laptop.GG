@@ -39,32 +39,32 @@
         syncPrimaryPurpose();
     }
 
-    if (!checkSearchForm) return;
-
-    checkSearchForm.addEventListener('submit', () => {
-        checkSearchForm.querySelectorAll('[data-condition-mirror]').forEach((input) => input.remove());
-        const grouped = new Map();
-        for (const [rawKey, rawValue] of new FormData(checkForm).entries()) {
-            if (!conditionKeys.has(rawKey)) continue;
-            const key = rawKey;
-            const value = String(rawValue);
-            if (!grouped.has(key)) grouped.set(key, []);
-            if (!grouped.get(key).includes(value)) grouped.get(key).push(value);
-        }
-        if (osInputs.length > 0 && !grouped.has('os')) {
-            grouped.set('os', ['']);
-        }
-        for (const [key, values] of grouped) {
-            for (const value of values) {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = key;
-                input.value = value;
-                input.dataset.conditionMirror = '';
-                checkSearchForm.appendChild(input);
+    if (checkSearchForm) {
+        checkSearchForm.addEventListener('submit', () => {
+            checkSearchForm.querySelectorAll('[data-condition-mirror]').forEach((input) => input.remove());
+            const grouped = new Map();
+            for (const [rawKey, rawValue] of new FormData(checkForm).entries()) {
+                if (!conditionKeys.has(rawKey)) continue;
+                const key = rawKey;
+                const value = String(rawValue);
+                if (!grouped.has(key)) grouped.set(key, []);
+                if (!grouped.get(key).includes(value)) grouped.get(key).push(value);
             }
-        }
-    });
+            if (osInputs.length > 0 && !grouped.has('os')) {
+                grouped.set('os', ['']);
+            }
+            for (const [key, values] of grouped) {
+                for (const value of values) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = key;
+                    input.value = value;
+                    input.dataset.conditionMirror = '';
+                    checkSearchForm.appendChild(input);
+                }
+            }
+        });
+    }
 
     checkForm.addEventListener('submit', () => {
         checkForm.querySelectorAll('[data-empty-os]').forEach((input) => input.remove());

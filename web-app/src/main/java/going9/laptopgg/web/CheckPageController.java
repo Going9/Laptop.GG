@@ -4,7 +4,7 @@ import going9.laptopgg.advice.AdviceService;
 import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.ai.InterpretedProduct;
 import going9.laptopgg.ai.ProductTextInterpreter;
-import going9.laptopgg.catalog.BetterOption;
+import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.catalog.ResourceNotFoundException;
@@ -12,6 +12,7 @@ import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.recommendation.LaptopOffer;
+import going9.laptopgg.recommendation.Pick;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.PurchaseCheck;
 import going9.laptopgg.web.view.CheckPageModel;
@@ -64,6 +65,7 @@ public class CheckPageController {
     @GetMapping("/check")
     public String check(Model model, @ModelAttribute("checkForm") CheckForm form,
                         @RequestParam(name = "interpreted", required = false) String interpreted,
+                        @RequestParam(name = "step", required = false) String step,
                         HttpServletRequest request) {
         NeedsSanitizer.dropPrimaryFromAlso(form);
         List<String> errors = new ArrayList<>();
@@ -75,17 +77,25 @@ public class CheckPageController {
                 ? catalog.searchPublished(query) : List.of();
         Map<String, List<String>> conditionParams = ConditionUrls.distinctConditionParams(
                 form, blankProvidedConditionKeys(request));
+        boolean conditionsOnly = "conditions".equalsIgnoreCase(step == null ? "" : step.trim());
+        boolean interpretedFlag = interpreted != null && !interpreted.isBlank();
         Map<Long, String> candidateUrls = candidateUrls(query, candidates, conditionParams);
 
         CheckPageModel.CheckResultView result = null;
-        if (form.getId() != null && !form.getId().isBlank()) {
+        CheckPageModel.ProductCardView chosenProduct = null;
+        boolean hasId = form.getId() != null && !form.getId().isBlank();
+        if (hasId) {
             Long id = parsePositiveId(form.getId(), errors);
             if (id != null) {
                 LaptopOffer target = advice.publishedOffer(id)
                         .orElseThrow(() -> new ResourceNotFoundException("Laptop", id));
-                result = evaluate(form, target, errors);
+                PublicCatalogCard card = catalog.cardsByIds(List.of(id)).get(id);
+                chosenProduct = productCard(target, card);
+                if (!conditionsOnly) {
+                    result = evaluate(form, target, errors);
+                }
             }
-        } else if (hasManualInput(form)) {
+        } else if (!conditionsOnly && !interpretedFlag && hasManualInput(form)) {
             AdviceService.CheckInput input = manualInput(form, targetOs, errors);
             if (input != null) {
                 List<String> needsErrors = form.validate();
@@ -93,18 +103,25 @@ public class CheckPageController {
                     errors.addAll(needsErrors);
                 } else {
                     PurchaseCheck check = advice.check(form, input);
-                    result = resultView(form, input, check, null);
+                    result = resultView(form, input, check);
                 }
             }
         }
-        CheckPageModel page = new CheckPageModel(form, searched, candidates, result, List.copyOf(errors));
+        String viewStep = result != null ? "result" : (chosenProduct != null ? "conditions" : "search");
+        boolean directInputOpen = interpretedFlag
+                || (searched && candidates.isEmpty())
+                || (result == null && !hasId && hasManualInput(form));
+        CheckPageModel page = new CheckPageModel(form, searched, candidates, result,
+                List.copyOf(errors), chosenProduct, viewStep);
         model.addAttribute("checkPage", page);
         model.addAttribute("checkForm", form);
         model.addAttribute("needsForm", form);
         model.addAttribute("formPage", pageModelFactory.formPage());
         model.addAttribute("candidateUrls", candidateUrls);
         model.addAttribute("checkExtraConditionParams", ConditionUrls.withoutVisibleCheckKeys(conditionParams));
-        model.addAttribute("interpreted", interpreted != null && !interpreted.isBlank());
+        model.addAttribute("interpreted", interpretedFlag);
+        model.addAttribute("directInputOpen", directInputOpen);
+        model.addAttribute("checkStep", viewStep);
         model.addAttribute("seo", new CatalogSeo(
                 "구매 전 노트북 점검 | LaptopGG",
                 "상품을 사기 전에 용도별 성능과 가격, 빠진 정보를 확인하고 판매자에게 물어볼 질문을 정리해 보세요.",
@@ -202,8 +219,9 @@ public class CheckPageController {
             return urls;
         }
         for (PublicCatalogCard candidate : candidates) {
-            Map<String, List<String>> params = ConditionUrls.withIdAndQuery(
-                    candidate.id(), conditionParams, query);
+            Map<String, List<String>> params = new LinkedHashMap<>(
+                    ConditionUrls.withIdAndQuery(candidate.id(), conditionParams, query));
+            params.put("step", List.of("conditions"));
             urls.put(candidate.id(), ConditionUrls.withConditions("/check", params));
         }
         return urls;
@@ -245,27 +263,32 @@ public class CheckPageController {
             return null;
         }
         PurchaseCheck check = advice.check(form, target);
-        return resultView(form, null, check, target.id());
+        return resultView(form, null, check);
     }
 
     private CheckPageModel.CheckResultView resultView(CheckForm form, AdviceService.CheckInput manual,
-                                                      PurchaseCheck check, Long targetId) {
-        LaptopOffer target = check.evaluated().map(pick -> pick.offer()).orElse(null);
-        String targetName = target != null ? target.name() : (manual == null ? null : manual.name());
+                                                      PurchaseCheck check) {
+        LaptopOffer evaluatedOffer = check.evaluated().map(Pick::offer).orElse(null);
+        LaptopOffer target = evaluatedOffer;
+        String targetName = target != null ? displayName(target)
+                : (manual == null ? null : LaptopDisplayTextPolicy.displayName(
+                        manual.name(), manual.ram(), manual.storage(), manual.os()));
         Integer targetPrice = target != null ? target.priceWon() : (manual == null ? null : manual.price());
+        Long targetId = target != null && target.id() > 0 ? target.id() : null;
+        PublicCatalogCard targetCard = targetId == null ? null
+                : catalog.cardsByIds(List.of(targetId)).get(targetId);
+        CheckPageModel.ProductCardView product = target == null ? null : productCard(target, targetCard);
         String purchaseUrl = null;
-        if (check.purchasable() && target != null && advice.eligible(target)) {
+        if (check.purchasable() && target != null && target.id() > 0 && advice.eligible(target)) {
             purchaseUrl = target.affiliateUrl();
         }
-        BetterOption better = null;
+        CheckPageModel.ProductCardView better = null;
         if (check.betterOption().isPresent()) {
             LaptopOffer other = check.betterOption().get();
-            better = new BetterOption(
-                    other.id(),
-                    other.name(),
-                    other.priceWon(),
-                    advice.eligible(other) ? other.affiliateUrl() : null);
+            PublicCatalogCard otherCard = catalog.cardsByIds(List.of(other.id())).get(other.id());
+            better = productCard(other, otherCard);
         }
+        String recommendationUrl = ConditionUrls.withConditions("/recommends/result", form.toQueryParams());
         return new CheckPageModel.CheckResultView(
                 check.verdict().name(),
                 Labels.verdict(check.verdict()),
@@ -280,7 +303,41 @@ public class CheckPageController {
                 check.sellerQuestions(),
                 better,
                 check.purchasable(),
-                purchaseUrl);
+                purchaseUrl,
+                product,
+                recommendationUrl);
+    }
+
+    private static CheckPageModel.ProductCardView productCard(LaptopOffer offer, PublicCatalogCard card) {
+        String name = displayName(offer);
+        String meta = productMeta(offer);
+        String imageUrl = card == null ? null : card.imageUrl();
+        return new CheckPageModel.ProductCardView(
+                offer.id() > 0 ? offer.id() : null, name, imageUrl, meta, offer.priceWon(),
+                LaptopDisplayTextPolicy.needsSeparateWindowsCost(offer.os()));
+    }
+
+    private static String displayName(LaptopOffer offer) {
+        return LaptopDisplayTextPolicy.displayName(offer.name(), offer.ramGb(), offer.storageGb(),
+                LaptopDisplayTextPolicy.humanizeOs(offer.os()));
+    }
+
+    private static String productMeta(LaptopOffer offer) {
+        List<String> parts = new ArrayList<>();
+        String cpu = offer.cpu();
+        if (cpu == null || cpu.isBlank()) {
+            cpu = LaptopDisplayTextPolicy.cpuLabel(offer.cpuManufacturer(), offer.cpu());
+        }
+        if (cpu != null && !cpu.isBlank()) {
+            parts.add(cpu.trim());
+        }
+        if (offer.ramGb() != null || offer.storageGb() != null) {
+            List<String> capacity = new ArrayList<>();
+            if (offer.ramGb() != null) capacity.add(offer.ramGb() + "GB");
+            if (offer.storageGb() != null) capacity.add(offer.storageGb() + "GB");
+            parts.add(String.join("/", capacity));
+        }
+        return String.join(" · ", parts);
     }
 
     private String normalizeTargetOs(CheckForm form) {
