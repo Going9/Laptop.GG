@@ -26,7 +26,6 @@ public class LaptopDetailService {
     private final LaptopRepository laptops;
     private final LaptopPriceFreshnessPolicy priceFreshness;
     private final LaptopOfferPriceHistoryRepository offerPrices;
-    private final LaptopSpecEvidenceRepository specEvidence;
     private final RecommendationEngine engine;
     private final boolean affiliateOnly;
 
@@ -34,13 +33,11 @@ public class LaptopDetailService {
             LaptopRepository laptops,
             LaptopPriceFreshnessPolicy priceFreshness,
             LaptopOfferPriceHistoryRepository offerPrices,
-            LaptopSpecEvidenceRepository specEvidence,
             RecommendationEngine engine,
             @Value("${LAPTOPGG_AFFILIATE_ONLY:true}") boolean affiliateOnly) {
         this.laptops = laptops;
         this.priceFreshness = priceFreshness;
         this.offerPrices = offerPrices;
-        this.specEvidence = specEvidence;
         this.engine = engine;
         this.affiliateOnly = affiliateOnly;
     }
@@ -78,13 +75,8 @@ public class LaptopDetailService {
         }
         sameFamily.sort(Comparator.comparing(PublicCatalogCard::id).reversed());
         List<PublicCatalogCard> similar = similarProducts(laptop, offer, assessment, published);
-        List<LaptopSpecsView.SpecEvidenceView> evidence = specEvidence
-                .findByLaptopIdOrderByFieldAsc(laptopId).stream()
-                .map(row -> new LaptopSpecsView.SpecEvidenceView(
-                        row.getField(), row.getValue(), row.getSourceType(), row.getSourceUrl(), row.getVerifiedAt()))
-                .toList();
         return new LaptopDetailPageData(detail, List.copyOf(history), laptop.getPriceCheckedAt(),
-                assessment, List.copyOf(sameFamily), similar, evidence, engine.generalCautions(offer));
+                assessment, List.copyOf(sameFamily), similar, engine.generalCautions(offer));
     }
 
     private List<PublicCatalogCard> similarProducts(Laptop current, LaptopOffer offer, Assessment assessment,

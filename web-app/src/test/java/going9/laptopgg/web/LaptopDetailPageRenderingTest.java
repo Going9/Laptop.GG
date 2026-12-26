@@ -4,7 +4,6 @@ import going9.laptopgg.catalog.DisplayColor;
 import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDetailPageData;
 import going9.laptopgg.catalog.LaptopDetailService;
-import going9.laptopgg.catalog.LaptopSpecsView;
 import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.comment.CommentModels;
 import going9.laptopgg.comment.CommentService;
@@ -166,7 +165,7 @@ class LaptopDetailPageRenderingTest {
     }
 
     @Test
-    void detailShowsPurposeFitsRelatedProductsAndEvidenceSources() throws Exception {
+    void detailShowsPurposeFitsAndRelatedProducts() throws Exception {
         LaptopDetail base = detail(18L, 1_490_000, 0);
         Assessment assessment = new Assessment(
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT, Purpose.CODING, Fit.POSSIBLE,
@@ -178,9 +177,7 @@ class LaptopDetailPageRenderingTest {
                 "Ryzen 7", 16, 512, Instant.parse("2026-12-25T00:00:00Z"), "1920x1200");
         LaptopDetailPageData data = new LaptopDetailPageData(
                 base, List.of(), Instant.parse("2026-12-25T00:00:00Z"), assessment,
-                List.of(family), List.of(similar),
-                List.of(new LaptopSpecsView.SpecEvidenceView("resolution", "1920x1200", "MANUFACTURER",
-                        "https://example.com/spec", Instant.parse("2026-12-20T03:00:00Z"))));
+                List.of(family), List.of(similar), List.of());
         when(detailService.getPage(18L)).thenReturn(data);
         when(commentService.listByLaptop(18L)).thenReturn(List.of());
 
@@ -190,10 +187,10 @@ class LaptopDetailPageRenderingTest {
 
         assertThat(html).contains("용도별 판정", "class=\"judge\"", "문서 작업", "충분", "코딩", "가능", "고사양 게임", "부족",
                 "같은 모델의 다른 구성", "패밀리 구성",
-                "비슷한 제품", "비슷한 노트북", "근거와 확인 시점", "해상도 1920x1200",
-                "제조사", "https://example.com/spec", "2026-12-20T03:00:00Z", "2026-12-20 확인")
+                "비슷한 제품", "비슷한 노트북")
                 .doesNotContain("이런 분께 맞아요", "할 수는 있지만 여유가 적어요", "이런 분께는 맞지 않아요",
-                        "fit-summary", "fit-column", "감수할 점", "고사양 게임에는 성능이 부족해요.");
+                        "fit-summary", "fit-column", "감수할 점", "고사양 게임에는 성능이 부족해요.",
+                        "근거와 확인 시점", "evidence-panel", "evidence-list");
     }
 
     @Test
@@ -338,33 +335,13 @@ class LaptopDetailPageRenderingTest {
     }
 
     @Test
-    void evidenceVerifiedDateUsesSeoulMidnightBoundary() throws Exception {
-        LaptopDetail base = detail(20L, 1_490_000, 0);
-        LaptopDetailPageData data = new LaptopDetailPageData(
-                base, List.of(), Instant.parse("2026-12-25T00:00:00Z"),
-                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()),
-                List.of(), List.of(),
-                List.of(new LaptopSpecsView.SpecEvidenceView("resolution", "1920x1200", "MANUFACTURER",
-                        "https://example.com/spec", Instant.parse("2026-12-19T18:00:00Z"))));
-        when(detailService.getPage(20L)).thenReturn(data);
-        when(commentService.listByLaptop(20L)).thenReturn(List.of());
-
-        String html = mockMvc.perform(get("/laptops/20"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains(
-                "datetime=\"2026-12-19T18:00:00Z\">2026-12-20 확인</time>");
-    }
-
-    @Test
     void detailCautionsUseGeneralCautionsAndHideWhenEmpty() throws Exception {
         LaptopDetail base = detail(19L, 1_490_000, 0);
         LaptopDetailPageData withCautions = new LaptopDetailPageData(
                 base, List.of(), Instant.parse("2026-12-25T00:00:00Z"),
                 new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT, Purpose.HEAVY_GAME, Fit.INSUFFICIENT),
                         3, 1, List.of()),
-                List.of(), List.of(), List.of(),
+                List.of(), List.of(),
                 List.of(new going9.laptopgg.recommendation.Note("RAM_LOW",
                         "RAM이 8GB라 여러 프로그램을 함께 켜면 부족할 수 있어요.")));
         when(detailService.getPage(19L)).thenReturn(withCautions);
@@ -375,31 +352,6 @@ class LaptopDetailPageRenderingTest {
         assertThat(html).contains("감수할 점", "caution-mark",
                 "RAM이 8GB라 여러 프로그램을 함께 켜면 부족할 수 있어요.")
                 .doesNotContain("고사양 게임에는 성능이 부족해요.");
-    }
-
-    @Test
-    void evidenceValuesAreHumanizedWithoutRawBooleanValues() throws Exception {
-        LaptopDetail base = detail(33L, 1_490_000, 0);
-        LaptopDetailPageData data = new LaptopDetailPageData(
-                base, List.of(), Instant.parse("2026-12-25T00:00:00Z"),
-                new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()),
-                List.of(), List.of(),
-                List.of(
-                        new LaptopSpecsView.SpecEvidenceView("ramReplaceable", "false", "MANUFACTURER",
-                                null, Instant.parse("2026-12-20T03:00:00Z")),
-                        new LaptopSpecsView.SpecEvidenceView("supportsPdCharging", "true", "MANUFACTURER",
-                                null, Instant.parse("2026-12-20T03:00:00Z")),
-                        new LaptopSpecsView.SpecEvidenceView("brightness", "300", "MANUFACTURER",
-                                null, Instant.parse("2026-12-20T03:00:00Z"))));
-        when(detailService.getPage(33L)).thenReturn(data);
-        when(commentService.listByLaptop(33L)).thenReturn(List.of());
-
-        String html = mockMvc.perform(get("/laptops/33"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains("RAM 교체 불가", "USB-C 충전 지원", "밝기 300니트")
-                .doesNotContain("RAM 교체 가능 false", "supportsPdCharging", "USB-C 충전 true");
     }
 
     private static long countOccurrences(String text, String needle) {

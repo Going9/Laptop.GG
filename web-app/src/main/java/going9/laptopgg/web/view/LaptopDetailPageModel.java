@@ -7,7 +7,6 @@ import going9.laptopgg.web.LaptopDetailResponse;
 import going9.laptopgg.web.dto.request.CommentRequest;
 import going9.laptopgg.web.dto.response.CommentResponse;
 
-import java.time.Instant;
 import java.util.List;
 
 public record LaptopDetailPageModel(
@@ -25,7 +24,6 @@ public record LaptopDetailPageModel(
         List<String> specIssues,
         List<PublicCatalogCard> sameFamilyConfigurations,
         List<PublicCatalogCard> similarProducts,
-        List<EvidenceView> evidence,
         List<String> cautions,
         boolean purchasable,
         String unavailableReason,
@@ -40,17 +38,5 @@ public record LaptopDetailPageModel(
     public String getDisplayName() {
         return LaptopDisplayTextPolicy.displayName(laptopDetail.name(), laptopDetail.ramSize(),
                 laptopDetail.storageCapacity(), laptopDetail.os());
-    }
-
-    public record EvidenceView(
-            String field,
-            String fieldLabel,
-            String value,
-            String sourceType,
-            String sourceTypeLabel,
-            String sourceUrl,
-            Instant verifiedAt,
-            String verifiedDate
-    ) {
     }
 }

@@ -14,23 +14,9 @@ public record LaptopDetailPageData(
         Assessment assessment,
         List<PublicCatalogCard> sameFamilyConfigurations,
         List<PublicCatalogCard> similarProducts,
-        List<LaptopSpecsView.SpecEvidenceView> evidence,
         List<Note> generalCautions
 ) {
     public LaptopDetailPageData {
         generalCautions = generalCautions == null ? List.of() : List.copyOf(generalCautions);
-    }
-
-    public LaptopDetailPageData(
-            LaptopDetail detail,
-            List<PriceRecord> priceHistory,
-            Instant priceCheckedAt,
-            Assessment assessment,
-            List<PublicCatalogCard> sameFamilyConfigurations,
-            List<PublicCatalogCard> similarProducts,
-            List<LaptopSpecsView.SpecEvidenceView> evidence
-    ) {
-        this(detail, priceHistory, priceCheckedAt, assessment, sameFamilyConfigurations,
-                similarProducts, evidence, List.of());
     }
 }

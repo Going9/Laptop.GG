@@ -1131,11 +1131,6 @@ legend { padding: 0; }
 .finds > li > a > strong, .chosen > .price-inline, .chosen > strong { font-size: 18px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
 .related-list b { font-size: 16px; }
 .related-list a:hover b { text-decoration: underline; text-underline-offset: .18em; }
-.evidence-list { display: grid; margin-top: 4px; }
-.evidence-list li { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-.evidence-list li:last-child { border-bottom: 0; }
-.evidence-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--sub); font-size: 13px; }
-.evidence-meta a { color: var(--link); text-decoration: underline; text-underline-offset: .18em; }
 .comment-form, .comment-inline-form, .comment-delete-form { display: grid; gap: 12px; margin-top: 14px; }
 .comment-form-grid { display: grid; gap: 12px; }
 .comment-form label, .comment-inline-form label, .comment-delete-form label { display: grid; gap: 6px; font-size: 14px; }

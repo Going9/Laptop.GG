@@ -279,20 +279,6 @@
                 </ul>
             </section>
 
-            <details class="card fold evidence-panel" th:if="${not #lists.isEmpty(laptopPage.evidence)}">
-                <summary class="card-h" id="evidence-title">근거와 확인 시점</summary>
-                <ul class="evidence-list">
-                    <li th:each="row : ${laptopPage.evidence}">
-                        <span class="evidence-field" th:text="${row.fieldLabel + ' ' + (row.value ?: '')}">해상도 1920x1200</span>
-                        <span class="evidence-meta">
-                            <span th:text="${row.sourceTypeLabel}">제조사</span>
-                            <a th:if="${row.sourceUrl != null}" th:href="${row.sourceUrl}" rel="noreferrer">출처</a>
-                            <time th:datetime="${row.verifiedAt}" th:text="${row.verifiedDate + ' 확인'}">2026-12-20 확인</time>
-                        </span>
-                    </li>
-                </ul>
-            </details>
-
             <details class="card fold comment-panel" th:attr="open=${commentOpen != null and commentOpen ? 'open' : null}">
                 <summary class="card-h" id="comments-title"><span>사용자 의견 <span class="comment-count" th:text="${#lists.size(laptopPage.comments)} + '개'"></span></span></summary>
                 <p class="form-error" role="alert" th:if="${commentError != null}" th:text="${commentError}"></p>
