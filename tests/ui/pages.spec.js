@@ -540,9 +540,9 @@ test('home: pending submit state blocks double submit and restores after back', 
   await textarea.fill('대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.');
   await button.click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(button).toHaveText('조건을 정리하고 있어요');
+  await expect(button).toHaveText('노트북을 찾고 있어요');
   await expect(button).toHaveAttribute('aria-disabled', 'true');
-  await expect(status).toHaveText('조건을 정리하고 있어요');
+  await expect(status).toHaveText('노트북을 찾고 있어요');
   await expect(status).toHaveAttribute('role', 'status');
   await expect(status).toHaveAttribute('aria-live', 'polite');
   await expect(page.locator('.interpret-form')).toHaveAttribute('aria-busy', 'true');
@@ -554,14 +554,14 @@ test('home: pending submit state blocks double submit and restores after back', 
   expect(submits).toHaveLength(3);
   expect(submits[0]).toEqual({
     defaultPrevented: false,
-    text: '조건을 정리하고 있어요',
-    status: '조건을 정리하고 있어요',
+    text: '노트북을 찾고 있어요',
+    status: '노트북을 찾고 있어요',
     busy: 'true',
   });
   for (const blocked of submits.slice(1)) {
     expect(blocked.defaultPrevented).toBe(true);
-    expect(blocked.text).toBe('조건을 정리하고 있어요');
-    expect(blocked.status).toBe('조건을 정리하고 있어요');
+    expect(blocked.text).toBe('노트북을 찾고 있어요');
+    expect(blocked.status).toBe('노트북을 찾고 있어요');
   }
 
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
@@ -604,15 +604,15 @@ test('home: pending submit state recovers after 15 seconds', async ({ page }) =>
   const sentence = '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.';
   await textarea.fill(sentence);
   await button.click();
-  await expect(button).toHaveText('조건을 정리하고 있어요');
+  await expect(button).toHaveText('노트북을 찾고 있어요');
   await expect(button).toHaveAttribute('aria-disabled', 'true');
-  await expect(status).toHaveText('조건을 정리하고 있어요');
+  await expect(status).toHaveText('노트북을 찾고 있어요');
   await expect(page.locator('.interpret-form')).toHaveAttribute('aria-busy', 'true');
 
   await page.clock.fastForward(14999);
-  await expect(button).toHaveText('조건을 정리하고 있어요');
+  await expect(button).toHaveText('노트북을 찾고 있어요');
   await expect(button).toHaveAttribute('aria-disabled', 'true');
-  await expect(status).toHaveText('조건을 정리하고 있어요');
+  await expect(status).toHaveText('노트북을 찾고 있어요');
   await expect(page.locator('.interpret-form')).toHaveAttribute('aria-busy', 'true');
   await button.evaluate(node => node.click());
   await button.evaluate(node => node.focus());
@@ -634,6 +634,194 @@ test('home: pending submit state recovers after 15 seconds', async ({ page }) =>
   await button.click();
   await expect(page).toHaveURL(/\/recommends\?/);
   expect(errors).toEqual([]);
+});
+
+test('sentence cards: AI complete goes straight to result and edit keeps full form prefilled', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  const sentence = '가짜AI:완료 대학생이고 매일 통학해요.';
+  await page.getByLabel('원하는 노트북', { exact: true }).fill(sentence);
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  expect(page.url()).not.toContain('/recommends/ask');
+  expect(decodeURIComponent(page.url())).not.toContain('가짜AI');
+  expect(decodeURIComponent(page.url())).not.toContain('통학');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+  await expect(page.locator('.condition-line')).toHaveText(
+    '문서·강의, 영상 편집, 롤·발로란트 · 매일 휴대 · 120만원 · 윈도우');
+  await expect(page.locator('#main-content')).not.toContainText('가짜AI');
+  await expect(page.locator('#main-content')).not.toContainText('통학');
+  await layout(page);
+
+  await page.getByRole('link', { name: '조건 바꾸기', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\?/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 조건을 골라 주세요');
+  await expect(page.getByLabel('최대 예산 (만원)')).toHaveValue('120');
+  await expect(page.locator('input[name="purpose"][value="DOCUMENT"]')).toBeChecked();
+  await expect(page.locator('input[name="also"][value="VIDEO_EDIT"]')).toBeChecked();
+  await expect(page.locator('input[name="also"][value="LIGHT_GAME"]')).toBeChecked();
+  await expect(page.locator('input[name="carry"][value="DAILY"]')).toBeChecked();
+  await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('sentence cards: one missing item skips progress and budget presets and direct input work', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  await page.getByLabel('원하는 노트북', { exact: true }).fill('가짜AI:예산빼기 통학 문장');
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/recommends\/ask\?/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('예산은 얼마까지 괜찮으세요?');
+  await expect(page.locator('.card-progress')).toHaveCount(0);
+  await expect(page.locator('.card-choice-form button')).toHaveText([
+    '80만원', '100만원', '120만원', '150만원', '200만원', '300만원']);
+  await expect(page.getByRole('button', { name: '확인', exact: true })).toBeVisible();
+  await expect(page.getByLabel('예산 직접 입력 (만원)')).toBeVisible();
+  expect(page.url()).not.toContain('통학');
+  await layout(page);
+
+  const budgetInput = page.getByLabel('예산 직접 입력 (만원)');
+  await budgetInput.fill('130');
+  await page.getByRole('button', { name: '확인', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+  await expect(page.locator('.condition-line')).toHaveText(
+    '문서·강의, 영상 편집, 롤·발로란트 · 매일 휴대 · 130만원 · 윈도우');
+
+  await page.goto('/recommends/ask?purpose=DOCUMENT&budget=&carry=DAILY&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('예산은 얼마까지 괜찮으세요?');
+  await expect(page.locator('.card-progress')).toHaveCount(0);
+  await page.getByRole('button', { name: '150만원', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  await expect(page.locator('.condition-line')).toHaveText(
+    '문서·강의 · 매일 휴대 · 150만원 · 윈도우');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('sentence cards: four missing questions in order with progress, back and prefilled edit form', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  const raw = '가짜AI:넷빼기 아무 조건도 없는 문장';
+  await page.getByLabel('원하는 노트북', { exact: true }).fill(raw);
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/recommends\/ask\?/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('주로 무엇을 하세요?');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.locator('.card-progress')).toHaveText('1 / 4');
+  await expect(page.locator('.card-choice-form button')).toHaveCount(7);
+  await expect(page.locator('.card-choice-form button')).toHaveText([
+    '문서·강의', '코딩', '사진·디자인', '영상 편집', '롤·발로란트', '고사양 게임', 'CAD·3D']);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow');
+  await expect(page.locator('#main-content')).not.toContainText('아무 조건도 없는 문장');
+  const choiceHeights = await page.locator('.card-choices button').evaluateAll(nodes =>
+    nodes.map(node => node.getBoundingClientRect().height));
+  expect(choiceHeights.length).toBe(7);
+  for (const height of choiceHeights) expect(height).toBeGreaterThanOrEqual(48);
+  await layout(page);
+
+  await page.getByRole('button', { name: '코딩', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('예산은 얼마까지 괜찮으세요?');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.locator('.card-progress')).toHaveText('2 / 4');
+  await expect(page.locator('.card-choice-form button')).toHaveText([
+    '80만원', '100만원', '120만원', '150만원', '200만원', '300만원']);
+  const budgetHeights = await page.locator('.card-choices button, .card-budget-form button').evaluateAll(nodes =>
+    nodes.map(node => node.getBoundingClientRect().height));
+  for (const height of budgetHeights) expect(height).toBeGreaterThanOrEqual(48);
+  await layout(page);
+
+  await page.getByLabel('예산 직접 입력 (만원)').fill('130');
+  await page.getByRole('button', { name: '확인', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('얼마나 들고 다니세요?');
+  await expect(page.locator('.card-progress')).toHaveText('3 / 4');
+  await expect(page.locator('input[name="budget"]').first()).toHaveValue('130');
+  await expect(page.locator('.card-choice-form button')).toHaveText([
+    '매일 들고 다녀요', '가끔 들고 다녀요', '거의 집에서 써요']);
+  await layout(page);
+
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('예산은 얼마까지 괜찮으세요?');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.locator('.card-progress')).toHaveText('2 / 4');
+  await page.getByRole('button', { name: '150만원', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('얼마나 들고 다니세요?');
+  await expect(page.locator('.card-progress')).toHaveText('3 / 4');
+  await page.getByRole('button', { name: '가끔 들고 다녀요', exact: true }).click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('어떤 노트북이 좋으세요?');
+  await expect(page.locator('.card-progress')).toHaveText('4 / 4');
+  await expect(page.locator('.card-choice-form button')).toHaveText([
+    '윈도우 노트북', '맥북', '둘 다 괜찮아요', '윈도우를 따로 사서 설치할게요']);
+  await layout(page);
+
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('얼마나 들고 다니세요?');
+  await page.getByRole('button', { name: '거의 집에서 써요', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('어떤 노트북이 좋으세요?');
+  await page.getByRole('button', { name: '윈도우를 따로 사서 설치할게요', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+  await expect(page.locator('.condition-line')).toHaveText(
+    '코딩 · 거의 집에서 · 150만원 · 윈도우 직접 설치');
+  expect(page.url()).not.toContain('가짜AI');
+  expect(decodeURIComponent(page.url())).not.toContain('아무 조건도');
+  await layout(page);
+
+  await page.getByRole('link', { name: '조건 바꾸기', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\?/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 조건을 골라 주세요');
+  await expect(page.getByLabel('최대 예산 (만원)')).toHaveValue('150');
+  await expect(page.locator('input[name="purpose"][value="CODING"]')).toBeChecked();
+  await expect(page.locator('input[name="carry"][value="HOME"]')).toBeChecked();
+  await expect(page.locator('input[name="os"][value="WINDOWS_PREINSTALLED"]')).toBeChecked();
+  await expect(page.locator('input[name="os"][value="WINDOWS_SELF_INSTALL"]')).toBeChecked();
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('sentence cards: invalid edited value reasks that question and keeps valid conditions', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends/ask?purpose=DOCUMENT&budget=1200000&carry=BAD_CARRY&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('얼마나 들고 다니세요?');
+  await expect(page.locator('input[name="budget"]').first()).toHaveValue('1200000');
+  await expect(page.locator('input[name="os"]').first()).toHaveValue('WINDOWS_PREINSTALLED');
+  await page.goto('/recommends/ask?purpose=DOCUMENT&budget=1200000&carry=DAILY&os=NOT_AN_OS');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('어떤 노트북이 좋으세요?');
+  await expect(page.locator('input[name="carry"]').first()).toHaveValue('DAILY');
+  await page.goto('/recommends/ask?purpose=NOT_A_PURPOSE&budget=1200000&carry=DAILY&os=WINDOWS_PREINSTALLED');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('주로 무엇을 하세요?');
+  await expect(page.locator('input[name="budget"]').first()).toHaveValue('1200000');
+  await expect(page.locator('input[name="carry"]').first()).toHaveValue('DAILY');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('sentence cards: GET forms work without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: 'http://127.0.0.1:18080', javaScriptEnabled: false, locale: 'ko-KR',
+    viewport: { width: 360, height: 800 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.getByLabel('원하는 노트북', { exact: true }).fill('가짜AI:둘빼기');
+    await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('얼마나 들고 다니세요?');
+    await page.getByRole('button', { name: '매일 들고 다녀요', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('어떤 노트북이 좋으세요?');
+    await page.getByRole('button', { name: '맥북', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
+    await expect(page.locator('.condition-line')).toHaveText(
+      '문서·강의, 영상 편집, 롤·발로란트 · 매일 휴대 · 120만원 · 맥');
+  } finally {
+    await context.close();
+  }
 });
 
 test('form: sticky submit bar stays reachable and clears controls at 360x800', async ({ page }, info) => {

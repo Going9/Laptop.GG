@@ -1,15 +1,27 @@
 package going9.laptopgg.ui;
 
 import going9.laptopgg.LaptopGgApplication;
+import going9.laptopgg.ai.InterpretedNeeds;
+import going9.laptopgg.ai.NeedsInterpreter;
+import going9.laptopgg.ai.Source;
+import going9.laptopgg.recommendation.Carry;
+import going9.laptopgg.recommendation.OsChoice;
+import going9.laptopgg.recommendation.Priority;
+import going9.laptopgg.recommendation.Purpose;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.time.Clock;
+import java.util.List;
+import java.util.Set;
 
 // Test classpath only: production jars contain neither fixtures nor this entry point.
 public final class UiTestServer {
@@ -34,6 +46,46 @@ public final class UiTestServer {
 
     @TestConfiguration(proxyBeanMethods = false)
     public static class UiFixtureConfiguration {
+        @Bean
+        @Primary
+        public NeedsInterpreter uiNeedsInterpreter(@Qualifier("needsInterpreter") NeedsInterpreter real) {
+            return new NeedsInterpreter(null, Clock.systemUTC()) {
+                @Override
+                public InterpretedNeeds interpret(String text, String clientKey) {
+                    InterpretedNeeds fake = fakeAiNeeds(text);
+                    return fake != null ? fake : real.interpret(text, clientKey);
+                }
+            };
+        }
+
+        private static InterpretedNeeds fakeAiNeeds(String text) {
+            if (text == null || !text.contains("가짜AI:")) {
+                return null;
+            }
+            List<Purpose> also = List.of(Purpose.VIDEO_EDIT, Purpose.LIGHT_GAME);
+            if (text.contains("완료")) {
+                return new InterpretedNeeds(1_200_000, Purpose.DOCUMENT, also, Carry.DAILY,
+                        List.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
+                        null, null, null, null, null, null, Set.of(), List.of(), List.of(), Source.AI);
+            }
+            if (text.contains("예산빼기")) {
+                return new InterpretedNeeds(null, Purpose.DOCUMENT, also, Carry.DAILY,
+                        List.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
+                        null, null, null, null, null, null, Set.of(), List.of(), List.of(), Source.AI);
+            }
+            if (text.contains("둘빼기")) {
+                return new InterpretedNeeds(1_200_000, Purpose.DOCUMENT, also, null,
+                        List.of(), false, Priority.BALANCED,
+                        null, null, null, null, null, null, Set.of(), List.of(), List.of(), Source.AI);
+            }
+            if (text.contains("넷빼기")) {
+                return new InterpretedNeeds(null, null, List.of(), null,
+                        List.of(), false, Priority.BALANCED,
+                        null, null, null, null, null, null, Set.of(), List.of(), List.of(), Source.AI);
+            }
+            return null;
+        }
+
         @Bean
         public ApplicationRunner uiFixtures(DataSource dataSource) {
             return args -> {
