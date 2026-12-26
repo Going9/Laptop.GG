@@ -22,6 +22,11 @@ public class NeedsInterpreter {
             - primaryPurpose와 secondaryPurposes는 DOCUMENT, CODING, PHOTO_DESIGN, VIDEO_EDIT, LIGHT_GAME, HEAVY_GAME, CAD_3D 중에서 고른다.
             - carry는 DAILY, SOMETIMES, HOME 중 하나다.
             - allowedOs는 WINDOWS_PREINSTALLED, WINDOWS_SELF_INSTALL, MACOS 중에서 고른다.
+              윈도우만 언급하면 WINDOWS_PREINSTALLED만 고른다.
+              프리도스도 괜찮다거나 윈도우를 직접 설치하겠다거나 윈도우가 없어도 된다거나 윈도우 미포함도 괜찮다거나 윈도우 라이선스·제품키가 있다는 등 직접 설치할 근거가 분명할 때만 WINDOWS_SELF_INSTALL을 함께 고른다.
+              프리도스는 싫다거나 프리도스 말고, 윈도우 설치된 걸로, 직접 설치하기 싫다거나 윈도우 라이선스가 없다는 등 반대 표현은 직접 설치로 해석하지 않는다.
+              포토샵 등 운영체제와 무관한 프로그램을 직접 설치한다는 말은 운영체제 직접 설치 근거가 아니다. 상관없·문제없·관계없은 거절이 아니라 수용이다.
+              맥과 윈도우를 함께 적으면 MACOS와 WINDOWS_PREINSTALLED를 고른다. 운영체제를 적지 않으면 비워 둔다.
             - priority는 BALANCED, PERFORMANCE, PORTABILITY 중 하나다.
             - maxWeightKg는 kg, minRamGb와 minStorageGb는 GB, minScreenInch와 maxScreenInch는 정수 인치다.
             - must는 weight, ram, ramUpgrade, storage, screen 중 사용자가 꼭·무조건·필수라고 말한 조건에만 넣는다.
