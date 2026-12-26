@@ -6,12 +6,12 @@ import going9.laptopgg.ai.Question;
 import going9.laptopgg.ai.Source;
 import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.catalog.PublicCatalog;
-import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Purpose;
+import going9.laptopgg.web.view.HomeRecentItem;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
@@ -90,7 +90,9 @@ public class HomePageController {
     }
 
     private Map<String, Object> homeModel(String interpretText, String interpretError) {
-        List<PublicCatalogCard> recent = catalog.affordableEligible(4);
+        List<HomeRecentItem> recent = catalog.affordableEligible(4).stream()
+                .map(HomeRecentItem::from)
+                .toList();
         Map<String, Object> model = new LinkedHashMap<>();
         model.put("recent", recent);
         model.put("interpretText", interpretText == null ? "" : interpretText);

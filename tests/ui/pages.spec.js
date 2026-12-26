@@ -81,6 +81,12 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
     nodes.map(node => Math.round(node.getBoundingClientRect().top)));
   expect(new Set(navTops).size).toBe(1);
 
+  const seenInput = await page.locator('#check-q').boundingBox();
+  const seenButton = await page.locator('.seen .button').boundingBox();
+  expect(Math.abs((seenInput.y + seenInput.height / 2) - (seenButton.y + seenButton.height / 2)))
+    .toBeLessThanOrEqual(1.5);
+  expect(seenButton.x).toBeGreaterThanOrEqual(seenInput.x + seenInput.width - 1);
+
   // Second entry.
   await page.locator('#check-q').fill('테스트 노트북');
   await page.getByRole('button', { name: '확인하기', exact: true }).click();
@@ -103,6 +109,14 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   const recentPrices = (await page.locator('.recent-item .goods-price').allTextContents())
     .map(text => Number(text.replace(/[^\d]/g, '')));
   expect(recentPrices).toEqual([...recentPrices].sort((a, b) => a - b));
+  const freedosCard = page.locator('.recent-item').filter({ hasText: 'MSI 프리도스 게이밍 15' });
+  await expect(freedosCard.locator('.goods-note')).toHaveText('윈도우 구입비 별도');
+  const freedosPrice = await freedosCard.locator('.goods-price').boundingBox();
+  const freedosNote = await freedosCard.locator('.goods-note').boundingBox();
+  expect(freedosNote.y).toBeGreaterThanOrEqual(freedosPrice.y + freedosPrice.height - 1);
+  const trimmedNameCard = page.locator('.recent-item').filter({ hasText: 'MSI 모던 A16 LE J1M-R7' });
+  await expect(trimmedNameCard.locator('.recent-name')).toHaveText('MSI 모던 A16 LE J1M-R7');
+  await expect(trimmedNameCard.locator('.goods-note')).toHaveCount(0);
   await expect(page.locator('.price-tag')).toHaveCount(0);
   const priceStyle = await page.locator('.recent-item .goods-price').first().evaluate(node => ({
     size: parseFloat(getComputedStyle(node).fontSize), weight: Number(getComputedStyle(node).fontWeight),
@@ -375,6 +389,10 @@ test('form: presets, limits, details, keyboard and share/tracking', async ({ pag
   const errors = guardConsole(page);
   await page.goto('/recommends');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('노트북 조건을 골라 주세요');
+  const restartLink = page.locator('.form-restart a');
+  await expect(restartLink).toHaveText('처음부터 다시 고르기');
+  await expect(restartLink).toHaveClass(/\bbutton\b/);
+  await expect(restartLink).not.toHaveClass(/text-link/);
   await expect(page.locator('.form-heading .section-lead')).toHaveCount(0);
   await expect(page.locator('#main-content')).not.toContainText(
     '예산과 하는 일, 들고 다니는 빈도를 알려 주시면 맞는 제품을 골라 드려요.');
@@ -959,6 +977,37 @@ test('question card: chosen answer gets a busy spinner, blocks double presses an
   expect(errors).toEqual([]);
 });
 
+test('question card: recovers after 15 seconds so the answer can be retried', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.clock.install({ time: new Date('2026-12-26T09:00:00') });
+  await page.goto('/recommends/ask?purpose=DOCUMENT&budget=1200000&carry=DAILY');
+  await page.clock.pauseAt(new Date('2026-12-26T09:00:10'));
+  await page.evaluate(() => {
+    window.__askHolds = [];
+    document.querySelectorAll('[data-ask-form]').forEach(form => form.addEventListener('submit', event => {
+      window.__askHolds.push(event.defaultPrevented);
+      event.preventDefault();
+    }));
+  });
+  const choice = page.getByRole('button', { name: '맥북', exact: true });
+  await choice.click();
+  await expect(choice).toHaveClass(/busy/);
+  await expect(choice.locator('.spin')).toBeVisible();
+  await page.clock.fastForward(14999);
+  await expect(choice).toHaveClass(/busy/);
+  await page.clock.fastForward(1);
+  await expect(choice).not.toHaveClass(/busy/);
+  await expect(choice.locator('.spin')).toBeHidden();
+  await expect(choice.locator('svg')).toBeVisible();
+  await expect(choice).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.ask')).not.toHaveAttribute('aria-busy', 'true');
+
+  await choice.click();
+  await expect(choice).toHaveClass(/busy/);
+  expect(await page.evaluate(() => window.__askHolds)).toEqual([false, false]);
+  expect(errors).toEqual([]);
+});
+
 test('sentence cards: invalid edited value reasks that question and keeps valid conditions', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/recommends/ask?purpose=DOCUMENT&budget=1200000&carry=BAD_CARRY&os=WINDOWS_PREINSTALLED');
@@ -1265,6 +1314,23 @@ test('check: 내 조건 uses the same purpose-to-OS question order', async ({ pa
   ]);
   await expect(page.locator('#main-content')).not.toContainText('등록 상품으로 점검해요');
   await expect(page.locator('#main-content')).not.toContainText('3개까지 고를 수 있어요');
+  const legendGeometry = await page.evaluate(() => [...document.querySelectorAll('.check-form > fieldset.form-group')].map(fieldset => {
+    const legend = fieldset.querySelector('legend');
+    const card = fieldset.getBoundingClientRect();
+    const title = legend.getBoundingClientRect();
+    const text = legend.textContent.trim();
+    return {
+      text,
+      inside: title.top >= card.top + 8 && title.left >= card.left + 8
+        && title.right <= card.right - 8 && title.bottom <= card.bottom - 8,
+      topGap: title.top - card.top,
+    };
+  }));
+  expect(legendGeometry.map(item => item.text)).toEqual(['상품 정보', '내 조건']);
+  for (const item of legendGeometry) {
+    expect(item.inside, item.text).toBe(true);
+    expect(item.topGap, item.text).toBeGreaterThanOrEqual(12);
+  }
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -1416,6 +1482,8 @@ test('results: B absent single card, empty proposal link and long error screens'
   await expect(page.locator('.empty-footer [data-share-result]')).toBeAttached();
   const catalogLink = page.getByRole('link', { name: '노트북 도감 보기', exact: true });
   await expect(catalogLink).toHaveAttribute('href', '/laptops');
+  await expect(catalogLink).toHaveClass(/\bbutton\b/);
+  await expect(catalogLink).not.toHaveClass(/text-link/);
   const footer = await page.locator('.empty-footer').evaluate(node => {
     const style = getComputedStyle(node);
     return { columnGap: parseFloat(style.columnGap), rowGap: parseFloat(style.rowGap) };
@@ -1462,6 +1530,9 @@ test('results: B absent single card, empty proposal link and long error screens'
   await expect(page.locator('.error-panel[role="alert"]')).toBeVisible();
   await expect(page.getByRole('heading', { name: '입력한 조건을 확인해 주세요' })).toBeVisible();
   await expect(page.locator('.error-panel')).toContainText('예산은 0원보다 커야 해요');
+  const errorRestart = page.getByRole('link', { name: '처음부터 고르기', exact: true });
+  await expect(errorRestart).toHaveClass(/\bbutton\b/);
+  await expect(errorRestart).not.toHaveClass(/text-link/);
   await layout(page);
   expect(errors.filter(message => !message.includes('Failed to load resource'))).toEqual([]);
 });
@@ -1562,6 +1633,7 @@ test('result alignment: shared subgrid rows, aligned price/buttons and 360px lay
   for (const card of ['.pick-a', '.pick-b']) {
     await expect(page.locator(`${card} .note-caution`).first()).toBeVisible();
     await expect(page.locator(`${card} .note-unknown`).first()).toBeVisible();
+    await expect(page.locator(`${card} .note-unknown`)).toContainText('화면 색 범위는 확인하지 못했어요.');
     await expect(page.locator(`${card} .notes li`)).not.toHaveCount(0);
     await expect(page.locator(`${card} .notes li svg`)).toHaveCount(await page.locator(`${card} .notes li`).count());
   }
@@ -1762,7 +1834,7 @@ test('home: waiting card appears immediately with the sentence and stable band h
   const lower = page.locator('.seen');
   const beforeBand = await band.boundingBox();
   const beforeLower = await lower.boundingBox();
-  const sentence = '대학생이고 <b>매일</b> 통학해요. 예산은 120만원이에요.';
+  const sentence = '대학생이고 <b>매일</b> 통학해요. 가끔 롤도 하고 영상 편집도 배워 보고 싶어요. 예산은 120만원이에요.';
   await page.locator('#needs-text').fill(sentence);
   await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
 
@@ -1779,6 +1851,16 @@ test('home: waiting card appears immediately with the sentence and stable band h
   const afterLower = await lower.boundingBox();
   expect(Math.abs(afterBand.height - beforeBand.height)).toBeLessThanOrEqual(1);
   expect(Math.abs(afterLower.y - beforeLower.y)).toBeLessThanOrEqual(1);
+  const waitingGeometry = await page.evaluate(() => ({
+    scanWidth: document.querySelector('.scan').getBoundingClientRect().width,
+    inputHeight: document.querySelector('[data-home-input]').getBoundingClientRect().height,
+    waitingHeight: document.querySelector('[data-waiting]').getBoundingClientRect().height,
+    lines: Math.round(document.querySelector('[data-waiting-sentence]').getBoundingClientRect().height
+      / parseFloat(getComputedStyle(document.querySelector('[data-waiting-sentence]')).lineHeight)),
+  }));
+  expect(waitingGeometry.scanWidth).toBeLessThanOrEqual(100);
+  expect(Math.abs(waitingGeometry.inputHeight - waitingGeometry.waitingHeight)).toBeLessThanOrEqual(1);
+  expect(waitingGeometry.lines).toBeGreaterThanOrEqual(2);
   expect(await page.locator('.scan i').evaluate(node => getComputedStyle(node, '::before').animationName))
     .toBe('none');
   expect(await page.locator('.track').evaluate(node => getComputedStyle(node, '::before').animationName))

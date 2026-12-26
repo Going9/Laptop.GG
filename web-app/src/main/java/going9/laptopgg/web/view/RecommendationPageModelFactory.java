@@ -360,7 +360,8 @@ public class RecommendationPageModelFactory {
                 .filter(unknown -> !(pick.windowsCostUnknown() && "WINDOWS_COST_UNKNOWN".equals(unknown.code())))
                 .map(unknown -> new NoteView(unknown.code(), ResultShortCopy.unknownLabel(unknown)))
                 .toList();
-        String unknownSummary = unknowns.stream().map(NoteView::text).collect(Collectors.joining(" · "));
+        String unknownSummary = ResultShortCopy.unknownSentence(
+                unknowns.stream().map(NoteView::text).toList());
         return new RecommendationPickView(
                 offer.id(),
                 displayName,

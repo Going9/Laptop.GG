@@ -23,7 +23,12 @@
     const askForms = [...document.querySelectorAll("[data-ask-form]")];
     if (askForms.length > 0) {
         let askBusy = false;
+        let askRecoveryTimer = null;
         const resetAsk = () => {
+            if (askRecoveryTimer !== null) {
+                window.clearTimeout(askRecoveryTimer);
+                askRecoveryTimer = null;
+            }
             askBusy = false;
             askForms.forEach((form) => {
                 form.querySelectorAll(".choice").forEach((button) => {
@@ -52,6 +57,8 @@
                 }
                 const ask = form.closest(".ask");
                 if (ask) ask.setAttribute("aria-busy", "true");
+                if (askRecoveryTimer !== null) window.clearTimeout(askRecoveryTimer);
+                askRecoveryTimer = window.setTimeout(resetAsk, 15000);
             });
         });
         window.addEventListener("pageshow", resetAsk);
@@ -99,10 +106,14 @@
         };
         const syncExamples = () => {
             const hasText = Boolean(textarea && textarea.value.trim() !== "");
-            if (examplesWrap) examplesWrap.hidden = hasText || submitting;
-            exampleButtons.forEach((button) => {
-                button.hidden = hasText || submitting;
-            });
+            const hidden = hasText || submitting;
+            if (examplesWrap) {
+                examplesWrap.classList.toggle("examples-hidden", hidden);
+                examplesWrap.setAttribute("aria-hidden", String(hidden));
+                examplesWrap.inert = hidden;
+                if (hidden) examplesWrap.setAttribute("inert", "");
+                else examplesWrap.removeAttribute("inert");
+            }
         };
 
         const recover = () => {
@@ -149,8 +160,7 @@
                 waitingLayer.removeAttribute("inert");
                 waitingLayer.inert = false;
             }
-            if (examplesWrap) examplesWrap.hidden = true;
-            exampleButtons.forEach((button) => { button.hidden = true; });
+            syncExamples();
             interpretForm.setAttribute("aria-busy", "true");
             if (submit) submit.setAttribute("aria-disabled", "true");
             if (status) status.textContent = "AI가 문장을 읽고 있어요";
@@ -161,6 +171,7 @@
 
         restoreSentence();
         exampleButtons.forEach((button) => {
+            button.hidden = false;
             button.addEventListener("click", () => {
                 if (!textarea || submitting) return;
                 textarea.value = button.dataset.exampleText || "";

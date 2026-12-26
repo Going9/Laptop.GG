@@ -305,6 +305,7 @@ legend { padding: 0; }
 .composer textarea::placeholder { color: #6B7684; opacity: 1; }
 .composer-bar { display: flex; justify-content: space-between; gap: 8px; }
 .examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+.examples-hidden { visibility: hidden; pointer-events: none; }
 .pill {
     min-height: 44px;
     padding: 0 18px;
@@ -333,10 +334,9 @@ legend { padding: 0; }
     display: grid;
     justify-items: center;
     align-content: center;
-    gap: 20px;
-    min-height: 252px;
+    gap: 12px;
     margin-top: 32px;
-    padding: 28px;
+    padding: 24px;
     border-radius: var(--r-card);
     background: var(--paper);
     box-shadow: var(--shadow);
@@ -352,7 +352,7 @@ legend { padding: 0; }
     font-weight: 600;
     line-height: 1.55;
 }
-.scan { position: relative; width: 116px; }
+.scan { position: relative; width: 92px; }
 .scan svg { display: block; width: 100%; height: auto; }
 .scan i { position: absolute; left: 15.2%; right: 15.2%; top: 10.5%; height: 64.5%; overflow: hidden; border-radius: 3px; }
 .scan i::before {
@@ -391,7 +391,8 @@ legend { padding: 0; }
     background: var(--wash);
 }
 .seen h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
-.seen form { display: flex; gap: 8px; flex: 0 1 560px; min-width: 0; }
+.seen form { display: flex; gap: 8px; flex: 0 1 560px; min-width: 0; flex-wrap: nowrap; }
+.seen .inline-form .field { flex: 1 1 0; min-width: 0; }
 .field {
     flex: 1;
     min-width: 0;
@@ -425,6 +426,7 @@ legend { padding: 0; }
 .goods-name { margin-top: 14px; font-size: 16px; font-weight: 600; line-height: 1.4; }
 .goods-spec { margin-top: 2px; overflow: hidden; color: var(--sub); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .goods-price { margin-top: 6px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.goods-note { margin-top: 2px; color: var(--warn); font-size: 13px; font-weight: 700; line-height: 1.4; }
 .goods-date { color: var(--sub); font-size: 13px; }
 
 /* Question card */
@@ -678,7 +680,7 @@ legend { padding: 0; }
     .composer-bar .button-primary { flex: 1; }
     .examples { gap: 6px; flex-wrap: nowrap; }
     .pill { padding: 0 10px; font-size: 14px; white-space: nowrap; }
-    .waiting { margin-top: 24px; padding: 24px 20px; min-height: 310px; }
+    .waiting { margin-top: 24px; padding: 16px; }
     .band { padding: 32px 16px 48px; }
     .seen { flex-direction: column; align-items: stretch; padding: 20px; }
     .seen form { flex: none; }
@@ -1228,7 +1230,17 @@ legend { padding: 0; }
 .interpret-check-form .button { justify-self: start; }
 .check-form { display: grid; gap: 12px; }
 .check-form > fieldset.form-group { padding: 24px; border-radius: var(--r-card); background: var(--paper); box-shadow: var(--shadow); }
-.check-form > fieldset.form-group > legend { margin-bottom: 16px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.check-form fieldset > legend {
+    float: left;
+    width: 100%;
+    margin: 0 0 16px;
+    padding: 0;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.4;
+}
+.check-form fieldset > legend + *, .check-form fieldset > legend ~ * { clear: both; }
 .check-product-fields { margin-top: 8px; }
 .input-grid { display: grid; gap: 16px; }
 .collection-heading .section-lead { margin-top: 8px; }
