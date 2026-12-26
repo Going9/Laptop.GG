@@ -106,6 +106,7 @@ a:hover { color: var(--ink); }
     letter-spacing: -.03em;
     white-space: nowrap;
 }
+.brand-mark { width: 26px; height: 26px; }
 .brand-screen { fill: var(--tag); }
 .stage .brand-screen { fill: var(--paper); }
 .site-nav { display: flex; gap: 4px; margin-right: -12px; }
@@ -665,7 +666,7 @@ legend { padding: 0; }
 @media (max-width: 700px) {
     .site-header { height: 56px; gap: 4px; padding: 0 16px; }
     .site-brand { gap: 5px; font-size: 17px; }
-    .site-brand svg { width: 22px; }
+    .site-brand svg { width: 22px; height: 22px; }
     .site-nav { gap: 0; margin-right: -6px; }
     .site-nav a { padding: 0 6px; font-size: 13px; }
     .stage-band { padding: 36px 16px 44px; }
@@ -708,7 +709,7 @@ legend { padding: 0; }
 @media (max-width: 359px) {
     .site-header { gap: 2px; padding: 0 10px; }
     .site-brand { gap: 3px; font-size: 15px; }
-    .site-brand svg { width: 20px; }
+    .site-brand svg { width: 20px; height: 20px; }
     .site-nav { margin-right: -4px; }
     .site-nav a { padding: 0 4px; font-size: 12px; }
 }

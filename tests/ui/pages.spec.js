@@ -21,8 +21,13 @@ test('home: entry points, examples, criteria and recent items', async ({ page })
   await page.goto('/');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://laptopgg.com/');
   await expect(page).toHaveTitle('Laptop.GG · 나에게 맞는 노트북 추천');
-  const faviconHref = await page.locator('link[rel="icon"]').getAttribute('href');
+  await expect(page.locator('link[rel="icon"]')).toHaveCount(2);
+  const icoHref = await page.locator('link[rel="icon"][sizes="32x32"]').getAttribute('href');
+  expect(icoHref).toMatch(/^\/favicon.*\.ico$/);
+  const faviconHref = await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute('href');
   expect(faviconHref).toMatch(/^\/favicon.*\.svg$/);
+  const touchHref = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+  expect(touchHref).toMatch(/^\/apple-touch-icon.*\.png$/);
   const favicon = await page.request.get(faviconHref);
   expect(favicon.ok()).toBe(true);
   expect(await favicon.text()).toContain('#FFDD33');
