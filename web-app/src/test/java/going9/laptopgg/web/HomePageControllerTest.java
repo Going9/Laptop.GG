@@ -39,7 +39,7 @@ class HomePageControllerTest {
     }
 
     @Test
-    void interpretRecordsAiEventAndKeepsMissingFieldsBlankInRedirect() {
+    void interpretRecordsAiEventAndRedirectsToQuestionCardWhenFieldsMissing() {
         InterpretedNeeds interpreted = new InterpretedNeeds(
                 null, null, List.of(), null, List.of(), null, null,
                 null, null, null, null, null, null, java.util.Set.of(), List.of(),
@@ -51,10 +51,50 @@ class HomePageControllerTest {
 
         assertThat(mav.getView()).isInstanceOf(RedirectView.class);
         String location = ((RedirectView) mav.getView()).getUrl();
-        assertThat(location).contains("budget=", "purpose=", "carry=", "from=text",
-                "ask=BUDGET", "ask=PURPOSE", "ask=CARRY", "ask=OS")
-                .doesNotContain("노트북");
+        assertThat(location).startsWith("/recommends/ask?")
+                .contains("budget=", "purpose=", "carry=")
+                .doesNotContain("from=text", "ask=", "노트북");
         verify(insights).record(eq(InsightEvent.INTERPRET_AI), eq(""), isNull(), any());
+    }
+
+    @Test
+    void interpretRedirectsToResultWhenAiFoundAllCoreConditions() {
+        InterpretedNeeds interpreted = new InterpretedNeeds(
+                1_200_000, going9.laptopgg.recommendation.Purpose.DOCUMENT, List.of(),
+                going9.laptopgg.recommendation.Carry.DAILY,
+                List.of(going9.laptopgg.recommendation.OsChoice.WINDOWS_PREINSTALLED),
+                false, null, null, null, null, null, null, null, java.util.Set.of(), List.of(),
+                List.of(), Source.AI);
+        when(interpreter.interpret(eq("예산 120만원 문서 작업 매일 윈도우"), any())).thenReturn(interpreted);
+        HomePageController controller = new HomePageController(catalog, interpreter, insights);
+
+        ModelAndView mav = controller.interpret("예산 120만원 문서 작업 매일 윈도우", new MockHttpServletRequest());
+
+        String location = ((RedirectView) mav.getView()).getUrl();
+        assertThat(location).startsWith("/recommends/result?")
+                .contains("budget=1200000", "purpose=DOCUMENT", "carry=DAILY", "os=WINDOWS_PREINSTALLED")
+                .doesNotContain("from=text", "ask=", "문서", "120만원");
+        verify(insights).record(eq(InsightEvent.INTERPRET_AI), eq(""), isNull(), any());
+    }
+
+    @Test
+    void interpretKeepsConfirmationScreenForRulesFallback() {
+        InterpretedNeeds interpreted = new InterpretedNeeds(
+                1_200_000, going9.laptopgg.recommendation.Purpose.DOCUMENT, List.of(),
+                going9.laptopgg.recommendation.Carry.DAILY,
+                List.of(going9.laptopgg.recommendation.OsChoice.WINDOWS_PREINSTALLED),
+                false, null, null, null, null, null, null, null, java.util.Set.of(), List.of(),
+                List.of(Question.OS), Source.RULES);
+        when(interpreter.interpret(eq("규칙 문장"), any())).thenReturn(interpreted);
+        HomePageController controller = new HomePageController(catalog, interpreter, insights);
+
+        ModelAndView mav = controller.interpret("규칙 문장", new MockHttpServletRequest());
+
+        String location = ((RedirectView) mav.getView()).getUrl();
+        assertThat(location).startsWith("/recommends?")
+                .contains("from=text", "ask=OS", "budget=1200000", "purpose=DOCUMENT")
+                .doesNotContain("규칙 문장");
+        verify(insights).record(eq(InsightEvent.INTERPRET_RULES), eq(""), isNull(), any());
     }
 
     @Test
