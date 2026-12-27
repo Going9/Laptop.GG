@@ -166,7 +166,7 @@ final class Assessor {
                 high = 2.3;
             } else if (screen <= 16) {
                 low = 0.95;
-                high = 3.0;
+                high = 3.6;
             } else {
                 low = 1.2;
                 high = 4.5;
