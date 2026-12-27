@@ -13,17 +13,17 @@ import java.util.Set;
 
 final class Evaluator {
     static final Comparator<Candidate> PICK_ORDER = Comparator
-            .comparingInt((Candidate c) -> c.primaryFit().ordinal()).reversed()
-            .thenComparingInt(Candidate::mismatches)
+            .comparingDouble((Candidate c) -> -c.matchScore().score())
             .thenComparingLong(Candidate::totalCostWon)
             .thenComparing((Candidate c) -> c.offer().priceCheckedAt(), Comparator.reverseOrder())
             .thenComparingLong(c -> c.offer().id());
 
-    private static final Set<Purpose> GPU_PURPOSES = EnumSet.of(
+    private static final Set<Purpose> GRAPHICS_PURPOSES = EnumSet.of(
             Purpose.LIGHT_GAME, Purpose.HEAVY_GAME, Purpose.VIDEO_EDIT, Purpose.CAD_3D);
-    private static final Set<Purpose> CPU_PURPOSES = EnumSet.of(
-            Purpose.CODING, Purpose.VIDEO_EDIT, Purpose.CAD_3D);
-    private static final double EPS = 1e-9;
+    private static final double CHEAPER_RATIO = .88;
+    private static final double CHEAPER_SCORE_GAP = 14;
+    private static final double OTHER_SCORE_GAP = 7;
+    private static final double CHEAPER_SAVING_WEIGHT = 25;
 
     private Evaluator() {
     }
@@ -76,7 +76,8 @@ final class Evaluator {
                 unknownWindows,
                 profile.assessment().fits().getOrDefault(needs.primaryPurpose(), Fit.UNKNOWN),
                 preferences,
-                Preferences.mismatches(preferences));
+                Preferences.mismatches(preferences),
+                MatchScore.of(needs, offer, profile, cost));
     }
 
     static Exclusion exclusionFor(
@@ -172,75 +173,97 @@ final class Evaluator {
         return candidates.stream().min(PICK_ORDER);
     }
 
-    static Optional<Candidate> findAlternative(
+    static Optional<Alternative> findAlternative(
             BuyerNeeds needs,
             Candidate a,
-            List<Candidate> candidates,
-            EnginePolicy policy
+            List<Candidate> candidates
     ) {
+        List<Candidate> ranked = new ArrayList<>(candidates);
+        ranked.sort(PICK_ORDER);
         Candidate best = null;
+        BenefitKind bestKind = null;
         double bestObjective = Double.NEGATIVE_INFINITY;
-        for (Candidate candidate : candidates) {
-            if (candidate == a || candidate.offer().id() == a.offer().id()) {
-                continue;
-            }
-            if (needs.carry() == Carry.DAILY && isHeavyAlternative(a, candidate)) {
-                continue;
-            }
-            if (candidate.totalCostWon() <= a.totalCostWon()) {
-                continue;
-            }
-            if (!fitsNoWorse(needs, a, candidate)) {
-                continue;
-            }
-            if (!preferencesNoRegression(a, candidate)) {
-                continue;
-            }
-            double score = benefitScore(needs, a, candidate);
-            if (score + EPS < 2.0) {
-                continue;
-            }
-            long extraCost = candidate.totalCostWon() - a.totalCostWon();
-            double value = score * policy.wonPerBenefitPoint();
-            if (value + EPS < extraCost) {
-                continue;
-            }
-            double objective = value - extraCost;
-            if (best == null || objective > bestObjective + EPS
-                    || (Math.abs(objective - bestObjective) <= EPS
-                    && candidate.offer().id() < best.offer().id())) {
-                best = candidate;
-                bestObjective = objective;
+        for (int pass = 0; pass < 2 && best == null; pass++) {
+            for (Candidate candidate : ranked) {
+                if (candidate == a) {
+                    continue;
+                }
+                Double aWeight = a.offer().weightKg();
+                Double candidateWeight = candidate.offer().weightKg();
+                if (needs.carry() == Carry.DAILY && aWeight != null && candidateWeight != null
+                        && candidateWeight >= 2 && candidateWeight > aWeight) {
+                    continue;
+                }
+                if (candidate.profile().snapdragon() && !a.profile().snapdragon()) {
+                    continue;
+                }
+                BenefitKind kind = alternativeKind(needs, a, candidate);
+                if (kind == null || (pass == 0) != (kind == BenefitKind.CHEAPER)) {
+                    continue;
+                }
+                double objective = candidate.matchScore().score()
+                        + (pass == 0 ? CHEAPER_SAVING_WEIGHT
+                        * (1 - (double) candidate.totalCostWon() / a.totalCostWon()) : 0);
+                if (objective > bestObjective) {
+                    bestObjective = objective;
+                    best = candidate;
+                    bestKind = kind;
+                }
             }
         }
-        return Optional.ofNullable(best);
+        return best == null ? Optional.empty() : Optional.of(new Alternative(best, bestKind));
     }
 
-    private static boolean isHeavyAlternative(Candidate a, Candidate candidate) {
-        Double weight = candidate.offer().weightKg();
-        Double baseWeight = a.offer().weightKg();
-        return weight != null && baseWeight != null
-                && Preferences.isHeavyWeight(weight) && weight > baseWeight;
+    static BenefitKind alternativeKind(BuyerNeeds needs, Candidate a, Candidate b) {
+        double aCost = a.totalCostWon();
+        double bCost = b.totalCostWon();
+        double aScore = a.matchScore().score();
+        double bScore = b.matchScore().score();
+        if (bCost <= aCost * CHEAPER_RATIO && bScore >= aScore - CHEAPER_SCORE_GAP) {
+            return BenefitKind.CHEAPER;
+        }
+        if (bScore < aScore - OTHER_SCORE_GAP) {
+            return null;
+        }
+        LaptopOffer x = a.offer();
+        LaptopOffer y = b.offer();
+        if (needs.carry() != Carry.HOME && x.weightKg() != null && y.weightKg() != null
+                && y.weightKg() <= x.weightKg() - (needs.carry() == Carry.DAILY ? .2 : .3)) {
+            return BenefitKind.LIGHTER;
+        }
+        if (anyGraphicsPurpose(needs)
+                && b.matchScore().gpu() >= 1.2 * a.matchScore().gpu()) {
+            return BenefitKind.FASTER;
+        }
+        if (x.ramGb() != null && y.ramGb() != null && y.ramGb() >= 1.5 * x.ramGb()) {
+            return BenefitKind.RAM;
+        }
+        if (b.matchScore().features()[MatchScore.BATTERY]
+                >= a.matchScore().features()[MatchScore.BATTERY] + .2
+                && needs.carry() != Carry.HOME) {
+            return BenefitKind.BATTERY;
+        }
+        if (x.screenInch() != null && y.screenInch() != null
+                && y.screenInch() >= x.screenInch() + 2) {
+            return BenefitKind.BIGGER_SCREEN;
+        }
+        if (b.matchScore().features()[MatchScore.DISPLAY]
+                >= a.matchScore().features()[MatchScore.DISPLAY] + .2) {
+            return BenefitKind.BETTER_DISPLAY;
+        }
+        return null;
     }
 
-    static boolean fitsNoWorse(BuyerNeeds needs, Candidate base, Candidate other) {
-        if (!fitNoWorse(needs.primaryPurpose(), base, other)) {
-            return false;
+    private static boolean anyGraphicsPurpose(BuyerNeeds needs) {
+        if (GRAPHICS_PURPOSES.contains(needs.primaryPurpose())) {
+            return true;
         }
         for (Purpose purpose : needs.secondaryPurposes()) {
-            if (!fitNoWorse(purpose, base, other)) {
-                return false;
+            if (GRAPHICS_PURPOSES.contains(purpose)) {
+                return true;
             }
         }
-        return true;
-    }
-
-    private static boolean fitNoWorse(Purpose purpose, Candidate base, Candidate other) {
-        return fitOrdinal(other, purpose) >= fitOrdinal(base, purpose);
-    }
-
-    static int fitOrdinal(Candidate candidate, Purpose purpose) {
-        return fitStrength(candidate.profile().assessment().fits().getOrDefault(purpose, Fit.UNKNOWN));
+        return false;
     }
 
     static int fitStrength(Fit fit) {
@@ -251,154 +274,7 @@ final class Evaluator {
         };
     }
 
-    static boolean preferencesNoRegression(Candidate base, Candidate other) {
-        List<Preferences.Item> a = base.preferences();
-        List<Preferences.Item> b = other.preferences();
-        int size = Math.min(a.size(), b.size());
-        for (int i = 0; i < size; i++) {
-            if (a.get(i).satisfied() && !b.get(i).satisfied()) {
-                return false;
-            }
-        }
-        return a.size() == b.size();
-    }
-
-    static double benefitScore(BuyerNeeds needs, Candidate a, Candidate b) {
-        return breakdown(needs, a, b).total();
-    }
-
-    static BenefitKind dominantBenefit(BuyerNeeds needs, Candidate a, Candidate b) {
-        return breakdown(needs, a, b).dominant();
-    }
-
-    private static BenefitBreakdown breakdown(BuyerNeeds needs, Candidate a, Candidate b) {
-        LaptopOffer base = a.offer();
-        LaptopOffer other = b.offer();
-
-        double weight = 0.0;
-        Double carryLimit = Preferences.carryWeightLimit(needs.carry());
-        if (carryLimit != null && base.weightKg() != null && other.weightKg() != null) {
-            double lighter = base.weightKg() - other.weightKg();
-            if (lighter >= 0.15 - EPS) {
-                double unit = needs.carry() == Carry.DAILY ? 0.1 : 0.2;
-                int points = (int) Math.floor(lighter / unit + EPS);
-                points = Math.max(1, Math.min(4, points));
-                if (needs.priority() == Priority.PORTABILITY) {
-                    points *= 2;
-                }
-                weight = points;
-            }
-        }
-
-        double primaryFit = 0.0;
-        if (fitOrdinal(b, needs.primaryPurpose()) > fitOrdinal(a, needs.primaryPurpose())) {
-            primaryFit = 4.0;
-        }
-        double secondary = 0.0;
-        for (Purpose purpose : needs.secondaryPurposes()) {
-            if (fitOrdinal(b, purpose) > fitOrdinal(a, purpose)) {
-                secondary += 2.0;
-            }
-        }
-
-        boolean gpuRelevant = anyPurpose(needs, GPU_PURPOSES);
-        boolean cpuRelevant = anyPurpose(needs, CPU_PURPOSES);
-        double gpuPoints = 0.0;
-        double cpuPoints = 0.0;
-        Integer aGpu = a.profile().assessment().gpuTier();
-        Integer bGpu = b.profile().assessment().gpuTier();
-        if (gpuRelevant && aGpu != null && bGpu != null && bGpu > aGpu) {
-            gpuPoints = Math.min(14.0, (bGpu - aGpu) * 7.0);
-        }
-        Integer aCpu = a.profile().assessment().cpuTier();
-        Integer bCpu = b.profile().assessment().cpuTier();
-        if (cpuRelevant && aCpu != null && bCpu != null && bCpu > aCpu) {
-            cpuPoints = 2.0;
-        }
-        if (needs.priority() == Priority.PERFORMANCE) {
-            gpuPoints *= 1.5;
-            cpuPoints *= 1.5;
-        }
-
-        double ram = 0.0;
-        if (base.ramGb() != null && other.ramGb() != null && base.ramGb() > 0
-                && other.ramGb() >= base.ramGb() * 2) {
-            boolean documentOnly = needs.primaryPurpose() == Purpose.DOCUMENT
-                    && needs.secondaryPurposes().isEmpty();
-            ram = documentOnly ? 1.0 : 2.0;
-        }
-        double storage = 0.0;
-        if (base.storageGb() != null && other.storageGb() != null && base.storageGb() > 0
-                && other.storageGb() >= base.storageGb() * 2) {
-            storage = 1.0;
-        }
-        double windows = 0.0;
-        if (a.profile().os() == OsKind.NONE && b.profile().os() == OsKind.WINDOWS) {
-            windows = 2.0;
-        }
-        int improvedPreferences = 0;
-        int size = Math.min(a.preferences().size(), b.preferences().size());
-        for (int i = 0; i < size; i++) {
-            if (!a.preferences().get(i).satisfied() && b.preferences().get(i).satisfied()) {
-                improvedPreferences++;
-            }
-        }
-        double preferences = improvedPreferences * 2.0;
-
-        double battery = 0.0;
-        if (needs.carry() == Carry.DAILY
-                && base.batteryWh() != null && other.batteryWh() != null
-                && base.batteryWh() > 0 && other.batteryWh() >= base.batteryWh() * 1.2 - EPS) {
-            battery = 1.0;
-        }
-        return new BenefitBreakdown(weight, primaryFit, secondary, gpuPoints, cpuPoints,
-                ram, storage, windows, preferences, battery);
-    }
-
-    private record BenefitBreakdown(
-            double weight,
-            double primaryFit,
-            double secondary,
-            double gpu,
-            double cpu,
-            double ram,
-            double storage,
-            double windows,
-            double preferences,
-            double battery
-    ) {
-        double total() {
-            return weight + primaryFit + secondary + gpu + cpu + ram + storage
-                    + windows + preferences + battery;
-        }
-
-        BenefitKind dominant() {
-            double best = 0.0;
-            BenefitKind kind = null;
-            if (weight > best + EPS) { best = weight; kind = BenefitKind.WEIGHT; }
-            if (primaryFit > best + EPS) { best = primaryFit; kind = BenefitKind.PRIMARY_FIT; }
-            if (secondary > best + EPS) { best = secondary; kind = BenefitKind.SECONDARY_PURPOSE; }
-            if (gpu > best + EPS) { best = gpu; kind = BenefitKind.GPU; }
-            if (cpu > best + EPS) { best = cpu; kind = BenefitKind.CPU; }
-            if (ram > best + EPS) { best = ram; kind = BenefitKind.RAM; }
-            if (storage > best + EPS) { best = storage; kind = BenefitKind.STORAGE; }
-            if (windows > best + EPS) { best = windows; kind = BenefitKind.WINDOWS; }
-            if (preferences > best + EPS) { best = preferences; kind = BenefitKind.PREFERENCE; }
-            if (battery > best + EPS) { best = battery; kind = BenefitKind.BATTERY; }
-            return kind;
-        }
-    }
-
-    private static boolean anyPurpose(BuyerNeeds needs, Set<Purpose> purposes) {
-        if (purposes.contains(needs.primaryPurpose())) {
-            return true;
-        }
-        for (Purpose purpose : needs.secondaryPurposes()) {
-            if (purposes.contains(purpose)) {
-                return true;
-            }
-        }
-        return false;
+    record Alternative(Candidate candidate, BenefitKind kind) {
     }
 
     record Outcome(List<Candidate> candidates, Map<Exclusion, Integer> excluded) {

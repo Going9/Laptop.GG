@@ -23,7 +23,7 @@ public class RecommendationEngineConfiguration {
                         "laptopgg.cost.windows-license-won must be an integer or empty.", ex);
             }
         }
-        return new EnginePolicy(maxAge, licenseWon, 100_000);
+        return new EnginePolicy(maxAge, licenseWon);
     }
 
     @Bean

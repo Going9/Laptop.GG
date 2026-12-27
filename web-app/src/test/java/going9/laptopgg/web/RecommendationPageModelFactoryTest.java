@@ -4,6 +4,7 @@ import going9.laptopgg.advice.AdviceService;
 import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
+import going9.laptopgg.recommendation.BenefitKind;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.EnginePolicy;
 import going9.laptopgg.recommendation.Fit;
@@ -50,7 +51,7 @@ class RecommendationPageModelFactoryTest {
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%");
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null);
         Pick pick = new Pick(offer, 800_000L, false, Fit.SUFFICIENT,
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
                 List.of(new Note("PRIMARY_FIT_OK", "문서 작업에 충분해요."),
@@ -87,10 +88,80 @@ class RecommendationPageModelFactoryTest {
                     assertThat(fit.fitLabel()).isEqualTo("충분");
                 });
         assertThat(page.a().reasons()).extracting(NoteView::code)
-                .containsExactly("RAM_OK", "MOBILITY_OK");
+                .containsExactly("RAM_OK", "MOBILITY_OK", "BATTERY_OK");
         assertThat(page.b()).isNull();
         assertThat(page.noResultReasons()).isEmpty();
         assertThat(page.adjustments()).isEmpty();
+    }
+
+    @Test
+    void resultPageShowsBadgeAndAdviceForEveryAlternativeKind() {
+        LaptopOffer offer = new LaptopOffer(1L, "추천 노트북", "FAM", 1_000_000,
+                Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
+                "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
+                OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null);
+        LaptopOffer other = new LaptopOffer(2L, "다른 노트북", "FAM2", 1_200_000,
+                Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/other",
+                "https://www.coupang.com/vp/products/2?itemId=2&vendorItemId=3", true,
+                OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null);
+        Pick a = new Pick(offer, 1_000_000L, false, Fit.SUFFICIENT,
+                Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
+        Pick b = new Pick(other, 1_200_000L, false, Fit.SUFFICIENT,
+                Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
+        when(advice.engineOffers()).thenReturn(List.of(offer, other));
+        when(advice.eligible(offer)).thenReturn(true);
+        when(advice.eligible(other)).thenReturn(true);
+        when(catalog.cardsByIds(any())).thenReturn(Map.of(
+                1L, new PublicCatalogCard(1L, "추천 노트북", "/a.svg", 1_000_000, "Core Ultra 5 125H",
+                        16, 512, Instant.parse("2026-12-25T00:00:00Z"), "1920x1200"),
+                2L, new PublicCatalogCard(2L, "다른 노트북", "/b.svg", 1_200_000, "Core Ultra 5 125H",
+                        16, 512, Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));
+        NeedsForm form = new NeedsForm();
+        form.setBudget("150");
+        form.setPurpose("VIDEO_EDIT");
+        form.setCarry("DAILY");
+        form.setOs(List.of("WINDOWS_PREINSTALLED"));
+
+        Map<BenefitKind, String> badges = Map.of(
+                BenefitKind.CHEAPER, "B 더 저렴한 선택",
+                BenefitKind.LIGHTER, "B 더 가벼운 선택",
+                BenefitKind.FASTER, "B 그래픽이 더 강한 선택",
+                BenefitKind.RAM, "B RAM이 더 넉넉한 선택",
+                BenefitKind.BATTERY, "B 배터리가 더 큰 선택",
+                BenefitKind.BIGGER_SCREEN, "B 화면이 더 큰 선택",
+                BenefitKind.BETTER_DISPLAY, "B 화면이 더 좋은 선택");
+        Map<BenefitKind, String> adviceText = Map.of(
+                BenefitKind.CHEAPER, "가격을 아끼려면 B, 아니면 A가 맞아요.",
+                BenefitKind.LIGHTER, "매일 들고 다니면 B, 주로 집이면 A가 맞아요.",
+                BenefitKind.FASTER, "영상 편집에 더 좋은 그래픽을 원하면 B, 아니면 A가 맞아요.",
+                BenefitKind.RAM, "넉넉한 RAM을 원하면 B, 아니면 A가 맞아요.",
+                BenefitKind.BATTERY, "배터리가 더 오래가면 좋으면 B, 아니면 A가 맞아요.",
+                BenefitKind.BIGGER_SCREEN, "화면이 더 큰 제품을 원하면 B, 아니면 A가 맞아요.",
+                BenefitKind.BETTER_DISPLAY, "화면이 더 좋은 제품을 원하면 B, 아니면 A가 맞아요.");
+        for (BenefitKind kind : BenefitKind.values()) {
+            when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
+                    Optional.of(a), Optional.of(b), Map.of(), List.of(), Optional.empty(), Optional.of(kind)));
+            RecommendationResultPageModel page = factory.resultPage(form);
+            assertThat(page.aBadge()).isEqualTo("A 가장 잘 맞는 추천");
+            assertThat(page.bBadge()).isEqualTo(badges.get(kind));
+            assertThat(page.differenceBand().extraCostLabel()).isEqualTo("B는 200,000원 더 내면");
+            assertThat(page.differenceBand().advice()).isEqualTo(adviceText.get(kind));
+        }
+
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
+                Optional.of(a), Optional.of(new Pick(other, 800_000L, false, Fit.SUFFICIENT,
+                        Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of())),
+                Map.of(), List.of(), Optional.empty(), Optional.of(BenefitKind.CHEAPER)));
+        RecommendationResultPageModel cheaper = factory.resultPage(form);
+        assertThat(cheaper.differenceBand().extraCostLabel()).isEqualTo("B는 200,000원 아끼는 대신");
+
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
+                Optional.of(a), Optional.of(a), Map.of(), List.of(), Optional.empty(),
+                Optional.of(BenefitKind.CHEAPER)));
+        RecommendationResultPageModel same = factory.resultPage(form);
+        assertThat(same.differenceBand().extraCostLabel()).isEqualTo("B는 같은 가격에");
     }
 
     @Test
@@ -110,12 +181,12 @@ class RecommendationPageModelFactoryTest {
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 100%");
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 100%", null, null);
         LaptopOffer cheaper = new LaptopOffer(2L, "HP 14-EP0312STU", "FAM2", 877_280,
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/cheap",
                 "https://www.coupang.com/vp/products/2?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "i5-1334U", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 256, 1, 1.4, 41.0, "sRGB 62.5%");
+                "Windows 11 Home", 14, 300, 16, true, 256, 1, 1.4, 41.0, "sRGB 62.5%", null, null);
         Pick pick = new Pick(offer, 1_200_000L, false, Fit.SUFFICIENT,
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
         going9.laptopgg.recommendation.Relaxation tradeoff =
@@ -196,7 +267,7 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.relaxations().get(0).amountText()).isEqualTo("1,599,000원");
 
         form.setLicense("false");
-        when(advice.policy()).thenReturn(new EnginePolicy(Duration.ofHours(48), 100_000, 100_000));
+        when(advice.policy()).thenReturn(new EnginePolicy(Duration.ofHours(48), 100_000));
         page = factory.resultPage(form);
         assertThat(page.relaxations().get(0).amountText()).isEqualTo("1,599,000원");
     }
@@ -207,7 +278,7 @@ class RecommendationPageModelFactoryTest {
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 62.5%");
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 62.5%", null, null);
         Pick pick = new Pick(offer, 800_000L, false, Fit.SUFFICIENT,
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(),
                 List.of(new Note("SRGB_LOW", "색 표현 범위가 좁아 사진 작업에는 맞지 않아요."),

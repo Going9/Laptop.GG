@@ -25,6 +25,8 @@ public record LaptopOffer(
         Integer storageSlots,
         Double weightKg,
         Double batteryWh,
-        String colorGamut
+        String colorGamut,
+        String resolution,
+        Integer refreshRateHz
 ) {
 }

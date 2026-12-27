@@ -198,7 +198,7 @@ class FitAndSpecBoundaryTest {
 
         BuyerNeeds heavy = TestSupport.needs(2_000_000, Purpose.HEAVY_GAME);
         Recommendation recommendation = engine.recommend(heavy, List.of(unknownCpu), TestSupport.NOW);
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.excluded()).containsEntry(Exclusion.PURPOSE_UNKNOWN, 1);
     }
 

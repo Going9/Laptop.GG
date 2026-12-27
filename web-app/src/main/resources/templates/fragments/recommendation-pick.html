@@ -1,0 +1,58 @@
+<article th:fragment="pickCard(cardId, className, pick, badge, slot, result, resultUrl, lead)"
+         xmlns:th="http://www.thymeleaf.org"
+         class="pick" th:classappend="${className}" th:id="${cardId}"
+         th:attr="aria-labelledby=${cardId + '-title'}">
+    <div class="photo">
+        <span class="badge" th:text="${badge}">가장 잘 맞는 추천</span>
+        <th:block th:replace="~{fragments/layout :: thumbnail(${pick.imageUrl}, '', ${lead})}"></th:block>
+    </div>
+    <h2 class="pick-name" th:id="${cardId + '-title'}" th:text="${pick.name}">추천 노트북</h2>
+    <p class="price">
+        <strong th:text="${#numbers.formatInteger(pick.totalCostWon, 1, 'COMMA') + '원'}">0원</strong>
+        <span><th:block th:text="${pick.windowsCostUnknown ? '판매가' : '총비용'}">총비용</th:block><th:block th:if="${pick.priceDateLabel != null}" th:text="' · ' + ${pick.priceDateLabel}"></th:block></span>
+        <b th:if="${pick.windowsCostUnknown}">윈도우 직접 설치 필요</b>
+    </p>
+    <ul class="fits" aria-label="용도별 판정">
+        <li th:each="fit : ${pick.fits}" th:if="${result.selectedPurposes.contains(fit.purpose)}"
+            class="fit-badge" th:classappend="' fit-' + ${#strings.toLowerCase(fit.fit)}">
+            <th:block th:replace="~{fragments/layout :: fitIcon(${fit.fit})}"></th:block>
+            <span th:text="${fit.choiceLabel + ' ' + fit.fitLabel}">코딩 충분</span>
+        </li>
+    </ul>
+    <dl class="tiles">
+        <div th:if="${pick.weightKg != null}"><dt>무게</dt><dd th:text="${pick.weightLabel}">1.2kg</dd></div>
+        <div th:if="${pick.screenInch != null}"><dt>화면</dt><dd th:text="${pick.screenInch + '형'}">14형</dd></div>
+        <div th:if="${pick.ramGb != null}"><dt>RAM</dt><dd th:text="${pick.ramGb + 'GB'}">16GB</dd></div>
+        <div th:if="${pick.storageGb != null}"><dt>SSD</dt><dd th:text="${pick.storageGb + 'GB'}">512GB</dd></div>
+    </dl>
+    <dl class="rows">
+        <div th:if="${!#strings.isEmpty(pick.cpuDisplay)}"><dt>CPU</dt><dd th:text="${pick.cpuDisplay}">CPU</dd></div>
+        <div th:if="${!#strings.isEmpty(pick.gpu)}"><dt>그래픽</dt><dd th:text="${pick.gpu}">그래픽</dd></div>
+        <div th:if="${!#strings.isEmpty(pick.os)}"><dt>운영체제</dt><dd th:text="${pick.os}">운영체제</dd></div>
+    </dl>
+    <ul class="notes">
+        <li th:each="note : ${pick.reasons}" class="note-reason">
+            <th:block th:replace="~{fragments/layout :: iconCheck}"></th:block>
+            <span><span class="sr-only">맞는 이유: </span><span th:text="${note.text}">이유</span></span>
+        </li>
+        <li th:each="note : ${pick.cautions}" class="note-caution">
+            <th:block th:replace="~{fragments/layout :: iconWarn}"></th:block>
+            <span><span class="sr-only">감수할 점: </span><span th:text="${note.text}">주의</span></span>
+        </li>
+        <li th:if="${!#strings.isEmpty(pick.unknownSummary)}" class="note-unknown">
+            <th:block th:replace="~{fragments/layout :: iconAsk}"></th:block>
+            <span><span class="sr-only">확인 못 함: </span><span th:text="${pick.unknownSummary}">화면 색 범위는 확인하지 못했어요.</span></span>
+        </li>
+    </ul>
+    <div class="buy" th:classappend="${resultUrl != null and !#strings.isEmpty(resultUrl) ? 'buy-with-result' : ''}">
+        <a th:if="${pick.affiliateUrl != null}" th:href="${pick.affiliateUrl}"
+           class="button button-primary" target="_blank" rel="nofollow sponsored noopener"
+           data-track-event="BUY_CLICK"
+           th:attr="data-track-slot=${slot},data-track-laptop-id=${pick.id},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">쿠팡에서 가격 보기</a>
+        <a class="button" th:href="${pick.detailUrl}">자세히 보기</a>
+        <a th:if="${resultUrl != null and !#strings.isEmpty(resultUrl)}"
+           class="button buy-result-link" th:href="${resultUrl}"
+           data-track-event="ADJUST_CLICK"
+           th:attr="data-track-slot=${slot},data-track-laptop-id=${pick.id},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">이 조건으로 추천 보기</a>
+    </div>
+</article>

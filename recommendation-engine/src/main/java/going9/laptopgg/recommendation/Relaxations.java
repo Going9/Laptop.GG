@@ -176,6 +176,10 @@ final class Relaxations {
         if (needs.allowedOs().contains(extra)) {
             return;
         }
+        if (extra == OsChoice.WINDOWS_SELF_INSTALL
+                && !needs.allowedOs().contains(OsChoice.WINDOWS_PREINSTALLED)) {
+            return;
+        }
         Set<OsChoice> allowed = EnumSet.noneOf(OsChoice.class);
         allowed.addAll(needs.allowedOs());
         allowed.add(extra);

@@ -24,7 +24,7 @@ class SelectedPurposeRuleTest {
     }
 
     private static void assertAllPicksFitSelectedPurposes(BuyerNeeds needs, Recommendation recommendation) {
-        recommendation.economical().ifPresent(pick -> assertPickFits(needs, pick));
+        recommendation.best().ifPresent(pick -> assertPickFits(needs, pick));
         recommendation.alternative().ifPresent(pick -> assertPickFits(needs, pick));
     }
 
@@ -46,7 +46,7 @@ class SelectedPurposeRuleTest {
 
         Recommendation recommendation = engine.recommend(needs, TestSupport.catalog(), TestSupport.NOW);
 
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.excluded()).containsKey(Exclusion.PURPOSE_INSUFFICIENT);
         assertThat(recommendation.relaxations()).extracting(Relaxation::kind).containsExactly(
                 Relaxation.Kind.ALLOW_SELF_INSTALL,
@@ -57,8 +57,8 @@ class SelectedPurposeRuleTest {
         assertThat(selfInstall.exampleTotalCostWon()).isEqualTo(1_599_000L);
         Relaxation dropSecondary = recommendation.relaxations().get(1);
         assertThat(dropSecondary.value()).isEqualTo("HEAVY_GAME");
-        assertThat(dropSecondary.exampleLaptopId()).isEqualTo(8612L);
-        assertThat(dropSecondary.exampleTotalCostWon()).isEqualTo(1_169_000L);
+        assertThat(dropSecondary.exampleLaptopId()).isEqualTo(8082L);
+        assertThat(dropSecondary.exampleTotalCostWon()).isEqualTo(1_619_000L);
         Relaxation raiseBudget = recommendation.relaxations().get(2);
         assertThat(raiseBudget.exampleLaptopId()).isEqualTo(8617L);
         assertThat(raiseBudget.exampleTotalCostWon()).isEqualTo(2_849_000L);
@@ -116,7 +116,7 @@ class SelectedPurposeRuleTest {
         Recommendation recommendation = engine.recommend(
                 needs, List.of(photoOnly, gameOnly), TestSupport.NOW);
 
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.relaxations()).hasSize(1);
         Relaxation suggestion = recommendation.relaxations().get(0);
         assertThat(suggestion.kind()).isEqualTo(Relaxation.Kind.SECONDARY_PURPOSE);
@@ -135,7 +135,7 @@ class SelectedPurposeRuleTest {
         Recommendation recommendation = engine.recommend(
                 needs, List.of(overBudgetWeak), TestSupport.NOW);
 
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.relaxations()).extracting(Relaxation::kind)
                 .doesNotContain(Relaxation.Kind.SECONDARY_PURPOSE);
     }
@@ -160,7 +160,7 @@ class SelectedPurposeRuleTest {
         Recommendation recommendation = engine.recommend(
                 needs, List.of(freedosFit, weakDocument, overBudgetFit, tooHeavyFit), TestSupport.NOW);
 
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.relaxations()).extracting(Relaxation::kind).containsExactly(
                 Relaxation.Kind.ALLOW_SELF_INSTALL,
                 Relaxation.Kind.SECONDARY_PURPOSE,
@@ -180,7 +180,7 @@ class SelectedPurposeRuleTest {
         Recommendation recommendation = engine.recommend(
                 needs, List.of(weakCheaper, goodExpensive), TestSupport.NOW);
 
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.relaxations()).extracting(Relaxation::kind).containsExactly(
                 Relaxation.Kind.RAISE_BUDGET);
         Relaxation raise = recommendation.relaxations().get(0);

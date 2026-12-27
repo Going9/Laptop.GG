@@ -34,7 +34,7 @@ public class RecommendationApiController {
     public RecommendationApiResponse recommendations(@ModelAttribute NeedsForm needsForm) {
         Recommendation recommendation = advice.recommend(needsForm);
         List<RecommendationApiResponse.RecommendationApiPick> picks = new ArrayList<>();
-        recommendation.economical().ifPresent(pick -> picks.add(apiPick(pick)));
+        recommendation.best().ifPresent(pick -> picks.add(apiPick(pick)));
         recommendation.alternative().ifPresent(pick -> picks.add(apiPick(pick)));
         List<RecommendationApiResponse.ExclusionResponse> excluded = recommendation.excluded().entrySet()
                 .stream()
@@ -73,7 +73,7 @@ public class RecommendationApiController {
                 pick.windowsCostUnknown(),
                 pick.primaryFit().name(),
                 fits,
-                score(pick.primaryFit()),
+                pick.score(),
                 pick.reasons().stream().map(RecommendationApiController::note).toList(),
                 pick.cautions().stream().map(RecommendationApiController::note).toList(),
                 pick.unknowns().stream().map(RecommendationApiController::note).toList(),
@@ -103,13 +103,4 @@ public class RecommendationApiController {
                 difference.text());
     }
 
-    // score: 주 용도 판정 UNKNOWN=0, INSUFFICIENT=50, POSSIBLE=80, SUFFICIENT=100을 비교용 점수로 환산한다.
-    private static double score(Fit fit) {
-        return switch (fit) {
-            case UNKNOWN -> 0.0;
-            case INSUFFICIENT -> 50.0;
-            case POSSIBLE -> 80.0;
-            case SUFFICIENT -> 100.0;
-        };
-    }
 }

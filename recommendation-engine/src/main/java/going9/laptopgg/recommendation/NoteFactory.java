@@ -1,11 +1,18 @@
 package going9.laptopgg.recommendation;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class NoteFactory {
     private static final double EPS = 1e-9;
+    private static final Pattern RESOLUTION_PAIR = Pattern.compile("(\\d{3,4})\\s*[xX×]\\s*(\\d{3,4})");
+    private static final Pattern SHORT_GPU = Pattern.compile(
+            "(?i)(?<![A-Z0-9])(RTX|GTX)(?![A-Z])\\s*(PRO\\s+|A\\s*)?(\\d{3,4})(?:\\s*(Ti|SUPER))?\\b");
 
     private NoteFactory() {
     }
@@ -17,28 +24,28 @@ final class NoteFactory {
         Fit primaryFit = candidate.primaryFit();
         Map<String, Note> unknownMap = UnknownNotes.collectPickUnknowns(
                 needs, offer, profile, candidate.windowsCostUnknown());
-        List<Note> reasons = buildReasons(needs, offer, profile, primaryFit);
+        List<Note> reasons = buildReasons(needs, candidate);
         List<Note> cautions = buildCautions(needs, candidate, profile);
+        double score = Math.round(candidate.matchScore().score() * 10.0) / 10.0;
         return new Pick(
                 offer,
                 candidate.totalCostWon(),
                 candidate.windowsCostUnknown(),
                 primaryFit,
                 assessment.fits(),
-                reasons.size() <= 4 ? List.copyOf(reasons) : List.copyOf(reasons.subList(0, 4)),
+                List.copyOf(reasons),
                 cautions.size() <= 5 ? List.copyOf(cautions) : List.copyOf(cautions.subList(0, 5)),
                 List.copyOf(unknownMap.values()),
-                differences);
+                differences,
+                score);
     }
 
-    private static List<Note> buildReasons(
-            BuyerNeeds needs,
-            LaptopOffer offer,
-            Assessor.Profile profile,
-            Fit primaryFit
-    ) {
-        List<Note> reasons = new ArrayList<>();
+    private static List<Note> buildReasons(BuyerNeeds needs, Candidate candidate) {
+        LaptopOffer offer = candidate.offer();
+        Assessor.Profile profile = candidate.profile();
         Assessment assessment = profile.assessment();
+        Fit primaryFit = candidate.primaryFit();
+        List<Note> reasons = new ArrayList<>();
         if (primaryFit == Fit.SUFFICIENT) {
             reasons.add(new Note("PRIMARY_FIT_OK", NoteText.primarySufficient(needs.primaryPurpose())));
         }
@@ -50,34 +57,146 @@ final class NoteFactory {
                 reasons.add(new Note("SECONDARY_FIT_OK", NoteText.secondaryPossible(purpose)));
             }
         }
-        Double carryLimit = Preferences.mobilityAdvantageLimit(needs.carry());
-        if (carryLimit != null && offer.weightKg() != null
-                && offer.weightKg() <= carryLimit + EPS) {
-            String frequency = needs.carry() == Carry.DAILY ? "매일" : "가끔";
-            reasons.add(new Note("MOBILITY_OK", "무게가 " + Numbers.compact(offer.weightKg())
-                    + "kg이라 " + frequency + " 들고 다니기 부담이 적어요."));
-        }
         if (profile.os() == OsKind.WINDOWS) {
             reasons.add(new Note("OS_INCLUDED", "윈도우가 포함되어 있어 바로 사용할 수 있어요."));
         } else if (profile.os() == OsKind.MACOS) {
             reasons.add(new Note("OS_INCLUDED", "macOS가 포함되어 있어 바로 사용할 수 있어요."));
         }
-        if (offer.ramGb() != null && offer.ramGb() >= 16) {
-            reasons.add(new Note("RAM_OK", "RAM이 " + offer.ramGb()
-                    + "GB라 여러 프로그램을 함께 켜기에 무난해요."));
-        }
-        if (offer.storageGb() != null && offer.storageGb() >= 512) {
-            reasons.add(new Note("STORAGE_OK", "저장 공간이 " + offer.storageGb()
-                    + "GB라 파일을 넉넉히 보관할 수 있어요."));
-        }
-        if (hasColorPurpose(needs) && profile.gamut().meetsPhotoSufficiency()) {
-            reasons.add(new Note("COLOR_GAMUT_OK", "색역이 넓어 사진 보정과 디자인 작업에 유리해요."));
-        }
-        if (offer.batteryWh() != null && offer.batteryWh() >= 60.0) {
-            reasons.add(new Note("BATTERY_OK", "배터리 용량이 " + Numbers.compact(offer.batteryWh())
-                    + "Wh라 오래 사용하기 좋아요."));
-        }
+        List<ReasonOption> options = reasonOptions(needs, candidate);
+        options.stream()
+                .sorted(Comparator.comparingDouble((ReasonOption option) -> -option.weight() * option.value()))
+                .limit(3)
+                .map(option -> new Note(option.code(), option.text()))
+                .forEach(reasons::add);
         return reasons;
+    }
+
+    private static List<ReasonOption> reasonOptions(BuyerNeeds needs, Candidate candidate) {
+        LaptopOffer offer = candidate.offer();
+        Assessor.Profile profile = candidate.profile();
+        MatchScore match = candidate.matchScore();
+        List<ReasonOption> options = new ArrayList<>();
+        if (graphicsPurpose(needs.primaryPurpose()) && candidate.primaryFit() == Fit.SUFFICIENT
+                && offer.gpu() != null && !offer.gpu().isBlank()
+                && match.features()[MatchScore.PERF] >= MatchScore.GOOD_FEATURE) {
+            options.add(new ReasonOption("GPU_OK", match.features()[MatchScore.PERF],
+                    match.weights()[MatchScore.PERF], graphicsReason(offer, needs.primaryPurpose())));
+        }
+        if (needs.carry() != Carry.HOME && offer.weightKg() != null
+                && match.features()[MatchScore.WEIGHT] >= MatchScore.GOOD_FEATURE) {
+            String frequency = needs.carry() == Carry.DAILY ? "매일" : "가끔";
+            options.add(new ReasonOption("MOBILITY_OK", match.features()[MatchScore.WEIGHT],
+                    match.weights()[MatchScore.WEIGHT], Numbers.compact(offer.weightKg())
+                    + "kg이라 " + frequency + " 들고 다니기 가벼워요."));
+        }
+        String resolution = resolutionText(offer.resolution());
+        if (offer.brightnessNit() != null && resolution != null && offer.brightnessNit() >= 400
+                && match.features()[MatchScore.DISPLAY] >= MatchScore.GOOD_FEATURE) {
+            options.add(new ReasonOption("DISPLAY_OK", match.features()[MatchScore.DISPLAY],
+                    match.weights()[MatchScore.DISPLAY],
+                    "화면이 밝고 또렷해요(" + offer.brightnessNit() + "니트, " + resolution + ")."));
+        }
+        if (hasColorPurpose(needs) && profile.gamut().meetsPhotoSufficiency()
+                && match.color() >= MatchScore.GOOD_FEATURE) {
+            options.add(new ReasonOption("COLOR_GAMUT_OK", match.color(),
+                    match.weights()[MatchScore.DISPLAY],
+                    "색 표현이 넓어 사진·영상 작업에 좋아요."));
+        }
+        if (needs.carry() != Carry.HOME && offer.batteryWh() != null
+                && match.features()[MatchScore.BATTERY] >= MatchScore.GOOD_FEATURE) {
+            options.add(new ReasonOption("BATTERY_OK", match.features()[MatchScore.BATTERY],
+                    match.weights()[MatchScore.BATTERY],
+                    "배터리 용량이 넉넉해요(" + Numbers.compact(offer.batteryWh()) + "Wh)."));
+        }
+        if (offer.ramGb() != null && offer.ramGb() >= 24
+                && match.features()[MatchScore.RAM] >= MatchScore.GOOD_FEATURE) {
+            options.add(new ReasonOption("RAM_OK", match.features()[MatchScore.RAM],
+                    match.weights()[MatchScore.RAM],
+                    "RAM " + offer.ramGb() + "GB라 여러 작업을 함께 해도 넉넉해요."));
+        }
+        if (offer.storageGb() != null && offer.storageGb() >= 1000
+                && match.features()[MatchScore.STORAGE] >= MatchScore.GOOD_FEATURE) {
+            options.add(new ReasonOption("STORAGE_OK", match.features()[MatchScore.STORAGE],
+                    match.weights()[MatchScore.STORAGE],
+                    "저장 공간이 " + storageText(offer.storageGb()) + "라 넉넉해요."));
+        }
+        if (candidate.totalCostWon() <= needs.budgetWon() * 4L / 5
+                && candidate.totalCostWon() <= needs.budgetWon()) {
+            long saved = needs.budgetWon() - candidate.totalCostWon();
+            long floored = saved / 10_000 * 10_000;
+            options.add(new ReasonOption("PRICE_OK", match.features()[MatchScore.PRICE],
+                    match.weights()[MatchScore.PRICE],
+                    "예산보다 " + Numbers.won(floored) + " 덜 들어요."));
+        }
+        return options;
+    }
+
+    private static boolean graphicsPurpose(Purpose purpose) {
+        return purpose == Purpose.LIGHT_GAME || purpose == Purpose.HEAVY_GAME
+                || purpose == Purpose.VIDEO_EDIT || purpose == Purpose.CAD_3D;
+    }
+
+    private static String graphicsReason(LaptopOffer offer, Purpose purpose) {
+        String topic = switch (purpose) {
+            case LIGHT_GAME, HEAVY_GAME -> "게임";
+            case VIDEO_EDIT -> "영상 편집";
+            case CAD_3D -> "CAD·3D 작업";
+            default -> "작업";
+        };
+        String name = shortGpuName(offer.gpu());
+        if (name == null) {
+            return "그래픽이 좋아 " + topic + "에 여유가 있어요.";
+        }
+        String detail = offer.tgpWatt() != null && offer.tgpWatt() > 0
+                ? name + ", " + offer.tgpWatt() + "W" : name;
+        return "그래픽이 좋아 " + topic + "에 여유가 있어요(" + detail + ").";
+    }
+
+    private static String shortGpuName(String gpu) {
+        if (gpu == null) {
+            return null;
+        }
+        Matcher matcher = SHORT_GPU.matcher(gpu);
+        if (!matcher.find()) {
+            return null;
+        }
+        StringBuilder name = new StringBuilder(matcher.group(1).toUpperCase(Locale.ROOT));
+        String qualifier = matcher.group(2);
+        if (qualifier != null && !qualifier.isBlank()) {
+            name.append(' ').append(qualifier.trim().toUpperCase(Locale.ROOT));
+        }
+        name.append(' ').append(matcher.group(3));
+        String suffix = matcher.group(4);
+        if (suffix != null && !suffix.isEmpty()) {
+            name.append(' ').append("SUPER".equalsIgnoreCase(suffix) ? "Super" : "Ti");
+        }
+        return name.toString();
+    }
+
+    private static String resolutionText(String resolution) {
+        if (resolution == null || resolution.isBlank()) {
+            return null;
+        }
+        Matcher matcher = RESOLUTION_PAIR.matcher(resolution.trim());
+        return matcher.find()
+                ? matcher.group(1) + "×" + matcher.group(2)
+                : resolution.trim();
+    }
+
+    private static String storageText(int storageGb) {
+        if (storageGb >= 1000) {
+            if (storageGb % 1024 == 0) {
+                return storageGb / 1024 + "TB";
+            }
+            if (storageGb % 1000 == 0) {
+                return storageGb / 1000 + "TB";
+            }
+            return Numbers.compact(storageGb / 1000.0) + "TB";
+        }
+        return storageGb + "GB";
+    }
+
+    private record ReasonOption(String code, double value, double weight, String text) {
     }
 
     private static boolean hasColorPurpose(BuyerNeeds needs) {

@@ -32,7 +32,7 @@ class SelfInstallRelaxationTest {
         Recommendation recommendation = engine.recommend(
                 preinstalledOnly(1_000_000), List.of(windows, freedos, mac), TestSupport.NOW);
 
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.relaxations()).extracting(Relaxation::kind).containsExactly(
                 Relaxation.Kind.RAISE_BUDGET,
                 Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET,
@@ -100,7 +100,7 @@ class SelfInstallRelaxationTest {
     @Test
     void combinedBudgetAndExampleCostIncludeConfiguredWindowsLicenseCost() {
         RecommendationEngine withLicense = new RecommendationEngine(
-                new EnginePolicy(Duration.ofHours(48), 100_000, 100_000));
+                new EnginePolicy(Duration.ofHours(48), 100_000));
         LaptopOffer freedos = offer(1, 950_000, "freedos");
         LaptopOffer windows = offer(2, 1_200_000, "Windows 11 Home");
         Recommendation recommendation = withLicense.recommend(
@@ -112,5 +112,22 @@ class SelfInstallRelaxationTest {
         assertThat(combined.value()).isEqualTo("1050000");
         assertThat(combined.exampleLaptopId()).isEqualTo(1L);
         assertThat(combined.exampleTotalCostWon()).isEqualTo(1_050_000L);
+    }
+
+    @Test
+    void macOnlyBuyerNeverGetsWindowsSelfInstallSuggestion() {
+        BuyerNeeds macOnly = new BuyerNeeds(1_800_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
+                Set.of(OsChoice.MACOS), false, Priority.BALANCED, false,
+                Constraints.none(), Constraints.none());
+        LaptopOffer freedos = offer(1, 1_500_000, "freedos");
+        LaptopOffer windows = offer(2, 1_600_000, "Windows 11 Home");
+
+        Recommendation recommendation = engine.recommend(
+                macOnly, List.of(freedos, windows), TestSupport.NOW);
+
+        assertThat(recommendation.best()).isEmpty();
+        assertThat(recommendation.relaxations()).extracting(Relaxation::kind)
+                .doesNotContain(Relaxation.Kind.ALLOW_SELF_INSTALL,
+                        Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET);
     }
 }

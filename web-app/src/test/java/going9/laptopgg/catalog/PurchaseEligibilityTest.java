@@ -24,7 +24,7 @@ class PurchaseEligibilityTest {
                                      String gpu) {
         return new LaptopOffer(1L, "테스트", null, price, checkedAt, affiliateUrl, sourceUrl,
                 active, status, "인텔", "Core Ultra 5 125H", gpu, 0, "Windows 11 Home",
-                14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 100%");
+                14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 100%", null, null);
     }
 
     private static LaptopOffer eligibleOffer() {
@@ -69,7 +69,7 @@ class PurchaseEligibilityTest {
                 NOW.minus(Duration.ofHours(1)), "https://link.coupang.com/a/test",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3",
                 true, OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 0.5, 60.0, "sRGB 100%");
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 0.5, 60.0, "sRGB 100%", null, null);
         assertThat(PurchaseEligibility.linkable(specIssue)).isTrue();
         assertThat(PurchaseEligibility.eligible(specIssue, ENGINE, POLICY, NOW)).isFalse();
         assertThat(PurchaseEligibility.purchaseBlockedReason(

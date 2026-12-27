@@ -9,6 +9,7 @@ record Candidate(
         boolean windowsCostUnknown,
         Fit primaryFit,
         List<Preferences.Item> preferences,
-        int mismatches
+        int mismatches,
+        MatchScore matchScore
 ) {
 }

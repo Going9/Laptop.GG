@@ -39,6 +39,8 @@ public final class LaptopOfferMapper {
                 laptop.getStorageSlotCount(),
                 laptop.getWeight(),
                 laptop.getBatteryCapacity(),
-                laptop.getColorGamut());
+                laptop.getColorGamut(),
+                laptop.getResolution(),
+                laptop.getRefreshRate());
     }
 }

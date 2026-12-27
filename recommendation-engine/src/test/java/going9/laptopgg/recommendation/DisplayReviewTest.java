@@ -63,7 +63,7 @@ class DisplayReviewTest {
 
         Pick document = engine.recommend(
                 needs(Purpose.DOCUMENT, Set.of(), Carry.HOME, false), List.of(offer), TestSupport.NOW)
-                .economical().orElseThrow();
+                .best().orElseThrow();
         assertThat(document.reasons()).extracting(Note::code).doesNotContain("COLOR_GAMUT_OK");
 
         LaptopOffer photoOffer = TestSupport.offer(2).cpu("255H").gpu("Intel Graphics").ram(16)
@@ -71,19 +71,19 @@ class DisplayReviewTest {
         Pick photo = engine.recommend(
                 needs(Purpose.PHOTO_DESIGN, Set.of(), Carry.HOME, false),
                 List.of(photoOffer), TestSupport.NOW)
-                .economical().orElseThrow();
+                .best().orElseThrow();
         assertThat(photo.reasons()).extracting(Note::code).contains("COLOR_GAMUT_OK");
 
         Pick video = engine.recommend(
                 needs(Purpose.VIDEO_EDIT, Set.of(), Carry.HOME, false), List.of(offer), TestSupport.NOW)
-                .economical().orElseThrow();
+                .best().orElseThrow();
         assertThat(video.reasons()).extracting(Note::code).contains("COLOR_GAMUT_OK");
 
         BuyerNeeds documentWithVideo = needs(Purpose.DOCUMENT, Set.of(Purpose.VIDEO_EDIT), Carry.HOME, false);
         LaptopOffer videoPossible = TestSupport.offer(2).cpu("125U").gpu("RTX3050").ram(16)
                 .storage(null).weight(1.4).battery(60.0).os("freedos").gamut("sRGB 100%").build();
         Pick secondaryVideo = engine.recommend(documentWithVideo, List.of(videoPossible), TestSupport.NOW)
-                .economical().orElseThrow();
+                .best().orElseThrow();
         assertThat(secondaryVideo.reasons()).extracting(Note::code).contains("COLOR_GAMUT_OK");
     }
 
@@ -122,36 +122,4 @@ class DisplayReviewTest {
                 .containsExactly("윈도우 전용 프로그램은 바로 쓸 수 없어요.");
     }
 
-    @Test
-    void recommendationExposesDominantAlternativeBenefit() {
-        LaptopOffer gameBase = TestSupport.offer(1).price(1_000_000).cpu("125U")
-                .gpu("Radeon 680M").ram(16).storage(512).build();
-        LaptopOffer gameBetter = TestSupport.offer(2).price(1_200_000).cpu("125U")
-                .gpu("RTX4060").ram(16).storage(512).build();
-        Recommendation game = engine.recommend(
-                needs(Purpose.LIGHT_GAME, Set.of(), Carry.HOME, false),
-                List.of(gameBase, gameBetter), TestSupport.NOW);
-        assertThat(game.alternative()).isPresent();
-        assertThat(game.alternativeBenefit()).contains(BenefitKind.GPU);
-
-        LaptopOffer freedos = TestSupport.offer(1).price(1_000_000).cpu("125U")
-                .ram(16).storage(512).os("freedos").build();
-        LaptopOffer windows = TestSupport.offer(2).price(1_200_000).cpu("125U")
-                .ram(16).storage(512).os("Windows 11 Home").build();
-        Recommendation windowsPick = engine.recommend(
-                needs(Purpose.DOCUMENT, Set.of(), Carry.HOME, true),
-                List.of(freedos, windows), TestSupport.NOW);
-        assertThat(windowsPick.alternative()).isPresent();
-        assertThat(windowsPick.alternativeBenefit()).contains(BenefitKind.WINDOWS);
-
-        LaptopOffer heavy = TestSupport.offer(1).price(1_000_000).cpu("120U")
-                .weight(1.6).ram(16).storage(512).build();
-        LaptopOffer light = TestSupport.offer(2).price(1_200_000).cpu("120U")
-                .weight(1.4).ram(16).storage(512).build();
-        Recommendation lightPick = engine.recommend(
-                needs(Purpose.DOCUMENT, Set.of(), Carry.DAILY, false),
-                List.of(heavy, light), TestSupport.NOW);
-        assertThat(lightPick.alternative()).isPresent();
-        assertThat(lightPick.alternativeBenefit()).contains(BenefitKind.WEIGHT);
-    }
 }

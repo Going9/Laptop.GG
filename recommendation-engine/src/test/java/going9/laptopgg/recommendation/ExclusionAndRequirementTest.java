@@ -20,7 +20,7 @@ class ExclusionAndRequirementTest {
 
     private Exclusion onlyExclusion(BuyerNeeds needs, LaptopOffer offer) {
         Recommendation recommendation = recommend(needs, offer);
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.excluded()).hasSize(1);
         return recommendation.excluded().keySet().iterator().next();
     }
@@ -91,7 +91,7 @@ class ExclusionAndRequirementTest {
         BuyerNeeds needs = TestSupport.needs(2_000_000, Purpose.DOCUMENT);
         LaptopOffer exact = TestSupport.offer(1)
                 .priceCheckedAt(TestSupport.NOW.minus(Duration.ofHours(48))).build();
-        assertThat(recommend(needs, exact).economical()).isNotEmpty();
+        assertThat(recommend(needs, exact).best()).isNotEmpty();
 
         LaptopOffer tooOld = TestSupport.offer(1)
                 .priceCheckedAt(TestSupport.NOW.minus(Duration.ofHours(48)).minusSeconds(1)).build();
@@ -102,13 +102,13 @@ class ExclusionAndRequirementTest {
         assertThat(onlyExclusion(needs, future)).isEqualTo(Exclusion.STALE_PRICE);
 
         RecommendationEngine oneHour = new RecommendationEngine(
-                new EnginePolicy(Duration.ofHours(1), null, 100_000));
+                new EnginePolicy(Duration.ofHours(1), null));
         LaptopOffer hourExact = TestSupport.offer(1)
                 .priceCheckedAt(TestSupport.NOW.minus(Duration.ofHours(1))).build();
-        assertThat(oneHour.recommend(needs, List.of(hourExact), TestSupport.NOW).economical()).isNotEmpty();
+        assertThat(oneHour.recommend(needs, List.of(hourExact), TestSupport.NOW).best()).isNotEmpty();
         LaptopOffer hourOld = TestSupport.offer(1)
                 .priceCheckedAt(TestSupport.NOW.minus(Duration.ofHours(1)).minusMillis(1)).build();
-        assertThat(oneHour.recommend(needs, List.of(hourOld), TestSupport.NOW).economical()).isEmpty();
+        assertThat(oneHour.recommend(needs, List.of(hourOld), TestSupport.NOW).best()).isEmpty();
     }
 
     @ParameterizedTest
@@ -123,7 +123,7 @@ class ExclusionAndRequirementTest {
         if (violated) {
             assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.REQUIRED_VIOLATED);
         } else {
-            assertThat(recommend(needs, offer).economical()).isNotEmpty();
+            assertThat(recommend(needs, offer).best()).isNotEmpty();
         }
     }
 
@@ -137,7 +137,7 @@ class ExclusionAndRequirementTest {
         if (violated) {
             assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.REQUIRED_VIOLATED);
         } else {
-            assertThat(recommend(needs, offer).economical()).isNotEmpty();
+            assertThat(recommend(needs, offer).best()).isNotEmpty();
         }
     }
 
@@ -147,7 +147,7 @@ class ExclusionAndRequirementTest {
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
                 new Constraints(null, null, true, null, null, null), Constraints.none());
         assertThat(recommend(requiredTrue, TestSupport.offer(1).ramUpgradeable(true).build())
-                .economical()).isNotEmpty();
+                .best()).isNotEmpty();
         assertThat(onlyExclusion(requiredTrue, TestSupport.offer(1).ramUpgradeable(false).build()))
                 .isEqualTo(Exclusion.REQUIRED_VIOLATED);
         assertThat(onlyExclusion(requiredTrue, TestSupport.offer(1).ramUpgradeable(null).build()))
@@ -157,7 +157,7 @@ class ExclusionAndRequirementTest {
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
                 new Constraints(null, null, false, null, null, null), Constraints.none());
         assertThat(recommend(requiredFalse, TestSupport.offer(1).ramUpgradeable(false).build())
-                .economical()).isNotEmpty();
+                .best()).isNotEmpty();
         assertThat(onlyExclusion(requiredFalse, TestSupport.offer(1).ramUpgradeable(true).build()))
                 .isEqualTo(Exclusion.REQUIRED_VIOLATED);
     }
@@ -172,7 +172,7 @@ class ExclusionAndRequirementTest {
         if (violated) {
             assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.REQUIRED_VIOLATED);
         } else {
-            assertThat(recommend(needs, offer).economical()).isNotEmpty();
+            assertThat(recommend(needs, offer).best()).isNotEmpty();
         }
     }
 
@@ -181,8 +181,8 @@ class ExclusionAndRequirementTest {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
                 new Constraints(null, null, null, null, 14, 16), Constraints.none());
-        assertThat(recommend(needs, TestSupport.offer(1).screen(14).build()).economical()).isNotEmpty();
-        assertThat(recommend(needs, TestSupport.offer(1).screen(16).build()).economical()).isNotEmpty();
+        assertThat(recommend(needs, TestSupport.offer(1).screen(14).build()).best()).isNotEmpty();
+        assertThat(recommend(needs, TestSupport.offer(1).screen(16).build()).best()).isNotEmpty();
         assertThat(onlyExclusion(needs, TestSupport.offer(1).screen(13).build()))
                 .isEqualTo(Exclusion.REQUIRED_VIOLATED);
         assertThat(onlyExclusion(needs, TestSupport.offer(1).screen(17).build()))
@@ -214,8 +214,8 @@ class ExclusionAndRequirementTest {
         BuyerNeeds needs = TestSupport.needs(2_000_000, Purpose.DOCUMENT, carry);
         LaptopOffer offer = TestSupport.offer(1).weight(weight).screen(16).build();
         Recommendation recommendation = recommend(needs, offer);
-        assertThat(recommendation.economical()).isNotEmpty();
-        Pick pick = recommendation.economical().get();
+        assertThat(recommendation.best()).isNotEmpty();
+        Pick pick = recommendation.best().get();
         if (caution) {
             assertThat(pick.cautions()).extracting(Note::code).contains("CARRY_WEIGHT");
         } else {
@@ -232,15 +232,15 @@ class ExclusionAndRequirementTest {
         BuyerNeeds sometimes = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.SOMETIMES);
         Recommendation sometimesRecommendation = recommend(sometimes, noWeight);
         assertThat(sometimesRecommendation.excluded()).isEmpty();
-        assertThat(sometimesRecommendation.economical()).isPresent();
-        Pick sometimesPick = sometimesRecommendation.economical().get();
+        assertThat(sometimesRecommendation.best()).isPresent();
+        Pick sometimesPick = sometimesRecommendation.best().get();
         assertThat(sometimesPick.unknowns()).extracting(Note::code).contains("WEIGHT_UNKNOWN");
 
         BuyerNeeds home = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.HOME);
         Recommendation homeRecommendation = recommend(home, noWeight);
         assertThat(homeRecommendation.excluded()).isEmpty();
-        assertThat(homeRecommendation.economical()).isPresent();
-        assertThat(homeRecommendation.economical().get().unknowns())
+        assertThat(homeRecommendation.best()).isPresent();
+        assertThat(homeRecommendation.best().get().unknowns())
                 .extracting(Note::code).doesNotContain("WEIGHT_UNKNOWN");
     }
 
@@ -248,7 +248,7 @@ class ExclusionAndRequirementTest {
     void homeHasNoCarryWeightPreference() {
         BuyerNeeds needs = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.HOME);
         LaptopOffer offer = TestSupport.offer(1).weight(2.9).screen(16).build();
-        Pick pick = recommend(needs, offer).economical().orElseThrow();
+        Pick pick = recommend(needs, offer).best().orElseThrow();
         assertThat(pick.cautions()).extracting(Note::code).doesNotContain("CARRY_WEIGHT");
     }
 
@@ -260,8 +260,8 @@ class ExclusionAndRequirementTest {
                 new Constraints(1.2, 32, null, null, null, null));
         LaptopOffer offer = TestSupport.offer(1).weight(1.4).ram(16).screen(14).build();
         Recommendation recommendation = recommend(needs, offer);
-        assertThat(recommendation.economical()).isPresent();
-        Pick pick = recommendation.economical().get();
+        assertThat(recommendation.best()).isPresent();
+        Pick pick = recommendation.best().get();
         assertThat(pick.cautions()).extracting(Note::code)
                 .contains("PREFERRED_WEIGHT", "PREFERRED_RAM")
                 .doesNotContain("SECONDARY_FIT_INSUFFICIENT");
