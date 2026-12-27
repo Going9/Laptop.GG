@@ -45,7 +45,15 @@ public record CatalogSeo(
         if (description.length() > 175) {
             description = description.substring(0, 175);
         }
+        String title = item.name() + " 사양·확인 가격 | LaptopGG";
         String image = validImage(item.imageUrl()) ? item.imageUrl() : null;
+        // Without a verified offer, omit Product JSON-LD entirely instead of emitting one with no offers/reviews.
+        boolean hasOffer = item.affiliateUrl() != null && item.affiliatePriceFresh() && !item.priceStale()
+                && item.purchaseBlockedReason() == null && item.affiliatePriceDate() != null
+                && item.price() != null && item.price() > 0;
+        if (!hasOffer) {
+            return new CatalogSeo(title, description, url, "product", image, null);
+        }
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("@context", "https://schema.org");
@@ -56,23 +64,18 @@ public record CatalogSeo(
         if (image != null) {
             data.put("image", image);
         }
-        // Only advertise the verified affiliate offer shown to readers. Never infer ratings, stock or a seller.
-        if (item.affiliateUrl() != null && item.affiliatePriceFresh() && !item.priceStale()
-                && item.purchaseBlockedReason() == null && item.affiliatePriceDate() != null
-                && item.price() != null && item.price() > 0) {
-            Map<String, Object> offers = new LinkedHashMap<>();
-            offers.put("@type", "Offer");
-            offers.put("price", item.price());
-            offers.put("priceCurrency", "KRW");
-            offers.put("url", item.affiliateUrl());
-            data.put("offers", offers);
-        }
+        Map<String, Object> offers = new LinkedHashMap<>();
+        offers.put("@type", "Offer");
+        offers.put("price", item.price());
+        offers.put("priceCurrency", "KRW");
+        offers.put("url", item.affiliateUrl());
+        data.put("offers", offers);
         // An HTML parser recognizes a literal script end tag even inside a JSON string.
         String safeJson = MAPPER.writeValueAsString(data)
                 .replace("<", "\\u003c")
                 .replace(">", "\\u003e")
                 .replace("&", "\\u0026");
-        return new CatalogSeo(item.name() + " 사양·확인 가격 | LaptopGG", description, url, "product", image, safeJson);
+        return new CatalogSeo(title, description, url, "product", image, safeJson);
     }
 
     private static boolean validImage(String imageUrl) {

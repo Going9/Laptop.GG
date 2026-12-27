@@ -397,6 +397,35 @@ class LaptopDetailPageRenderingTest {
         return count;
     }
 
+    @Test
+    void stalePriceDetailOmitsProductJsonLdAndKeepsHeadMetadata() throws Exception {
+        LaptopDetail base = detail(36L, 1_490_000, 0);
+        LaptopDetail stale = new LaptopDetail(
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.price(),
+                base.cpuManufacturer(), base.cpu(), base.os(), base.screenSize(), base.resolution(),
+                base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
+                base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
+                base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
+                base.storageSlotCount(), base.weight(), null, base.displayColor(), true,
+                "2026-12-20", false, true, "가격 확인이 오래되었어요.");
+        when(detailService.getPage(36L)).thenReturn(pageData(stale));
+        when(commentService.listByLaptop(36L)).thenReturn(List.of());
+
+        String html = mockMvc.perform(get("/laptops/36"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .doesNotContain("application/ld+json")
+                .contains("<title>테스트 노트북 사양·확인 가격 | LaptopGG</title>",
+                        "<meta name=\"description\" content=\"테스트 노트북 · Core Ultra · 메모리 16GB · 저장공간 512GB\">",
+                        "<link rel=\"canonical\" href=\"https://laptopgg.com/laptops/36\">",
+                        "property=\"og:title\" content=\"테스트 노트북 사양·확인 가격 | LaptopGG\"",
+                        "property=\"og:description\" content=\"테스트 노트북 · Core Ultra · 메모리 16GB · 저장공간 512GB\"",
+                        "property=\"og:url\" content=\"https://laptopgg.com/laptops/36\"",
+                        "property=\"og:type\" content=\"product\"");
+    }
+
     private static LaptopDetailPageData pageData(LaptopDetail detail) {
         return pageData(detail, new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), 4, 1, List.of()));
     }
