@@ -45,6 +45,7 @@ class MissingChipTableTest {
                 Arguments.of("인텔", "Intel Core 7 270H", 4),
                 Arguments.of("인텔", "Intel Core Ultra X9 378H", 4),
                 Arguments.of("인텔", "Intel Core i9-14900H", 4),
+                Arguments.of("인텔", "Intel Core 5 205H", 4),
                 // Intel tier 5
                 Arguments.of("인텔", "Intel Core i5-12600HX", 5),
                 Arguments.of("인텔", "Intel Core i7-12650HX", 5),
@@ -63,6 +64,7 @@ class MissingChipTableTest {
                 Arguments.of("인텔", "Intel Core Ultra 7 285HX", 5),
                 Arguments.of("인텔", "Intel Core Ultra 9 290HX", 5),
                 Arguments.of("인텔", "Intel Core i9-12950HX", 5),
+                Arguments.of("인텔", "Intel Core Ultra 7 251HX", 5),
                 // AMD tier 1
                 Arguments.of("AMD", "AMD Ryzen 3 30", 1),
                 Arguments.of("AMD", "AMD Ryzen 5 110", 1),
@@ -128,6 +130,7 @@ class MissingChipTableTest {
                 Arguments.of("NVIDIA RTX PRO 5000 Blackwell", 6),
                 Arguments.of("NVIDIA RTX A500", 2),
                 Arguments.of("NVIDIA RTX A3000", 3),
+                Arguments.of("NVIDIA RTX A5500 Laptop GPU", 4),
                 Arguments.of("NVIDIA RTX 5000 Ada", 6),
                 Arguments.of("RTX PRO 500", 2),
                 Arguments.of("RTX PRO 5000", 6),
@@ -154,6 +157,13 @@ class MissingChipTableTest {
         assertThat(Chips.cpuTier("AMD", "30")).isNull();
         assertThat(Chips.cpuTier("AMD", "Ryzen 3 30")).isEqualTo(1);
         assertThat(Chips.cpuTier("AMD", "Ryzen 5 30")).isNull();
+    }
+
+    @Test
+    void rtxA500AndA5500DoNotMix() {
+        assertThat(Chips.gpuTier(null, null, "RTX A500")).isEqualTo(2);
+        assertThat(Chips.gpuTier(null, null, "RTX A5500")).isEqualTo(4);
+        assertThat(Chips.gpuTier(null, null, "NVIDIA RTX A5500 Laptop GPU")).isEqualTo(4);
     }
 
     @Test
