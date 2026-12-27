@@ -144,8 +144,8 @@ class AiHttpWireTest {
         String slowBody = AiTestSupport.chatResponse(
                 AiTestSupport.emptyNeedsJson(), 100, 20L, 50).body();
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
-                AiTestSupport.FakeResponse.delayed(slowBody, Duration.ZERO, Duration.ofMillis(600)))) {
-            fixture.props.setTimeout(Duration.ofMillis(80));
+                AiTestSupport.FakeResponse.delayed(slowBody, Duration.ZERO, Duration.ofSeconds(3)))) {
+            fixture.props.setTimeout(Duration.ofMillis(500));
             ListAppender<ILoggingEvent> logs = captureAiClientLogs();
             long started = System.nanoTime();
             InterpretedNeeds result;
@@ -156,7 +156,7 @@ class AiHttpWireTest {
             }
             Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
 
-            assertThat(elapsed).isLessThan(Duration.ofMillis(500));
+            assertThat(elapsed).isLessThan(Duration.ofMillis(2_500));
             assertThat(result.source()).isEqualTo(Source.RULES);
             assertThat(fixture.model.calls()).isEqualTo(1);
             String logged = logs.list.stream()

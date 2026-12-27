@@ -184,8 +184,8 @@ final class AiTestSupport {
 
         @Override
         public void close() {
-            server.stop(0);
             executor.shutdownNow();
+            server.stop(0);
         }
     }
 
