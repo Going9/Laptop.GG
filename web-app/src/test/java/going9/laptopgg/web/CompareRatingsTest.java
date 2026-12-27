@@ -137,7 +137,7 @@ class CompareRatingsTest {
     }
 
     private static Map<String, List<Standing>> evaluate(LaptopOffer... offers) {
-        return CompareRatings.evaluate(List.of(offers), ENGINE::compare);
+        return CompareRatings.evaluate(List.of(offers), ENGINE);
     }
 
     private static LaptopOffer offer(long id, Integer price, String cpuManufacturer, String cpu,

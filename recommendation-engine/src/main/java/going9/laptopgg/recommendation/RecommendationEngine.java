@@ -60,4 +60,10 @@ public final class RecommendationEngine {
         Objects.requireNonNull(other, "other");
         return Differences.compare(base, other);
     }
+
+    public Boolean osIncluded(LaptopOffer offer) {
+        Objects.requireNonNull(offer, "offer");
+        OsKind kind = OsKind.parse(offer.os());
+        return kind == OsKind.UNKNOWN ? null : kind.included();
+    }
 }

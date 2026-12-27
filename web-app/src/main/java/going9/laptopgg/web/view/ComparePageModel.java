@@ -32,20 +32,10 @@ public record ComparePageModel(
     public record CompareProductView(
             Long id,
             String name,
-            String modelFamily,
             Integer priceWon,
             String priceDate,
             String imageUrl,
-            String cpu,
-            String gpu,
-            Integer ramGb,
-            Integer storageGb,
-            Integer screenInch,
-            Double weightKg,
-            Double batteryWh,
-            String os,
             boolean windowsCostSeparate,
-            String colorGamut,
             String affiliateUrl,
             String detailUrl
     ) {
