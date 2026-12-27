@@ -273,11 +273,10 @@ class PostgresFlywayMigrationTest {
                     }
                     assertThat(constraints).containsKeys(
                             "chk_laptop_name_required",
-                            "chk_laptop_image_url_required",
-                            "chk_laptop_detail_page_required");
+                            "chk_laptop_image_url_required");
+                    assertThat(constraints).doesNotContainKey("chk_laptop_detail_page_required");
                     assertThat(constraints.get("chk_laptop_name_required")).isFalse();
                     assertThat(constraints.get("chk_laptop_image_url_required")).isFalse();
-                    assertThat(constraints.get("chk_laptop_detail_page_required")).isFalse();
                 }
             }
 
@@ -297,15 +296,6 @@ class PostgresFlywayMigrationTest {
                     statement.executeUpdate();
                 }
             }).hasMessageContaining("chk_laptop_image_url_required");
-            assertThatThrownBy(() -> {
-                try (var statement = connection.prepareStatement("""
-                        insert into public.laptop (name, image_url, detail_page)
-                        values ('Valid Laptop', 'https://example.com/laptop.jpg', null)
-                        """)) {
-                    statement.executeUpdate();
-                }
-            }).hasMessageContaining("chk_laptop_detail_page_required");
-
             try (var statement = connection.prepareStatement("""
                     select conname, convalidated
                     from pg_constraint c
@@ -392,6 +382,45 @@ class PostgresFlywayMigrationTest {
                     assertThat(columns).contains("original_comment_id", "reason", "archived_at");
                 }
             }
+        }
+    }
+
+    @Test
+    void relaxedDetailPageConstraintAllowsRegistrationWithoutLegacyColumnWhileKeepingIdentityChecks() throws Exception {
+        var configuration = Flyway.configure()
+                .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
+                        PostgresIntegrationDatabase.password())
+                .locations("classpath:db/migration")
+                .cleanDisabled(false);
+        Flyway flyway = configuration.load();
+        flyway.clean();
+        flyway.migrate();
+
+        try (var connection = DriverManager.getConnection(
+                PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
+                PostgresIntegrationDatabase.password())) {
+            try (var statement = connection.prepareStatement("""
+                    insert into public.laptop (name, image_url)
+                    values ('Without detail page', 'https://example.com/laptop.jpg')
+                    """)) {
+                assertThat(statement.executeUpdate()).isEqualTo(1);
+            }
+            assertThatThrownBy(() -> {
+                try (var statement = connection.prepareStatement("""
+                        insert into public.laptop (name, image_url)
+                        values ('', 'https://example.com/laptop.jpg')
+                        """)) {
+                    statement.executeUpdate();
+                }
+            }).hasMessageContaining("chk_laptop_name_required");
+            assertThatThrownBy(() -> {
+                try (var statement = connection.prepareStatement("""
+                        insert into public.laptop (name, image_url)
+                        values ('Missing image', '   ')
+                        """)) {
+                    statement.executeUpdate();
+                }
+            }).hasMessageContaining("chk_laptop_image_url_required");
         }
     }
 }
