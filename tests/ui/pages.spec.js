@@ -1482,15 +1482,58 @@ test('results: B absent single card, empty proposal link and long error screens'
     const empty = await page.locator('.empty-result').boundingBox();
     const resultIn = await page.locator('.result-in').boundingBox();
     expect(Math.abs(empty.width - resultIn.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(empty.width - 600)).toBeLessThanOrEqual(1);
+    expect(Math.abs(empty.width - 1120)).toBeLessThanOrEqual(1);
     const proposalsBox = await page.locator('.proposal-picks').boundingBox();
     const relaxationPanel = await page.locator('.relaxation-panel').boundingBox();
     const reasonPanel = await page.locator('.reason-panel').boundingBox();
     const emptyTitle = await page.locator('#empty-title').boundingBox();
     for (const box of [proposalsBox, relaxationPanel, reasonPanel]) {
-      expect(Math.abs(box.width - 600)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.width - 1120)).toBeLessThanOrEqual(1);
       expect(Math.abs(box.x - emptyTitle.x)).toBeLessThanOrEqual(1);
     }
+    const sideBySide = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.pick-proposal')].map(root => {
+        const box = root.getBoundingClientRect();
+        const rows = ['.photo', '.pick-name', '.price', '.fits', '.tiles', '.rows', '.notes', '.buy'];
+        return {
+          box: { top: box.top, bottom: box.bottom, left: box.left, right: box.right, width: box.width, height: box.height },
+          rows: Object.fromEntries(rows.map(row => {
+            const rect = root.querySelector(`:scope > ${row}`).getBoundingClientRect();
+            return [row, { top: rect.top, height: rect.height }];
+          })),
+          buttons: [...root.querySelectorAll('.buy .button')].map(button => {
+            const rect = button.getBoundingClientRect();
+            return { top: rect.top, height: rect.height };
+          }),
+        };
+      });
+      return { cards };
+    });
+    const [first, second] = sideBySide.cards;
+    expect(Math.abs(first.box.top - second.box.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(first.box.height - second.box.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(first.box.width - second.box.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(first.box.width - 550)).toBeLessThanOrEqual(1);
+    expect(second.box.left - first.box.right).toBeGreaterThanOrEqual(19);
+    expect(second.box.left - first.box.right).toBeLessThanOrEqual(21);
+    for (const row of ['.photo', '.pick-name', '.price', '.fits', '.tiles', '.rows', '.notes', '.buy']) {
+      expect(Math.abs(first.rows[row].top - second.rows[row].top), row).toBeLessThanOrEqual(1);
+      expect(Math.abs(first.rows[row].height - second.rows[row].height), row).toBeLessThanOrEqual(1);
+    }
+    expect(first.buttons).toHaveLength(3);
+    expect(second.buttons).toHaveLength(3);
+    for (let index = 0; index < 3; index++) {
+      expect(Math.abs(first.buttons[index].top - second.buttons[index].top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(first.buttons[index].height - second.buttons[index].height)).toBeLessThanOrEqual(1);
+    }
+  } else {
+    const stacked = await page.evaluate(() => [...document.querySelectorAll('.pick-proposal')].map(card => {
+      const box = card.getBoundingClientRect();
+      return { top: box.top, bottom: box.bottom, left: box.left, right: box.right };
+    }));
+    expect(stacked[1].top).toBeGreaterThanOrEqual(stacked[0].bottom - 1);
+    expect(Math.abs(stacked[0].left - stacked[1].left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(stacked[0].right - stacked[1].right)).toBeLessThanOrEqual(1);
   }
   await layout(page);
 
@@ -1562,7 +1605,7 @@ test('empty result proposals: two cards, leftover link and reasons at 360px', as
     section: [...document.querySelector('.empty-result').children].map(node => node.className || node.id),
     footer: [...document.querySelector('.empty-footer').children].map(node => node.className || node.tagName.toLowerCase()),
   }));
-  expect(structure.section).toEqual(['empty-title', 'proposal-picks', 'relaxation-panel', 'reason-panel', 'empty-footer']);
+  expect(structure.section).toEqual(['empty-title', 'proposal-picks two-cards', 'relaxation-panel', 'reason-panel', 'empty-footer']);
   expect(structure.footer).toEqual(['p', 'result-share']);
   await expect(page.locator('.reason-title')).toHaveText('맞지 않은 이유');
   const order = await page.evaluate(() => {
@@ -1584,7 +1627,7 @@ test('empty result proposals: two cards, leftover link and reasons at 360px', as
   expect(errors).toEqual([]);
 });
 
-test('result: no result with a single proposal card', async ({ page }) => {
+test('result: no result with a single proposal card', async ({ page }, info) => {
   const errors = guardConsole(page);
   await page.goto('/recommends/result?budget=10&purpose=DOCUMENT&carry=HOME&os=WINDOWS_SELF_INSTALL');
   await expect(page.getByRole('heading', { name: '딱 맞는 제품은 없지만, 이건 어때요?' })).toBeVisible();
@@ -1596,6 +1639,15 @@ test('result: no result with a single proposal card', async ({ page }) => {
     '쿠팡에서 가격 보기', '자세히 보기', '이 조건으로 추천 보기',
   ]);
   await expect(page.locator('.relaxation-panel')).toHaveCount(0);
+  await expect(page.locator('.result-in')).not.toHaveClass(/\btwo\b/);
+  const widths = await page.evaluate(() => ({
+    resultIn: document.querySelector('.result-in').getBoundingClientRect().width,
+    card: document.querySelector('.pick-proposal').getBoundingClientRect().width,
+  }));
+  expect(Math.abs(widths.resultIn - widths.card)).toBeLessThanOrEqual(1);
+  if (info.project.use.viewport.width === 1440) {
+    expect(Math.abs(widths.card - 600)).toBeLessThanOrEqual(1);
+  }
   await layout(page);
   expect(errors).toEqual([]);
 });

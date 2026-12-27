@@ -676,10 +676,18 @@ legend { padding: 0; }
 .detail-actions, .action-row, .result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .affiliate-note { max-width: 34em; color: var(--sub); font-size: 13px; line-height: 1.5; }
 
+@media (min-width: 701px) and (max-width: 899px) {
+    .pick .photo { padding-top: 68px; }
+}
+
 @media (min-width: 900px) {
     .two .picks { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(9, auto); gap: 0 20px; }
-    .two .pick { display: grid; grid-row: 2 / span 8; grid-template-rows: subgrid; }
-    .two .notes { align-self: stretch; width: auto; }
+    .two .picks .pick { display: grid; grid-row: 2 / span 8; grid-template-rows: subgrid; }
+    .two .picks .notes { align-self: stretch; width: auto; }
+    .two .proposal-picks.two-cards { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(8, auto); gap: 0 20px; }
+    .two .proposal-picks.two-cards .pick { display: grid; grid-row: 1 / span 8; grid-template-rows: subgrid; }
+    .two .proposal-picks.two-cards .notes { align-self: stretch; width: auto; }
+    .result-in:not(.two) .pick .photo { padding-top: 68px; }
     .two .delta { margin-bottom: 20px; grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 48px; }
     .duo { display: none; }
     .two .delta dl { display: flex; flex-wrap: wrap; gap: 4px 36px; margin: 0; }
@@ -715,7 +723,7 @@ legend { padding: 0; }
     .ask { padding: 24px 20px; }
     .choice { min-height: 60px; font-size: 16px; }
     .result { padding: 24px 16px 56px; }
-    .pick .photo { height: 272px; padding: 24px 12px 0; }
+    .pick .photo { height: 272px; padding: 63px 12px 0; }
     .badge { top: 16px; left: 16px; font-size: 14px; }
     .pick { padding-bottom: 20px; }
     .pick > :not(.photo) { margin-inline: 20px; }

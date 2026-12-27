@@ -41,7 +41,7 @@ class NoteContractTest {
                 .contains(
                         "영상 편집을 하기에 충분해요.",
                         "윈도우가 포함되어 있어 바로 사용할 수 있어요.",
-                        "RTX 5060(115W)이라 영상 편집에 여유가 있어요.",
+                        "그래픽이 좋아 영상 편집에 여유가 있어요(RTX 5060, 115W).",
                         "화면이 밝고 또렷해요(500니트, 2880×1800).",
                         "색 표현이 넓어 사진·영상 작업에 좋아요.");
     }
@@ -74,13 +74,52 @@ class NoteContractTest {
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
                 Constraints.none(), Constraints.none());
         assertThat(recommendPick(video, quietGpu).reasons()).extracting(Note::text)
-                .contains("RTX 5060이라 영상 편집에 여유가 있어요.");
+                .contains("그래픽이 좋아 영상 편집에 여유가 있어요(RTX 5060).");
 
         BuyerNeeds dailyBattery = TestSupport.needs(1_500_000, Purpose.DOCUMENT, Carry.DAILY);
         LaptopOffer batteryOffer = TestSupport.offer(3).price(1_300_000).cpu("125U").ram(16)
                 .storage(256).weight(2.0).battery(70.0).brightness(300).build();
         assertThat(recommendPick(dailyBattery, batteryOffer).reasons()).extracting(Note::text)
                 .contains("배터리 용량이 넉넉해요(70Wh).");
+    }
+
+    @Test
+    void gpuReasonUsesShortNamesAndOmitsParenthesesWithoutRtxOrGtx() {
+        BuyerNeeds video = new BuyerNeeds(2_500_000, Purpose.VIDEO_EDIT, Set.of(), Carry.HOME,
+                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
+                Constraints.none(), Constraints.none());
+        LaptopOffer longName = TestSupport.offer(1).price(1_500_000).cpu("255H")
+                .gpu("NVIDIA GeForce RTX 5060 Laptop GPU 8GB GDDR7").tgp(115).ram(32)
+                .storage(1024).weight(1.6).battery(90.0).brightness(300).os("Windows 11 Home").build();
+        assertThat(recommendPick(video, longName).reasons()).extracting(Note::text)
+                .contains("그래픽이 좋아 영상 편집에 여유가 있어요(RTX 5060, 115W).");
+
+        BuyerNeeds game = new BuyerNeeds(2_500_000, Purpose.LIGHT_GAME, Set.of(), Carry.HOME,
+                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
+                Constraints.none(), Constraints.none());
+        LaptopOffer pro = TestSupport.offer(2).price(1_800_000).cpu("255H")
+                .gpu("NVIDIA RTX PRO 2000 Blackwell Laptop GPU").tgp(100).ram(32)
+                .storage(1024).weight(1.6).battery(90.0).brightness(300).os("Windows 11 Home").build();
+        assertThat(recommendPick(game, pro).reasons()).extracting(Note::text)
+                .contains("그래픽이 좋아 게임에 여유가 있어요(RTX PRO 2000, 100W).");
+
+        LaptopOffer ti = TestSupport.offer(3).price(2_000_000).cpu("255H")
+                .gpu("NVIDIA GeForce RTX 5070 Ti Laptop GPU 12GB GDDR7").tgp(115).ram(32)
+                .storage(1024).weight(1.6).battery(90.0).brightness(300).os("Windows 11 Home").build();
+        assertThat(recommendPick(game, ti).reasons()).extracting(Note::text)
+                .contains("그래픽이 좋아 게임에 여유가 있어요(RTX 5070 Ti, 115W).");
+
+        LaptopOffer integrated = TestSupport.offer(4).price(1_500_000).cpu("338H")
+                .gpu("Intel Arc B370").ram(32).storage(1024).weight(1.6).battery(90.0)
+                .brightness(300).os("Windows 11 Home").build();
+        assertThat(recommendPick(game, integrated).reasons()).extracting(Note::text)
+                .contains("그래픽이 좋아 게임에 여유가 있어요.");
+
+        LaptopOffer mac = TestSupport.offer(5).price(2_000_000).cpuManufacturer("애플(ARM)")
+                .cpu("M5 Pro").gpu("20코어").os("macOS Tahoe").ram(32).storage(512)
+                .weight(1.6).battery(90.0).brightness(300).build();
+        assertThat(recommendPick(video, mac).reasons()).extracting(Note::text)
+                .contains("그래픽이 좋아 영상 편집에 여유가 있어요.");
     }
 
     @Test

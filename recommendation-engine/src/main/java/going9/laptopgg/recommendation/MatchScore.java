@@ -31,25 +31,37 @@ record MatchScore(
 
     static final double GOOD_FEATURE = 0.75;
 
-    private static final double[] P = {
-            15, 27, 38, 54, 36, 45, 52,
-            32, .65,
-            4, 14,
-            2, 13,
-            13,
-            9,
-            6,
-            8,
-            5,
-            2,
-            4,
-            17,
-            1.5,
-            1.9,
-            4
-    };
+    private static final double DOCUMENT_PERF_WEIGHT = 15;
+    private static final double CODING_PERF_WEIGHT = 27;
+    private static final double PHOTO_DESIGN_PERF_WEIGHT = 38;
+    private static final double VIDEO_EDIT_PERF_WEIGHT = 54;
+    private static final double LIGHT_GAME_PERF_WEIGHT = 36;
+    private static final double HEAVY_GAME_PERF_WEIGHT = 45;
+    private static final double CAD_3D_PERF_WEIGHT = 52;
+    private static final double DISPLAY_WEIGHT = 32;
+    private static final double HEAVY_GAME_DISPLAY_MULTIPLIER = .65;
+    private static final double BATTERY_BASE_WEIGHT = 4;
+    private static final double BATTERY_CARRY_WEIGHT = 14;
+    private static final double WEIGHT_BASE = 2;
+    private static final double WEIGHT_CARRY = 13;
+    private static final double SCREEN_WEIGHT = 13;
+    private static final double STORAGE_WEIGHT = 9;
+    private static final double RAM_WEIGHT = 6;
+    private static final double PRICE_WEIGHT = 8;
+    private static final double OS_WEIGHT = 5;
+    private static final double UPGRADE_WEIGHT = 2;
+    private static final double GAME_REFRESH_WEIGHT = 4;
+    private static final double COMPATIBILITY_WEIGHT = 17;
+    private static final double PORTABILITY_WEIGHT_MULTIPLIER = 1.5;
+    private static final double PORTABILITY_BATTERY_MULTIPLIER = 1.2;
+    private static final double PERFORMANCE_MULTIPLIER = 1.9;
+    private static final double PREFERENCE_WEIGHT = 4;
+
     private static final Pattern RESOLUTION = Pattern.compile("(\\d{3,4})x(\\d{3,4})");
     private static final Pattern GAMUT = Pattern.compile("(SRGB|P3|NTSC)\\D{0,6}(\\d+(?:\\.\\d+)?)\\s*%");
+    private static final Pattern CPU_LOW_POWER_V = Pattern.compile(".*2\\d\\dV.*");
+    private static final Pattern CPU_SERIES_3 = Pattern.compile(".*\\b3\\d\\d\\b.*");
+    private static final Pattern CPU_U_OR_P = Pattern.compile(".*(U|P)\\b.*");
 
     static MatchScore of(BuyerNeeds needs, LaptopOffer offer, Assessor.Profile profile, long totalCostWon) {
         double gpu = GpuPower.power(offer, profile);
@@ -70,31 +82,39 @@ record MatchScore(
         boolean game = needs.primaryPurpose() == Purpose.HEAVY_GAME;
         boolean lightGame = needs.primaryPurpose() == Purpose.LIGHT_GAME;
         double carry = needs.carry() == Carry.DAILY ? 1 : needs.carry() == Carry.SOMETIMES ? .5 : 0;
-        double perf = P[needs.primaryPurpose().ordinal()];
-        double weight = P[11] + P[12] * carry;
-        double battery = P[9] + P[10] * carry;
-        double price = P[16];
+        double perf = switch (needs.primaryPurpose()) {
+            case DOCUMENT -> DOCUMENT_PERF_WEIGHT;
+            case CODING -> CODING_PERF_WEIGHT;
+            case PHOTO_DESIGN -> PHOTO_DESIGN_PERF_WEIGHT;
+            case VIDEO_EDIT -> VIDEO_EDIT_PERF_WEIGHT;
+            case LIGHT_GAME -> LIGHT_GAME_PERF_WEIGHT;
+            case HEAVY_GAME -> HEAVY_GAME_PERF_WEIGHT;
+            case CAD_3D -> CAD_3D_PERF_WEIGHT;
+        };
+        double weight = WEIGHT_BASE + WEIGHT_CARRY * carry;
+        double battery = BATTERY_BASE_WEIGHT + BATTERY_CARRY_WEIGHT * carry;
+        double price = PRICE_WEIGHT;
         if (needs.priority() == Priority.PORTABILITY) {
-            weight *= P[21];
-            battery *= 1.2;
+            weight *= PORTABILITY_WEIGHT_MULTIPLIER;
+            battery *= PORTABILITY_BATTERY_MULTIPLIER;
         }
         if (needs.priority() == Priority.PERFORMANCE) {
-            perf *= P[22];
+            perf *= PERFORMANCE_MULTIPLIER;
         }
         return new double[]{
                 perf,
-                P[7] * (game ? P[8] : 1),
+                DISPLAY_WEIGHT * (game ? HEAVY_GAME_DISPLAY_MULTIPLIER : 1),
                 battery,
                 weight,
-                P[13],
-                P[14],
-                P[15],
+                SCREEN_WEIGHT,
+                STORAGE_WEIGHT,
+                RAM_WEIGHT,
                 price,
-                P[17],
-                P[18],
-                game || lightGame ? P[19] : 1,
-                P[20],
-                P[23]
+                OS_WEIGHT,
+                UPGRADE_WEIGHT,
+                game || lightGame ? GAME_REFRESH_WEIGHT : 1,
+                COMPATIBILITY_WEIGHT,
+                PREFERENCE_WEIGHT
         };
     }
 
@@ -179,9 +199,9 @@ record MatchScore(
         String cpu = Chips.normalizeCpu(offer.cpu());
         double watts = profile.mac() ? 4.6
                 : profile.snapdragon() ? 5.2
-                : cpu.matches(".*2\\d\\dV.*") ? 5.2
+                : CPU_LOW_POWER_V.matcher(cpu).matches() ? 5.2
                 : cpu.contains("HX") ? 13
-                : cpu.matches(".*\\b3\\d\\d\\b.*") || cpu.matches(".*(U|P)\\b.*") ? 6.6
+                : CPU_SERIES_3.matcher(cpu).matches() || CPU_U_OR_P.matcher(cpu).matches() ? 6.6
                 : 8.0;
         if (profile.externalGpu()) {
             watts += 3;

@@ -3,6 +3,7 @@ package going9.laptopgg.recommendation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -10,6 +11,8 @@ import java.util.regex.Pattern;
 final class NoteFactory {
     private static final double EPS = 1e-9;
     private static final Pattern RESOLUTION_PAIR = Pattern.compile("(\\d{3,4})\\s*[xX×]\\s*(\\d{3,4})");
+    private static final Pattern SHORT_GPU = Pattern.compile(
+            "(?i)(?<![A-Z0-9])(RTX|GTX)(?![A-Z])\\s*(PRO\\s+|A\\s*)?(\\d{3,4})(?:\\s*(Ti|SUPER))?\\b");
 
     private NoteFactory() {
     }
@@ -134,15 +137,40 @@ final class NoteFactory {
     }
 
     private static String graphicsReason(LaptopOffer offer, Purpose purpose) {
-        String tgp = offer.tgpWatt() != null && offer.tgpWatt() > 0
-                ? "(" + offer.tgpWatt() + "W)" : "";
         String topic = switch (purpose) {
             case LIGHT_GAME, HEAVY_GAME -> "게임";
             case VIDEO_EDIT -> "영상 편집";
             case CAD_3D -> "CAD·3D 작업";
             default -> "작업";
         };
-        return offer.gpu().trim() + tgp + "이라 " + topic + "에 여유가 있어요.";
+        String name = shortGpuName(offer.gpu());
+        if (name == null) {
+            return "그래픽이 좋아 " + topic + "에 여유가 있어요.";
+        }
+        String detail = offer.tgpWatt() != null && offer.tgpWatt() > 0
+                ? name + ", " + offer.tgpWatt() + "W" : name;
+        return "그래픽이 좋아 " + topic + "에 여유가 있어요(" + detail + ").";
+    }
+
+    private static String shortGpuName(String gpu) {
+        if (gpu == null) {
+            return null;
+        }
+        Matcher matcher = SHORT_GPU.matcher(gpu);
+        if (!matcher.find()) {
+            return null;
+        }
+        StringBuilder name = new StringBuilder(matcher.group(1).toUpperCase(Locale.ROOT));
+        String qualifier = matcher.group(2);
+        if (qualifier != null && !qualifier.isBlank()) {
+            name.append(' ').append(qualifier.trim().toUpperCase(Locale.ROOT));
+        }
+        name.append(' ').append(matcher.group(3));
+        String suffix = matcher.group(4);
+        if (suffix != null && !suffix.isEmpty()) {
+            name.append(' ').append("SUPER".equalsIgnoreCase(suffix) ? "Super" : "Ti");
+        }
+        return name.toString();
     }
 
     private static String resolutionText(String resolution) {
