@@ -10,10 +10,9 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 final class AiNeedsMerger {
-    private static final Set<String> MUST_VALUES = Set.of("weight", "ram", "ramUpgrade", "storage", "screen");
+    private static final String AI_MUST_VALUE = "ramUpgrade";
 
     private AiNeedsMerger() {
     }
@@ -59,28 +58,16 @@ final class AiNeedsMerger {
         Integer minScreen = rules.minScreenInch();
         Integer maxScreen = rules.maxScreenInch();
 
-        LinkedHashSet<String> aiMust = new LinkedHashSet<>();
+        LinkedHashSet<String> must = new LinkedHashSet<>(rules.must());
         if (draft.must() != null) {
             for (String value : draft.must()) {
-                if (value == null) {
-                    continue;
-                }
-                String normalized = value.trim();
-                for (String allowed : MUST_VALUES) {
-                    if (allowed.equalsIgnoreCase(normalized)) {
-                        aiMust.add(allowed);
-                    }
+                if (value != null && AI_MUST_VALUE.equalsIgnoreCase(value.trim())) {
+                    must.add(AI_MUST_VALUE);
                 }
             }
         }
-        LinkedHashSet<String> mustCandidate = new LinkedHashSet<>(rules.must());
-        mustCandidate.addAll(aiMust);
-        LinkedHashSet<String> must = new LinkedHashSet<>();
-        for (String key : mustCandidate) {
-            if (valuePresent(key, maxWeight, minRam, ramUpgradeable, minStorage, minScreen, maxScreen)) {
-                must.add(key);
-            }
-        }
+        must.removeIf(key -> !valuePresent(
+                key, maxWeight, minRam, ramUpgradeable, minStorage, minScreen, maxScreen));
 
         List<Question> questions = NeedsRules.questions(budget, primary, carry, allowedOs);
         return new InterpretedNeeds(

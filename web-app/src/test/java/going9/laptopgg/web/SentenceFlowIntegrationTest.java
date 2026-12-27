@@ -103,6 +103,70 @@ class SentenceFlowIntegrationTest {
     }
 
     @Test
+    void coding32gbKeepsRamMustThroughQuestionCardsToResult() throws Exception {
+        when(interpreter.interpret(eq("코딩용 32gb"), any())).thenReturn(new InterpretedNeeds(
+                null, Purpose.CODING, List.of(), null, List.of(), null, null,
+                null, 32, null, null, null, null, Set.of("ram"),
+                List.of(Question.BUDGET, Question.CARRY, Question.OS), Source.AI));
+
+        String location = mvc.perform(post("/recommends/interpret")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("text", "코딩용 32gb"))
+                .andExpect(status().isSeeOther())
+                .andReturn().getResponse().getHeader("Location");
+        assertThat(location).startsWith("/recommends/ask?")
+                .contains("purpose=CODING", "minRam=32", "must=ram")
+                .doesNotContain("코딩용 32gb");
+
+        String budgetCard = mvc.perform(get(URI.create(location)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(budgetCard).contains("예산은 얼마까지 괜찮으세요?",
+                "name=\"minRam\" value=\"32\"", "name=\"must\" value=\"ram\"");
+
+        String carryCard = mvc.perform(get("/recommends/ask")
+                        .param("purpose", "CODING")
+                        .param("minRam", "32")
+                        .param("must", "ram")
+                        .param("budget", "1200000"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(carryCard).contains("얼마나 들고 다니세요?",
+                "name=\"minRam\" value=\"32\"", "name=\"must\" value=\"ram\"");
+
+        String osCard = mvc.perform(get("/recommends/ask")
+                        .param("purpose", "CODING")
+                        .param("minRam", "32")
+                        .param("must", "ram")
+                        .param("budget", "1200000")
+                        .param("carry", "SOMETIMES"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(osCard).contains("어떤 노트북이 좋으세요?",
+                "name=\"minRam\" value=\"32\"", "name=\"must\" value=\"ram\"");
+
+        String resultLocation = mvc.perform(get("/recommends/ask")
+                        .param("purpose", "CODING")
+                        .param("minRam", "32")
+                        .param("must", "ram")
+                        .param("budget", "1200000")
+                        .param("carry", "SOMETIMES")
+                        .param("os", "WINDOWS_PREINSTALLED"))
+                .andExpect(status().isSeeOther())
+                .andReturn().getResponse().getHeader("Location");
+        assertThat(resultLocation).startsWith("/recommends/result?")
+                .contains("purpose=CODING", "budget=1200000", "carry=SOMETIMES",
+                        "os=WINDOWS_PREINSTALLED", "minRam=32", "must=ram")
+                .doesNotContain("askTotal");
+
+        String result = mvc.perform(get(URI.create(resultLocation)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(result).contains("추천 결과", "코딩")
+                .doesNotContain("코딩용 32gb");
+    }
+
+    @Test
     void aiMissingAllFourAsksCardsInOrderThenRedirectsToResult() throws Exception {
         when(interpreter.interpret(eq("아무 조건도 없는 문장"), any())).thenReturn(ai(
                 null, null, List.of(), null, List.of()));

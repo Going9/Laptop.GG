@@ -110,7 +110,7 @@
                                inputmode="decimal" th:value="${needsForm.maxWeight != null ? needsForm.maxWeight : needsForm.maxWeightKg}">
                         <label class="must-check">
                             <input type="checkbox" name="must" value="weight"
-                                   th:checked="${needsForm.must.contains('weight') or (needsForm.maxWeight == null and needsForm.maxWeightKg != null)}"
+                                   th:checked="${#strings.isEmpty(needsForm.maxWeight) or needsForm.must.contains('weight')}"
                                    aria-label="최대 무게 꼭 필요해요"> 꼭 필요해요
                         </label>
                     </div>
@@ -121,7 +121,8 @@
                         <input id="minRam" name="minRam" type="number" min="1" max="2048" inputmode="numeric" th:value="${needsForm.minRam}">
                         <label class="must-check">
                             <input type="checkbox" name="must" value="ram"
-                                   th:checked="${needsForm.must.contains('ram')}" aria-label="최소 메모리 꼭 필요해요"> 꼭 필요해요
+                                   th:checked="${#strings.isEmpty(needsForm.minRam) or needsForm.must.contains('ram')}"
+                                   aria-label="최소 메모리 꼭 필요해요"> 꼭 필요해요
                         </label>
                     </div>
                 </div>
@@ -145,7 +146,8 @@
                         <input id="minStorage" name="minStorage" type="number" min="1" max="131072" inputmode="numeric" th:value="${needsForm.minStorage}">
                         <label class="must-check">
                             <input type="checkbox" name="must" value="storage"
-                                   th:checked="${needsForm.must.contains('storage')}" aria-label="최소 저장 공간 꼭 필요해요"> 꼭 필요해요
+                                   th:checked="${#strings.isEmpty(needsForm.minStorage) or needsForm.must.contains('storage')}"
+                                   aria-label="최소 저장 공간 꼭 필요해요"> 꼭 필요해요
                         </label>
                     </div>
                 </div>
@@ -159,7 +161,8 @@
                         <input id="maxScreen" name="maxScreen" type="number" min="1" max="30" inputmode="numeric" th:value="${needsForm.maxScreen}" placeholder="최대">
                         <label class="must-check">
                             <input type="checkbox" name="must" value="screen"
-                                   th:checked="${needsForm.must.contains('screen')}" aria-label="화면 크기 꼭 필요해요"> 꼭 필요해요
+                                   th:checked="${(#strings.isEmpty(needsForm.minScreen) and #strings.isEmpty(needsForm.maxScreen) and #lists.isEmpty(needsForm.screenSizes)) or needsForm.must.contains('screen')}"
+                                   aria-label="화면 크기 꼭 필요해요"> 꼭 필요해요
                         </label>
                     </div>
                 </div>

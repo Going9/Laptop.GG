@@ -1110,6 +1110,45 @@ test('form: sticky submit bar stays reachable and clears controls at 360x800', a
   expect(errors).toEqual([]);
 });
 
+test('form: must checkboxes default on for empty values and empty must does not filter', async ({ page }) => {
+  const errors = guardConsole(page);
+  const weightMust = page.getByRole('checkbox', { name: '최대 무게 꼭 필요해요' });
+  const ramMust = page.getByRole('checkbox', { name: '최소 메모리 꼭 필요해요' });
+  const storageMust = page.getByRole('checkbox', { name: '최소 저장 공간 꼭 필요해요' });
+  const screenMust = page.getByRole('checkbox', { name: '화면 크기 꼭 필요해요' });
+  const upgradeMust = page.getByRole('checkbox', { name: '메모리 추가 가능 꼭 필요해요' });
+  await page.goto('/recommends');
+  await page.locator('details.more-conditions > summary').click();
+  await expect(weightMust).toBeChecked();
+  await expect(ramMust).toBeChecked();
+  await expect(storageMust).toBeChecked();
+  await expect(screenMust).toBeChecked();
+  await expect(upgradeMust).not.toBeChecked();
+
+  await page.goto('/recommends?budget=120&purpose=CODING&carry=DAILY&os=WINDOWS_PREINSTALLED&minRam=32');
+  expect(await page.locator('details.more-conditions').evaluate(node => node.open)).toBe(true);
+  await expect(page.getByLabel('최소 메모리 (GB)')).toHaveValue('32');
+  await expect(ramMust).not.toBeChecked();
+  await expect(weightMust).toBeChecked();
+  await expect(storageMust).toBeChecked();
+  await expect(screenMust).toBeChecked();
+
+  await page.goto('/recommends?budget=120&purpose=CODING&carry=DAILY&os=WINDOWS_PREINSTALLED&must=ram');
+  expect(await page.locator('details.more-conditions').evaluate(node => node.open)).toBe(false);
+
+  await page.goto('/recommends');
+  await page.getByRole('button', { name: '추천 결과 보기', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  const submitted = new URL(page.url());
+  expect(submitted.searchParams.getAll('must')).toEqual([]);
+  for (const key of ['maxWeight', 'minRam', 'minStorage', 'minScreen', 'maxScreen']) {
+    expect(submitted.searchParams.getAll(key).filter(Boolean)).toEqual([]);
+  }
+  await expect(page.locator('.error-panel')).toHaveCount(0);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('form: blocks submit when no OS is selected and clears on selection', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/recommends');

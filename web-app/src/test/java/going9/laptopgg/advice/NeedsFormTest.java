@@ -110,6 +110,47 @@ class NeedsFormTest {
     }
 
     @Test
+    void mustFieldsWithoutValuesDoNotCreateFiltersOrQueryParams() {
+        NeedsForm form = new NeedsForm();
+        form.setMust(List.of("weight", "ram", "ramUpgrade", "storage", "screen"));
+
+        var needs = form.toBuyerNeeds();
+
+        assertThat(needs.required().maxWeightKg()).isNull();
+        assertThat(needs.required().minRamGb()).isNull();
+        assertThat(needs.required().ramUpgradeable()).isNull();
+        assertThat(needs.required().minStorageGb()).isNull();
+        assertThat(needs.required().minScreenInch()).isNull();
+        assertThat(needs.required().maxScreenInch()).isNull();
+        assertThat(needs.preferred().maxWeightKg()).isNull();
+        assertThat(needs.preferred().minRamGb()).isNull();
+        assertThat(needs.preferred().ramUpgradeable()).isNull();
+        assertThat(needs.preferred().minStorageGb()).isNull();
+        assertThat(needs.preferred().minScreenInch()).isNull();
+        assertThat(needs.preferred().maxScreenInch()).isNull();
+        assertThat(form.toQueryParams()).doesNotContainKey("must");
+    }
+
+    @Test
+    void mustOnlyAppliesWhenItsFieldHasAValue() {
+        NeedsForm form = new NeedsForm();
+        form.setMinRam("32");
+
+        assertThat(form.toBuyerNeeds().required().minRamGb()).isNull();
+        assertThat(form.toBuyerNeeds().preferred().minRamGb()).isEqualTo(32);
+        assertThat(form.toQueryParams()).doesNotContainKey("must");
+
+        form.setMust(List.of("ram"));
+        assertThat(form.toBuyerNeeds().required().minRamGb()).isEqualTo(32);
+        assertThat(form.toBuyerNeeds().preferred().minRamGb()).isNull();
+        assertThat(form.toQueryParams().get("must")).containsExactly("ram");
+
+        form.setMinRam("");
+        assertThat(form.toBuyerNeeds().required().minRamGb()).isNull();
+        assertThat(form.toQueryParams()).doesNotContainKey("must");
+    }
+
+    @Test
     void legacyUseCaseWinsOnlyWhenPurposeIsNotExplicitlyGiven() {
         NeedsForm implicit = new NeedsForm();
         implicit.setUseCase("AAA_GAME");

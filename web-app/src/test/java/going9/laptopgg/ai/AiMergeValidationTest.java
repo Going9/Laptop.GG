@@ -49,7 +49,7 @@ class AiMergeValidationTest {
             assertThat(result.minStorageGb()).isEqualTo(512);
             assertThat(result.minScreenInch()).isEqualTo(14);
             assertThat(result.maxScreenInch()).isEqualTo(16);
-            assertThat(result.must()).containsExactly("ram");
+            assertThat(result.must()).containsExactly("weight", "ram", "storage", "screen");
             assertThat(result.questions()).isEmpty();
         }
     }
@@ -84,7 +84,7 @@ class AiMergeValidationTest {
             assertThat(result.minStorageGb()).isEqualTo(512);
             assertThat(result.minScreenInch()).isEqualTo(14);
             assertThat(result.maxScreenInch()).isEqualTo(14);
-            assertThat(result.must()).containsExactly("weight", "ram");
+            assertThat(result.must()).containsExactly("weight", "ram", "storage", "screen");
             assertThat(result.questions()).containsExactly(Question.PURPOSE, Question.CARRY);
         }
     }
@@ -321,7 +321,7 @@ class AiMergeValidationTest {
         assertThat(merged.minStorageGb()).isEqualTo(512);
         assertThat(merged.minScreenInch()).isEqualTo(14);
         assertThat(merged.maxScreenInch()).isEqualTo(14);
-        assertThat(merged.must()).containsExactlyInAnyOrder("weight", "ram");
+        assertThat(merged.must()).containsExactlyInAnyOrder("weight", "ram", "storage", "screen");
         assertThat(merged.must()).doesNotContain("bogus");
 
         AiNeedsDraft emptyDraft = new AiNeedsDraft(null, null, null, null, null, null, null, null, null);
@@ -344,18 +344,25 @@ class AiMergeValidationTest {
     }
 
     @Test
-    void mustIsUnionOfRuleAndAiWithOnlyPresentConditions() {
-        String source = "예산 120만원이고 무게 1.5kg, 램 16GB, 저장공간 512GB, 14형입니다";
-        InterpretedNeeds rules = NeedsRules.interpret("꼭 램 16GB 이상 " + source);
+    void aiMustOnlySuppliesRamUpgradeForPresentConditions() {
+        String source = "가능하면 무게 1.5kg, 램 16GB, 저장공간 512GB, 14형입니다";
+        InterpretedNeeds rules = NeedsRules.interpret(source);
         AiNeedsDraft draft = new AiNeedsDraft(
-                1_200_000, null, null, null, null, null, null, null,
-                java.util.List.of("weight", "screen", "ramUpgrade"));
+                1_200_000, null, null, null, null, null, null, true,
+                java.util.List.of("weight", "ram", "screen", "ramUpgrade"));
 
         InterpretedNeeds merged = AiNeedsMerger.merge(source, rules, draft);
 
-        assertThat(rules.must()).contains("ram");
-        assertThat(merged.must()).containsExactlyInAnyOrder("ram", "weight", "screen");
-        assertThat(merged.must()).doesNotContain("ramUpgrade");
+        assertThat(rules.must()).containsExactlyInAnyOrder("ram", "storage", "screen");
+        assertThat(merged.must()).containsExactlyInAnyOrder("ram", "storage", "screen", "ramUpgrade");
+        assertThat(merged.must()).doesNotContain("weight");
+
+        InterpretedNeeds lenientRam = NeedsRules.interpret("가능하면 램 32GB");
+        InterpretedNeeds mergedLenient = AiNeedsMerger.merge("가능하면 램 32GB", lenientRam,
+                new AiNeedsDraft(null, null, null, null, null, null, null, null,
+                        java.util.List.of("ram")));
+        assertThat(lenientRam.minRamGb()).isEqualTo(32);
+        assertThat(mergedLenient.must()).isEmpty();
     }
 
 

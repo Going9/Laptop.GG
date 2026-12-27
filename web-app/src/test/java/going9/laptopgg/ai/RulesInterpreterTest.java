@@ -169,7 +169,7 @@ class RulesInterpreterTest {
     void interpretsSpecsAndUpgradeability() {
         InterpretedNeeds weight = NeedsRules.interpret("무게 1.5kg 이하");
         assertThat(weight.maxWeightKg()).isEqualTo(1.5);
-        assertThat(weight.must()).isEmpty();
+        assertThat(weight.must()).containsExactly("weight");
 
         assertThat(NeedsRules.interpret("무게 1200g 이하").maxWeightKg()).isEqualTo(1.2);
         assertThat(NeedsRules.interpret("2026 그램 프로").maxWeightKg()).isNull();
@@ -198,15 +198,72 @@ class RulesInterpreterTest {
         assertThat(exactScreen.maxScreenInch()).isEqualTo(15);
 
         assertThat(NeedsRules.interpret("램 증설 가능").ramUpgradeable()).isTrue();
+        assertThat(NeedsRules.interpret("램 증설 가능").must()).isEmpty();
+        assertThat(NeedsRules.interpret("꼭 램 증설 가능").must()).containsExactly("ramUpgrade");
         assertThat(NeedsRules.interpret("온보드라 램 증설 불가").ramUpgradeable()).isFalse();
     }
 
     @Test
-    void interpretsMustOnlyWhenRequested() {
-        assertThat(NeedsRules.interpret("꼭 램 16GB 이상").must()).contains("ram");
-        assertThat(NeedsRules.interpret("무조건 SSD 512GB").must()).contains("storage");
-        assertThat(NeedsRules.interpret("무게 1.5kg 이하 필수").must()).contains("weight");
-        assertThat(NeedsRules.interpret("램 16GB 저장공간 512GB").must()).isEmpty();
+    void interpretsSpecsAsMustByDefault() {
+        assertThat(NeedsRules.interpret("코딩용 32gb").must()).containsExactly("ram");
+        assertThat(NeedsRules.interpret("코딩용 램 32기가").must()).containsExactly("ram");
+        assertThat(NeedsRules.interpret("저장공간 1TB 이상으로 찾아요").must()).containsExactly("storage");
+        assertThat(NeedsRules.interpret("1.3kg 이하로 부탁해요").must()).containsExactly("weight");
+        assertThat(NeedsRules.interpret("14인치 노트북").must()).containsExactly("screen");
+        assertThat(NeedsRules.interpret("512GB 이상이면 좋겠어요").must()).containsExactly("storage");
+        assertThat(NeedsRules.interpret("32GB 했으면 해요").must()).containsExactly("ram");
+        assertThat(NeedsRules.interpret("꼭 램 16GB 이상").must()).containsExactly("ram");
+        assertThat(NeedsRules.interpret("무조건 SSD 512GB").must()).containsExactly("storage");
+        assertThat(NeedsRules.interpret("무게 1.5kg 이하 필수").must()).containsExactly("weight");
+        assertThat(NeedsRules.interpret("램 16GB 저장공간 512GB").must())
+                .containsExactlyInAnyOrder("ram", "storage");
+        assertThat(NeedsRules.interpret("램 32GB 정도는 돼야 해요").must()).containsExactly("ram");
+        assertThat(NeedsRules.interpret("저장공간 512GB 정도까지").must()).containsExactly("storage");
+        assertThat(NeedsRules.interpret("램 32GB 정도 이상").must()).containsExactly("ram");
+    }
+
+    @Test
+    void lenientPhrasesMakeAttachedSpecPreference() {
+        for (String text : List.of(
+                "가능하면 32GB",
+                "램 32GB 정도",
+                "32GB면 더 좋아요",
+                "꼭 32GB일 필요는 없어요",
+                "램 32GB는 꼭 아니어도 돼요",
+                "램 32GB 있으면 좋아요",
+                "램 32GB 가능한",
+                "램 32GB 되도록",
+                "램 32GB 웬만하면",
+                "램 32GB 이왕이면",
+                "램 32GB 기왕이면",
+                "램 32GB 선호")) {
+            InterpretedNeeds needs = NeedsRules.interpret(text);
+            assertThat(needs.minRamGb()).as(text).isEqualTo(32);
+            assertThat(needs.must()).as(text).doesNotContain("ram");
+        }
+    }
+
+    @Test
+    void lenientPhraseAppliesOnlyToItsOwnClause() {
+        InterpretedNeeds comma = NeedsRules.interpret("램은 32GB, 무게는 가능하면 1.3kg 이하");
+        assertThat(comma.minRamGb()).isEqualTo(32);
+        assertThat(comma.maxWeightKg()).isEqualTo(1.3);
+        assertThat(comma.must()).containsExactly("ram");
+
+        InterpretedNeeds front = NeedsRules.interpret("가능하면 가벼운 걸로, 램은 32GB");
+        assertThat(front.minRamGb()).isEqualTo(32);
+        assertThat(front.must()).containsExactly("ram");
+
+        for (String text : List.of(
+                "램은 32GB고 무게는 가능하면 1.3kg 이하",
+                "램은 32GB지만 무게는 가능하면 1.3kg 이하",
+                "램은 32GB인데 무게는 가능하면 1.3kg 이하")) {
+            InterpretedNeeds split = NeedsRules.interpret(text);
+            assertThat(split.must()).as(text).containsExactly("ram");
+        }
+
+        InterpretedNeeds reverse = NeedsRules.interpret("가능하면 램은 32GB, 무게는 1.3kg 이하");
+        assertThat(reverse.must()).containsExactly("weight");
     }
 
     @Test

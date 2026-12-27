@@ -271,6 +271,30 @@
         const osError = document.getElementById("os-error");
         const submitButton = needsForm.querySelector("[data-submit-button]");
         const formStatus = needsForm.querySelector("[data-needs-status]");
+        const mustBoxes = [...needsForm.querySelectorAll('input[name="must"]')];
+        const hasValue = (id) => {
+            const input = document.getElementById(id);
+            return Boolean(input && input.value.trim() !== "");
+        };
+        const mustHasValue = (value) => {
+            if (value === "weight") return hasValue("maxWeight");
+            if (value === "ram") return hasValue("minRam");
+            if (value === "storage") return hasValue("minStorage");
+            if (value === "screen") return hasValue("minScreen") || hasValue("maxScreen");
+            return true;
+        };
+        const pruneEmptyMust = () => {
+            mustBoxes.forEach((box) => {
+                if (["weight", "ram", "storage", "screen"].includes(box.value)) {
+                    box.disabled = box.checked && !mustHasValue(box.value);
+                }
+            });
+        };
+        const restoreMust = () => {
+            mustBoxes.forEach((box) => {
+                box.disabled = false;
+            });
+        };
         let submitting = false;
         let recoveryTimer = null;
         const recover = () => {
@@ -316,6 +340,7 @@
                 return;
             }
             clearOsError();
+            pruneEmptyMust();
             submitting = true;
             needsForm.setAttribute("aria-busy", "true");
             setButtonLoading(submitButton, true, "노트북을 찾고 있어요");
@@ -323,6 +348,9 @@
             if (recoveryTimer !== null) window.clearTimeout(recoveryTimer);
             recoveryTimer = window.setTimeout(recover, 15000);
         });
-        window.addEventListener("pageshow", recover);
+        window.addEventListener("pageshow", () => {
+            restoreMust();
+            recover();
+        });
     }
 })();

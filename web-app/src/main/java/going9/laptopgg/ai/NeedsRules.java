@@ -18,6 +18,23 @@ import java.util.regex.Pattern;
 
 final class NeedsRules {
     private static final Pattern MUST = Pattern.compile("꼭|무조건|필수|반드시|절대");
+    private static final Pattern NEGATED_MUST = Pattern.compile(
+            "(?:꼭|무조건|필수|반드시|절대)[^.!?。\\n,;]{0,30}?"
+                    + "(?:아니어도|아니라도|아니에요|아니라|아니고|아닐|필요는?\\s*없|필요\\s*없)");
+    private static final List<Pattern> LENIENT = List.of(
+            Pattern.compile("(?<!불)가능하면"),
+            Pattern.compile("(?<!불)가능한"),
+            Pattern.compile("되도록"),
+            Pattern.compile("웬만하면"),
+            Pattern.compile("이왕이면"),
+            Pattern.compile("기왕이면"),
+            Pattern.compile("선호"),
+            Pattern.compile("면\\s*더\\s*좋"),
+            Pattern.compile("있으면\\s*(?:더\\s*)?좋"));
+    private static final Pattern APPROXIMATE_AFTER = Pattern.compile("^\\s*(정도|쯤|내외|안팎)");
+    private static final Pattern APPROXIMATE_REQUIRED = Pattern.compile(
+            "^\\s*(?:은|는|이|가|도)?\\s*(?:돼야|되어야|되야|까지|이상|이하|초과|미만|부터|필요)");
+    private static final List<String> CLAUSE_ENDINGS = List.of("지만", "는데", "은데", "인데", "한데", "고");
 
     private static final Map<Purpose, List<String>> PURPOSE_KEYWORDS = new LinkedHashMap<>();
     private static final Map<Purpose, List<String>> MAJOR_KEYWORDS = new LinkedHashMap<>();
@@ -269,12 +286,12 @@ final class NeedsRules {
         Integer maxScreen = screen.max();
 
         LinkedHashSet<String> must = new LinkedHashSet<>();
-        if (maxWeight != null && mustNear(text, List.of(new Span(
+        if (maxWeight != null && defaultMust(text, List.of(new Span(
                 weightHits.get(weightHits.size() - 1).start(),
                 weightHits.get(weightHits.size() - 1).end())))) {
             must.add("weight");
         }
-        if (minRam != null && mustNear(text, List.of(new Span(
+        if (minRam != null && defaultMust(text, List.of(new Span(
                 ramHits.get(0).start(), ramHits.get(0).end())))) {
             must.add("ram");
         }
@@ -282,12 +299,12 @@ final class NeedsRules {
                 upgradeHit.start(), upgradeHit.end())))) {
             must.add("ramUpgrade");
         }
-        if (minStorage != null && mustNear(text, List.of(new Span(
+        if (minStorage != null && defaultMust(text, List.of(new Span(
                 storageHits.get(0).start(), storageHits.get(0).end())))) {
             must.add("storage");
         }
         if ((minScreen != null || maxScreen != null) && !screen.hits().isEmpty()
-                && mustNear(text, screen.hits().stream().map(hit -> new Span(hit.start(), hit.end())).toList())) {
+                && defaultMust(text, screen.hits().stream().map(hit -> new Span(hit.start(), hit.end())).toList())) {
             must.add("screen");
         }
 
@@ -490,6 +507,51 @@ final class NeedsRules {
         }
     }
 
+    private static boolean defaultMust(String text, List<Span> spans) {
+        if (hasMatchInClause(text, NEGATED_MUST, spans)) {
+            return false;
+        }
+        if (hasMatchInClause(text, MUST, spans)) {
+            return true;
+        }
+        return !hasLenient(text, spans);
+    }
+
+    private static boolean hasLenient(String text, List<Span> spans) {
+        for (Span span : spans) {
+            if (approximately(text, span.end())) {
+                return true;
+            }
+        }
+        for (Pattern pattern : LENIENT) {
+            if (hasMatchInClause(text, pattern, spans)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasMatchInClause(String text, Pattern pattern, List<Span> spans) {
+        Matcher matcher = pattern.matcher(text);
+        while (matcher.find()) {
+            for (Span span : spans) {
+                if (sameClause(text, matcher.start(), span.start())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean approximately(String text, int end) {
+        String after = text.substring(end);
+        Matcher marker = APPROXIMATE_AFTER.matcher(after);
+        if (!marker.find()) {
+            return false;
+        }
+        return !APPROXIMATE_REQUIRED.matcher(after.substring(marker.end())).find();
+    }
+
     private static boolean mustNear(String text, List<Span> spans) {
         Matcher mustMatcher = MUST.matcher(text);
         while (mustMatcher.find()) {
@@ -527,11 +589,36 @@ final class NeedsRules {
                     && Character.isDigit(text.charAt(i - 1)) && Character.isDigit(text.charAt(i + 1))) {
                 continue;
             }
-            if (ch == '.' || ch == '!' || ch == '?' || ch == '。' || ch == '\n') {
+            if (ch == '.' || ch == '!' || ch == '?' || ch == '。' || ch == '\n'
+                    || ch == ',' || ch == '，' || ch == ';' || ch == '；') {
+                return false;
+            }
+        }
+        for (int i = start; i < end; i++) {
+            if (endsClauseAt(text, i)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean endsClauseAt(String text, int index) {
+        if (index < 0 || index >= text.length()) {
+            return false;
+        }
+        if (index + 1 < text.length()) {
+            char next = text.charAt(index + 1);
+            if (!Character.isWhitespace(next) && ",.!?。，；;:()[]{}".indexOf(next) < 0) {
+                return false;
+            }
+        }
+        for (String ending : CLAUSE_ENDINGS) {
+            int start = index - ending.length() + 1;
+            if (start >= 0 && text.startsWith(ending, start)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void addKeywordRule(

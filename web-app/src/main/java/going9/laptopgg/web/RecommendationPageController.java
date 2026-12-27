@@ -387,7 +387,6 @@ public class RecommendationPageController {
                 || hasText(form.getMinRam()) || hasText(form.getRamUpgrade())
                 || hasText(form.getMinStorage()) || hasText(form.getMinScreen())
                 || hasText(form.getMaxScreen())
-                || form.getMust().stream().anyMatch(RecommendationPageController::hasText)
                 || (hasText(form.getPriority()) && !"BALANCED".equalsIgnoreCase(form.getPriority().trim()))
                 || "true".equalsIgnoreCase(form.getLicense())
                 || "true".equalsIgnoreCase(form.getCharger());

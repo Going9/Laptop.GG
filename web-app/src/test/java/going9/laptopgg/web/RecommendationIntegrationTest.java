@@ -304,6 +304,68 @@ class RecommendationIntegrationTest {
     }
 
     @Test
+    void formMustCheckboxesDefaultOnForEmptyValuesAndValueWithoutMustStaysOff() throws Exception {
+        String fresh = mvc.perform(get("/recommends"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        for (String field : List.of("weight", "ram", "storage", "screen")) {
+            assertThat(checkboxChecked(fresh, field)).as(field).isTrue();
+        }
+        assertThat(checkboxChecked(fresh, "ramUpgrade")).isFalse();
+        assertThat(fresh).doesNotContainPattern("<details class=\"more-conditions\"[^>]*\\bopen\\b");
+
+        String ramOnly = mvc.perform(get("/recommends")
+                        .param("budget", "120")
+                        .param("purpose", "CODING")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED")
+                        .param("minRam", "32"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(checkboxChecked(ramOnly, "ram")).isFalse();
+        for (String field : List.of("weight", "storage", "screen")) {
+            assertThat(checkboxChecked(ramOnly, field)).as(field).isTrue();
+        }
+        assertThat(ramOnly).containsPattern("<details class=\"more-conditions\"[^>]*\\bopen\\b");
+
+        String emptyMust = mvc.perform(get("/recommends")
+                        .param("budget", "120")
+                        .param("purpose", "CODING")
+                        .param("carry", "DAILY")
+                        .param("os", "WINDOWS_PREINSTALLED")
+                        .param("must", "ram"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(emptyMust).doesNotContainPattern("<details class=\"more-conditions\"[^>]*\\bopen\\b");
+
+        MvcResult blank = mvc.perform(get("/recommends/result")
+                        .param("budget", "150")
+                        .param("purpose", "DOCUMENT")
+                        .param("carry", "SOMETIMES")
+                        .param("os", "WINDOWS_PREINSTALLED")
+                        .param("must", "weight", "ram", "storage", "screen"))
+                .andExpect(status().isOk())
+                .andReturn();
+        NeedsForm form = (NeedsForm) blank.getModelAndView().getModel().get("needsForm");
+        assertThat(form.toQueryParams()).doesNotContainKey("must");
+        assertThat(form.toBuyerNeeds().required().maxWeightKg()).isNull();
+        assertThat(form.toBuyerNeeds().required().minRamGb()).isNull();
+        assertThat(form.toBuyerNeeds().required().minStorageGb()).isNull();
+        assertThat(form.toBuyerNeeds().required().minScreenInch()).isNull();
+        assertThat(form.toBuyerNeeds().preferred().maxWeightKg()).isNull();
+        assertThat(form.toBuyerNeeds().preferred().minRamGb()).isNull();
+        assertThat(form.toBuyerNeeds().preferred().minStorageGb()).isNull();
+        assertThat(form.toBuyerNeeds().preferred().minScreenInch()).isNull();
+    }
+
+    private static boolean checkboxChecked(String html, String value) {
+        var matcher = java.util.regex.Pattern
+                .compile("name=\"must\" value=\"" + value + "\"[^>]*>")
+                .matcher(html);
+        return matcher.find() && matcher.group().contains("checked=\"checked\"");
+    }
+
+    @Test
     void legacyGetQueryIsTranslatedAndReturnsRecommendation() throws Exception {
         MvcResult result = mvc.perform(get("/recommends/result")
                         .param("budget", "950000")

@@ -311,12 +311,27 @@ public class NeedsForm {
     }
 
     private Set<String> effectiveMustFields() {
-        Set<String> result = new LinkedHashSet<>(cleanedNonBlank(must));
+        Set<String> result = new LinkedHashSet<>();
+        for (String value : cleanedNonBlank(must)) {
+            if (hasMustValue(value)) result.add(value);
+        }
         if (stripToNull(maxWeight) == null && stripToNull(maxWeightKg) != null) result.add("weight");
         if (stripToNull(minScreen) == null && stripToNull(maxScreen) == null && !legacySizes().isEmpty()) {
             result.add("screen");
         }
         return result;
+    }
+
+    private boolean hasMustValue(String field) {
+        return switch (field) {
+            case "weight" -> stripToNull(maxWeight) != null || stripToNull(maxWeightKg) != null;
+            case "ram" -> stripToNull(minRam) != null;
+            case "ramUpgrade" -> stripToNull(ramUpgrade) != null;
+            case "storage" -> stripToNull(minStorage) != null;
+            case "screen" -> stripToNull(minScreen) != null || stripToNull(maxScreen) != null
+                    || !legacySizes().isEmpty();
+            default -> false;
+        };
     }
 
     private Purpose parseEffectivePurpose(List<String> errors) {
