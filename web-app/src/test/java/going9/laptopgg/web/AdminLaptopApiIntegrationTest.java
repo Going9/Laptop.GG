@@ -113,7 +113,8 @@ class AdminLaptopApiIntegrationTest {
 
         mvc.perform(get("/api/laptops").param("id", id.toString()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.detailPage").value("/laptops/" + id));
+                .andExpect(jsonPath("$.detailPage").doesNotExist())
+                .andExpect(jsonPath("$.usage").doesNotExist());
         try (var connection = dataSource.getConnection();
              var statement = connection.prepareStatement(
                      "update laptop set affiliate_active = false, affiliate_url = null where id = ?")) {

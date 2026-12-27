@@ -79,12 +79,12 @@ class LaptopDetailPageRenderingTest {
     void activeOfferShowsAffiliateDisclosureAndNeverLegacyPurchaseLink() throws Exception {
         LaptopDetail base = detail(12L, 1_490_000, 0);
         LaptopDetail result = new LaptopDetail(
-                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.detailPage(), base.price(),
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.price(),
                 base.cpuManufacturer(), base.cpu(), base.os(), base.screenSize(), base.resolution(),
                 base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
                 base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
                 base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
-                base.storageSlotCount(), base.weight(), base.usage(), "https://link.coupang.com/a/test123",
+                base.storageSlotCount(), base.weight(), "https://link.coupang.com/a/test123",
                 base.displayColor(), true, "2026-12-22", true);
         when(detailService.getPage(12L)).thenReturn(pageData(result));
         when(commentService.listByLaptop(12L)).thenReturn(List.of());
@@ -95,20 +95,19 @@ class LaptopDetailPageRenderingTest {
 
         assertThat(html).contains("https://link.coupang.com/a/test123", "쿠팡에서 보기", "일정액의 수수료",
                 "sponsored noopener noreferrer", "datetime=\"2026-12-22\"", "12월 22일 확인",
-                "detail-actions has-buy")
-                .doesNotContain("다나와에서 보기");
+                "detail-actions has-buy");
     }
 
     @Test
     void disabledOfferPreservesItsDetailButHasNoPurchaseDestination() throws Exception {
         LaptopDetail base = detail(13L, 1_490_000, 0);
         LaptopDetail result = new LaptopDetail(
-                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.detailPage(), base.price(),
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.price(),
                 base.cpuManufacturer(), base.cpu(), base.os(), base.screenSize(), base.resolution(),
                 base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
                 base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
                 base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
-                base.storageSlotCount(), base.weight(), base.usage(), null, base.displayColor(), true,
+                base.storageSlotCount(), base.weight(), null, base.displayColor(), true,
                 null, false);
         when(detailService.getPage(13L)).thenReturn(pageData(result));
         when(commentService.listByLaptop(13L)).thenReturn(List.of());
@@ -117,7 +116,7 @@ class LaptopDetailPageRenderingTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("테스트 노트북").doesNotContain("쿠팡에서 보기", "다나와에서 보기");
+        assertThat(html).contains("테스트 노트북").doesNotContain("쿠팡에서 보기");
     }
 
     @Test
@@ -144,12 +143,12 @@ class LaptopDetailPageRenderingTest {
     void detailPageShowsColorGamutWithoutAccuracyEvidenceNotesOrSources() throws Exception {
         LaptopDetail base = detail(17L, 1_490_000, 0);
         LaptopDetail result = new LaptopDetail(
-                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.detailPage(), base.price(),
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.price(),
                 base.cpuManufacturer(), base.cpu(), base.os(), base.screenSize(), base.resolution(),
                 base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
                 base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
                 base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
-                base.storageSlotCount(), base.weight(), base.usage(), null,
+                base.storageSlotCount(), base.weight(), null,
                 new DisplayColor("DCI-P3 100%", "https://example.com/spec", new BigDecimal("1"), "EQ",
                         "리뷰 매체 실측", "https://example.com/report", "패널 대조 메모"),
                 false, null, false);
@@ -378,21 +377,21 @@ class LaptopDetailPageRenderingTest {
     private static LaptopDetail detailWithOs(long id, String os) {
         LaptopDetail base = detail(id, 1_490_000, 0);
         return new LaptopDetail(
-                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.detailPage(), base.price(),
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.price(),
                 base.cpuManufacturer(), base.cpu(), os, base.screenSize(), base.resolution(),
                 base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
                 base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
                 base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
-                base.storageSlotCount(), base.weight(), base.usage(), base.affiliateUrl(), base.displayColor(),
+                base.storageSlotCount(), base.weight(), base.affiliateUrl(), base.displayColor(),
                 base.affiliateManaged(), base.affiliatePriceDate(), base.affiliatePriceFresh());
     }
 
     private static LaptopDetail detail(long id, Integer price, Integer tgp) {
         return new LaptopDetail(
                 id, "테스트 노트북", "https://example.com/laptop.jpg", "테스트",
-                "https://prod.danawa.com/info/?pcode=1&cate=112758", price, "인텔", "Core Ultra",
+                price, "인텔", "Core Ultra",
                 "윈도우 11 홈", 14, "1920x1200", 300, 60, 16, "LPDDR5X", false, "Intel Graphics",
-                tgp, 1, 2, 1, null, true, 60.0, 512, 1, 1.2, List.of("사무/인강용"),
+                tgp, 1, 2, 1, null, true, 60.0, 512, 1, 1.2,
                 null, new DisplayColor(), false, null, false);
     }
 }

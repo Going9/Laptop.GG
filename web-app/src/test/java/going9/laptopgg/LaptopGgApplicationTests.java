@@ -51,36 +51,6 @@ class LaptopGgApplicationTests {
     }
 
     @Test
-    void webContextDoesNotLoadCrawlerBeans() {
-        Set<String> beanNames = Set.of(beanFactory.getBeanDefinitionNames());
-
-        assertThat(beanNames).doesNotContain(
-                "crawlerService",
-                "danawaClient",
-                "crawlerStartupRunner",
-                "saveCrawledLaptopService",
-                "trackCrawlerRunService",
-                "crawledCpuModelResolver",
-                "laptopProfileService",
-                "laptopPriceHistoryService",
-                "recommendationScoreService",
-                "crawledLaptopJpaAdapter",
-                "crawledLaptopPersistenceJpaAdapter",
-                "crawledLaptopProfileJpaAdapter",
-                "crawledLaptopProfileSourceJpaAdapter",
-                "crawlerAdvisoryLockJpaAdapter",
-                "crawlerRunJpaAdapter",
-                "crawlerTransactionJpaAdapter",
-                "laptopPriceHistoryJpaAdapter",
-                "recommendationScoreJpaAdapter",
-                "crawlerLaptopRepository",
-                "crawlerLaptopProfileRepository",
-                "crawlerRunRepository",
-                "laptopPriceHistoryRepository",
-                "recommendationScoreRepository");
-    }
-
-    @Test
     void webContextScansOnlyMigratedPersistenceEntities() {
         Set<String> entityTypes = entitySimpleNames();
 

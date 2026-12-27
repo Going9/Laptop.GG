@@ -139,17 +139,17 @@ public final class UiTestServer {
                         if (id == 2 || id == 3) {
                             boolean freedos = id == 2;
                             insert(connection, """
-                                    insert into laptop (id, name, image_url, detail_page, price, cpu, cpu_manufacturer,
+                                    insert into laptop (id, name, image_url, price, cpu, cpu_manufacturer,
                                         os, screen_size, resolution, brightness, refresh_rate, ram_size, ram_type,
                                         is_ram_replaceable, graphics_type, tgp, thunderbolt_count, usbccount, usbacount,
                                         is_supports_pd_charging, battery_capacity, storage_capacity, storage_slot_count,
                                         weight, price_checked_at, affiliate_url, affiliate_active, source_product_url,
                                         offer_status, model_family)
-                                    values (?, ?, ?, ?, ?, ?, '인텔', ?, ?, '1920x1200', 300, 60, 16, 'LPDDR5X', false,
+                                    values (?, ?, ?, ?, ?, '인텔', ?, ?, '1920x1200', 300, 60, 16, 'LPDDR5X', false,
                                         'RTX 5060', 0, 1, 2, 1, true, 60.0, 512, 1, ?, current_timestamp, ?, true, ?,
                                         'AVAILABLE', ?)
                                     """, id, freedos ? "MSI 프리도스 게이밍 15" : "HP 빅터스 게이밍 16",
-                                    "/ui/laptop.svg", "/laptops/" + id, freedos ? 700000 : 1050000,
+                                    "/ui/laptop.svg", freedos ? 700000 : 1050000,
                                     freedos ? "338H" : "N100", freedos ? "freedos" : "Windows 11 Home",
                                     freedos ? 15 : 16, freedos ? 1.7 : 2.2,
                                     "https://link.coupang.com/a/ui-" + id,
@@ -164,29 +164,29 @@ public final class UiTestServer {
                             double weight = id == 4 ? 1.2 : id == 5 ? 1.3 : 1.25;
                             String imageUrl = id == 5 ? "" : "/ui/laptop.svg";
                             insert(connection, """
-                                    insert into laptop (id, name, image_url, detail_page, price, cpu, cpu_manufacturer,
+                                    insert into laptop (id, name, image_url, price, cpu, cpu_manufacturer,
                                         os, screen_size, resolution, brightness, refresh_rate, ram_size, ram_type,
                                         is_ram_replaceable, graphics_type, tgp, thunderbolt_count, usbccount, usbacount,
                                         is_supports_pd_charging, battery_capacity, storage_capacity, storage_slot_count,
                                         weight, price_checked_at, affiliate_url, affiliate_active, source_product_url,
                                         offer_status, model_family)
-                                    values (?, ?, ?, ?, ?, ?, '인텔', ?, ?, '1920x1200', 300, 60, ?, 'LPDDR5X', ?,
+                                    values (?, ?, ?, ?, ?, '인텔', ?, ?, '1920x1200', 300, 60, ?, 'LPDDR5X', ?,
                                         ?, 0, 1, 2, 1, true, 55.0, ?, 1, ?, current_timestamp, ?, true, ?,
                                         'AVAILABLE', ?)
-                                    """, id, name, imageUrl, "/laptops/" + id, 800000 + id * 10000,
+                                    """, id, name, imageUrl, 800000 + id * 10000,
                                     cpu, "Windows 11 Home", id == 5 ? 16 : 14, ram, id != 4 && id != 5, graphics, storage, weight,
                                     "https://link.coupang.com/a/ui-" + id,
                                     "https://www.coupang.com/vp/products/" + (1000 + id) + "?itemId=4&vendorItemId=5",
                                     "UI-FAM-" + id);
                         } else {
                             insert(connection, """
-                                    insert into laptop (id, name, image_url, detail_page, price, cpu, cpu_manufacturer,
+                                    insert into laptop (id, name, image_url, price, cpu, cpu_manufacturer,
                                         os, screen_size, resolution, ram_size, ram_type, graphics_type, weight,
                                         battery_capacity, storage_capacity, price_checked_at, affiliate_active,
                                         offer_status)
-                                    values (?, ?, ?, ?, ?, ?, '인텔', ?, ?, ?, ?, 'LPDDR5X', ?, ?, ?, ?, current_timestamp,
+                                    values (?, ?, ?, ?, ?, '인텔', ?, ?, ?, ?, 'LPDDR5X', ?, ?, ?, ?, current_timestamp,
                                         false, 'AVAILABLE')
-                                    """, id, name, missing ? "" : "/ui/laptop.svg", "/laptops/" + id,
+                                    """, id, name, missing ? "" : "/ui/laptop.svg",
                                     missing ? null : 800000 + id * 10000, missing ? null : "Core Ultra 5",
                                     missing ? null : "Windows 11", missing ? null : 14,
                                     missing ? null : "1920×1200", missing ? null : 16,
@@ -218,14 +218,13 @@ public final class UiTestServer {
                     // remain public in the directory but are not recommendation candidates.
                     for (int id = 27; id <= 29; id++) {
                         insert(connection, """
-                                insert into laptop (id, name, image_url, detail_page, price, cpu, ram_size,
+                                insert into laptop (id, name, image_url, price, cpu, ram_size,
                                     storage_capacity, price_checked_at, affiliate_active, affiliate_url, offer_status,
                                     source_product_url)
-                                values (?, ?, '/ui/laptop.svg', ?, ?, 'Core Ultra 5', 16, 512,
+                                values (?, ?, '/ui/laptop.svg', ?, 'Core Ultra 5', 16, 512,
                                     timestamp with time zone '2026-10-01 04:00:00+00', true, ?, 'AVAILABLE', ?)
                                 """, id,
                                 id == 27 ? "레노버 LOQ 15IRX10 83JE01BHKR (16GB/512GB)" : "도감 노트북 " + id,
-                                "/laptops/" + id,
                                 id == 27 ? 12345000 : 710000 + id * 10000,
                                 "https://link.coupang.com/a/fixture-" + id,
                                 "https://www.coupang.com/vp/products/" + (2000 + id) + "?itemId=4&vendorItemId=5");

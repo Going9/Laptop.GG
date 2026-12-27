@@ -1,24 +1,17 @@
 package going9.laptopgg.catalog;
 
 import going9.laptopgg.recommendation.OfferStatus;
-import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Entity
 @Table(name = "laptop")
@@ -32,12 +25,6 @@ public class Laptop {
 
     @Column(name = "image_url")
     private String imageUrl;
-
-    @Column(name = "detail_page")
-    private String detailPage;
-
-    @Column(name = "product_code")
-    private String productCode;
 
     @Column(name = "price")
     private Integer price;
@@ -105,16 +92,8 @@ public class Laptop {
     @Column(name = "weight")
     private Double weight;
 
-    @Column(name = "last_detailed_crawled_at")
-    private LocalDateTime lastDetailedCrawledAt;
-
     @Column(name = "price_checked_at", nullable = false)
     private Instant priceCheckedAt = Instant.now();
-
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "laptop_usage", joinColumns = @JoinColumn(name = "laptop_id", nullable = false))
-    @Column(name = "laptop_usage")
-    private List<String> usage = new ArrayList<>();
 
     @Column(name = "affiliate_url", length = 2048)
     private String affiliateUrl;
@@ -188,22 +167,6 @@ public class Laptop {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
-    }
-
-    public String getDetailPage() {
-        return detailPage;
-    }
-
-    public void setDetailPage(String detailPage) {
-        this.detailPage = detailPage;
-    }
-
-    public String getProductCode() {
-        return productCode;
-    }
-
-    public void setProductCode(String productCode) {
-        this.productCode = productCode;
     }
 
     public Integer getPrice() {
@@ -382,28 +345,12 @@ public class Laptop {
         this.weight = weight;
     }
 
-    public LocalDateTime getLastDetailedCrawledAt() {
-        return lastDetailedCrawledAt;
-    }
-
-    public void setLastDetailedCrawledAt(LocalDateTime lastDetailedCrawledAt) {
-        this.lastDetailedCrawledAt = lastDetailedCrawledAt;
-    }
-
     public Instant getPriceCheckedAt() {
         return priceCheckedAt;
     }
 
     public void setPriceCheckedAt(Instant priceCheckedAt) {
         this.priceCheckedAt = priceCheckedAt;
-    }
-
-    public List<String> getUsage() {
-        return usage;
-    }
-
-    public void setUsage(List<String> usage) {
-        this.usage = usage;
     }
 
     public String getAffiliateUrl() {

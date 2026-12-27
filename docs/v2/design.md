@@ -6,7 +6,7 @@
 
 | 항목 | 확인한 사실 |
 |---|---|
-| 코드 | Kotlin 1.9.25, Spring Boot 3.5.14, JDK 17, Gradle 16개 모듈. 운영 코드 약 1.1만 줄 중 절반이 은퇴한 다나와 크롤러 |
+| 코드 | Kotlin 1.9.25, Spring Boot 3.5.14, JDK 17, Gradle 16개 모듈. 은퇴한 다나와 크롤러 코드는 제거했다 |
 | 기준선 테스트 | 328개, 실패 0, 건너뜀 9(PostgreSQL 필요) |
 | 앱 서버 | OCI, Ubuntu 24.04, 2 vCPU, 메모리 1GB, Java 17, systemd + JAR symlink, Docker 없음 |
 | DB 서버 | OCI, PostgreSQL 16.16, DB 45MB, 확장 기능은 plpgsql뿐 |
@@ -25,8 +25,8 @@
 | 빌드 | Gradle 9.x | Boot 4.2는 Gradle 8.14 이상 또는 9.x를 요구한다 |
 | 화면 | Thymeleaf SSR + 일반 CSS/JavaScript | 검색 노출과 초기 속도에 유리하고, 메모리 1GB 서버에 Node 프로세스를 추가하지 않아도 된다 |
 | 모듈 | `recommendation-engine`(순수 Java) + `web-app` | 추천 규칙이 Spring·DB에 의존하지 못하도록 컴파일 단계에서 막는다. 나머지는 패키지로 구분한다 |
-| DB | 기존 PostgreSQL, 마이그레이션은 추가만 | 기존 표와 컬럼을 지우거나 이름을 바꾸지 않는다. V1~V18 파일은 한 글자도 수정하지 않는다 |
-| 크롤러 | 제거 | 수집이 은퇴했고, 남은 기능인 점수 재계산은 새 엔진이 대신한다. 테이블과 데이터는 보존한다 |
+| DB | 기존 PostgreSQL, 마이그레이션은 추가만 | 기존 표와 컬럼을 지우거나 이름을 바꾸지 않는다. 다나와 레거시 정리는 예외다. V1~V21 파일은 한 글자도 수정하지 않는다 |
+| 크롤러 | 제거 | 다나와 크롤러와 관련 레거시 코드·DB를 제거했다 |
 
 도입하지 않는 것: Kubernetes, 마이크로서비스, 메시지 큐, Redis, 벡터 DB, React.
 

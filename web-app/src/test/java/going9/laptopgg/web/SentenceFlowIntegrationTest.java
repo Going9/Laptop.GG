@@ -68,7 +68,6 @@ class SentenceFlowIntegrationTest {
         jdbc.update("delete from laptop_spec_evidence");
         jdbc.update("delete from laptop_offer_price_history");
         jdbc.update("delete from comment");
-        jdbc.update("delete from laptop_usage");
         jdbc.update("delete from laptop");
         create("문서 추천 노트북", 700_000, 16, 512, 1.2);
         create("영상 추천 노트북", 1_100_000, 32, 1024, 1.5);

@@ -4,8 +4,6 @@ import going9.laptopgg.web.CatalogSeo;
 import going9.laptopgg.web.LaptopDetailResponse;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CatalogSeoTest {
@@ -49,10 +47,10 @@ class CatalogSeoTest {
             String name, String imageUrl, String affiliateUrl, String date, boolean fresh, Integer price,
             boolean priceStale, String purchaseBlockedReason) {
         return new LaptopDetailResponse(
-                10L, name, imageUrl, "Example", "/laptops/10", price,
+                10L, name, imageUrl, "Example", price,
                 "인텔", "Core Ultra", "윈도우 11 홈", 14, "1920x1200", 300, 60,
                 16, "LPDDR5X", false, "Intel Graphics", 0, 1, 2, 1, null, true, 60.0,
-                512, 1, 1.2, List.of("사무/인강용"), affiliateUrl, DisplayColor.ofGamut("sRGB 100%"),
+                512, 1, 1.2, affiliateUrl, DisplayColor.ofGamut("sRGB 100%"),
                 true, date, fresh, priceStale, purchaseBlockedReason);
     }
 }

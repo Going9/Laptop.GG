@@ -37,7 +37,7 @@ class LaptopControllerIntegrationTest {
     private DataSource dataSource;
 
     @Test
-    void publicDetailKeepsExistingFieldNamesNullsUsageAndKoreanDates() throws Exception {
+    void publicDetailKeepsCurrentFieldNamesNullsAndKoreanDates() throws Exception {
         Long id = catalog.create(new CatalogInput(
                 "  LG   그램 Pro  ",
                 "https://link.coupang.com/a/detail-api",
@@ -55,18 +55,12 @@ class LaptopControllerIntegrationTest {
         try (var connection = dataSource.getConnection()) {
             try (var statement = connection.prepareStatement(
                     "update laptop set is_ram_replaceable = false, is_supports_pd_charging = true, "
-                            + "usbccount = 2, usbacount = 1, product_code = 'DAT-1', "
+                            + "usbccount = 2, usbacount = 1, "
                             + "cpu_manufacturer = '인텔', resolution = '1920x1200', brightness = 300, "
                             + "refresh_rate = 60, ram_type = 'LPDDR5X', tgp = 0, thunderbolt_count = 1, "
                             + "sd_card = 'microSD', battery_capacity = 60.0, storage_slot_count = 1 "
                             + "where id = ?")) {
                 statement.setLong(1, id);
-                assertThat(statement.executeUpdate()).isEqualTo(1);
-            }
-            try (var statement = connection.prepareStatement(
-                    "insert into laptop_usage (laptop_id, laptop_usage) values (?, ?)")) {
-                statement.setLong(1, id);
-                statement.setString(2, "사무/인강용");
                 assertThat(statement.executeUpdate()).isEqualTo(1);
             }
         }
@@ -76,7 +70,8 @@ class LaptopControllerIntegrationTest {
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.name").value("LG   그램 Pro"))
                 .andExpect(jsonPath("$.manufacturer").value("LG"))
-                .andExpect(jsonPath("$.detailPage").value("/laptops/" + id))
+                .andExpect(jsonPath("$.detailPage").doesNotExist())
+                .andExpect(jsonPath("$.usage").doesNotExist())
                 .andExpect(jsonPath("$.price").value(1_490_000))
                 .andExpect(jsonPath("$.os").value("윈도우 11 홈"))
                 .andExpect(jsonPath("$.isRamReplaceable").value(false))
@@ -84,7 +79,6 @@ class LaptopControllerIntegrationTest {
                 .andExpect(jsonPath("$.usbCCount").value(2))
                 .andExpect(jsonPath("$.usbACount").value(1))
                 .andExpect(jsonPath("$.batteryCapacity").value(60.0))
-                .andExpect(jsonPath("$.usage[0]").value("사무/인강용"))
                 .andExpect(jsonPath("$.affiliateUrl").value("https://link.coupang.com/a/detail-api"))
                 .andExpect(jsonPath("$.affiliateManaged").value(true))
                 .andExpect(jsonPath("$.affiliatePriceFresh").value(true))

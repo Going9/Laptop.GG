@@ -84,7 +84,7 @@ curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 
 1. [RUNBOOK.md](RUNBOOK.md)의 Nginx Setup대로 설정 파일과 snippet을 복사한다.
 2. 새 서버에서 `nginx -t`를 통과시키고, Certbot으로 인증서를 발급하거나 기존 인증서를 옮긴 뒤 `reload`한다.
-3. DNS TTL을 미리 낮춘다. 새 서버에서 `Host: laptopgg.com`으로 로컬 요청과 readiness를 확인하고, `/actuator/*`와 `/api/crawl/*`가 공개되지 않는지 확인한다.
+3. DNS TTL을 미리 낮춘다. 새 서버에서 `Host: laptopgg.com`으로 로컬 요청과 readiness를 확인하고, `/actuator/*`가 공개되지 않는지 확인한다.
 4. Cloudflare/DNS의 A·AAAA 레코드를 새 서버로 돌린다. 기존 서버는 최소한 검증과 백업이 끝날 때까지 유지한다. 문제가 있으면 DNS를 되돌린다.
 5. 공개 화면(`/`, `/laptops`, `/recommends`, `/instagram`, `/sitemap.xml`)과 로그를 확인한 뒤 기존 서버를 정리한다.
 
