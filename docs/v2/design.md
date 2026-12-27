@@ -172,7 +172,7 @@ NeedsInterpreter가 AI 스키마로 요청하는 항목은 예산, 주·부 용�
 
 - 유지하는 주소: `/`, `/recommends`, `/laptops`, `/laptops/{id}`, `/instagram`, `/sitemap.xml`, `/robots.txt`, `/admin/laptops/**`, `/api/admin/laptops/**`(가격 갱신 배치와 랩탑봇이 사용), `/api/laptops?id=`, `/api/recommends`, `/api/comments`, `/actuator/health/**`. 옛 `/check`는 id가 있으면 `/laptops/{id}`, q가 있으면 `/laptops?q=`, 나머지는 `/laptops`로 301 보낸다.
 - 관리자 API의 요청·응답 JSON 필드 이름과 상태 코드는 바꾸지 않는다. 필드 추가만 허용한다.
-- `laptop_profile`, `recommendation_score`는 더 이상 갱신하지 않지만 지우지 않는다. 이전 JAR로 되돌리면 전환 뒤 등록한 상품은 다시 저장해야 옛 추천에 나온다.
+- 다나와 레거시 테이블·컬럼은 제거했다. 레거시 컬럼을 쓰던 이전 JAR로 되돌리면 스키마 검증을 통과하지 못하므로 새 JAR로 전방 수정한다.
 
 ## 9. 검증 기준
 

@@ -64,7 +64,7 @@ run_psql() {
         --dbname=laptopgg_verify --command="$1"
 }
 
-if ! missing=$(run_psql "select string_agg(t, ',') from (values ('laptop'), ('laptop_offer_price_history'), ('laptop_price_history'), ('comment'), ('instagram_collection')) as v(t) where to_regclass('public.' || t) is null;"); then
+if ! missing=$(run_psql "select string_agg(t, ',') from (values ('laptop'), ('laptop_offer_price_history'), ('laptop_spec_evidence'), ('comment'), ('instagram_collection')) as v(t) where to_regclass('public.' || t) is null;"); then
     echo "LAPTOPGG_RESTORE_VERIFICATION_FAILED reason=schema_query_failed" >&2
     exit 1
 fi
@@ -73,7 +73,7 @@ if [ -n "$missing" ]; then
     exit 1
 fi
 
-if ! metrics=$(run_psql "select (select count(*) from flyway_schema_history where success = false), (select count(*) from laptop), (select count(*) from laptop where affiliate_active), (select count(*) from laptop where affiliate_active and (affiliate_url is null or btrim(affiliate_url) = '')), (select count(*) from laptop_price_history h where not exists (select 1 from laptop l where l.id = h.laptop_id)) + (select count(*) from laptop_offer_price_history h where not exists (select 1 from laptop l where l.id = h.laptop_id));"); then
+if ! metrics=$(run_psql "select (select count(*) from flyway_schema_history where success = false), (select count(*) from laptop), (select count(*) from laptop where affiliate_active), (select count(*) from laptop where affiliate_active and (affiliate_url is null or btrim(affiliate_url) = '')), (select count(*) from laptop_offer_price_history h where not exists (select 1 from laptop l where l.id = h.laptop_id));"); then
     echo "LAPTOPGG_RESTORE_VERIFICATION_FAILED reason=metrics_query_failed" >&2
     exit 1
 fi

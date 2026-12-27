@@ -39,7 +39,7 @@ sudo -u postgres psql -c "alter role laptopgg nocreatedb;"
 
 개인키는 서버에 상주시키지 않는다. 오프라인 작업 장치에서 복호화하거나, 불가피하면 임시 `GNUPGHOME`에만 넣고 복원 직후 지운다.
 새 서버에 DB를 만들기 전에 복호화한 덤프를 `ops/postgres/verify-restore.sh`로 먼저 검사한다.
-복원 후 `laptop`, `laptop_offer_price_history`, `laptop_price_history`, `comment`, `instagram_collection`의 존재와 행 수, 공개 상품의 `affiliate_url`, 가격 이력 고아 행을 확인한다.
+복원 후 `laptop`, `laptop_offer_price_history`, `laptop_spec_evidence`, `comment`, `instagram_collection`의 존재와 행 수, 공개 상품의 `affiliate_url`, `laptop_offer_price_history` 고아 행을 확인한다.
 기존에 DB가 있던 서버를 이어 쓰는 경우처럼 이름을 바꿔 복구할 때는 새 이름(예: `laptopgg_restore_20261225`)으로 복원하고 검증한 뒤 교체한다.
 
 ### 환경 파일
