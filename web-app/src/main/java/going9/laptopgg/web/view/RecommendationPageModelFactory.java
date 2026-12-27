@@ -5,11 +5,9 @@ import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
-import going9.laptopgg.recommendation.Assessment;
 import going9.laptopgg.recommendation.BenefitKind;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.Carry;
-import going9.laptopgg.recommendation.Constraints;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Exclusion;
 import going9.laptopgg.recommendation.Fit;
@@ -20,7 +18,6 @@ import going9.laptopgg.recommendation.Pick;
 import going9.laptopgg.recommendation.Priority;
 import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.recommendation.Recommendation;
-import going9.laptopgg.recommendation.RecommendationEngine;
 import going9.laptopgg.recommendation.Relaxation;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -31,7 +28,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,12 +40,10 @@ public class RecommendationPageModelFactory {
             Set.of("PRIMARY_FIT_OK", "SECONDARY_FIT_OK", "OS_INCLUDED");
     private final AdviceService advice;
     private final PublicCatalog catalog;
-    private final RecommendationEngine engine;
 
-    public RecommendationPageModelFactory(AdviceService advice, PublicCatalog catalog, RecommendationEngine engine) {
+    public RecommendationPageModelFactory(AdviceService advice, PublicCatalog catalog) {
         this.advice = advice;
         this.catalog = catalog;
-        this.engine = engine;
     }
 
     public RecommendationFormPageModel formPage() {
@@ -69,55 +63,45 @@ public class RecommendationPageModelFactory {
                 new RecommendationFormPageModel.Option("BALANCED", "균형"),
                 new RecommendationFormPageModel.Option("PERFORMANCE", "성능 우선"),
                 new RecommendationFormPageModel.Option("PORTABILITY", "휴대성 우선"));
-        List<RecommendationFormPageModel.Option> mustOptions = List.of(
-                new RecommendationFormPageModel.Option("weight", "최대 무게"),
-                new RecommendationFormPageModel.Option("ram", "최소 RAM"),
-                new RecommendationFormPageModel.Option("ramUpgrade", "RAM 증설 가능"),
-                new RecommendationFormPageModel.Option("storage", "최소 저장 공간"),
-                new RecommendationFormPageModel.Option("screen", "화면 크기 범위"));
-        return new RecommendationFormPageModel(purposes, carries, osOptions, priorities, mustOptions,
-                List.of(80, 100, 120, 150, 200, 300), List.of(1.2, 1.5, 2.0));
+        return new RecommendationFormPageModel(purposes, carries, osOptions, priorities,
+                List.of(80, 100, 120, 150, 200, 300));
     }
 
     public RecommendationResultPageModel resultPage(NeedsForm form) {
         NeedsForm effective = NeedsSanitizer.copyWithoutPrimary(form);
         List<String> errors = effective.validate();
         if (!errors.isEmpty()) {
-            return new RecommendationResultPageModel(form, List.of(), null, formUrl(effective),
-                    null, null, null, null, null, null, null, null,
+            return new RecommendationResultPageModel(form, null, formUrl(effective),
+                    null, null, null, null, null, null, null,
                     List.of(), List.of(), null, List.of(), List.of(), errors);
         }
         BuyerNeeds needs = effective.toBuyerNeeds();
         List<LaptopOffer> offers = advice.engineOffers();
-        Recommendation recommendation = offers == null ? null : advice.recommend(needs, offers);
-        if (recommendation == null) {
-            recommendation = advice.recommend(needs);
-        }
+        Recommendation recommendation = advice.recommend(needs, offers);
         Pick a = recommendation.economical().orElse(null);
         Pick b = recommendation.alternative().orElse(null);
         List<Long> ids = new ArrayList<>();
         if (a != null) ids.add(a.offer().id());
         if (b != null) ids.add(b.offer().id());
         Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(ids);
-        RecommendationPickView aView = a == null ? null : pickView(a, cards, null, needs, effective);
+        RecommendationPickView aView = a == null ? null : pickView(a, cards, needs, effective);
         RecommendationPickView bView = b == null ? null
-                : pickView(b, cards, a == null ? null : a.offer(), needs, effective);
-        Long priceDifference = a != null && b != null ? b.totalCostWon() - a.totalCostWon() : null;
+                : pickView(b, cards, needs, effective);
 
         RecommendationResultPageModel.DifferenceBandView band = null;
         if (a != null && b != null) {
             List<Difference> rawDifferences = b.differences().stream()
                     .filter(difference -> !"price".equals(difference.field()))
                     .toList();
-            List<DifferenceView> better = rawDifferences.stream()
+            List<String> better = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.BETTER)
-                    .map(difference -> shortDifferenceView(difference, a.offer(), b.offer())).toList();
-            List<DifferenceView> worse = rawDifferences.stream()
+                    .map(difference -> ResultShortCopy.difference(difference, difference.text())).toList();
+            List<String> worse = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.WORSE)
-                    .map(difference -> shortDifferenceView(difference, a.offer(), b.offer())).toList();
-            List<DifferenceView> neutral = rawDifferences.stream()
+                    .map(difference -> ResultShortCopy.difference(difference, difference.text())).toList();
+            List<String> neutral = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.NEUTRAL)
-                    .map(difference -> shortDifferenceView(difference, a.offer(), b.offer())).toList();
+                    .map(difference -> ResultShortCopy.difference(difference, difference.text())).toList();
             long delta = b.totalCostWon() - a.totalCostWon();
             band = new RecommendationResultPageModel.DifferenceBandView(
                     "B는 " + String.format(Locale.KOREA, "%,d원", delta) + " 더 내면",
@@ -132,14 +116,11 @@ public class RecommendationPageModelFactory {
         for (Relaxation relaxation : recommendation.relaxations()) {
             relaxations.add(relaxationView(effective, needs, windowsLicenseWon, relaxation));
         }
-        RelaxationSuggestionView cheaperTradeoff = recommendation.cheaperTradeoff()
-                .map(relaxation -> cheaperTradeoffView(effective, needs, windowsLicenseWon,
-                        relaxation, offers))
+        RecommendationResultPageModel.CheaperTradeoffView cheaperTradeoff = recommendation.cheaperTradeoff()
+                .map(relaxation -> cheaperTradeoffView(effective, relaxation, offers))
                 .orElse(null);
         List<ConditionAdjustmentView> adjustments = a == null ? List.of()
-                : adjustments(effective, recommendation, offers).stream()
-                .filter(adjustment -> adjustment.changed() && adjustment.adjustedAName() != null)
-                .toList();
+                : adjustments(effective, recommendation, offers);
         if (adjustments.size() > 5) adjustments = adjustments.subList(0, 5);
         String osKey = needs.allowedOs().stream()
                 .sorted(Comparator.comparingInt(Enum::ordinal))
@@ -147,7 +128,6 @@ public class RecommendationPageModelFactory {
                 .collect(Collectors.joining(","));
         return new RecommendationResultPageModel(
                 form,
-                conditionSummary(needs),
                 conditionLine(needs),
                 formUrl(effective),
                 needs.primaryPurpose().name(),
@@ -156,7 +136,6 @@ public class RecommendationPageModelFactory {
                 osKey,
                 aView,
                 bView,
-                priceDifference,
                 band,
                 noResultReasons,
                 List.copyOf(relaxations),
@@ -211,30 +190,6 @@ public class RecommendationPageModelFactory {
             parts.add(String.join(", ", os));
         }
         return String.join(" · ", parts);
-    }
-
-    private static DifferenceView shortDifferenceView(Difference difference, LaptopOffer base, LaptopOffer other) {
-        DifferenceView original = DifferenceView.from(difference, base, other);
-        return new DifferenceView(
-                original.field(),
-                original.baseValue(),
-                original.otherValue(),
-                original.direction(),
-                original.directionLabel(),
-                ResultShortCopy.difference(difference, original.text()));
-    }
-
-    private static List<String> osSummaryLabels(BuyerNeeds needs) {
-        List<String> os = new ArrayList<>();
-        if (needs.allowedOs().contains(OsChoice.WINDOWS_SELF_INSTALL)) {
-            os.add("윈도우 직접 설치 가능");
-        } else if (needs.allowedOs().contains(OsChoice.WINDOWS_PREINSTALLED)) {
-            os.add("윈도우 포함");
-        }
-        if (needs.allowedOs().contains(OsChoice.MACOS)) {
-            os.add("macOS");
-        }
-        return os;
     }
 
     private static String differenceAdvice(
@@ -333,19 +288,15 @@ public class RecommendationPageModelFactory {
     }
 
     private RecommendationPickView pickView(Pick pick, Map<Long, PublicCatalogCard> cards,
-                                            LaptopOffer baseOffer, BuyerNeeds needs,
-                                            NeedsForm detailConditions) {
+                                            BuyerNeeds needs, NeedsForm detailConditions) {
         LaptopOffer offer = pick.offer();
         PublicCatalogCard card = cards.get(offer.id());
-        Assessment assessment = engine.assess(offer);
         List<PurposeFitView> fits = Arrays.stream(Purpose.values())
                 .map(purpose -> PurposeFitView.of(purpose, pick.fits().getOrDefault(purpose, Fit.UNKNOWN)))
                 .toList();
         String affiliateUrl = advice.eligible(offer) ? offer.affiliateUrl() : null;
         String os = LaptopDisplayTextPolicy.humanizeOs(offer.os());
         String cpu = LaptopDisplayTextPolicy.cpuLabel(offer.cpuManufacturer(), offer.cpu());
-        String performanceLine = ResultShortCopy.performanceLine(cpu, offer.gpu());
-        String capacityLine = ResultShortCopy.capacityLine(offer.ramGb(), offer.storageGb());
         String bodyLine = ResultShortCopy.bodyLine(offer.screenInch(), offer.weightKg(), os);
         String displayName = ResultShortCopy.displayName(
                 offer.name(), offer.ramGb(), offer.storageGb(), bodyLine);
@@ -360,14 +311,9 @@ public class RecommendationPageModelFactory {
         return new RecommendationPickView(
                 offer.id(),
                 displayName,
-                offer.modelFamily(),
-                offer.priceWon(),
                 pick.totalCostWon(),
                 pick.windowsCostUnknown(),
                 pick.primaryFit().name(),
-                Labels.fit(pick.primaryFit()),
-                assessment.cpuTier(),
-                assessment.gpuTier(),
                 fits,
                 pick.reasons().stream()
                         .filter(reason -> !REDUNDANT_REASON_CODES.contains(reason.code()))
@@ -379,9 +325,6 @@ public class RecommendationPageModelFactory {
                         .map(caution -> new NoteView(caution.code(),
                                 ResultShortCopy.caution(caution, offer.ramGb(), offer.storageGb(), hasWindowsLicense)))
                         .toList(),
-                unknowns,
-                pick.differences().stream()
-                        .map(difference -> DifferenceView.from(difference, baseOffer, offer)).toList(),
                 affiliateUrl,
                 card == null ? null : card.imageUrl(),
                 cpu,
@@ -391,12 +334,8 @@ public class RecommendationPageModelFactory {
                 offer.screenInch(),
                 offer.weightKg(),
                 os,
-                card == null ? null : LaptopDisplayTextPolicy.resolutionLabel(card.resolution()),
                 card == null ? null : card.getPriceDateText(),
                 detailUrl(offer.id(), detailConditions),
-                performanceLine,
-                capacityLine,
-                bodyLine,
                 unknownSummary);
     }
 
@@ -418,68 +357,23 @@ public class RecommendationPageModelFactory {
         return ConditionUrls.withConditions("/laptops/" + id, conditions);
     }
 
-    private List<String> conditionSummary(BuyerNeeds needs) {
-        List<String> summary = new ArrayList<>();
-        summary.add("예산 " + String.format(Locale.KOREA, "%,d원", needs.budgetWon()));
-        summary.add("주 용도 " + Labels.purpose(needs.primaryPurpose()));
-        for (Purpose purpose : needs.secondaryPurposes().stream()
-                .sorted(Comparator.comparingInt(Enum::ordinal)).toList()) {
-            summary.add("부가 용도 " + Labels.purpose(purpose));
-        }
-        summary.add(switch (needs.carry()) {
-            case DAILY -> "매일 휴대";
-            case SOMETIMES -> "가끔 휴대";
-            case HOME -> "거의 집에서 사용";
-        });
-        summary.add("운영체제 " + String.join(", ", osSummaryLabels(needs)));
-        if (needs.hasWindowsLicense()) summary.add("윈도우 라이선스 보유");
-        summary.add("우선순위 " + switch (needs.priority()) {
-            case BALANCED -> "균형";
-            case PERFORMANCE -> "성능";
-            case PORTABILITY -> "휴대성";
-        });
-        if (needs.carryCharger()) summary.add("충전기 함께 휴대");
-        addConstraints(summary, "필수", needs.required());
-        addConstraints(summary, "선호", needs.preferred());
-        return List.copyOf(summary);
-    }
-
-    private static void addConstraints(List<String> summary, String prefix, Constraints constraints) {
-        List<String> items = new ArrayList<>();
-        if (constraints.maxWeightKg() != null) items.add("무게 " + compact(constraints.maxWeightKg()) + "kg 이하");
-        if (constraints.minRamGb() != null) items.add("RAM " + constraints.minRamGb() + "GB 이상");
-        if (constraints.ramUpgradeable() != null) items.add("RAM 증설 " + (constraints.ramUpgradeable() ? "가능" : "불가"));
-        if (constraints.minStorageGb() != null) items.add("저장 공간 " + constraints.minStorageGb() + "GB 이상");
-        if (constraints.minScreenInch() != null) items.add("화면 " + constraints.minScreenInch() + "형 이상");
-        if (constraints.maxScreenInch() != null) items.add("화면 " + constraints.maxScreenInch() + "형 이하");
-        if (!items.isEmpty()) summary.add(prefix + " 조건 " + String.join(", ", items));
-    }
-
     private RelaxationSuggestionView relaxationView(
             NeedsForm original, BuyerNeeds needs, Integer windowsLicenseWon, Relaxation relaxation) {
         NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
         String url = changed == null ? null : resultUrl(changed);
         return new RelaxationSuggestionView(
-                relaxation.kind().name(),
-                Labels.relaxation(relaxation, needs.hasWindowsLicense(), windowsLicenseWon),
                 url,
-                relaxation.value(),
-                relaxation.exampleLaptopId(),
-                relaxation.exampleTotalCostWon(),
                 ResultShortCopy.relaxationLabel(relaxation),
                 ResultShortCopy.relaxationAmount(relaxation, needs.hasWindowsLicense(), windowsLicenseWon));
     }
 
-    private RelaxationSuggestionView cheaperTradeoffView(
-            NeedsForm original, BuyerNeeds needs, Integer windowsLicenseWon,
-            Relaxation relaxation, List<LaptopOffer> offers) {
-        RelaxationSuggestionView base = relaxationView(original, needs, windowsLicenseWon, relaxation);
+    private RecommendationResultPageModel.CheaperTradeoffView cheaperTradeoffView(
+            NeedsForm original, Relaxation relaxation, List<LaptopOffer> offers) {
+        NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
+        String url = changed == null ? null : resultUrl(changed);
         String name = laptopName(relaxation.exampleLaptopId(), offers);
         String label = tradeoffSentence(relaxation, name, relaxation.exampleTotalCostWon());
-        return new RelaxationSuggestionView(
-                base.kind(), label, base.resultUrl(), base.value(),
-                base.exampleLaptopId(), base.exampleTotalCostWon(),
-                base.shortLabel(), base.amountText());
+        return new RecommendationResultPageModel.CheaperTradeoffView(label, url);
     }
 
     private String laptopName(long id, List<LaptopOffer> offers) {
@@ -525,30 +419,31 @@ public class RecommendationPageModelFactory {
     private List<ConditionAdjustmentView> adjustments(NeedsForm form, Recommendation original,
                                                       List<LaptopOffer> offers) {
         List<ConditionAdjustmentView> views = new ArrayList<>();
-        boolean hasResult = original.economical().isPresent();
         Integer budget = form.effectiveBudgetWon();
-        if (hasResult && budget != null && budget > 100_000) {
+        if (budget != null && budget > 100_000) {
             NeedsForm changed = form.copy();
             changed.setBudget(String.valueOf(budget - 100_000));
-            views.add(adjustment("lower-budget", "예산을 10만원 낮추면", changed, original, offers));
+            ConditionAdjustmentView view = adjustment(
+                    "lower-budget", "예산을 10만원 낮추면", changed, original, offers);
+            if (view != null) views.add(view);
         }
-        if (hasResult) {
-            Double requestedWeight = form.effectiveMaxWeightValue();
-            Double weightBaseline = requestedWeight;
-            if (weightBaseline == null) {
-                Pick recommendedA = original.economical().orElse(null);
-                weightBaseline = recommendedA == null ? null : recommendedA.offer().weightKg();
-            }
-            if (weightBaseline != null) {
-                double next = Math.max(0.1, Math.round((weightBaseline - 0.2) * 100.0) / 100.0);
-                NeedsForm changed = form.copy();
-                changed.setMaxWeight(compact(next));
-                changed.setMaxWeightKg(null);
-                List<String> must = new ArrayList<>(changed.getMust());
-                if (!must.contains("weight")) must.add("weight");
-                changed.setMust(must);
-                views.add(adjustment("lighter", "더 가벼운 제품을 찾으면", changed, original, offers));
-            }
+        Double requestedWeight = form.effectiveMaxWeightValue();
+        Double weightBaseline = requestedWeight;
+        if (weightBaseline == null) {
+            Pick recommendedA = original.economical().orElse(null);
+            weightBaseline = recommendedA == null ? null : recommendedA.offer().weightKg();
+        }
+        if (weightBaseline != null) {
+            double next = Math.max(0.1, Math.round((weightBaseline - 0.2) * 100.0) / 100.0);
+            NeedsForm changed = form.copy();
+            changed.setMaxWeight(compact(next));
+            changed.setMaxWeightKg(null);
+            List<String> must = new ArrayList<>(changed.getMust());
+            if (!must.contains("weight")) must.add("weight");
+            changed.setMust(must);
+            ConditionAdjustmentView view = adjustment(
+                    "lighter", "더 가벼운 제품을 찾으면", changed, original, offers);
+            if (view != null) views.add(view);
         }
         if (hasGamePurpose(form)) {
             NeedsForm changed = form.copy();
@@ -565,23 +460,18 @@ public class RecommendationPageModelFactory {
             } else if (primary != null) {
                 changed.setPurpose(primary.name());
             }
-            views.add(adjustment("remove-games", "게임을 하지 않으면", changed, original, offers));
+            ConditionAdjustmentView view = adjustment(
+                    "remove-games", "게임을 하지 않으면", changed, original, offers);
+            if (view != null) views.add(view);
         }
-        boolean hasSelfInstallAndRaiseBudget = original.relaxations().stream()
-                .anyMatch(relaxation -> relaxation.kind()
-                        == Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET);
-        if (!form.effectiveOsChoices().contains(OsChoice.WINDOWS_SELF_INSTALL)
-                && !hasSelfInstallAndRaiseBudget) {
+        if (!form.effectiveOsChoices().contains(OsChoice.WINDOWS_SELF_INSTALL)) {
             NeedsForm changed = form.copy();
             List<String> os = new ArrayList<>(changed.getOs());
             if (!os.contains("WINDOWS_SELF_INSTALL")) os.add("WINDOWS_SELF_INSTALL");
             changed.setOs(os);
-            views.add(adjustment("windows-self-install", "윈도우를 직접 설치하면", changed, original, offers));
-        }
-        if (hasResult && !isEnabled(form.getCharger())) {
-            NeedsForm changed = form.copy();
-            changed.setCharger("true");
-            views.add(adjustment("include-charger", "충전기도 들고 다니면", changed, original, offers));
+            ConditionAdjustmentView view = adjustment(
+                    "windows-self-install", "윈도우를 직접 설치하면", changed, original, offers);
+            if (view != null) views.add(view);
         }
         return List.copyOf(views);
     }
@@ -600,62 +490,28 @@ public class RecommendationPageModelFactory {
         return false;
     }
 
-    private static boolean isEnabled(String raw) {
-        if (raw == null) return false;
-        return Set.of("true", "1", "on", "yes", "y")
-                .contains(raw.trim().toLowerCase(Locale.ROOT));
-    }
-
     private ConditionAdjustmentView adjustment(String key, String label, NeedsForm changed,
                                                Recommendation original, List<LaptopOffer> offers) {
         Recommendation adjusted = null;
         try {
             if (changed.validate().isEmpty()) {
-                adjusted = offers == null
-                        ? advice.recommend(changed)
-                        : advice.recommend(changed.toBuyerNeeds(), offers);
-                if (adjusted == null) {
-                    adjusted = advice.recommend(changed);
-                }
+                adjusted = advice.recommend(changed.toBuyerNeeds(), offers);
             }
         } catch (RuntimeException ex) {
             adjusted = null;
         }
         Pick originalA = original.economical().orElse(null);
         Pick adjustedA = adjusted == null ? null : adjusted.economical().orElse(null);
+        if (adjustedA == null || samePick(originalA, adjustedA)) {
+            return null;
+        }
         String url = resultUrl(changed);
-        if ("include-charger".equals(key)) {
-            return new ConditionAdjustmentView(
-                    key, label, url, false, "비교 불가", null, null,
-                    "충전기 무게가 확인된 제품이 없어 비교하지 못해요");
-        }
-        if (originalA == null && adjustedA == null) {
-            return new ConditionAdjustmentView(
-                    key, label, url, false, "없음", null, null,
-                    "그래도 맞는 제품이 없어요");
-        }
-        boolean changedResult = !samePick(originalA, adjustedA);
-        String adjustedName = adjustedA == null ? null : shortOfferName(adjustedA.offer());
-        if (!changedResult) {
-            return new ConditionAdjustmentView(
-                    key, label, url, false, "같음",
-                    adjustedName,
-                    adjustedA == null ? null : adjustedA.totalCostWon(),
-                    "결과가 같아요");
-        }
-        String resultText = adjustedA == null
-                ? "조건에 맞는 제품이 없어요"
-                : adjustedName + ", "
-                        + String.format(Locale.KOREA, "%,d원", adjustedA.totalCostWon()) + "으로 바뀌어요";
         return new ConditionAdjustmentView(
                 key,
                 label,
                 url,
-                true,
-                "바뀜",
-                adjustedName,
-                adjustedA == null ? null : adjustedA.totalCostWon(),
-                resultText);
+                shortOfferName(adjustedA.offer()),
+                adjustedA.totalCostWon());
     }
 
     private static String shortOfferName(LaptopOffer offer) {

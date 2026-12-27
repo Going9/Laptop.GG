@@ -170,17 +170,6 @@ final class ResultShortCopy {
         return parts.isEmpty() ? null : String.join(" · ", parts);
     }
 
-    static String capacityLine(Integer ramGb, Integer storageGb) {
-        List<String> parts = new ArrayList<>();
-        if (ramGb != null) {
-            parts.add("RAM " + ramGb + "GB");
-        }
-        if (storageGb != null) {
-            parts.add("SSD " + storageGb + "GB");
-        }
-        return parts.isEmpty() ? null : String.join(" · ", parts);
-    }
-
     static String bodyLine(Integer screenInch, Double weightKg, String os) {
         List<String> parts = new ArrayList<>();
         if (screenInch != null) {
@@ -210,7 +199,8 @@ final class ResultShortCopy {
             case LOWER_RAM -> "RAM " + relaxation.value() + "GB까지 보기";
             case LOWER_STORAGE -> "저장 " + relaxation.value() + "GB까지 보기";
             case WIDEN_SCREEN -> "화면 " + relaxation.value() + "형까지 보기";
-            default -> Labels.relaxation(relaxation);
+            case HEAVIER -> "더 무거운 상품도 허용하기";
+            case PREFERRED_CONDITION -> "선호 조건 " + relaxation.value() + " 양보하기";
         };
     }
 

@@ -94,14 +94,11 @@ class RecommendationIntegrationTest {
         assertThat(b.name()).isEqualTo("B 노트북");
         assertThat(b.id()).isEqualTo(bId);
         assertThat(b.totalCostWon()).isEqualTo(900_000L);
-        assertThat(page.priceDifferenceWon()).isEqualTo(200_000L);
         assertThat(a.reasons()).isNotEmpty()
                 .hasSizeLessThanOrEqualTo(2)
                 .noneMatch(note -> note.code().equals("PRIMARY_FIT_OK")
                         || note.code().equals("SECONDARY_FIT_OK")
                         || note.code().equals("OS_INCLUDED"));
-        assertThat(b.differences()).isNotEmpty();
-        assertThat(page.conditionSummary()).anyMatch(line -> line.contains("예산"));
         assertThat(page.selectedPurposes()).containsExactly("DOCUMENT");
         assertThat(page.adjustments()).isEmpty();
         assertThat(page.conditionLine()).isEqualTo("문서·강의 · 거의 집에서 · 95만원 · 윈도우")
@@ -109,9 +106,6 @@ class RecommendationIntegrationTest {
         assertThat(page.differenceBand()).isNotNull();
         assertThat(page.differenceBand().extraCostLabel()).isEqualTo("B는 200,000원 더 내면");
         assertThat(page.differenceBand().advice()).contains("A", "B").doesNotContain("200,000원");
-        assertThat(page.a().performanceLine()).contains("i5-1334U");
-        assertThat(page.a().capacityLine()).contains("RAM 16GB", "SSD 256GB");
-        assertThat(page.a().bodyLine()).contains("14형", "1.2kg", "윈도우 11 홈");
         String documentFit = page.a().fits().stream()
                 .filter(fit -> fit.purpose().equals("DOCUMENT"))
                 .map(fit -> fit.choiceLabel() + " " + fit.fitLabel())
@@ -159,15 +153,10 @@ class RecommendationIntegrationTest {
         RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
                 .getModel().get("result");
         assertThat(page.a()).isNull();
-        assertThat(page.relaxations()).extracting(RelaxationSuggestionView::kind)
-                .containsExactly("RAISE_BUDGET", "ALLOW_SELF_INSTALL_AND_RAISE_BUDGET");
+        assertThat(page.relaxations()).extracting(RelaxationSuggestionView::shortLabel)
+                .containsExactly("예산 올리기", "직접 설치하고 예산 올리기");
         RelaxationSuggestionView combined = page.relaxations().get(1);
-        assertThat(combined.label())
-                .isEqualTo("윈도우를 직접 설치하면 1,100,000원부터 있어요. 윈도우 구입비는 별도예요.");
-        assertThat(combined.shortLabel()).isEqualTo("직접 설치하고 예산 올리기");
         assertThat(combined.amountText()).isEqualTo("1,100,000원 + 윈도우 구입비");
-        assertThat(combined.exampleLaptopId()).isEqualTo(freedosId);
-        assertThat(combined.exampleTotalCostWon()).isEqualTo(1_100_000L);
         assertThat(combined.resultUrl())
                 .contains("budget=1100000", "os=WINDOWS_PREINSTALLED", "os=WINDOWS_SELF_INSTALL");
         String noResultHtml = result.getResponse().getContentAsString();
@@ -221,10 +210,10 @@ class RecommendationIntegrationTest {
                 .anyMatch(reason -> reason.code().equals("OVER_BUDGET"));
         assertThat(page.relaxations()).isNotEmpty();
         RelaxationSuggestionView raise = page.relaxations().stream()
-                .filter(item -> item.kind().equals("RAISE_BUDGET"))
+                .filter(item -> item.shortLabel().equals("예산 올리기"))
                 .findFirst().orElseThrow();
         assertThat(raise.resultUrl()).contains("/recommends/result?").contains("budget=700000");
-        assertThat(raise.label()).contains("예산");
+        assertThat(raise.shortLabel()).isEqualTo("예산 올리기");
         assertThat(page.noResultReasons()).hasSizeLessThanOrEqualTo(3);
         assertThat(page.noResultReasons()).extracting(reason -> reason.count())
                 .isSortedAccordingTo(java.util.Comparator.reverseOrder());
@@ -288,7 +277,7 @@ class RecommendationIntegrationTest {
                 .getModel().get("result");
         assertThat(page.errors()).isEmpty();
         assertThat(page.a()).isNotNull();
-        assertThat(page.conditionSummary()).anyMatch(line -> line.contains("문서 작업"));
+        assertThat(page.conditionLine()).contains("문서·강의");
     }
 
     @Test
@@ -457,7 +446,6 @@ class RecommendationIntegrationTest {
                 .andReturn().getModelAndView().getModel().get("result");
         assertThat(page.a().id()).isEqualTo(freedosId);
         assertThat(page.a().windowsCostUnknown()).isTrue();
-        assertThat(page.a().unknowns()).noneMatch(unknown -> unknown.code().equals("WINDOWS_COST_UNKNOWN"));
         assertThat(page.a().unknownSummary()).doesNotContain("윈도우 구입비");
     }
 
@@ -614,11 +602,8 @@ class RecommendationIntegrationTest {
         ConditionAdjustmentView selfInstall = page.adjustments().stream()
                 .filter(item -> item.key().equals("windows-self-install"))
                 .findFirst().orElseThrow();
-        assertThat(selfInstall.changed()).isTrue();
         assertThat(selfInstall.adjustedAName()).isEqualTo("프리도스 게임 노트북");
         assertThat(selfInstall.adjustedATotalCostWon()).isEqualTo(1_300_000L);
-        assertThat(selfInstall.resultText()).contains("프리도스 게임 노트북", "1,300,000원")
-                .doesNotContain("결과가 같아요");
         assertThat(page.adjustments()).extracting(ConditionAdjustmentView::key)
                 .doesNotContain("include-charger");
         String html = result.getResponse().getContentAsString();
@@ -655,8 +640,6 @@ class RecommendationIntegrationTest {
                 .andReturn();
         RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
                 .getModel().get("result");
-        assertThat(page.conditionSummary()).contains("운영체제 윈도우 직접 설치 가능");
-        assertThat(page.conditionSummary()).noneMatch(line -> line.contains("윈도우 포함"));
         assertThat(page.conditionLine()).contains("윈도우 직접 설치").doesNotContain("윈도우 포함", "윈도우 직접 설치 가능");
         assertThat(result.getResponse().getContentAsString())
                 .contains("윈도우 직접 설치").doesNotContain("윈도우 포함", "윈도우 직접 설치 가능");

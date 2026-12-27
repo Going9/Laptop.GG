@@ -5,7 +5,6 @@ import going9.laptopgg.recommendation.Exclusion;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Purpose;
-import going9.laptopgg.recommendation.Relaxation;
 
 import java.util.Locale;
 
@@ -85,65 +84,4 @@ public final class Labels {
         };
     }
 
-    public static String relaxation(Relaxation relaxation) {
-        return relaxation(relaxation, false, null);
-    }
-
-    public static String relaxation(
-            Relaxation relaxation, boolean hasWindowsLicense, Integer windowsLicenseWon) {
-        String value = relaxation.value();
-        return switch (relaxation.kind()) {
-            case RAISE_BUDGET -> "예산을 " + won(value) + "까지 올리기";
-            case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET ->
-                    selfInstallAndRaiseBudget(value, hasWindowsLicense, windowsLicenseWon);
-            case ALLOW_SELF_INSTALL -> "윈도우 직접 설치도 허용하기";
-            case ALLOW_MACOS -> "macOS도 허용하기";
-            case RAISE_WEIGHT -> "최대 무게를 " + value + "kg까지 늘리기";
-            case DROP_RAM_UPGRADE -> "RAM 증설 가능 조건 빼기";
-            case LOWER_RAM -> "최소 RAM을 " + value + "GB로 낮추기";
-            case LOWER_STORAGE -> "최소 저장 공간을 " + value + "GB로 낮추기";
-            case WIDEN_SCREEN -> "화면 크기 조건을 " + value + "형까지 넓히기";
-            case HEAVIER -> "더 무거운 상품도 허용하기";
-            case SECONDARY_PURPOSE -> "부가 용도 " + purposeOrRaw(value) + " 빼기";
-            case PREFERRED_CONDITION -> "선호 조건 " + value + " 양보하기";
-        };
-    }
-
-    private static String selfInstallAndRaiseBudget(
-            String raw, boolean hasWindowsLicense, Integer windowsLicenseWon) {
-        String amount = wonFull(raw);
-        if (!hasWindowsLicense && windowsLicenseWon != null) {
-            return "윈도우를 직접 설치하면 윈도우 구입비를 더해 " + amount + "부터 있어요.";
-        }
-        String base = "윈도우를 직접 설치하면 " + amount + "부터 있어요.";
-        return hasWindowsLicense ? base : base + " 윈도우 구입비는 별도예요.";
-    }
-
-    private static String wonFull(String raw) {
-        try {
-            return String.format(Locale.KOREA, "%,d원", Long.parseLong(raw));
-        } catch (NumberFormatException ex) {
-            return raw + "원";
-        }
-    }
-
-    private static String purposeOrRaw(String value) {
-        try {
-            return purpose(Purpose.valueOf(value));
-        } catch (RuntimeException ex) {
-            return value;
-        }
-    }
-
-    private static String won(String raw) {
-        try {
-            long value = Long.parseLong(raw);
-            if (value % 10_000 == 0) {
-                return (value / 10_000) + "만원";
-            }
-            return String.format("%,d원", value);
-        } catch (NumberFormatException ex) {
-            return raw + "원";
-        }
-    }
 }

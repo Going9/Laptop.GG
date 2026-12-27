@@ -174,9 +174,6 @@ class ResultShortCopyTest {
                 .isEqualTo("Core Ultra 5 125H · Intel Graphics");
         assertThat(ResultShortCopy.performanceLine("인텔 N100", null)).isEqualTo("N100");
         assertThat(ResultShortCopy.performanceLine(null, null)).isNull();
-        assertThat(ResultShortCopy.capacityLine(16, 512)).isEqualTo("RAM 16GB · SSD 512GB");
-        assertThat(ResultShortCopy.capacityLine(null, 512)).isEqualTo("SSD 512GB");
-        assertThat(ResultShortCopy.capacityLine(null, null)).isNull();
         assertThat(ResultShortCopy.bodyLine(16, 1.49, "윈도우 11 홈")).isEqualTo("16형 · 1.49kg · 윈도우 11 홈");
         assertThat(ResultShortCopy.bodyLine(null, 0.998, "윈도우 11 홈")).isEqualTo("0.998kg · 윈도우 11 홈");
         assertThat(ResultShortCopy.bodyLine(null, null, null)).isNull();
@@ -210,9 +207,9 @@ class ResultShortCopyTest {
         assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.WIDEN_SCREEN, "16", 840_000)))
                 .isEqualTo("화면 16형까지 보기");
         Relaxation heavier = relaxation(Relaxation.Kind.HEAVIER, "HOME", 840_000);
-        assertThat(ResultShortCopy.relaxationLabel(heavier)).isEqualTo(Labels.relaxation(heavier));
+        assertThat(ResultShortCopy.relaxationLabel(heavier)).isEqualTo("더 무거운 상품도 허용하기");
         Relaxation preferred = relaxation(Relaxation.Kind.PREFERRED_CONDITION, "maxWeightKg", 840_000);
-        assertThat(ResultShortCopy.relaxationLabel(preferred)).isEqualTo(Labels.relaxation(preferred));
+        assertThat(ResultShortCopy.relaxationLabel(preferred)).isEqualTo("선호 조건 maxWeightKg 양보하기");
     }
 
     @Test
