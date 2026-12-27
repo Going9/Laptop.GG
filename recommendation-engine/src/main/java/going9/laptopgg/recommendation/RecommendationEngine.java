@@ -33,8 +33,9 @@ public final class RecommendationEngine {
         Optional<Pick> alternativePick = alternative.map(found -> NoteFactory.createPick(
                 needs, found.candidate(), Differences.compare(pickA.offer(), found.candidate().offer())));
         Optional<BenefitKind> alternativeBenefit = alternative.map(Evaluator.Alternative::kind);
+        Candidate pickB = alternative.map(Evaluator.Alternative::candidate).orElse(null);
         Optional<Relaxation> cheaperTradeoff = TradeoffRelaxations.findCheaperTradeoff(
-                needs, pickA, offers, now, policy);
+                needs, pickA, pickB, offers, now, policy);
         return new Recommendation(
                 Optional.of(bestPick),
                 alternativePick,

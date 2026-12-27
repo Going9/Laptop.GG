@@ -1802,6 +1802,76 @@ test('result: two-card price and button heights align', async ({ page }, info) =
   expect(errors).toEqual([]);
 });
 
+test('result: difference band groups each label once and wraps items at item boundaries', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends/result?budget=90&purpose=DOCUMENT&carry=HOME&os=WINDOWS_SELF_INSTALL');
+  await expect(page.locator('.pick-b .badge')).toHaveText('B 더 저렴한 선택');
+  const delta = page.locator('.delta');
+  await expect(delta.locator('dt')).toHaveText(['좋아져요', '나빠져요', '달라져요']);
+  const rows = delta.locator('dd.diff-items');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toHaveText('그래픽 크게 높아요 · 배터리 55 → 60Wh');
+  await expect(rows.nth(1)).toHaveText('무게 1.2 → 1.7kg · 운영체제 미포함');
+  await expect(rows.nth(2)).toHaveText('화면 14 → 15형');
+  const metrics = await page.evaluate(() => {
+    const deltaNode = document.querySelector('.delta');
+    return [...deltaNode.querySelectorAll('dl > div')].map(row => {
+      const dt = row.querySelector('dt').getBoundingClientRect();
+      const dd = row.querySelector('dd');
+      const ddBox = dd.getBoundingClientRect();
+      const items = [...dd.querySelectorAll('.diff-item')].map(item => {
+        const range = document.createRange();
+        range.selectNodeContents(item);
+        const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+        const box = item.getBoundingClientRect();
+        return {
+          text: item.textContent,
+          left: box.left,
+          right: box.right,
+          top: box.top,
+          lines: new Set(rects.map(rect => Math.round(rect.top))).size,
+        };
+      });
+      return {
+        dt: { left: dt.left, right: dt.right, top: dt.top },
+        dd: { left: ddBox.left, right: ddBox.right },
+        items,
+      };
+    });
+  });
+  for (const row of metrics) {
+    for (const item of row.items) {
+      expect(item.lines, item.text).toBe(1);
+      expect(item.left).toBeGreaterThanOrEqual(row.dd.left - 1);
+      expect(item.right).toBeLessThanOrEqual(row.dd.right + 1);
+    }
+    expect(row.dd.left).toBeGreaterThanOrEqual(row.dt.right + 1);
+    expect(Math.abs(row.items[0].top - row.dt.top)).toBeLessThanOrEqual(5);
+  }
+  const ddLeft = metrics[0].dd.left;
+  for (const row of metrics) {
+    expect(Math.abs(row.dd.left - ddLeft)).toBeLessThanOrEqual(1);
+  }
+  if (info.project.use.viewport.width === 1440) {
+    for (const row of metrics) {
+      expect(new Set(row.items.map(item => Math.round(item.top))).size, row.items.map(item => item.text).join('|'))
+        .toBe(1);
+    }
+  } else {
+    const wrapped = metrics.filter(row => new Set(row.items.map(item => Math.round(item.top))).size > 1);
+    expect(wrapped.length).toBeGreaterThan(0);
+    for (const row of wrapped) {
+      const lineTops = [...new Set(row.items.map(item => Math.round(item.top)))].sort((a, b) => a - b);
+      for (const lineTop of lineTops) {
+        const lineItems = row.items.filter(item => Math.round(item.top) === lineTop).sort((a, b) => a.left - b.left);
+        expect(Math.abs(lineItems[0].left - row.dd.left)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('result cards, copy and adjustments fit at 360px', async ({ page }, info) => {
   if (info.project.use.viewport.width !== 360) return;
   const errors = guardConsole(page);

@@ -72,4 +72,35 @@ class RankingAndCostBoundaryTest {
         assertThat(heavier.exampleLaptopId()).isEqualTo(2L);
         assertThat(heavier.exampleTotalCostWon()).isEqualTo(1_150_000L);
     }
+
+    @Test
+    void cheaperTradeoffComparesAgainstTheCheaperOfBestAndAlternative() {
+        BuyerNeeds daily = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.DAILY);
+        LaptopOffer best = TestSupport.offer(1).price(1_200_000).cpu("120U").ram(16).storage(512)
+                .weight(1.2).build();
+        LaptopOffer alternative = TestSupport.offer(2).price(1_000_000).cpu("120U").ram(16)
+                .storage(512).weight(1.3).build();
+        LaptopOffer exact = TestSupport.offer(3).price(950_000).cpu("120U").ram(32).storage(1024)
+                .screen(16).weight(null).build();
+
+        Recommendation included = engine.recommend(
+                daily, List.of(best, alternative, exact), TestSupport.NOW);
+
+        assertThat(included.best().orElseThrow().offer().id()).isEqualTo(1L);
+        assertThat(included.alternative().orElseThrow().offer().id()).isEqualTo(2L);
+        Relaxation tradeoff = included.cheaperTradeoff().orElseThrow();
+        assertThat(tradeoff.kind()).isEqualTo(Relaxation.Kind.HEAVIER);
+        assertThat(tradeoff.value()).isEqualTo("HOME");
+        assertThat(tradeoff.exampleLaptopId()).isEqualTo(3L);
+        assertThat(tradeoff.exampleTotalCostWon()).isEqualTo(950_000L);
+
+        LaptopOffer justOver = TestSupport.offer(3).price(950_001).cpu("120U").ram(32)
+                .storage(1024).screen(16).weight(null).build();
+        Recommendation excluded = engine.recommend(
+                daily, List.of(best, alternative, justOver), TestSupport.NOW);
+
+        assertThat(excluded.best().orElseThrow().offer().id()).isEqualTo(1L);
+        assertThat(excluded.alternative().orElseThrow().offer().id()).isEqualTo(2L);
+        assertThat(excluded.cheaperTradeoff()).isEmpty();
+    }
 }

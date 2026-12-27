@@ -59,7 +59,7 @@ class RecommendationPageModelFactoryTest {
                         new Note("RAM_OK", "RAM이 16GB라 여러 프로그램을 함께 켜기에 무난해요."),
                         new Note("MOBILITY_OK", "무게가 1.2kg이라 가끔 들고 다니기 부담이 적어요."),
                         new Note("BATTERY_OK", "배터리가 오래가요.")),
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), 80.0);
         when(advice.engineOffers()).thenReturn(List.of(offer));
         when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
                 Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.empty()));
@@ -107,9 +107,9 @@ class RecommendationPageModelFactoryTest {
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
                 "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null);
         Pick a = new Pick(offer, 1_000_000L, false, Fit.SUFFICIENT,
-                Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
+                Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of(), 80.0);
         Pick b = new Pick(other, 1_200_000L, false, Fit.SUFFICIENT,
-                Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
+                Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of(), 80.0);
         when(advice.engineOffers()).thenReturn(List.of(offer, other));
         when(advice.eligible(offer)).thenReturn(true);
         when(advice.eligible(other)).thenReturn(true);
@@ -152,7 +152,7 @@ class RecommendationPageModelFactoryTest {
 
         when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
                 Optional.of(a), Optional.of(new Pick(other, 800_000L, false, Fit.SUFFICIENT,
-                        Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of())),
+                        Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of(), 80.0)),
                 Map.of(), List.of(), Optional.empty(), Optional.of(BenefitKind.CHEAPER)));
         RecommendationResultPageModel cheaper = factory.resultPage(form);
         assertThat(cheaper.differenceBand().extraCostLabel()).isEqualTo("B는 200,000원 아끼는 대신");
@@ -188,7 +188,7 @@ class RecommendationPageModelFactoryTest {
                 OfferStatus.AVAILABLE, "인텔", "i5-1334U", "Intel Graphics", 0,
                 "Windows 11 Home", 14, 300, 16, true, 256, 1, 1.4, 41.0, "sRGB 62.5%", null, null);
         Pick pick = new Pick(offer, 1_200_000L, false, Fit.SUFFICIENT,
-                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of());
+                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of(), 80.0);
         going9.laptopgg.recommendation.Relaxation tradeoff =
                 new going9.laptopgg.recommendation.Relaxation(
                         going9.laptopgg.recommendation.Relaxation.Kind.SECONDARY_PURPOSE,
@@ -283,7 +283,7 @@ class RecommendationPageModelFactoryTest {
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(),
                 List.of(new Note("SRGB_LOW", "색 표현 범위가 좁아 사진 작업에는 맞지 않아요."),
                         new Note("RAM_LOW", "RAM이 8GB라 부족할 수 있어요.")),
-                List.of(), List.of());
+                List.of(), List.of(), 80.0);
         when(advice.engineOffers()).thenReturn(List.of(offer));
         when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
                 Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.empty()));
