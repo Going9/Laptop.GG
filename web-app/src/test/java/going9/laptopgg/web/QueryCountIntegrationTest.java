@@ -53,7 +53,6 @@ class QueryCountIntegrationTest {
         jdbc.update("delete from laptop_spec_evidence");
         jdbc.update("delete from laptop_offer_price_history");
         jdbc.update("delete from comment");
-        jdbc.update("delete from laptop_usage");
         jdbc.update("delete from laptop");
     }
 
@@ -105,9 +104,8 @@ class QueryCountIntegrationTest {
     }
 
     @Test
-    void engineOffersQueryDoesNotJoinOrLoadUsageCollection() {
-        long id = create("엔진 상품", 700_000, 16, 512, 1.2);
-        jdbc.update("insert into laptop_usage (laptop_id, laptop_usage) values (?, ?)", id, "사무/인강용");
+    void engineOffersQueryLoadsOffersInOneQuery() {
+        create("엔진 상품", 700_000, 16, 512, 1.2);
         Statistics stats = statistics();
         stats.clear();
 

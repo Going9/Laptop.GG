@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.UUID;
 
 @Service
 @Transactional
@@ -54,7 +53,6 @@ public class CatalogService {
         Laptop laptop = new Laptop();
         laptop.setName(data.name());
         laptop.setImageUrl(PLACEHOLDER);
-        laptop.setDetailPage("/#affiliate-" + UUID.randomUUID());
         laptop.setPrice(null);
         return persist(laptop, data);
     }
@@ -190,9 +188,6 @@ public class CatalogService {
                 cause = cause.getCause();
             }
             throw ex;
-        }
-        if (saved.getDetailPage() != null && saved.getDetailPage().startsWith("/#affiliate-")) {
-            saved.setDetailPage("/laptops/" + saved.getId());
         }
         if (offerChanged) {
             offerPrices.save(new LaptopOfferPriceHistory(

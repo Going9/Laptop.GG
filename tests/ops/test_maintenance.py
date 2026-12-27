@@ -229,9 +229,6 @@ http {{
             api_ok = self.request('/api/laptops')
             self.assertEqual(api_ok.status, 200)
             self.assertEqual(self.body(api_ok), '{"ok":true}')
-            crawl_up = self.request('/api/crawl/check')
-            self.assertEqual(crawl_up.status, 404)
-            self.body(crawl_up)
             actuator_up = self.request('/actuator/health')
             self.assertEqual(actuator_up.status, 204)
             self.body(actuator_up)
@@ -282,10 +279,6 @@ http {{
             payload = json.loads(api_body)
             self.assertEqual(payload['error'], 'maintenance')
             self.assertLess(len(api_body), 100)
-
-            crawl = self.request('/api/crawl/check')
-            self.assertEqual(crawl.status, 404)
-            self.assertNotIn('잠시 뒤 다시 열려요', self.body(crawl))
 
             actuator = self.request('/actuator/health')
             self.assertEqual(actuator.status, 502)

@@ -154,13 +154,11 @@ public class LaptopDetailService {
         String blockedReason = PurchaseEligibility.purchaseBlockedReason(
                 detailOffer, engine, priceFreshness.maxAge(), priceFreshness.now());
         String affiliateUrl = blockedReason == null ? laptop.getAffiliateUrl() : null;
-        List<String> usage = new ArrayList<>(laptop.getUsage());
         return new LaptopDetail(
                 laptop.getId(),
                 laptop.getName(),
                 laptop.getImageUrl(),
                 LaptopDisplayTextPolicy.manufacturerName(laptop.getName()),
-                laptop.getDetailPage(),
                 checkedPrice,
                 laptop.getCpuManufacturer(),
                 laptop.getCpu(),
@@ -183,7 +181,6 @@ public class LaptopDetailService {
                 laptop.getStorageCapacity(),
                 laptop.getStorageSlotCount(),
                 laptop.getWeight(),
-                usage,
                 affiliateUrl,
                 laptop.displayColor(),
                 laptop.getAffiliateUrl() != null,

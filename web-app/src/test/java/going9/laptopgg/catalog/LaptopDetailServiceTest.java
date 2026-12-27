@@ -285,7 +285,6 @@ class LaptopDetailServiceTest {
         laptop.setId(id);
         laptop.setName("테스트 노트북");
         laptop.setImageUrl("https://example.com/laptop.jpg");
-        laptop.setDetailPage("https://prod.danawa.com/info/?pcode=1&cate=112758");
         laptop.setPrice(1_490_000);
         laptop.setPriceCheckedAt(checkedAt);
         laptop.setCpuManufacturer("인텔");
@@ -309,7 +308,6 @@ class LaptopDetailServiceTest {
         laptop.setStorageCapacity(512);
         laptop.setStorageSlotCount(1);
         laptop.setWeight(1.2);
-        laptop.setUsage(List.of("사무/인강용"));
         return laptop;
     }
 }

@@ -14,10 +14,6 @@
             <div class="detail-copy">
                 <h1 class="pick-name detail-title" id="detail-title" th:utext="${productNameRenderer.html(laptopPage.displayName)}"></h1>
 
-                <div class="usage-strip" th:if="${!#lists.isEmpty(detail.usage)}">
-                    <span class="usage-chip" th:each="usage : ${detail.usage}" th:text="${usage}"></span>
-                </div>
-
                 <div class="price detail-price-block">
                     <strong class="price-amount detail-price" th:text="${detail.price != null ? #numbers.formatInteger(detail.price, 1, 'COMMA') + '원' : '가격 확인 불가'}">0원</strong>
                     <p class="field-note detail-date" th:if="${detail.affiliatePriceDate != null}">
@@ -75,8 +71,6 @@
                     <a th:href="${laptopPage.recommendsUrl}" class="button button-secondary detail-recommend">내 조건으로 추천받기</a>
                     <a th:if="${laptopPage.recommendedResultUrl != null}"
                        th:href="${laptopPage.recommendedResultUrl}" class="button button-secondary detail-extra">추천 결과로 돌아가기</a>
-                    <a th:if="${!detail.affiliateManaged and detail.detailPage != null}" th:href="${detail.detailPage}"
-                       class="button button-secondary detail-extra" target="_blank" rel="noopener noreferrer">다나와에서 보기</a>
                 </div>
             </div>
         </section>

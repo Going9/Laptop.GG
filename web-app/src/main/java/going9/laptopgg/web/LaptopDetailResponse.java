@@ -3,14 +3,11 @@ package going9.laptopgg.web;
 import going9.laptopgg.catalog.DisplayColor;
 import going9.laptopgg.catalog.LaptopDetail;
 
-import java.util.List;
-
 public record LaptopDetailResponse(
         Long id,
         String name,
         String imageUrl,
         String manufacturer,
-        String detailPage,
         Integer price,
         String cpuManufacturer,
         String cpu,
@@ -33,7 +30,6 @@ public record LaptopDetailResponse(
         Integer storageCapacity,
         Integer storageSlotCount,
         Double weight,
-        List<String> usage,
         String affiliateUrl,
         DisplayColor displayColor,
         boolean affiliateManaged,
@@ -47,7 +43,6 @@ public record LaptopDetailResponse(
             String name,
             String imageUrl,
             String manufacturer,
-            String detailPage,
             Integer price,
             String cpuManufacturer,
             String cpu,
@@ -70,17 +65,16 @@ public record LaptopDetailResponse(
             Integer storageCapacity,
             Integer storageSlotCount,
             Double weight,
-            List<String> usage,
             String affiliateUrl,
             DisplayColor displayColor,
             boolean affiliateManaged,
             String affiliatePriceDate,
             boolean affiliatePriceFresh
     ) {
-        this(id, name, imageUrl, manufacturer, detailPage, price, cpuManufacturer, cpu, os,
+        this(id, name, imageUrl, manufacturer, price, cpuManufacturer, cpu, os,
                 screenSize, resolution, brightness, refreshRate, ramSize, ramType, isRamReplaceable,
                 graphicsType, tgp, thunderboltCount, usbCCount, usbACount, sdCard, isSupportsPdCharging,
-                batteryCapacity, storageCapacity, storageSlotCount, weight, usage, affiliateUrl,
+                batteryCapacity, storageCapacity, storageSlotCount, weight, affiliateUrl,
                 displayColor, affiliateManaged, affiliatePriceDate, affiliatePriceFresh, false, null);
     }
 
@@ -90,7 +84,6 @@ public record LaptopDetailResponse(
                 result.name(),
                 result.imageUrl(),
                 result.manufacturer(),
-                result.affiliateManaged() ? "/laptops/" + result.id() : result.detailPage(),
                 result.price(),
                 result.cpuManufacturer(),
                 result.cpu(),
@@ -113,7 +106,6 @@ public record LaptopDetailResponse(
                 result.storageCapacity(),
                 result.storageSlotCount(),
                 result.weight(),
-                result.usage(),
                 result.affiliateUrl(),
                 DisplayColor.ofGamut(result.displayColor() == null ? null : result.displayColor().getColorGamut()),
                 result.affiliateManaged(),

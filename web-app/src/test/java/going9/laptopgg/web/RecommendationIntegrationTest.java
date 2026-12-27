@@ -63,7 +63,6 @@ class RecommendationIntegrationTest {
         jdbc.update("delete from laptop_spec_evidence");
         jdbc.update("delete from laptop_offer_price_history");
         jdbc.update("delete from comment");
-        jdbc.update("delete from laptop_usage");
         jdbc.update("delete from laptop");
         aId = insertLaptop("A 노트북", 700_000, "i5-1334U", "Intel Graphics", 16, 256, 14, 1.2,
                 "Windows 11 Home", "AVAILABLE", "FAM-A", true, null);
@@ -798,17 +797,17 @@ class RecommendationIntegrationTest {
         OffsetDateTime checkedAt = fresh ? OffsetDateTime.now(ZoneOffset.UTC) : OffsetDateTime.parse("2020-01-01T00:00:00Z");
         String affiliateUrl = "https://link.coupang.com/a/" + name.substring(0, 1).toLowerCase();
         jdbc.update("""
-                insert into laptop (name, image_url, detail_page, price, cpu_manufacturer, cpu,
+                insert into laptop (name, image_url, price, cpu_manufacturer, cpu,
                     graphics_type, os, screen_size, resolution, brightness, refresh_rate, ram_size, ram_type,
                     is_ram_replaceable, tgp, thunderbolt_count, usbccount, usbacount, sd_card,
                     is_supports_pd_charging, battery_capacity, storage_capacity, storage_slot_count, weight,
                     price_checked_at, affiliate_url, affiliate_active, source_product_url, offer_status,
                     model_family, recommendation_reason, color_gamut)
-                values (?, ?, ?, ?, '인텔', ?, ?, ?, ?, '1920x1200', 300, 60, ?, 'LPDDR5X', true, 0, 1, 2, 1,
+                values (?, ?, ?, '인텔', ?, ?, ?, ?, '1920x1200', 300, 60, ?, 'LPDDR5X', true, 0, 1, 2, 1,
                     null, true, 55.0, ?, 1, ?, ?, ?, true,
                     'https://www.coupang.com/vp/products/123?itemId=4&vendorItemId=5', ?, ?, '내부 메모', 'sRGB 90%')
                 """,
-                name, imageUrl == null ? "/ui/laptop.svg" : imageUrl, "/laptops/x", price, cpu, gpu, os,
+                name, imageUrl == null ? "/ui/laptop.svg" : imageUrl, price, cpu, gpu, os,
                 screen, ram, storage, weight, checkedAt, affiliateUrl, status, family);
         return jdbc.queryForObject("select id from laptop where affiliate_url = ?", Long.class, affiliateUrl);
     }

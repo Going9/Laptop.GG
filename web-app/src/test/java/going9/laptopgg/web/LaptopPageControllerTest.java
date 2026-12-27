@@ -53,34 +53,12 @@ class LaptopPageControllerTest {
         verify(detailService).getPage(10L);
     }
 
-    @Test
-    void publicApiReturnsCanonicalInternalDetailUrlOnlyForManagedProducts() {
-        LaptopDetail source = detail(10L);
-        LaptopDetail managed = new LaptopDetail(
-                source.id(), source.name(), source.imageUrl(), source.manufacturer(), source.detailPage(),
-                source.price(), source.cpuManufacturer(), source.cpu(), source.os(), source.screenSize(),
-                source.resolution(), source.brightness(), source.refreshRate(), source.ramSize(),
-                source.ramType(), source.isRamReplaceable(), source.graphicsType(), source.tgp(),
-                source.thunderboltCount(), source.usbCCount(), source.usbACount(), source.sdCard(),
-                source.isSupportsPdCharging(), source.batteryCapacity(), source.storageCapacity(),
-                source.storageSlotCount(), source.weight(), source.usage(),
-                "https://link.coupang.com/a/example", source.displayColor(), true,
-                "2026-12-22", true);
-        LaptopDetailService service = mock(LaptopDetailService.class);
-        LaptopController api = new LaptopController(service);
-        when(service.get(10L)).thenReturn(source, managed);
-
-        assertThat(api.getLaptopDetail(10L).detailPage()).isEqualTo(source.detailPage());
-        assertThat(api.getLaptopDetail(10L).detailPage()).isEqualTo("/laptops/10");
-        assertThat(api.getLaptopDetail(10L).affiliateUrl()).isEqualTo("https://link.coupang.com/a/example");
-    }
-
     private static LaptopDetail detail(long id) {
         return new LaptopDetail(
                 id, "테스트 노트북", "https://example.com/laptop.jpg", "테스트",
-                "https://prod.danawa.com/info/?pcode=1&cate=112758", 1_490_000, "인텔", "Core Ultra",
+                1_490_000, "인텔", "Core Ultra",
                 "윈도우 11 홈", 14, "1920x1200", 300, 60, 16, "LPDDR5X", false, "Intel Graphics",
-                0, 1, 2, 1, null, true, 60.0, 512, 1, 1.2, List.of("사무/인강용"),
+                0, 1, 2, 1, null, true, 60.0, 512, 1, 1.2,
                 null, new DisplayColor(), false, null, false);
     }
 }

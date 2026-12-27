@@ -14,13 +14,12 @@ test.beforeEach(async ({ context }) => {
   await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
 });
 
-test('detail: long product name, price tag, legacy link and sections', async ({ page }) => {
+test('detail: long product name, price tag and sections', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/laptops/1');
   await expect(page.locator('h1')).toContainText('EnglishLongProductNameWithoutSpaces');
   await expect(page.locator('.detail-price')).toHaveText('810,000원');
   await expect(page.locator('.eyebrow')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '다나와에서 보기' })).toHaveAttribute('rel', 'noopener noreferrer');
   const judge = page.locator('.judge li');
   await expect(judge).toHaveCount(7);
   for (const row of await judge.all()) {
