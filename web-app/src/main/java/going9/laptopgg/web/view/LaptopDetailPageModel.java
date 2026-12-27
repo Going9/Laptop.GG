@@ -1,19 +1,19 @@
 package going9.laptopgg.web.view;
 
+import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
 import going9.laptopgg.catalog.PublicCatalogCard;
+import going9.laptopgg.comment.CommentModels;
 import going9.laptopgg.pricing.PriceTrend;
-import going9.laptopgg.web.LaptopDetailResponse;
 import going9.laptopgg.web.dto.request.CommentRequest;
-import going9.laptopgg.web.dto.response.CommentResponse;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
 public record LaptopDetailPageModel(
-        LaptopDetailResponse laptopDetail,
-        List<CommentResponse> comments,
+        LaptopDetail laptopDetail,
+        List<CommentModels.CommentResult> comments,
         CommentRequest commentRequest,
         PriceTrend priceTrend,
         List<PurposeFitView> purposeFits,

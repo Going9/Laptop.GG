@@ -1,5 +1,6 @@
 package going9.laptopgg.web;
 
+import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDetailService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,7 +17,7 @@ public class LaptopController {
     }
 
     @GetMapping
-    public LaptopDetailResponse getLaptopDetail(@RequestParam Long id) {
-        return LaptopDetailResponse.from(detailService.get(id));
+    public LaptopDetail getLaptopDetail(@RequestParam Long id) {
+        return detailService.get(id);
     }
 }

@@ -9,7 +9,6 @@ import going9.laptopgg.comment.CommentModels;
 import going9.laptopgg.comment.CommentService;
 import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.recommendation.Assessment;
-import going9.laptopgg.web.dto.response.CommentResponse;
 import going9.laptopgg.web.view.LaptopDetailPageModel;
 import going9.laptopgg.web.view.LaptopDetailPageModelFactory;
 import org.junit.jupiter.api.Test;
@@ -47,8 +46,8 @@ class LaptopPageControllerTest {
 
         assertThat(viewName).isEqualTo("laptop-detail");
         LaptopDetailPageModel page = (LaptopDetailPageModel) model.get("laptopPage");
-        assertThat(page.laptopDetail()).isEqualTo(LaptopDetailResponse.from(detail));
-        assertThat(page.comments()).containsExactly(new CommentResponse(1L, "iggy", "좋아요"));
+        assertThat(page.laptopDetail()).isEqualTo(detail);
+        assertThat(page.comments()).containsExactly(new CommentModels.CommentResult(1L, "iggy", "좋아요"));
         assertThat(page.commentRequest().getLaptopId()).isEqualTo(10L);
         verify(detailService).getPage(10L);
     }

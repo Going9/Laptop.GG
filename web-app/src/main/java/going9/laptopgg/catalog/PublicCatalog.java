@@ -4,8 +4,6 @@ import going9.laptopgg.recommendation.EnginePolicy;
 import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.recommendation.RecommendationEngine;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,49 +40,6 @@ public class PublicCatalog {
         this(repository, null, null, null);
     }
 
-    public PublicCatalogPage page(int index, int size) {
-        Page<LaptopRepository.PublicCatalogCardRow> page = repository.findPublishedCards(PageRequest.of(index, size));
-        List<PublicCatalogCard> rows = page.getContent().stream().map(row -> new PublicCatalogCard(
-                row.getId(),
-                row.getName(),
-                row.getImageUrl(),
-                row.getPrice(),
-                row.getCpu(),
-                row.getRamSize(),
-                row.getStorageCapacity(),
-                row.getPriceCheckedAt(),
-                row.getResolution(),
-                row.getCpuManufacturer(),
-                row.getOs(),
-                row.getScreenSize())).toList();
-        return new PublicCatalogPage(rows, page.getTotalElements(), page.getTotalPages());
-    }
-
-    /** DB-paged directory query for requests without a category filter. */
-    public PublicCatalogPage directoryPage(int index, int size, String query, String sort) {
-        int safeIndex = Math.max(0, index);
-        int safeSize = Math.max(1, Math.min(100, size));
-        String normalizedQuery = query == null ? null
-                : InputText.sanitize(query, InputText.SEARCH_MAX_LENGTH);
-        if (normalizedQuery != null && normalizedQuery.isEmpty()) {
-            normalizedQuery = null;
-        }
-        boolean priceSort = "price".equalsIgnoreCase(sort);
-        PageRequest request = PageRequest.of(safeIndex, safeSize);
-        Page<PublicCatalogCard> page;
-        if (normalizedQuery == null) {
-            page = priceSort
-                    ? repository.findPublishedCardPageByPrice(request)
-                    : repository.findPublishedCardPage(request);
-        } else {
-            page = priceSort
-                    ? repository.searchPublishedCardPageByPrice(normalizedQuery, request)
-                    : repository.searchPublishedCardPageNewest(normalizedQuery, request);
-        }
-        return new PublicCatalogPage(List.copyOf(page.getContent()),
-                page.getTotalElements(), page.getTotalPages());
-    }
-
     public List<PublicCatalogCard> publishedByIds(Collection<Long> ids) {
         if (ids.isEmpty()) {
             return new ArrayList<>();
@@ -94,19 +49,6 @@ public class PublicCatalog {
 
     public List<Long> publishedIds() {
         return repository.findPublishedIds();
-    }
-
-    public List<PublicCatalogCard> recentPublished(int limit) {
-        if (limit <= 0) {
-            return List.of();
-        }
-        return publishedForDirectory().stream()
-                .map(PublishedLaptop::card)
-                .filter(card -> card.getVisiblePrice() != null && card.priceCheckedAt() != null)
-                .sorted(Comparator.comparing(PublicCatalogCard::priceCheckedAt, Comparator.reverseOrder())
-                        .thenComparing(PublicCatalogCard::id, Comparator.reverseOrder()))
-                .limit(limit)
-                .toList();
     }
 
     public List<PublicCatalogCard> affordableEligible(int limit) {
@@ -171,15 +113,6 @@ public class PublicCatalog {
             result.put(card.id(), card);
         }
         return result;
-    }
-
-    public List<PublicCatalogCard> searchPublished(String query) {
-        String normalized = query == null ? "" : InputText.sanitize(query, InputText.SEARCH_MAX_LENGTH);
-        if (normalized.isEmpty()) {
-            return List.copyOf(repository.findPublishedCardPage(PageRequest.of(0, 50)).getContent());
-        }
-        return List.copyOf(repository.searchPublishedCardPageNewest(
-                normalized, PageRequest.of(0, 50)).getContent());
     }
 
     public static PublicCatalogCard card(Laptop laptop) {
