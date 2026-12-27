@@ -270,7 +270,7 @@ class SentenceFlowIntegrationTest {
         when(interpreter.interpret(eq("규칙 해석 문장"), any())).thenReturn(new InterpretedNeeds(
                 1_200_000, Purpose.DOCUMENT, List.of(), Carry.DAILY,
                 List.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
-                null, null, null, null, null, null, Set.of(), List.of(),
+                null, null, null, null, null, null, Set.of(),
                 List.of(Question.OS), Source.RULES));
         String location = mvc.perform(post("/recommends/interpret")
                         .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
@@ -303,7 +303,7 @@ class SentenceFlowIntegrationTest {
                 1_500_000, null, List.of(Purpose.VIDEO_EDIT), Carry.SOMETIMES,
                 List.of(OsChoice.WINDOWS_PREINSTALLED), true, Priority.PORTABILITY,
                 1.6, 16, true, 512, null, null,
-                Set.of("weight", "ram"), List.of(), List.of(Question.PURPOSE), Source.AI));
+                Set.of("weight", "ram"), List.of(Question.PURPOSE), Source.AI));
 
         String cardLocation = mvc.perform(post("/recommends/interpret")
                         .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
@@ -402,7 +402,7 @@ class SentenceFlowIntegrationTest {
         if (carry == null) questions.add(Question.CARRY);
         if (os == null || os.isEmpty()) questions.add(Question.OS);
         return new InterpretedNeeds(budget, purpose, secondary, carry, os, false, Priority.BALANCED,
-                null, null, null, null, null, null, Set.of(), List.of(), questions, Source.AI);
+                null, null, null, null, null, null, Set.of(), questions, Source.AI);
     }
 
     private void create(String name, int price, int ram, int storage, double weight) {

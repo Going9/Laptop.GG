@@ -2,8 +2,6 @@ package going9.laptopgg.ai;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.metadata.EmptyUsage;
-import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -36,7 +34,7 @@ public class AiUsageTracker {
         monthlyReservedMicros.keySet().removeIf(value -> value.isBefore(month));
 
         long estimated = estimateMaxCostMicros();
-        long todaySpent = store.totalCostMicros(today);
+        long todaySpent = store.totalCostMicrosBetween(today, today);
         long monthSpent = store.totalCostMicrosBetween(month.atDay(1), month.atEndOfMonth());
         long reservedToday = dailyReservedMicros.getOrDefault(today, 0L);
         long reservedMonth = monthlyReservedMicros.getOrDefault(month, 0L);
@@ -62,10 +60,9 @@ public class AiUsageTracker {
         long outputTokens = 0;
         long costMicroUsd = reservation.estimatedCostMicros;
         if (hasUsage(usage)) {
-            inputTokens = Math.max(0, valueOrZero(usage.getPromptTokens()));
-            outputTokens = Math.max(0, valueOrZero(usage.getCompletionTokens()));
-            cachedInputTokens = Math.max(0, usage.getCacheReadInputTokens() == null
-                    ? 0 : usage.getCacheReadInputTokens());
+            inputTokens = Math.max(0, usage.inputTokens());
+            cachedInputTokens = Math.max(0, usage.cachedInputTokens());
+            outputTokens = Math.max(0, usage.outputTokens());
             costMicroUsd = costMicros(inputTokens, cachedInputTokens, outputTokens);
         }
         try {
@@ -83,7 +80,7 @@ public class AiUsageTracker {
         } catch (RuntimeException ex) {
             // Keep the reservation so a failed usage write cannot reopen the daily/monthly limit.
             // Past-day and past-month reservations are pruned automatically on later calls.
-            log.warn("AI usage write failed: {}", "USAGE_ERROR");
+            log.warn("AI usage write failed: {}", ex.getClass().getSimpleName());
         }
     }
 
@@ -142,20 +139,20 @@ public class AiUsageTracker {
     }
 
     private static boolean hasUsage(Usage usage) {
-        if (usage == null || usage instanceof EmptyUsage) {
+        if (usage == null) {
             return false;
         }
-        Integer prompt = usage.getPromptTokens();
-        Integer completion = usage.getCompletionTokens();
-        Long cached = usage.getCacheReadInputTokens();
-        long total = (prompt == null ? 0 : Math.max(0, prompt))
-                + (completion == null ? 0 : Math.max(0, completion))
-                + (cached == null ? 0 : Math.max(0, cached));
+        long total = Math.max(0, usage.inputTokens())
+                + Math.max(0, usage.cachedInputTokens())
+                + Math.max(0, usage.outputTokens());
         return total > 0;
     }
 
-    private static int valueOrZero(Integer value) {
-        return value == null ? 0 : value;
+    public record Usage(
+            long inputTokens,
+            long cachedInputTokens,
+            long outputTokens
+    ) {
     }
 
     public record Reservation(

@@ -66,22 +66,22 @@ public final class UiTestServer {
             if (text.contains("완료")) {
                 return new InterpretedNeeds(1_200_000, Purpose.DOCUMENT, also, Carry.DAILY,
                         List.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
-                        null, null, null, null, null, null, Set.of(), List.of(), List.of(), Source.AI);
+                        null, null, null, null, null, null, Set.of(), List.of(), Source.AI);
             }
             if (text.contains("예산빼기")) {
                 return new InterpretedNeeds(null, Purpose.DOCUMENT, also, Carry.DAILY,
                         List.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
-                        null, null, null, null, null, null, Set.of(), List.of(), List.of(), Source.AI);
+                        null, null, null, null, null, null, Set.of(), List.of(), Source.AI);
             }
             if (text.contains("둘빼기")) {
                 return new InterpretedNeeds(1_200_000, Purpose.DOCUMENT, also, null,
                         List.of(), false, Priority.BALANCED,
-                        null, null, null, null, null, null, Set.of(), List.of(), List.of(), Source.AI);
+                        null, null, null, null, null, null, Set.of(), List.of(), Source.AI);
             }
             if (text.contains("넷빼기")) {
                 return new InterpretedNeeds(null, null, List.of(), null,
                         List.of(), false, Priority.BALANCED,
-                        null, null, null, null, null, null, Set.of(), List.of(), List.of(), Source.AI);
+                        null, null, null, null, null, null, Set.of(), List.of(), Source.AI);
             }
             return null;
         }

@@ -2,81 +2,74 @@ package going9.laptopgg.ai;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.messages.SystemMessage;
-import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.ai.chat.metadata.Usage;
-import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.converter.BeanOutputConverter;
-import org.springframework.ai.openai.OpenAiChatModel;
-import org.springframework.ai.openai.OpenAiChatOptions;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.function.Supplier;
 
 public class AiClient implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(AiClient.class);
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    private static final URI DEFAULT_ENDPOINT = URI.create("https://api.openai.com/v1/chat/completions");
 
     private final AiProperties properties;
     private final AiCallLimiter limiter;
     private final AiUsageTracker usageTracker;
-    private final Supplier<ChatModel> chatModelSupplier;
     private final String apiKey;
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final URI endpoint;
+    private final HttpClient httpClient = HttpClient.newHttpClient();
 
-    public AiClient(
-            AiProperties properties,
-            AiCallLimiter limiter,
-            AiUsageTracker usageTracker,
-            java.time.Clock clock,
-            Supplier<ChatModel> chatModelSupplier,
-            String apiKey
-    ) {
+    public AiClient(AiProperties properties, AiCallLimiter limiter, AiUsageTracker usageTracker, String apiKey) {
+        this(properties, limiter, usageTracker, apiKey, DEFAULT_ENDPOINT);
+    }
+
+    AiClient(AiProperties properties, AiCallLimiter limiter, AiUsageTracker usageTracker, String apiKey, URI endpoint) {
         this.properties = properties;
         this.limiter = limiter;
         this.usageTracker = usageTracker;
-        this.chatModelSupplier = chatModelSupplier;
         this.apiKey = apiKey;
+        this.endpoint = endpoint;
     }
 
-    public <T> Optional<T> call(
+    public Optional<AiNeedsDraft> call(
             AiFeature feature,
             String clientKey,
             String systemPrompt,
             String userMessage,
-            String jsonSchema,
-            BeanOutputConverter<T> converter
+            String jsonSchema
     ) {
         return call(
-                feature, clientKey, systemPrompt, userMessage, jsonSchema, converter,
+                feature, clientKey, systemPrompt, userMessage, jsonSchema,
                 properties.effectiveTimeout(), true);
     }
 
-    <T> Optional<T> call(
+    Optional<AiNeedsDraft> call(
             AiFeature feature,
             String clientKey,
             String systemPrompt,
             String userMessage,
             String jsonSchema,
-            BeanOutputConverter<T> converter,
             Duration timeout,
             boolean applyRateLimit
     ) {
         long startedNanos = System.nanoTime();
         CallSummary summary = new CallSummary();
         try {
-            Optional<T> result = callInternal(
-                    feature, clientKey, systemPrompt, userMessage, jsonSchema, converter,
+            Optional<AiNeedsDraft> result = callInternal(
+                    feature, clientKey, systemPrompt, userMessage, jsonSchema,
                     timeout, applyRateLimit, summary);
             summary.success = result.isPresent();
             return result;
@@ -91,28 +84,20 @@ public class AiClient implements AutoCloseable {
         return properties.isEnabled() && apiKey != null && !apiKey.isBlank();
     }
 
-    private <T> Optional<T> callInternal(
+    private Optional<AiNeedsDraft> callInternal(
             AiFeature feature,
             String clientKey,
             String systemPrompt,
             String userMessage,
             String jsonSchema,
-            BeanOutputConverter<T> converter,
             Duration timeout,
             boolean applyRateLimit,
             CallSummary summary
     ) {
         if (!properties.isEnabled()) {
-            log.debug("AI call fallback: {}", FailureKind.DISABLED.name());
             return Optional.empty();
         }
         if (apiKey == null || apiKey.isBlank()) {
-            log.debug("AI call fallback: {}", FailureKind.NO_KEY.name());
-            return Optional.empty();
-        }
-        ChatModel chatModel = chatModelSupplier.get();
-        if (chatModel == null) {
-            log.debug("AI call fallback: {}", FailureKind.NO_MODEL.name());
             return Optional.empty();
         }
 
@@ -120,200 +105,170 @@ public class AiClient implements AutoCloseable {
         try {
             reservation = usageTracker.reserve(feature, properties.effectiveModel());
         } catch (RuntimeException ex) {
-            log.warn("AI call fallback: {}", FailureKind.USAGE_ERROR.name());
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
             return Optional.empty();
         }
         if (reservation == null) {
-            log.warn("AI call fallback: {}", FailureKind.BUDGET_LIMIT.name());
             return Optional.empty();
         }
         if (applyRateLimit && !limiter.tryAcquire(clientKey)) {
             usageTracker.release(reservation);
-            log.warn("AI call fallback: {}", FailureKind.RATE_LIMIT.name());
             return Optional.empty();
         }
 
-        Prompt prompt = buildPrompt(systemPrompt, userMessage, jsonSchema, timeout);
-        ChatResponse response;
+        HttpResponse<String> response;
+        CompletableFuture<HttpResponse<String>> future = null;
         try {
-            response = invokeWithTimeout(chatModel, prompt, timeout);
+            HttpRequest request = HttpRequest.newBuilder(endpoint)
+                    .header("Authorization", "Bearer " + apiKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            requestBody(systemPrompt, userMessage, jsonSchema),
+                            StandardCharsets.UTF_8))
+                    .build();
+            future = httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = future.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException ex) {
+            cancel(future);
             usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", FailureKind.TIMEOUT.name());
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
             return Optional.empty();
         } catch (InterruptedException ex) {
+            cancel(future);
             Thread.currentThread().interrupt();
             usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", FailureKind.TIMEOUT.name());
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
             return Optional.empty();
         } catch (ExecutionException ex) {
             Throwable cause = ex.getCause() == null ? ex : ex.getCause();
             usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", classify(cause).name());
+            log.warn("AI call fallback: {}", cause.getClass().getSimpleName());
             return Optional.empty();
+        } catch (RuntimeException ex) {
+            cancel(future);
+            usageTracker.complete(reservation, false, null);
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
+            return Optional.empty();
+        }
+
+        if (response.statusCode() != 200) {
+            usageTracker.complete(reservation, false, null);
+            log.warn("AI call fallback: HTTP {}", response.statusCode());
+            return Optional.empty();
+        }
+
+        JsonNode root;
+        try {
+            root = MAPPER.readTree(response.body());
+            if (root == null) {
+                throw new IllegalStateException("empty response body");
+            }
         } catch (RuntimeException ex) {
             usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", classify(ex).name());
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
             return Optional.empty();
         }
 
-        Usage usage = usageOf(response);
-        summary.outputTokens = outputTokensOf(usage);
-        String content;
+        AiUsageTracker.Usage usage = usageOf(root);
+        summary.outputTokens = usage == null ? 0 : usage.outputTokens();
         try {
-            content = responseContent(response);
-        } catch (RuntimeException ex) {
-            usageTracker.complete(reservation, false, usage);
-            log.warn("AI call fallback: {}", FailureKind.SCHEMA_ERROR.name());
-            return Optional.empty();
-        }
-
-        try {
-            T parsed = converter.convert(content);
-            if (parsed == null) {
-                throw new IllegalStateException("empty structured response");
-            }
+            AiNeedsDraft parsed = parseDraft(root);
             usageTracker.complete(reservation, true, usage);
             return Optional.of(parsed);
         } catch (RuntimeException ex) {
             usageTracker.complete(reservation, false, usage);
-            log.warn("AI call fallback: {}", FailureKind.SCHEMA_ERROR.name());
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
             return Optional.empty();
         }
     }
 
-    private Prompt buildPrompt(String systemPrompt, String userMessage, String jsonSchema, Duration timeout) {
-        OpenAiChatModel.ResponseFormat responseFormat = OpenAiChatModel.ResponseFormat.builder()
-                .type(OpenAiChatModel.ResponseFormat.Type.JSON_SCHEMA)
-                .jsonSchema(jsonSchema)
-                .strict(true)
-                .build();
-        OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .model(properties.effectiveModel())
-                .maxCompletionTokens(properties.effectiveMaxCompletionTokens())
-                .reasoningEffort(properties.effectiveReasoningEffort())
-                .store(properties.isStore())
-                .timeout(timeout)
-                .maxRetries(0)
-                .responseFormat(responseFormat)
-                .build();
-        return new Prompt(List.of(new SystemMessage(systemPrompt), new UserMessage(userMessage)), options);
-    }
-
-    private ChatResponse invokeWithTimeout(ChatModel chatModel, Prompt prompt, Duration timeout)
-            throws InterruptedException, ExecutionException, TimeoutException {
-        Future<ChatResponse> future;
-        try {
-            future = executor.submit(() -> chatModel.call(prompt));
-        } catch (RejectedExecutionException ex) {
-            throw new IllegalStateException("executor rejected call", ex);
-        }
-        try {
-            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException ex) {
+    private static void cancel(CompletableFuture<?> future) {
+        if (future != null) {
             future.cancel(true);
-            throw ex;
         }
     }
 
-    private static String responseContent(ChatResponse response) {
-        if (response == null || response.getResults() == null || response.getResults().isEmpty()) {
-            throw new IllegalStateException("no generations");
+    private String requestBody(String systemPrompt, String userMessage, String jsonSchema) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("messages", List.of(
+                Map.of("role", "system", "content", systemPrompt),
+                Map.of("role", "user", "content", userMessage)));
+        body.put("model", properties.effectiveModel());
+        body.put("max_completion_tokens", properties.effectiveMaxCompletionTokens());
+        body.put("reasoning_effort", properties.effectiveReasoningEffort());
+        body.put("response_format", Map.of(
+                "type", "json_schema",
+                "json_schema", Map.of(
+                        "name", "json_schema",
+                        "strict", true,
+                        "schema", MAPPER.readValue(jsonSchema, Map.class))));
+        body.put("store", false);
+        return MAPPER.writeValueAsString(body);
+    }
+
+    private static AiNeedsDraft parseDraft(JsonNode root) {
+        JsonNode choices = root.get("choices");
+        if (choices == null || !choices.isArray() || choices.isEmpty()) {
+            throw new IllegalStateException("no choices");
         }
-        if (response.getResult() == null || response.getResult().getOutput() == null) {
-            throw new IllegalStateException("no output");
+        JsonNode choice = choices.get(0);
+        JsonNode message = choice.get("message");
+        if (message == null || !message.isObject()) {
+            throw new IllegalStateException("no message");
         }
-        String content = response.getResult().getOutput().getText();
+        JsonNode refusal = message.get("refusal");
+        if (refusal != null && !refusal.isNull() && !refusal.asString("").isBlank()) {
+            throw new IllegalStateException("refusal");
+        }
+        JsonNode finishReason = choice.get("finish_reason");
+        if (finishReason != null && !finishReason.isNull()
+                && !"stop".equals(finishReason.asString(""))) {
+            throw new IllegalStateException("truncated response");
+        }
+        JsonNode contentNode = message.get("content");
+        if (contentNode == null || !contentNode.isString()) {
+            throw new IllegalStateException("empty content");
+        }
+        String content = contentNode.asString();
         if (content == null || content.isBlank()) {
             throw new IllegalStateException("empty content");
         }
-        return content;
+        AiNeedsDraft parsed = MAPPER.readValue(content, AiNeedsDraft.class);
+        if (parsed == null) {
+            throw new IllegalStateException("empty draft");
+        }
+        return parsed;
     }
 
-    private static Usage usageOf(ChatResponse response) {
-        if (response == null || response.getMetadata() == null) {
+    private static AiUsageTracker.Usage usageOf(JsonNode root) {
+        JsonNode usage = root.get("usage");
+        if (usage == null || !usage.isObject()) {
             return null;
         }
-        return response.getMetadata().getUsage();
+        long input = tokenCount(usage.get("prompt_tokens"));
+        long output = tokenCount(usage.get("completion_tokens"));
+        long cached = 0;
+        JsonNode details = usage.get("prompt_tokens_details");
+        if (details != null && details.isObject()) {
+            cached = tokenCount(details.get("cached_tokens"));
+        }
+        return new AiUsageTracker.Usage(input, cached, output);
     }
 
-    private static long outputTokensOf(Usage usage) {
-        if (usage == null) {
+    private static long tokenCount(JsonNode node) {
+        if (node == null || !node.isNumber()) {
             return 0;
         }
-        Integer completion = usage.getCompletionTokens();
-        return completion == null ? 0 : Math.max(0, completion);
-    }
-
-    private static FailureKind classify(Throwable throwable) {
-        for (Throwable cursor = throwable; cursor != null; cursor = cursor.getCause()) {
-            if (isRateLimit(cursor)) {
-                return FailureKind.RATE_LIMIT;
-            }
-        }
-        for (Throwable cursor = throwable; cursor != null; cursor = cursor.getCause()) {
-            if (isTimeout(cursor)) {
-                return FailureKind.TIMEOUT;
-            }
-        }
-        for (Throwable cursor = throwable; cursor != null; cursor = cursor.getCause()) {
-            String name = cursor.getClass().getName();
-            if (name.contains("InvalidData") || name.contains("Json") || name.contains("Jackson")) {
-                return FailureKind.SCHEMA_ERROR;
-            }
-        }
-        return FailureKind.ERROR;
-    }
-
-    private static boolean isRateLimit(Throwable throwable) {
-        String name = throwable.getClass().getName();
-        if (name.contains("RateLimit") || name.contains("TooManyRequests")) {
-            return true;
-        }
-        Object status = statusCode(throwable);
-        if (status instanceof Integer code && code == 429) {
-            return true;
-        }
-        String message = throwable.getMessage();
-        return message != null && message.contains("429");
-    }
-
-    private static Object statusCode(Throwable throwable) {
-        try {
-            return throwable.getClass().getMethod("statusCode").invoke(throwable);
-        } catch (ReflectiveOperationException ex) {
-            return null;
-        }
-    }
-
-    private static boolean isTimeout(Throwable throwable) {
-        String name = throwable.getClass().getName();
-        return throwable instanceof TimeoutException
-                || throwable instanceof java.net.SocketTimeoutException
-                || throwable instanceof java.io.InterruptedIOException
-                || name.contains("Timeout")
-                || name.contains("InterruptedIOException");
+        return Math.max(0, node.asLong());
     }
 
     @Override
     public void close() {
-        executor.shutdownNow();
+        httpClient.shutdownNow();
     }
 
     private static final class CallSummary {
         long outputTokens;
         boolean success;
-    }
-
-    private enum FailureKind {
-        DISABLED,
-        NO_KEY,
-        NO_MODEL,
-        BUDGET_LIMIT,
-        RATE_LIMIT,
-        USAGE_ERROR,
-        TIMEOUT,
-        SCHEMA_ERROR,
-        ERROR
     }
 }

@@ -1,13 +1,9 @@
 package going9.laptopgg.ai;
 
-import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
 
 @Service
 public class NeedsInterpreter {
@@ -30,14 +26,9 @@ public class NeedsInterpreter {
             - priority는 BALANCED, PERFORMANCE, PORTABILITY 중 하나다.
             - must는 weight, ram, ramUpgrade, storage, screen 중 사용자가 꼭·무조건·필수라고 말한 조건에만 넣는다.
             """;
-    private static final BeanOutputConverter<AiNeedsDraft> CONVERTER =
-            new BeanOutputConverter<>(AiNeedsDraft.class);
-    private static final String SCHEMA = StrictJsonSchema.fromConverter(CONVERTER);
 
     private final AiClient aiClient;
     private final InterpretationCache<InterpretedNeeds> cache;
-    private final ConcurrentHashMap<String, CompletableFuture<InterpretedNeeds>> inFlight =
-            new ConcurrentHashMap<>();
 
     public NeedsInterpreter(AiClient aiClient, Clock clock) {
         this.aiClient = aiClient;
@@ -55,25 +46,14 @@ public class NeedsInterpreter {
         if (cached != null) {
             return cached;
         }
-
-        CompletableFuture<InterpretedNeeds> promise = new CompletableFuture<>();
-        CompletableFuture<InterpretedNeeds> existing = inFlight.putIfAbsent(key, promise);
-        if (existing != null) {
-            return await(existing, prepared);
-        }
         try {
             InterpretedNeeds result = compute(prepared, clientKey);
-            promise.complete(result);
             if (result.source() == Source.AI) {
                 cache.put(key, result);
             }
             return result;
         } catch (RuntimeException ex) {
-            InterpretedNeeds fallback = NeedsRules.interpret(prepared);
-            promise.complete(fallback);
-            return fallback;
-        } finally {
-            inFlight.remove(key, promise);
+            return NeedsRules.interpret(prepared);
         }
     }
 
@@ -87,19 +67,7 @@ public class NeedsInterpreter {
                 clientKey,
                 SYSTEM_PROMPT,
                 prepared,
-                SCHEMA,
-                CONVERTER);
+                StrictJsonSchema.SCHEMA);
         return draft.map(value -> AiNeedsMerger.merge(prepared, rules, value)).orElse(rules);
-    }
-
-    private InterpretedNeeds await(CompletableFuture<InterpretedNeeds> future, String prepared) {
-        try {
-            return future.get();
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            return NeedsRules.interpret(prepared);
-        } catch (ExecutionException ex) {
-            return NeedsRules.interpret(prepared);
-        }
     }
 }

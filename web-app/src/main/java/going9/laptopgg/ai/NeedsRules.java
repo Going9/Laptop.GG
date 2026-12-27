@@ -12,7 +12,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,56 +19,6 @@ final class NeedsRules {
     private static final Pattern MUST = Pattern.compile("꼭|무조건|필수|반드시|절대");
 
     private static final Map<Purpose, List<String>> PURPOSE_KEYWORDS = new LinkedHashMap<>();
-    private static final List<ProgramKeyword> PROGRAM_KEYWORDS = List.of(
-            new ProgramKeyword("롤", "롤"),
-            new ProgramKeyword("발로란트", "발로란트"),
-            new ProgramKeyword("발로란트", "valorant"),
-            new ProgramKeyword("오버워치", "오버워치"),
-            new ProgramKeyword("오버워치", "overwatch"),
-            new ProgramKeyword("리그오브레전드", "리그오브레전드"),
-            new ProgramKeyword("리그오브레전드", "league of legends"),
-            new ProgramKeyword("스팀", "스팀"),
-            new ProgramKeyword("스팀", "steam"),
-            new ProgramKeyword("배그", "배그"),
-            new ProgramKeyword("배그", "배틀그라운드"),
-            new ProgramKeyword("배그", "pubg"),
-            new ProgramKeyword("사이버펑크", "사이버펑크"),
-            new ProgramKeyword("사이버펑크", "cyberpunk"),
-            new ProgramKeyword("프리미어", "프리미어"),
-            new ProgramKeyword("프리미어", "premiere"),
-            new ProgramKeyword("포토샵", "포토샵"),
-            new ProgramKeyword("포토샵", "photoshop"),
-            new ProgramKeyword("일러스트레이터", "일러스트레이터"),
-            new ProgramKeyword("일러스트레이터", "일러스트"),
-            new ProgramKeyword("일러스트레이터", "illustrator"),
-            new ProgramKeyword("피그마", "피그마"),
-            new ProgramKeyword("피그마", "figma"),
-            new ProgramKeyword("블렌더", "블렌더"),
-            new ProgramKeyword("블렌더", "blender"),
-            new ProgramKeyword("오토캐드", "오토캐드"),
-            new ProgramKeyword("오토캐드", "autocad"),
-            new ProgramKeyword("캐드", "캐드"),
-            new ProgramKeyword("캐드", "cad"),
-            new ProgramKeyword("파이썬", "파이썬"),
-            new ProgramKeyword("파이썬", "python"),
-            new ProgramKeyword("자바", "자바"),
-            new ProgramKeyword("자바", "java"),
-            new ProgramKeyword("인텔리제이", "인텔리제이"),
-            new ProgramKeyword("인텔리제이", "intellij"),
-            new ProgramKeyword("vscode", "vscode"),
-            new ProgramKeyword("vscode", "vs code"),
-            new ProgramKeyword("엑셀", "엑셀"),
-            new ProgramKeyword("엑셀", "excel"),
-            new ProgramKeyword("파워포인트", "파워포인트"),
-            new ProgramKeyword("파워포인트", "ppt"),
-            new ProgramKeyword("파워포인트", "powerpoint"),
-            new ProgramKeyword("워드", "워드프로세서"),
-            new ProgramKeyword("워드", "워드"),
-            new ProgramKeyword("한글", "한글"),
-            new ProgramKeyword("유튜브", "유튜브"),
-            new ProgramKeyword("유튜브", "youtube"),
-            new ProgramKeyword("다빈치", "다빈치"),
-            new ProgramKeyword("다빈치", "davinci"));
 
     static {
         PURPOSE_KEYWORDS.put(Purpose.DOCUMENT, List.of(
@@ -247,7 +196,6 @@ final class NeedsRules {
             must.add("screen");
         }
 
-        List<String> programs = extractPrograms(lower);
         List<Question> questions = questions(budget, primary, carry, allowedOs);
         return new InterpretedNeeds(
                 budget,
@@ -264,7 +212,6 @@ final class NeedsRules {
                 minScreen,
                 maxScreen,
                 must,
-                programs,
                 questions,
                 Source.RULES);
     }
@@ -469,27 +416,6 @@ final class NeedsRules {
         return true;
     }
 
-    private static List<String> extractPrograms(String lower) {
-        record ProgramMatch(int index, String program) {
-        }
-        List<ProgramMatch> matches = new ArrayList<>();
-        for (ProgramKeyword keyword : PROGRAM_KEYWORDS) {
-            int index = findKeyword(lower, keyword.keyword());
-            if (index >= 0) {
-                matches.add(new ProgramMatch(index, keyword.program()));
-            }
-        }
-        LinkedHashMap<String, Integer> firstPerProgram = new LinkedHashMap<>();
-        for (ProgramMatch match : matches) {
-            firstPerProgram.merge(match.program(), match.index(), Math::min);
-        }
-        return firstPerProgram.entrySet().stream()
-                .sorted(Map.Entry.<String, Integer>comparingByValue()
-                        .thenComparing(Map.Entry::getKey))
-                .map(Map.Entry::getKey)
-                .toList();
-    }
-
     private static int findKeyword(String lowerText, String keyword) {
         String lowerKeyword = keyword.toLowerCase(Locale.ROOT);
         if (lowerKeyword.equals("롤")) {
@@ -513,9 +439,6 @@ final class NeedsRules {
     private static int findRegex(String text, String regex) {
         Matcher matcher = Pattern.compile(regex).matcher(text);
         return matcher.find() ? matcher.start() : -1;
-    }
-
-    private record ProgramKeyword(String program, String keyword) {
     }
 
     private record PriorityMatch(int index, Priority priority) {

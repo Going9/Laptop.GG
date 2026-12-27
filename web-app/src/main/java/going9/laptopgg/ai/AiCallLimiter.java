@@ -39,9 +39,6 @@ public class AiCallLimiter {
         Deque<Long> timestamps = clients.computeIfAbsent(key, ignored -> new ArrayDeque<>());
         prune(timestamps, clientCutoff);
         if (timestamps.size() >= CLIENT_LIMIT) {
-            if (timestamps.isEmpty()) {
-                clients.remove(key);
-            }
             return false;
         }
         timestamps.addLast(now);

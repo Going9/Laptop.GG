@@ -222,7 +222,6 @@ class RulesInterpreterTest {
         assertThat(result.allowedOs()).isEmpty();
         assertThat(result.questions()).containsExactly(Question.OS);
         assertThat(result.must()).isEmpty();
-        assertThat(result.programs()).contains("롤");
         assertThat(result.source()).isEqualTo(Source.RULES);
     }
 

@@ -15,6 +15,7 @@ public class AiProperties {
     public static final String DEFAULT_REASONING_EFFORT = "none";
 
     private boolean enabled = false;
+    private String apiKey = "";
     private String model = DEFAULT_MODEL;
     private double dailyLimitUsd = 1.0;
     private double monthlyLimitUsd = 10.0;
@@ -24,7 +25,6 @@ public class AiProperties {
     private Duration timeout = DEFAULT_TIMEOUT;
     private int maxCompletionTokens = DEFAULT_MAX_COMPLETION_TOKENS;
     private String reasoningEffort = DEFAULT_REASONING_EFFORT;
-    private boolean store = false;
 
     public boolean isEnabled() {
         return enabled;
@@ -32,6 +32,14 @@ public class AiProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public String getApiKey() {
+        return apiKey;
+    }
+
+    public void setApiKey(String apiKey) {
+        this.apiKey = apiKey;
     }
 
     public String getModel() {
@@ -121,14 +129,6 @@ public class AiProperties {
     public String effectiveReasoningEffort() {
         return reasoningEffort == null || reasoningEffort.isBlank()
                 ? DEFAULT_REASONING_EFFORT : reasoningEffort.trim();
-    }
-
-    public boolean isStore() {
-        return store;
-    }
-
-    public void setStore(boolean store) {
-        this.store = store;
     }
 
     public long dailyLimitMicros() {

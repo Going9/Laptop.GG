@@ -5,8 +5,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.openai.OpenAiChatOptions;
 
 import java.time.Duration;
 import java.util.List;
@@ -22,7 +20,7 @@ class AiWarmupTest {
     void warmupRunsOnceInBackgroundWithOwnTimeoutRecordsUsageAndSkipsLimiter() throws Exception {
         CountDownLatch called = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> {
             called.countDown();
             try {
                 release.await(1, TimeUnit.SECONDS);
@@ -45,14 +43,19 @@ class AiWarmupTest {
             }
 
             assertThat(fixture.model.calls()).isEqualTo(1);
-            Prompt prompt = fixture.model.prompts().get(0);
-            assertThat(prompt.getUserMessage().getText()).isEqualTo(AiWarmup.SENTENCE);
-            OpenAiChatOptions options = (OpenAiChatOptions) prompt.getOptions();
-            assertThat(options.getTimeout()).isEqualTo(AiProperties.WARMUP_TIMEOUT);
-            assertThat(options.getTimeout()).isEqualTo(Duration.ofSeconds(20));
+            var request = fixture.model.requests().get(0);
+            assertThat(request.path()).isEqualTo("/v1/chat/completions");
+            var messages = request.json().get("messages");
+            assertThat(messages.get(0).get("role").asString()).isEqualTo("system");
+            assertThat(messages.get(1).get("role").asString()).isEqualTo("user");
+            assertThat(messages.get(1).get("content").asString()).isEqualTo(AiWarmup.SENTENCE);
+            assertThat(request.json().get("store").asBoolean()).isFalse();
+            assertThat(request.json().get("response_format").get("json_schema").get("schema"))
+                    .isEqualTo(AiTestSupport.MAPPER.readTree(StrictJsonSchema.SCHEMA));
+            assertThat(AiProperties.WARMUP_TIMEOUT).isEqualTo(Duration.ofSeconds(20));
 
-            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureForDate(
-                    AiText.seoulToday(fixture.clock));
+            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
             assertThat(rows).hasSize(1);
             AiUsageStore.UsageRow row = rows.get(0);
             assertThat(row.feature()).isEqualTo("warmup");
@@ -78,7 +81,7 @@ class AiWarmupTest {
 
     @Test
     void warmupSkipsWhenAiIsDisabledOrKeyIsMissing() throws Exception {
-        try (AiTestSupport.Fixture disabled = AiTestSupport.Fixture.disabled(prompt -> {
+        try (AiTestSupport.Fixture disabled = AiTestSupport.Fixture.disabled(request -> {
             throw new AssertionError("disabled AI must not be called");
         })) {
             ListAppender<ILoggingEvent> appender = captureAiClientLogs();
@@ -90,10 +93,11 @@ class AiWarmupTest {
             }
             assertThat(disabled.model.calls()).isZero();
             assertThat(summaryLines(appender)).isEmpty();
-            assertThat(disabled.store.usageByFeatureForDate(AiText.seoulToday(disabled.clock))).isEmpty();
+            assertThat(disabled.store.usageByFeatureBetween(
+                    AiText.seoulToday(disabled.clock), AiText.seoulToday(disabled.clock))).isEmpty();
         }
 
-        try (AiTestSupport.Fixture keyless = AiTestSupport.Fixture.keyless(prompt -> {
+        try (AiTestSupport.Fixture keyless = AiTestSupport.Fixture.keyless(request -> {
             throw new AssertionError("keyless AI must not be called");
         })) {
             ListAppender<ILoggingEvent> appender = captureAiClientLogs();
@@ -105,13 +109,14 @@ class AiWarmupTest {
             }
             assertThat(keyless.model.calls()).isZero();
             assertThat(summaryLines(appender)).isEmpty();
-            assertThat(keyless.store.usageByFeatureForDate(AiText.seoulToday(keyless.clock))).isEmpty();
+            assertThat(keyless.store.usageByFeatureBetween(
+                    AiText.seoulToday(keyless.clock), AiText.seoulToday(keyless.clock))).isEmpty();
         }
     }
 
     @Test
     void warmupFailureDoesNotEscapeAndRecordsFailureUsage() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> {
             throw new RuntimeException("boom");
         })) {
             ListAppender<ILoggingEvent> appender = captureAiClientLogs();
@@ -122,8 +127,8 @@ class AiWarmupTest {
             }
 
             assertThat(fixture.model.calls()).isEqualTo(1);
-            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureForDate(
-                    AiText.seoulToday(fixture.clock));
+            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
             assertThat(rows).hasSize(1);
             assertThat(rows.get(0).feature()).isEqualTo("warmup");
             assertThat(rows.get(0).calls()).isEqualTo(1);
@@ -138,7 +143,7 @@ class AiWarmupTest {
 
     @Test
     void warmupIsNotLimitedByTheFiveSecondCallTimeout() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> {
             try {
                 Thread.sleep(120);
             } catch (InterruptedException ex) {
@@ -151,8 +156,8 @@ class AiWarmupTest {
             new AiWarmup(fixture.client).attempt();
 
             assertThat(fixture.model.calls()).isEqualTo(1);
-            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureForDate(
-                    AiText.seoulToday(fixture.clock));
+            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
             assertThat(rows).hasSize(1);
             assertThat(rows.get(0).calls()).isEqualTo(1);
             assertThat(rows.get(0).failures()).isZero();
