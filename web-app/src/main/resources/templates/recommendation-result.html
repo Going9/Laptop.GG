@@ -40,17 +40,26 @@
                         </div>
                         <h2 class="delta-cost" id="delta-title" th:text="${result.differenceBand.extraCostLabel}">B는 310,000원 더 내면</h2>
                         <dl>
-                            <div th:each="diff : ${result.differenceBand.better}">
+                            <div th:if="${!#lists.isEmpty(result.differenceBand.better)}">
                                 <dt>좋아져요</dt>
-                                <dd th:text="${diff}">무게 1.49 → 0.998kg</dd>
+                                <dd class="diff-items">
+                                    <span class="diff-item" th:each="diff, iter : ${result.differenceBand.better}"
+                                          th:text="${diff + (iter.last ? '' : ' · ')}">무게 1.49 → 0.998kg</span>
+                                </dd>
                             </div>
-                            <div th:each="diff : ${result.differenceBand.worse}">
+                            <div th:if="${!#lists.isEmpty(result.differenceBand.worse)}">
                                 <dt>나빠져요</dt>
-                                <dd th:text="${diff}">배터리 58 → 43Wh</dd>
+                                <dd class="diff-items">
+                                    <span class="diff-item" th:each="diff, iter : ${result.differenceBand.worse}"
+                                          th:text="${diff + (iter.last ? '' : ' · ')}">배터리 58 → 43Wh</span>
+                                </dd>
                             </div>
-                            <div th:each="diff : ${result.differenceBand.neutral}">
+                            <div th:if="${!#lists.isEmpty(result.differenceBand.neutral)}">
                                 <dt>달라져요</dt>
-                                <dd th:text="${diff}">화면 16 → 13형</dd>
+                                <dd class="diff-items">
+                                    <span class="diff-item" th:each="diff, iter : ${result.differenceBand.neutral}"
+                                          th:text="${diff + (iter.last ? '' : ' · ')}">화면 16 → 13형</span>
+                                </dd>
                             </div>
                         </dl>
                         <p class="delta-advice" th:if="${!#strings.isEmpty(result.differenceBand.advice)}" th:text="${result.differenceBand.advice}">자주 들고 다니면 B, 가끔이면 A가 맞아요.</p>

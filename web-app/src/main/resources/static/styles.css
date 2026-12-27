@@ -565,9 +565,12 @@ legend { padding: 0; }
 .delta { min-width: 0; padding: 24px 32px; border-radius: var(--r-card); background: var(--tag); }
 .delta h2 { font-size: clamp(21px, 2.6vw, 26px); font-weight: 800; letter-spacing: -.03em; line-height: 1.3; }
 .delta dl { display: grid; gap: 4px; margin-top: 12px; }
-.delta dl div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+.delta dl div { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: start; }
 .delta dt { font-weight: 500; }
-.delta dd { font-weight: 800; }
+.delta dd { min-width: 0; font-weight: 800; }
+.diff-items { display: flex; flex-wrap: wrap; row-gap: 2px; }
+.diff-item { white-space: nowrap; }
+.diff-item:not(:last-child) { padding-right: .35em; }
 .delta p { margin-top: 12px; font-weight: 700; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
 .duo a {
@@ -690,8 +693,7 @@ legend { padding: 0; }
     .result-in:not(.two) .pick .photo { padding-top: 68px; }
     .two .delta { margin-bottom: 20px; grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 48px; }
     .duo { display: none; }
-    .two .delta dl { display: flex; flex-wrap: wrap; gap: 4px 36px; margin: 0; }
-    .two .delta dl div { display: flex; gap: 10px; }
+    .two .delta dl { margin: 0; }
     .two .delta p { grid-column: 1 / -1; margin-top: 6px; }
     .two .result-top, .two .alt { width: 100%; }
 }

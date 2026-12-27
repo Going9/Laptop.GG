@@ -17,10 +17,13 @@ final class TradeoffRelaxations {
     static Optional<Relaxation> findCheaperTradeoff(
             BuyerNeeds needs,
             Candidate best,
+            Candidate alternative,
             List<LaptopOffer> offers,
             Instant now,
             EnginePolicy policy
     ) {
+        long baselineCost = alternative == null
+                ? best.totalCostWon() : Math.min(best.totalCostWon(), alternative.totalCostWon());
         List<Choice> choices = new ArrayList<>();
         List<Preferences.Item> items = best.preferences();
         for (Preferences.Item item : items) {
@@ -44,7 +47,7 @@ final class TradeoffRelaxations {
             if (candidate.offer().id() == best.offer().id()) {
                 continue;
             }
-            long savings = best.totalCostWon() - candidate.totalCostWon();
+            long savings = baselineCost - candidate.totalCostWon();
             if (savings < CHEAPER_TRADEOFF_WON) {
                 continue;
             }
