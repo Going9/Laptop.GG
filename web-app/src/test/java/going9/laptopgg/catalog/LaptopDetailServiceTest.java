@@ -5,7 +5,10 @@ import going9.laptopgg.pricing.LaptopOfferPriceHistoryRepository;
 import going9.laptopgg.pricing.LaptopPriceFreshnessPolicy;
 import going9.laptopgg.pricing.PriceRecord;
 import going9.laptopgg.recommendation.Assessment;
+import going9.laptopgg.recommendation.Fit;
+import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.recommendation.OfferStatus;
+import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.recommendation.RecommendationEngine;
 import org.junit.jupiter.api.Test;
 
@@ -181,6 +184,70 @@ class LaptopDetailServiceTest {
         assertThat(page.priceHistory()).containsExactly(new PriceRecord(1_400_000, capturedAt));
         verify(offerPrices).findTop100ByLaptopIdAndAffiliateUrlOrderByCapturedAtDescIdDesc(
                 2L, "https://link.coupang.com/a/example");
+    }
+
+    @Test
+    void similarProductsRanksFitThenPriceAndSkipsSelfAndSameFamily() {
+        LaptopRepository repository = mock(LaptopRepository.class);
+        LaptopOfferPriceHistoryRepository offerPrices = mock(LaptopOfferPriceHistoryRepository.class);
+        RecommendationEngine engine = mock(RecommendationEngine.class);
+        Laptop current = laptop(1L, NOW);
+        current.setModelFamily("FAMILY-A");
+        current.setPrice(1_490_000);
+        Laptop sameFamily = laptop(2L, NOW);
+        sameFamily.setModelFamily("FAMILY-A");
+        sameFamily.setPrice(1_490_000);
+        Laptop expensiveSameFit = laptop(10L, NOW);
+        expensiveSameFit.setPrice(1_990_000);
+        Laptop closerCheaper = laptop(11L, NOW);
+        closerCheaper.setPrice(1_590_000);
+        Laptop closerPricier = laptop(12L, NOW);
+        closerPricier.setPrice(1_390_000);
+        Laptop oneFitAwayExactPrice = laptop(13L, NOW);
+        oneFitAwayExactPrice.setPrice(1_490_000);
+        Laptop twoFitsAway = laptop(14L, NOW);
+        twoFitsAway.setPrice(1_490_000);
+        Laptop threeFitsAway = laptop(15L, NOW);
+        threeFitsAway.setPrice(1_490_000);
+        Laptop missingPrice = laptop(16L, NOW);
+        missingPrice.setPrice(null);
+
+        Map<Long, Assessment> assessments = Map.of(
+                1L, assessment(Fit.SUFFICIENT),
+                2L, assessment(Fit.SUFFICIENT),
+                10L, assessment(Fit.SUFFICIENT),
+                11L, assessment(Fit.SUFFICIENT),
+                12L, assessment(Fit.SUFFICIENT),
+                13L, assessment(Fit.POSSIBLE),
+                14L, assessment(Fit.INSUFFICIENT),
+                15L, assessment(Fit.UNKNOWN),
+                16L, assessment(Fit.SUFFICIENT));
+        when(repository.findById(1L)).thenReturn(Optional.of(current));
+        when(repository.findPublishedForEngine()).thenReturn(List.of(
+                current, sameFamily, expensiveSameFit, closerCheaper, closerPricier,
+                oneFitAwayExactPrice, twoFitsAway, threeFitsAway, missingPrice));
+        when(offerPrices.findTop100ByLaptopIdAndAffiliateUrlOrderByCapturedAtDescIdDesc(any(), any()))
+                .thenReturn(List.of());
+        when(engine.assess(any())).thenAnswer(invocation ->
+                assessments.get(invocation.<LaptopOffer>getArgument(0).id()));
+        when(engine.generalCautions(any())).thenReturn(List.of());
+        LaptopDetailService service = new LaptopDetailService(
+                repository,
+                new LaptopPriceFreshnessPolicy(clock, Duration.ofHours(48)),
+                offerPrices,
+                engine,
+                false);
+
+        LaptopDetailPageData page = service.getPage(1L);
+
+        assertThat(page.sameFamilyConfigurations()).extracting(PublicCatalogCard::id)
+                .containsExactly(2L);
+        assertThat(page.similarProducts()).extracting(PublicCatalogCard::id)
+                .containsExactly(11L, 12L, 10L);
+    }
+
+    private static Assessment assessment(Fit documentFit) {
+        return new Assessment(Map.of(Purpose.DOCUMENT, documentFit), 3, 1, List.of());
     }
 
     @Test

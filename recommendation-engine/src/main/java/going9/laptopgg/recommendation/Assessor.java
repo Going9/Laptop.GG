@@ -5,24 +5,37 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 final class Assessor {
     private static final Pattern ARC_B390 = Pattern.compile("(?<![A-Z0-9])ARC\\s*B390(?![0-9])");
     private static final Pattern ARC_B370 = Pattern.compile("(?<![A-Z0-9])ARC\\s*B370(?![0-9])");
     private static final double EPS = 1e-9;
+    // ponytail: 키는 DB 상품의 칩 이름 조합뿐이라 수백 개에 그친다. 사용자 입력을 평가하게 되면 크기 제한이 필요하다.
+    private static final ConcurrentHashMap<ChipNames, ChipFacts> CHIP_FACTS = new ConcurrentHashMap<>();
 
     private Assessor() {
     }
 
     static Profile profile(LaptopOffer offer) {
-        Integer cpuTier = Chips.cpuTier(offer.cpuManufacturer(), offer.cpu());
-        Integer gpuTier = Chips.gpuTier(offer.cpuManufacturer(), offer.cpu(), offer.gpu());
+        ChipFacts facts = CHIP_FACTS.computeIfAbsent(
+                new ChipNames(offer.cpuManufacturer(), offer.cpu(), offer.gpu()),
+                names -> new ChipFacts(
+                        Chips.cpuTier(names.maker(), names.cpu()),
+                        Chips.gpuTier(names.maker(), names.cpu(), names.gpu()),
+                        Chips.isApple(names.maker(), names.cpu()),
+                        Chips.isSnapdragon(names.maker(), names.cpu(), names.gpu()),
+                        Chips.isExternalGpu(names.gpu()),
+                        Chips.normalizeCpu(names.cpu()),
+                        Chips.normalize(names.gpu())));
+        Integer cpuTier = facts.cpuTier();
+        Integer gpuTier = facts.gpuTier();
         OsKind os = OsKind.parse(offer.os());
         Gamut gamut = Gamut.parse(offer.colorGamut());
-        boolean mac = Chips.isApple(offer.cpuManufacturer(), offer.cpu()) || os == OsKind.MACOS;
-        boolean snapdragon = Chips.isSnapdragon(offer.cpuManufacturer(), offer.cpu(), offer.gpu());
-        boolean externalGpu = Chips.isExternalGpu(offer.gpu());
+        boolean mac = facts.apple() || os == OsKind.MACOS;
+        boolean snapdragon = facts.snapdragon();
+        boolean externalGpu = facts.externalGpu();
 
         Map<Purpose, Fit> fits = new EnumMap<>(Purpose.class);
         for (Purpose purpose : Purpose.values()) {
@@ -37,7 +50,7 @@ final class Assessor {
                 fits.put(Purpose.HEAVY_GAME, Fit.INSUFFICIENT);
             }
         }
-        List<String> issues = specIssues(offer);
+        List<String> issues = specIssues(offer, facts.cpu(), facts.gpu());
         Assessment assessment = new Assessment(fits, cpuTier, gpuTier, issues);
         return new Profile(assessment, os, mac, snapdragon, externalGpu, gamut);
     }
@@ -151,7 +164,7 @@ final class Assessor {
         return false;
     }
 
-    static List<String> specIssues(LaptopOffer offer) {
+    static List<String> specIssues(LaptopOffer offer, String cpu, String gpu) {
         List<String> issues = new ArrayList<>();
         Integer screen = offer.screenInch();
         Double weight = offer.weightKg();
@@ -184,8 +197,6 @@ final class Assessor {
         if (brightness != null && (brightness < 150 || brightness > 2000)) {
             issues.add("밝기 " + brightness + "니트가 정상 범위(150~2000니트)를 벗어났어요.");
         }
-        String cpu = Chips.normalizeCpu(offer.cpu());
-        String gpu = Chips.normalize(offer.gpu());
         if (!cpu.isEmpty()) {
             boolean invalidCombo = false;
             if (ARC_B390.matcher(gpu).find()) {
@@ -218,6 +229,20 @@ final class Assessor {
             boolean snapdragon,
             boolean externalGpu,
             Gamut gamut
+    ) {
+    }
+
+    private record ChipNames(String maker, String cpu, String gpu) {
+    }
+
+    private record ChipFacts(
+            Integer cpuTier,
+            Integer gpuTier,
+            boolean apple,
+            boolean snapdragon,
+            boolean externalGpu,
+            String cpu,
+            String gpu
     ) {
     }
 }

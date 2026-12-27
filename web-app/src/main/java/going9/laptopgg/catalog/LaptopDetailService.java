@@ -16,7 +16,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -82,6 +84,7 @@ public class LaptopDetailService {
     private List<PublicCatalogCard> similarProducts(Laptop current, LaptopOffer offer, Assessment assessment,
                                                      List<Laptop> published) {
         List<Laptop> candidates = new ArrayList<>();
+        Map<Long, Integer> fitDistances = new HashMap<>();
         for (Laptop other : published) {
             if (Objects.equals(other.getId(), current.getId())) {
                 continue;
@@ -90,11 +93,13 @@ public class LaptopDetailService {
                     && current.getModelFamily().equals(other.getModelFamily())) {
                 continue;
             }
+            fitDistances.put(other.getId(),
+                    fitDistance(assessment, engine.assess(LaptopOfferMapper.toOffer(other))));
             candidates.add(other);
         }
         candidates.sort(Comparator
-                .comparingInt((Laptop other) -> fitDistance(assessment, engine.assess(LaptopOfferMapper.toOffer(other))))
-                .thenComparingDouble(other -> priceDistance(offer, LaptopOfferMapper.toOffer(other)))
+                .comparingInt((Laptop other) -> fitDistances.get(other.getId()))
+                .thenComparingDouble(other -> priceDistance(offer, other))
                 .thenComparing(Laptop::getId));
         return candidates.stream().limit(3).map(PublicCatalog::card).toList();
     }
@@ -109,11 +114,11 @@ public class LaptopDetailService {
         return distance;
     }
 
-    private static double priceDistance(LaptopOffer base, LaptopOffer other) {
-        if (base.priceWon() == null || other.priceWon() == null) {
+    private static double priceDistance(LaptopOffer base, Laptop other) {
+        if (base.priceWon() == null || other.getPrice() == null) {
             return Double.MAX_VALUE;
         }
-        return Math.abs((double) base.priceWon() - other.priceWon());
+        return Math.abs((double) base.priceWon() - other.getPrice());
     }
 
     private Laptop publicLaptop(Long laptopId) {
