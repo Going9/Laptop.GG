@@ -133,8 +133,9 @@ class FitAndSpecBoundaryTest {
     @CsvSource({
             "13,0.7,false", "13,1.9,false", "13,0.699,true", "13,1.901,true",
             "14,0.75,false", "14,2.3,false", "14,0.749,true", "14,2.301,true",
-            "15,0.95,false", "15,3.0,false", "15,0.949,true", "15,3.001,true",
-            "16,0.95,false", "16,3.0,false", "16,0.949,true", "16,3.001,true",
+            "15,0.95,false", "15,3.6,false", "15,0.949,true", "15,3.601,true",
+            "16,0.95,false", "16,3.6,false", "16,0.949,true", "16,3.601,true",
+            "16,3.4,false", "16,3.7,true",
             "17,1.2,false", "17,4.5,false", "17,1.199,true", "17,4.501,true",
             "18,1.2,false", "18,4.5,false", "18,1.199,true", "18,4.501,true"
     })
