@@ -78,7 +78,9 @@ public class HomePageController {
         } catch (RuntimeException ex) {
             return badRequestHome(raw, "조건을 정리하지 못했어요. 다시 시도해 주세요.");
         }
-        recordInterpret(interpreted);
+        if (!InsightHttp.isBot(request)) {
+            recordInterpret(interpreted);
+        }
         if (interpreted.source() == Source.AI) {
             boolean complete = interpreted.primaryPurpose() != null
                     && interpreted.budgetWon() != null

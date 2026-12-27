@@ -220,12 +220,13 @@ public class RecommendationPageController {
     @GetMapping("/recommends/result")
     public String showRecommendationResult(
             Model model,
-            @ModelAttribute("needsForm") NeedsForm needsForm) {
+            @ModelAttribute("needsForm") NeedsForm needsForm,
+            HttpServletRequest request) {
         RecommendationResultPageModel result = factory.resultPage(needsForm);
         model.addAttribute("noindex", true);
         model.addAttribute("needsForm", needsForm);
         model.addAttribute("result", result);
-        if (result.errors().isEmpty()) {
+        if (result.errors().isEmpty() && !InsightHttp.isBot(request)) {
             recordResult(result);
         }
         return "recommendation-result";

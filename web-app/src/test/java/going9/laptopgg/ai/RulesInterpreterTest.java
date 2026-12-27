@@ -25,7 +25,14 @@ class RulesInterpreterTest {
                 Arguments.of("예산은 백만원", 1_000_000),
                 Arguments.of("예산은 이백오십만원", 2_500_000),
                 Arguments.of("1,500,000원 정도 생각해요", 1_500_000),
-                Arguments.of("예산 100만원~120만원", 1_200_000));
+                Arguments.of("예산 100만원~120만원", 1_200_000),
+                Arguments.of("예산은 2백만원", 2_000_000),
+                Arguments.of("2백만 원 이하", 2_000_000),
+                Arguments.of("1백50만원", 1_500_000),
+                Arguments.of("1백5십만원", 1_500_000),
+                Arguments.of("예산은 200만원", 2_000_000),
+                Arguments.of("예산 120~150만원", 1_500_000),
+                Arguments.of("예산은 이백만원", 2_000_000));
     }
 
     @ParameterizedTest
@@ -54,6 +61,13 @@ class RulesInterpreterTest {
                 Arguments.of("과제를 해요", Purpose.DOCUMENT),
                 Arguments.of("인강을 들어요", Purpose.DOCUMENT),
                 Arguments.of("사무용으로 써요", Purpose.DOCUMENT));
+    }
+
+    @Test
+    void koreanUnitBudgetRangeMatchesPlainRangeAndNeedsManUnit() {
+        assertThat(NeedsRules.interpret("2백~3백만원").budgetWon())
+                .isEqualTo(NeedsRules.interpret("200~300만원").budgetWon());
+        assertThat(NeedsRules.interpret("예산 2백 정도").budgetWon()).isNull();
     }
 
     @ParameterizedTest
@@ -151,6 +165,10 @@ class RulesInterpreterTest {
         assertThat(weight.must()).isEmpty();
 
         assertThat(NeedsRules.interpret("무게 1200g 이하").maxWeightKg()).isEqualTo(1.2);
+        assertThat(NeedsRules.interpret("2026 그램 프로").maxWeightKg()).isNull();
+        assertThat(NeedsRules.interpret("1200그램 이하").maxWeightKg()).isEqualTo(1.2);
+        assertThat(NeedsRules.interpret("1,200g").maxWeightKg()).isEqualTo(1.2);
+        assertThat(NeedsRules.interpret("990g").maxWeightKg()).isEqualTo(0.99);
         assertThat(NeedsRules.interpret("램 16GB 이상").minRamGb()).isEqualTo(16);
         assertThat(NeedsRules.interpret("RAM 32GB").minRamGb()).isEqualTo(32);
         assertThat(NeedsRules.interpret("저장공간 512GB SSD").minStorageGb()).isEqualTo(512);
@@ -199,6 +217,17 @@ class RulesInterpreterTest {
         assertThat(result.must()).isEmpty();
         assertThat(result.programs()).contains("롤");
         assertThat(result.source()).isEqualTo(Source.RULES);
+    }
+
+    @Test
+    void sentenceWithFourSecondaryPurposesKeepsTopThreeBySpecDemand() {
+        String text = "건축과 대학생이고 과제로 캐드랑 포토샵 쓰고 프리미어로 영상 편집도 해요. 롤도 가끔 하고 예산은 200만원";
+
+        InterpretedNeeds result = NeedsRules.interpret(text);
+
+        assertThat(result.budgetWon()).isEqualTo(2_000_000);
+        assertThat(result.secondaryPurposes())
+                .containsExactly(Purpose.CAD_3D, Purpose.VIDEO_EDIT, Purpose.PHOTO_DESIGN);
     }
 
     @Test

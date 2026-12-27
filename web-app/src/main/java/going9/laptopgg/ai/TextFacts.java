@@ -19,8 +19,13 @@ final class TextFacts {
             "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만|천)\\s*원?", FLAGS);
     private static final Pattern BUDGET_WON = Pattern.compile(
             "(?<![\\d,])(\\d[\\d,]*)\\s*원", FLAGS);
+    private static final Pattern BUDGET_KOREAN_RANGE = Pattern.compile(
+            "(?<![\\d,])((?:\\d[\\d,]*(?:\\.\\d+)?|[영공일이삼사오육륙칠팔구십백천만])+)\\s*(?:만\\s*원?|원)?\\s*"
+                    + "(?:~|-|–|—|부터)\\s*"
+                    + "((?:\\d[\\d,]*(?:\\.\\d+)?|[영공일이삼사오육륙칠팔구십백천만])+)\\s*(?:만\\s*원?|원)?",
+            FLAGS);
     private static final Pattern BUDGET_KOREAN = Pattern.compile(
-            "([영공일이삼사오육륙칠팔구십백천만]+)\\s*원", FLAGS);
+            "(?<![\\d,])((?:\\d[\\d,]*(?:\\.\\d+)?|[영공일이삼사오육륙칠팔구십백천만])+\\s*(?:만\\s*원?|원))", FLAGS);
     private static final Pattern BUDGET_CONTEXT = Pattern.compile(
             "예산|최대|한도|이내|이하|지출|쓸\\s*수|까지", FLAGS);
     private static final Pattern BUDGET_WEAK_CONTEXT = Pattern.compile("가격", FLAGS);
@@ -57,7 +62,7 @@ final class TextFacts {
     private static final Pattern KG_VALUE = Pattern.compile(
             "(?<![\\d,])(\\d{1,2}(?:\\.\\d{1,2})?)\\s*(?:kg|킬로그램|킬로|키로)(?![a-z])", FLAGS);
     private static final Pattern GRAM_VALUE = Pattern.compile(
-            "(?<![\\d,])(\\d{1,4}(?:,\\d{3})?)\\s*(?:g|그램)(?![a-z])", FLAGS);
+            "(?<![\\d,])(\\d{1,4}(?:,\\d{3})?)\\s*(g|그램)(?![a-z])", FLAGS);
     private static final Pattern LOWER_BOUND_AFTER = Pattern.compile(
             "^\\s*(?:이상|초과|넘|부터|최소)", FLAGS);
     private static final Pattern LOWER_BOUND_BEFORE = Pattern.compile(
@@ -111,9 +116,25 @@ final class TextFacts {
                 markConsumed(consumed, range.start(), range.end());
             }
         }
+        Matcher koreanRange = BUDGET_KOREAN_RANGE.matcher(text);
+        while (koreanRange.find()) {
+            String matched = koreanRange.group();
+            if (!matched.contains("원") && !matched.contains("만") && !matched.contains("천")) {
+                continue;
+            }
+            if (overlaps(consumed, koreanRange.start(), koreanRange.end())) {
+                continue;
+            }
+            Long value = parseKoreanAmount(koreanRange.group(2));
+            if (value != null && validBudget(value)) {
+                candidates.add(new BudgetHit(koreanRange.start(), koreanRange.end(), value.intValue(),
+                        budgetScore(text, koreanRange.start(), koreanRange.end())));
+                markConsumed(consumed, koreanRange.start(), koreanRange.end());
+            }
+        }
+        collectKoreanBudget(text, consumed, candidates);
         collectBudget(text, BUDGET_MAN, consumed, candidates, 1);
         collectBudget(text, BUDGET_WON, consumed, candidates, 1);
-        collectKoreanBudget(text, consumed, candidates);
         if (candidates.isEmpty()) {
             return null;
         }
@@ -208,14 +229,26 @@ final class TextFacts {
         long section = 0;
         long current = 0;
         boolean any = false;
+        boolean asciiDigits = false;
         for (int i = 0; i < raw.length(); i++) {
             char ch = raw.charAt(i);
+            if (ch == ',' || ch == '원' || Character.isWhitespace(ch)) {
+                continue;
+            }
+            if (ch >= '0' && ch <= '9') {
+                int digit = ch - '0';
+                current = asciiDigits ? current * 10 + digit : digit;
+                asciiDigits = true;
+                any = true;
+                continue;
+            }
             int digit = koreanDigit(ch);
             if (digit >= 0) {
                 if (digit == 0 && current == 0) {
                     any = true;
                 }
                 current = digit;
+                asciiDigits = false;
                 any = true;
                 continue;
             }
@@ -228,6 +261,7 @@ final class TextFacts {
             if (unit > 0) {
                 section += (current == 0 ? 1 : current) * unit;
                 current = 0;
+                asciiDigits = false;
                 any = true;
                 continue;
             }
@@ -236,6 +270,7 @@ final class TextFacts {
                 total += (value == 0 ? 1 : value) * 10_000L;
                 section = 0;
                 current = 0;
+                asciiDigits = false;
                 any = true;
                 continue;
             }
@@ -369,7 +404,8 @@ final class TextFacts {
         while (grams.find()) {
             String raw = grams.group(1).replace(",", "");
             Double value = parseDouble(raw);
-            if (value != null) {
+            if (value != null
+                    && !(grams.group(2).equals("그램") && value >= 2020 && value <= 2039)) {
                 addWeightHit(text, hits, grams.start(), grams.end(), value / 1000.0);
             }
         }
