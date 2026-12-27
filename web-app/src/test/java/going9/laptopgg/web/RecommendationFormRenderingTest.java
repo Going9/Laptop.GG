@@ -29,7 +29,7 @@ class RecommendationFormRenderingTest {
     @Test
     void conditionEditingBindsUnprefixedNewQueryFieldsAndRetainsSelections() throws Exception {
         when(factory.formPage()).thenReturn(new RecommendationFormPageModel(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(1_000_000), List.of(1.2)));
+                List.of(), List.of(), List.of(), List.of(), List.of(1_000_000)));
 
         var result = mvc.perform(get("/recommends")
                         .param("budget", "1234567")

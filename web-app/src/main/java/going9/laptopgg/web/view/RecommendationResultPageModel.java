@@ -6,7 +6,6 @@ import java.util.List;
 
 public record RecommendationResultPageModel(
         NeedsForm form,
-        List<String> conditionSummary,
         String conditionLine,
         String editUrl,
         String trackingPurpose,
@@ -15,7 +14,6 @@ public record RecommendationResultPageModel(
         String trackingOs,
         RecommendationPickView a,
         RecommendationPickView b,
-        Long priceDifferenceWon,
         DifferenceBandView differenceBand,
         List<ExclusionReasonView> noResultReasons,
         List<RelaxationSuggestionView> relaxations,
@@ -26,9 +24,9 @@ public record RecommendationResultPageModel(
 ) {
     public record DifferenceBandView(
             String extraCostLabel,
-            List<DifferenceView> better,
-            List<DifferenceView> worse,
-            List<DifferenceView> neutral,
+            List<String> better,
+            List<String> worse,
+            List<String> neutral,
             String advice
     ) {
     }

@@ -4,7 +4,6 @@ import going9.laptopgg.advice.AdviceService;
 import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
-import going9.laptopgg.recommendation.Assessment;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.EnginePolicy;
 import going9.laptopgg.recommendation.Fit;
@@ -14,7 +13,6 @@ import going9.laptopgg.recommendation.OfferStatus;
 import going9.laptopgg.recommendation.Pick;
 import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.recommendation.Recommendation;
-import going9.laptopgg.recommendation.RecommendationEngine;
 import going9.laptopgg.recommendation.Relaxation;
 import org.junit.jupiter.api.Test;
 
@@ -32,8 +30,7 @@ import static org.mockito.Mockito.when;
 class RecommendationPageModelFactoryTest {
     private final AdviceService advice = mock(AdviceService.class);
     private final PublicCatalog catalog = mock(PublicCatalog.class);
-    private final RecommendationEngine engine = mock(RecommendationEngine.class);
-    private final RecommendationPageModelFactory factory = new RecommendationPageModelFactory(advice, catalog, engine);
+    private final RecommendationPageModelFactory factory = new RecommendationPageModelFactory(advice, catalog);
 
     @Test
     void formPageContainsSelectableRecommendationOptions() {
@@ -44,10 +41,7 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.osOptions()).extracting(RecommendationFormPageModel.Option::label)
                 .containsExactly("윈도우가 설치된 제품만", "윈도우를 따로 사서 설치할게요", "맥북도 괜찮아요");
         assertThat(page.priorityOptions()).hasSize(3);
-        assertThat(page.mustOptions()).extracting(RecommendationFormPageModel.Option::value)
-                .containsExactly("weight", "ram", "ramUpgrade", "storage", "screen");
         assertThat(page.budgetPresets()).isNotEmpty();
-        assertThat(page.weightPresets()).isNotEmpty();
     }
 
     @Test
@@ -65,11 +59,10 @@ class RecommendationPageModelFactoryTest {
                         new Note("MOBILITY_OK", "무게가 1.2kg이라 가끔 들고 다니기 부담이 적어요."),
                         new Note("BATTERY_OK", "배터리가 오래가요.")),
                 List.of(), List.of(), List.of());
-        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+        when(advice.engineOffers()).thenReturn(List.of(offer));
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
                 Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.empty()));
         when(advice.eligible(offer)).thenReturn(true);
-        when(engine.assess(offer)).thenReturn(new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
-                4, 0, List.of()));
         when(catalog.cardsByIds(List.of(1L))).thenReturn(Map.of(1L, new PublicCatalogCard(
                 1L, "추천 노트북", "/a.svg", 800_000, "Core Ultra 5 125H", 16, 512,
                 Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));
@@ -86,7 +79,6 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.a().affiliateUrl()).isEqualTo("https://link.coupang.com/a/example");
         assertThat(page.a().detailUrl()).isEqualTo(
                 "/laptops/1?budget=1000000&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED&priority=BALANCED");
-        assertThat(page.a().resolutionLabel()).isEqualTo("FHD");
         assertThat(page.selectedPurposes()).containsExactly("DOCUMENT");
         assertThat(page.a().fits()).filteredOn(fit -> fit.purpose().equals("DOCUMENT"))
                 .singleElement()
@@ -99,7 +91,6 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.b()).isNull();
         assertThat(page.noResultReasons()).isEmpty();
         assertThat(page.adjustments()).isEmpty();
-        assertThat(page.conditionSummary()).anyMatch(line -> line.contains("예산 1,000,000원"));
     }
 
     @Test
@@ -135,8 +126,6 @@ class RecommendationPageModelFactoryTest {
         when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
                 Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.of(tradeoff)));
         when(advice.eligible(offer)).thenReturn(true);
-        when(engine.assess(offer)).thenReturn(new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
-                4, 0, List.of()));
         when(catalog.cardsByIds(List.of(1L))).thenReturn(Map.of(1L, new PublicCatalogCard(
                 1L, "추천 노트북", "/a.svg", 1_200_000, "Core Ultra 5 125H", 16, 512,
                 Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));
@@ -159,7 +148,8 @@ class RecommendationPageModelFactoryTest {
     void secondaryPurposeDropSuggestionUsesExistingLabelAndRemovesOnlyThatAlso() {
         Relaxation relaxation = new Relaxation(
                 Relaxation.Kind.SECONDARY_PURPOSE, "HEAVY_GAME", 8612L, 1_169_000L);
-        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+        when(advice.engineOffers()).thenReturn(List.of());
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
                 Optional.empty(), Optional.empty(), Map.of(), List.of(relaxation), Optional.empty()));
         NeedsForm form = new NeedsForm();
         form.setBudget("1700000");
@@ -175,7 +165,7 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.relaxations()).hasSize(1);
         RelaxationSuggestionView suggestion = page.relaxations().get(0);
         assertThat(suggestion.kind()).isEqualTo("SECONDARY_PURPOSE");
-        assertThat(suggestion.label()).isEqualTo("부가 용도 고사양 게임 빼기");
+        assertThat(suggestion.shortLabel()).isEqualTo("고사양 게임 빼기");
         assertThat(suggestion.resultUrl())
                 .contains("also=PHOTO_DESIGN")
                 .doesNotContain("also=HEAVY_GAME");
@@ -185,7 +175,8 @@ class RecommendationPageModelFactoryTest {
     void selfInstallAndRaiseBudgetRelaxationAppliesBothConditionsAndUsesActualAmountWithContext() {
         Relaxation relaxation = new Relaxation(
                 Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET, "1599000", 8367L, 1_599_000L);
-        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+        when(advice.engineOffers()).thenReturn(List.of());
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
                 Optional.empty(), Optional.empty(), Map.of(), List.of(relaxation), Optional.empty()));
         NeedsForm form = new NeedsForm();
         form.setBudget("150");
@@ -198,21 +189,18 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.errors()).isEmpty();
         RelaxationSuggestionView suggestion = page.relaxations().get(0);
         assertThat(suggestion.kind()).isEqualTo("ALLOW_SELF_INSTALL_AND_RAISE_BUDGET");
-        assertThat(suggestion.label())
-                .isEqualTo("윈도우를 직접 설치하면 1,599,000원부터 있어요. 윈도우 구입비는 별도예요.");
+        assertThat(suggestion.shortLabel()).isEqualTo("직접 설치하고 예산 올리기");
         assertThat(suggestion.resultUrl())
                 .contains("budget=1599000", "os=WINDOWS_PREINSTALLED", "os=WINDOWS_SELF_INSTALL");
 
         form.setLicense("true");
         page = factory.resultPage(form);
-        assertThat(page.relaxations().get(0).label())
-                .isEqualTo("윈도우를 직접 설치하면 1,599,000원부터 있어요.");
+        assertThat(page.relaxations().get(0).amountText()).isEqualTo("1,599,000원");
 
         form.setLicense("false");
         when(advice.policy()).thenReturn(new EnginePolicy(Duration.ofHours(48), 100_000, 100_000));
         page = factory.resultPage(form);
-        assertThat(page.relaxations().get(0).label())
-                .isEqualTo("윈도우를 직접 설치하면 윈도우 구입비를 더해 1,599,000원부터 있어요.");
+        assertThat(page.relaxations().get(0).amountText()).isEqualTo("1,599,000원");
     }
 
     @Test
@@ -227,11 +215,10 @@ class RecommendationPageModelFactoryTest {
                 List.of(new Note("SRGB_LOW", "색 표현 범위가 좁아 사진 작업에는 맞지 않아요."),
                         new Note("RAM_LOW", "RAM이 8GB라 부족할 수 있어요.")),
                 List.of(), List.of());
-        when(advice.recommend(any(BuyerNeeds.class))).thenReturn(new Recommendation(
+        when(advice.engineOffers()).thenReturn(List.of(offer));
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
                 Optional.of(pick), Optional.empty(), Map.of(), List.of(), Optional.empty()));
         when(advice.eligible(offer)).thenReturn(true);
-        when(engine.assess(offer)).thenReturn(new Assessment(Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
-                4, 0, List.of()));
         when(catalog.cardsByIds(List.of(1L))).thenReturn(Map.of(1L, new PublicCatalogCard(
                 1L, "추천 노트북", "/a.svg", 800_000, "Core Ultra 5 125H", 16, 512,
                 Instant.parse("2026-12-25T00:00:00Z"), "1920x1200")));

@@ -7,9 +7,7 @@ public record RecommendationFormPageModel(
         List<Option> carryOptions,
         List<Option> osOptions,
         List<Option> priorityOptions,
-        List<Option> mustOptions,
-        List<Integer> budgetPresets,
-        List<Double> weightPresets
+        List<Integer> budgetPresets
 ) {
     public record Option(String value, String label) {
     }

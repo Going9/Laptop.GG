@@ -30,7 +30,7 @@ class RecommendationPageControllerTest {
     @Test
     void recommendationFormKeepsExpectedModelAttributes() {
         RecommendationFormPageModel formPage = new RecommendationFormPageModel(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(100), List.of(1.2));
+                List.of(), List.of(), List.of(), List.of(), List.of(100));
         when(factory.formPage()).thenReturn(formPage);
         ExtendedModelMap model = new ExtendedModelMap();
         NeedsForm needsForm = new NeedsForm();
@@ -50,7 +50,7 @@ class RecommendationPageControllerTest {
     @Test
     void formFromTextShowsSummaryAskMarkersAndFirstFocusLink() {
         when(factory.formPage()).thenReturn(new RecommendationFormPageModel(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(100), List.of(1.2)));
+                List.of(), List.of(), List.of(), List.of(), List.of(100)));
         NeedsForm form = new NeedsForm();
         form.setBudget("");
         form.setPurpose("DOCUMENT");
@@ -70,7 +70,7 @@ class RecommendationPageControllerTest {
     @SuppressWarnings("unchecked")
     void askedQuestionsAndSummaryFollowPurposeCarryBudgetOsOrder() {
         when(factory.formPage()).thenReturn(new RecommendationFormPageModel(
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(100), List.of(1.2)));
+                List.of(), List.of(), List.of(), List.of(), List.of(100)));
         NeedsForm form = new NeedsForm();
         form.setBudget("120");
         form.setPurpose("DOCUMENT");
@@ -94,9 +94,9 @@ class RecommendationPageControllerTest {
     void resultPageUsesNoindexAndFactoryModel() {
         NeedsForm needsForm = new NeedsForm();
         RecommendationResultPageModel result = new RecommendationResultPageModel(
-                needsForm, List.of(), "문서·강의 · 가끔 휴대 · 150만원 · 윈도우",
+                needsForm, "문서·강의 · 가끔 휴대 · 150만원 · 윈도우",
                 "/recommends?budget=150", "DOCUMENT", 1_500_000, "SOMETIMES", "WINDOWS_PREINSTALLED",
-                null, null, null, null, List.of(), List.of(), null, List.of(), List.of(), List.of());
+                null, null, null, List.of(), List.of(), null, List.of(), List.of(), List.of());
         when(factory.resultPage(needsForm)).thenReturn(result);
         ExtendedModelMap model = new ExtendedModelMap();
 

@@ -42,15 +42,15 @@
                         <dl>
                             <div th:each="diff : ${result.differenceBand.better}">
                                 <dt>좋아져요</dt>
-                                <dd th:text="${diff.text}">무게 1.49 → 0.998kg</dd>
+                                <dd th:text="${diff}">무게 1.49 → 0.998kg</dd>
                             </div>
                             <div th:each="diff : ${result.differenceBand.worse}">
                                 <dt>나빠져요</dt>
-                                <dd th:text="${diff.text}">배터리 58 → 43Wh</dd>
+                                <dd th:text="${diff}">배터리 58 → 43Wh</dd>
                             </div>
                             <div th:each="diff : ${result.differenceBand.neutral}">
                                 <dt>달라져요</dt>
-                                <dd th:text="${diff.text}">화면 16 → 13형</dd>
+                                <dd th:text="${diff}">화면 16 → 13형</dd>
                             </div>
                         </dl>
                         <p class="delta-advice" th:if="${!#strings.isEmpty(result.differenceBand.advice)}" th:text="${result.differenceBand.advice}">자주 들고 다니면 B, 가끔이면 A가 맞아요.</p>
@@ -184,7 +184,7 @@
                                th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">
                                 <b class="adjust-label" th:text="${adjustment.label}">예산을 10만원 낮추면</b>
                                 <span class="adjust-result" th:if="${adjustment.adjustedAName != null}"><span th:text="${adjustment.adjustedAName}">A 노트북</span> · <span class="adjust-amount" th:text="${#numbers.formatInteger(adjustment.adjustedATotalCostWon, 1, 'COMMA') + '원'}">840,000원</span></span>
-                                <span class="adjust-result" th:if="${adjustment.adjustedAName == null}" th:text="${adjustment.resultText}">결과가 같아요</span>
+                                
                                 <th:block th:replace="~{fragments/layout :: iconArrow}"></th:block>
                             </a>
                         </li>

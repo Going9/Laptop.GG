@@ -4,21 +4,7 @@ public record ConditionAdjustmentView(
         String key,
         String label,
         String resultUrl,
-        boolean changed,
-        String statusLabel,
         String adjustedAName,
-        Long adjustedATotalCostWon,
-        String resultText
+        Long adjustedATotalCostWon
 ) {
-    public ConditionAdjustmentView(
-            String key,
-            String label,
-            String resultUrl,
-            boolean changed,
-            String statusLabel,
-            String adjustedAName,
-            Long adjustedATotalCostWon
-    ) {
-        this(key, label, resultUrl, changed, statusLabel, adjustedAName, adjustedATotalCostWon, null);
-    }
 }
