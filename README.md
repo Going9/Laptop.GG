@@ -30,12 +30,9 @@
 JDK 21과 Docker Compose가 필요하다. 먼저 DB만 띄운다.
 
 ```bash
-cp ops/env/dev.env.example ops/env/laptopgg.env
 docker compose --env-file ops/env/dev.env.example \
   -f ops/docker/compose.yml -f ops/docker/compose.dev.yml up -d db
 ```
-
-`ops/docker/compose.yml`은 앱 컨테이너가 `ops/env/laptopgg.env`를 읽으므로 위 예시 파일을 먼저 만든다(커밋하지 않는다). `compose.dev.yml`은 DB 포트를 `127.0.0.1:5432`에만 연다.
 
 이어서 필요한 환경변수를 지정하고 웹 앱을 실행한다. `postgres` 프로필에서 Flyway가 스키마를 맞춘다.
 

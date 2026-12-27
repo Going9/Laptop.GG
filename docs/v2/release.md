@@ -7,8 +7,8 @@
 ### 런타임
 
 - 현재 운영 앱 서버는 Java 17, systemd + JAR symlink, Docker 없음이다. v2 코드는 Java 21 toolchain, Spring Boot 4.2.1, Gradle 9.9.4를 쓴다.
-- 배포 전에 **Java 21 설치(예: `openjdk-21-jre-headless`) 또는 컨테이너 전환**을 결정한다. 컨테이너 전환 시 `ops/docker/Dockerfile`과 [compose](../../ops/docker/compose.yml)는 Java 21 JRE와 512MB 메모리 제한·읽기 전용 루트를 전제로 한다. systemd 방식은 [laptopgg.service](../../ops/systemd/laptopgg.service)와 [RUNBOOK](../../ops/RUNBOOK.md)의 Web App Setup을 따른다.
-- 앱 서버 1GB 메모리에서 힙(`JAVA_OPTS`, 현재 예시 `-Xmx384m`)과 startup/readiness 시간을 배포 전에 확인한다. 컨테이너를 쓰면 compose가 `postgres` 프로필만 쓰고 `deploy` 프로필의 `127.0.0.1` 바인딩을 쓰지 않는 점을 확인한다.
+- 배포 전에 **Java 21 설치(예: `openjdk-21-jre-headless`)**를 결정한다. systemd 방식은 [laptopgg.service](../../ops/systemd/laptopgg.service)와 [RUNBOOK](../../ops/RUNBOOK.md)의 Web App Setup을 따른다.
+- 앱 서버 1GB 메모리에서 힙(`JAVA_OPTS`, 현재 예시 `-Xmx384m`)과 startup/readiness 시간을 배포 전에 확인한다.
 
 ### 환경변수 키
 
@@ -20,7 +20,7 @@
 | 풀·서버 | `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE`, `SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE`, `SERVER_TOMCAT_THREADS_MAX`, `SERVER_TOMCAT_THREADS_MIN_SPARE`(선택), `SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE` |
 | JVM·보안 | `JAVA_OPTS`, `APP_SECURITY_PASSWORD_BCRYPT_STRENGTH`, `LAPTOPGG_ADMIN_USERNAME`, `LAPTOPGG_ADMIN_PASSWORD_HASH`(BCrypt 해시), `LAPTOPGG_ADMIN_API_TOKEN`(32자 이상) |
 | 카탈로그·가격 | `LAPTOPGG_AFFILIATE_ONLY`(기본 `true`), `LAPTOPGG_PRICE_MAX_AGE`(기본 `48h`), `LAPTOPGG_WINDOWS_LICENSE_WON`(선택, 없으면 별도 비용) |
-| AI(선택) | `LAPTOPGG_AI_ENABLED`(기본 `false`), `OPENAI_API_KEY`, `LAPTOPGG_AI_MODEL`, `LAPTOPGG_AI_DAILY_LIMIT_USD`, `LAPTOPGG_AI_MONTHLY_LIMIT_USD`, 필요 시 `LAPTOPGG_AI_TIMEOUT`, `LAPTOPGG_AI_MAX_RETRIES`, `LAPTOPGG_AI_MAX_COMPLETION_TOKENS`, `LAPTOPGG_AI_REASONING_EFFORT`, `LAPTOPGG_AI_STORE` |
+| AI(선택) | `LAPTOPGG_AI_ENABLED`(기본 `false`), `OPENAI_API_KEY`, `LAPTOPGG_AI_MODEL`, `LAPTOPGG_AI_DAILY_LIMIT_USD`, `LAPTOPGG_AI_MONTHLY_LIMIT_USD`, 필요 시 `LAPTOPGG_AI_TIMEOUT`, `LAPTOPGG_AI_MAX_COMPLETION_TOKENS`, `LAPTOPGG_AI_REASONING_EFFORT`, `LAPTOPGG_AI_STORE` |
 | 백업·알림 | [offsite.env.example](../../ops/env/offsite.env.example), [alert.env.example](../../ops/env/alert.env.example)의 키. 설치는 [RECOVERY](../../ops/RECOVERY.md) 1절 |
 
 `LAPTOPGG_ADMIN_PASSWORD_HASH`와 `LAPTOPGG_ADMIN_API_TOKEN`이 없으면 해당 관리자 경로는 열리지 않는다. AI 키가 없거나 비어 있으면 AI는 꺼지고 규칙 해석으로 동작한다.
@@ -38,7 +38,7 @@
 
 1. Java 21 런타임 준비와 환경변수 키를 확인한다.
 2. 변경을 main에 반영하거나 소유자가 수동 배포를 시작한다. 수동 배포는 `gh workflow run ci.yml --ref main`을 쓴다. PR은 배포하지 않는다.
-3. CI가 UI 검사(26개)와 서버 검사·PostgreSQL/Flyway 검증·JAR 빌드를 실행한다. 두 job이 모두 성공해야 같은 run의 검증된 `web-release-<sha>` JAR로 배포 job이 실행된다.
+3. CI가 UI 검사와 서버 검사·PostgreSQL/Flyway 검증·JAR 빌드를 실행한다. 두 job이 모두 성공해야 같은 run의 검증된 `web-release-<sha>` JAR로 배포 job이 실행된다.
 4. Deploy Web이 JAR를 `/home/ubuntu/laptopgg/releases/<sha>/`에 올리고 `app.jar` symlink를 교체한 뒤 `laptopgg`를 재시작한다. 앱 기동 시 Flyway가 V19~V21을 포함한 미적용 마이그레이션을 적용한다.
 5. readiness 확인이 실패하거나 재시작이 실패하면 배포 workflow가 이전 symlink로 자동 롤백한다. 성공하면 오래된 release를 정리한다.
 6. 운영에서 [확인 목록](#3-확인-목록)을 확인한다. 자세한 서버 동작은 [RUNBOOK의 Deploy Flow](../../ops/RUNBOOK.md)를 본다.
@@ -59,13 +59,13 @@
 
 ### 가격 배치 1건
 
-- 가격 갱신 방식이 승인된 경우에만 승인된 배치로 실제 상품 1건을 갱신한다. 공식 Open API 또는 승인 확인 전이면 이 항목을 실행하지 말고 "미실행"으로 기록한다(오프라인 합성 검사는 `price-tracking-fixtures` workflow뿐이며 실제 가격 갱신이 아니다).
+- 가격 갱신 방식이 승인된 경우에만 승인된 배치로 실제 상품 1건을 갱신한다. 공식 Open API 또는 승인 확인 전이면 이 항목을 실행하지 말고 "미실행"으로 기록한다.
 - API 응답이 200이고 `price`·`priceCheckedAt`이 갱신됐는지 `GET /api/admin/laptops/{id}`로 확인한다. 가격이나 링크가 바뀌었으면 `laptop_offer_price_history`에 한 줄이 생겼는지 읽기 전용 조회로 확인하고, 바뀌지 않았으면 이력이 늘지 않고 확인 시각만 갱신됐는지 본다.
 - 공개 상세에서 표시 가격과 확인일이 맞는지 확인한다. 실패하면 기존 가격·확인 시각이 유지되는지 보고, 날짜만 연장하지 않는다.
 
 ## 4. 롤백
 
-기본 조작은 [RUNBOOK의 Manual rollback](../../ops/RUNBOOK.md)과 [RECOVERY의 앱 롤백](../../ops/RECOVERY.md)을 따른다. 이전 JAR로 symlink를 되돌리고 `laptopgg`를 재시작한 뒤 readiness와 주요 화면을 확인한다. Docker 방식도 이전 JAR를 넣은 이미지로 교체하고 DB 볼륨은 되돌리지 않는다.
+기본 조작은 [RUNBOOK의 Manual rollback](../../ops/RUNBOOK.md)과 [RECOVERY의 앱 롤백](../../ops/RECOVERY.md)을 따른다. 이전 JAR로 symlink를 되돌리고 `laptopgg`를 재시작한 뒤 readiness와 주요 화면을 확인한다.
 
 - **확인한 것**: 2026-12-25에 합성 데이터로 v1 → v2 → v1 기동과 등록·조회를 확인했다.
 - **확인하지 않은 것**: 운영 데이터로 v1 롤백을 확인하지 않았다. 운영 적용 전에 복구 연습 DB에서 이전 JAR 기동·Flyway 검증·JPA 스키마 검증·주요 조회를 확인한다.
