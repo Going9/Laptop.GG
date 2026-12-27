@@ -61,7 +61,8 @@ class FasterInterpretTest {
                 }
             }
             assertThat(fixture.model.calls()).isZero();
-            assertThat(fixture.store.usageByFeatureForDate(AiText.seoulToday(fixture.clock))).isEmpty();
+            assertThat(fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock))).isEmpty();
         }
     }
 
@@ -82,7 +83,9 @@ class FasterInterpretTest {
             assertThat(stream).isNotNull();
             String yaml = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             assertThat(yaml).contains("LAPTOPGG_AI_TIMEOUT:5s")
-                    .doesNotContain("LAPTOPGG_AI_TIMEOUT:8s");
+                    .doesNotContain("LAPTOPGG_AI_TIMEOUT:8s")
+                    .contains("api-key: ${OPENAI_API_KEY:}")
+                    .doesNotContain("spring:\n  ai:", "org.springframework.ai", "LAPTOPGG_AI_STORE");
         }
     }
 

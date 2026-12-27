@@ -48,7 +48,6 @@ final class ExampleNeeds {
                 null,
                 null,
                 Set.of(),
-                List.of(),
                 NeedsRules.questions(budgetWon, primary, carry, List.of()),
                 Source.AI);
     }

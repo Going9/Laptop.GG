@@ -1,7 +1,6 @@
 package going9.laptopgg.ai;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -13,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @ActiveProfiles("test")
 @TestPropertySource(properties = {
-        "spring.ai.openai.api-key=",
+        "laptopgg.ai.api-key=",
         "laptopgg.ai.enabled=true"
 })
 class AiKeylessContextTest {
@@ -26,11 +25,14 @@ class AiKeylessContextTest {
     @Autowired
     private AiUsageReport aiUsageReport;
 
+    @Autowired
+    private AiProperties aiProperties;
+
     @Test
     void contextLoadsWithoutApiKeyAndFallsBackToRules() {
         assertThat(needsInterpreter).isNotNull();
         assertThat(aiUsageReport).isNotNull();
-        assertThat(context.getBeanNamesForType(ChatModel.class)).isNotEmpty();
+        assertThat(aiProperties.getApiKey()).isEmpty();
         assertThat(context.getBeanNamesForType(AiWarmup.class)).isEmpty();
 
         InterpretedNeeds needs = needsInterpreter.interpret(
@@ -40,14 +42,5 @@ class AiKeylessContextTest {
         assertThat(needs.budgetWon()).isEqualTo(1_200_000);
         assertThat(needs.primaryPurpose()).isEqualTo(going9.laptopgg.recommendation.Purpose.DOCUMENT);
         assertThat(needs.questions()).containsExactly(Question.OS);
-    }
-
-    @Test
-    void nonChatModelAutoConfigurationsAreDisabled() {
-        assertThat(context.getBeanNamesForType(org.springframework.ai.embedding.EmbeddingModel.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(org.springframework.ai.image.ImageModel.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(org.springframework.ai.moderation.ModerationModel.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(org.springframework.ai.audio.transcription.TranscriptionModel.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(org.springframework.ai.audio.tts.TextToSpeechModel.class)).isEmpty();
     }
 }

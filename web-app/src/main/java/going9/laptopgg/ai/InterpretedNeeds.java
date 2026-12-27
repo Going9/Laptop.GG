@@ -26,7 +26,6 @@ public record InterpretedNeeds(
         Integer minScreenInch,
         Integer maxScreenInch,
         Set<String> must,
-        List<String> programs,
         List<Question> questions,
         Source source
 ) {
@@ -45,7 +44,6 @@ public record InterpretedNeeds(
         allowedOs = allowedOs == null ? List.of() : List.copyOf(allowedOs);
         must = must == null ? Set.of()
                 : Collections.unmodifiableSet(new LinkedHashSet<>(must));
-        programs = programs == null ? List.of() : List.copyOf(programs);
         questions = questions == null ? List.of() : List.copyOf(questions);
     }
 }

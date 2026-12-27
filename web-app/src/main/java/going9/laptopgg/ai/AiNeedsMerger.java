@@ -82,8 +82,6 @@ final class AiNeedsMerger {
             }
         }
 
-        List<String> programs = rules.programs();
-
         List<Question> questions = NeedsRules.questions(budget, primary, carry, allowedOs);
         return new InterpretedNeeds(
                 budget,
@@ -100,7 +98,6 @@ final class AiNeedsMerger {
                 minScreen,
                 maxScreen,
                 must,
-                programs,
                 questions,
                 Source.AI);
     }

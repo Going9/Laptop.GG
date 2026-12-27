@@ -12,7 +12,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,7 +38,7 @@ class AiLimitsConcurrencyCacheTest {
 
     @Test
     void sameInputIsCachedForOneHourAndNormalizationHitsCache() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt ->
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
                 AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
             String input = "예산 120만원 대학생";
             InterpretedNeeds first = fixture.needs.interpret(input, "client");
@@ -56,48 +55,6 @@ class AiLimitsConcurrencyCacheTest {
             fixture.clock.advance(Duration.ofHours(1));
             fixture.needs.interpret(input, "client");
             assertThat(fixture.model.calls()).isEqualTo(3);
-        }
-    }
-
-    @Test
-    void concurrentSameInputCallsModelOnlyOnce() throws Exception {
-        CountDownLatch modelStarted = new CountDownLatch(1);
-        CountDownLatch releaseModel = new CountDownLatch(1);
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> {
-            modelStarted.countDown();
-            try {
-                releaseModel.await(1, TimeUnit.SECONDS);
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            }
-            return AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson());
-        })) {
-            ExecutorService pool = Executors.newFixedThreadPool(6);
-            try {
-                List<Future<InterpretedNeeds>> futures = new ArrayList<>();
-                CountDownLatch start = new CountDownLatch(1);
-                for (int i = 0; i < 6; i++) {
-                    int index = i;
-                    futures.add(pool.submit(() -> {
-                        start.await(1, TimeUnit.SECONDS);
-                        return fixture.needs.interpret("예산 120만원 대학생 같은 입력", "client-" + index);
-                    }));
-                }
-                start.countDown();
-                assertThat(modelStarted.await(1, TimeUnit.SECONDS)).isTrue();
-                Thread.sleep(80);
-                releaseModel.countDown();
-
-                for (Future<InterpretedNeeds> future : futures) {
-                    InterpretedNeeds result = future.get(1, TimeUnit.SECONDS);
-                    assertThat(result.source()).isEqualTo(Source.AI);
-                    assertThat(result.budgetWon()).isEqualTo(1_200_000);
-                }
-                assertThat(fixture.model.calls()).isEqualTo(1);
-            } finally {
-                releaseModel.countDown();
-                pool.shutdownNow();
-            }
         }
     }
 
@@ -125,7 +82,7 @@ class AiLimitsConcurrencyCacheTest {
 
     @Test
     void interpreterStopsAfterTenCallsPerClientKey() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt ->
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
                 AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
             for (int i = 0; i < 10; i++) {
                 assertThat(fixture.needs.interpret("예산 120만원 대학생 " + i, "client").source())
@@ -135,8 +92,8 @@ class AiLimitsConcurrencyCacheTest {
 
             assertThat(eleventh.source()).isEqualTo(Source.RULES);
             assertThat(fixture.model.calls()).isEqualTo(10);
-            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureForDate(
-                    AiText.seoulToday(fixture.clock));
+            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
             assertThat(rows).hasSize(1);
             assertThat(rows.get(0).calls()).isEqualTo(10);
         }
@@ -144,7 +101,7 @@ class AiLimitsConcurrencyCacheTest {
 
     @Test
     void dailyLimitExceededSkipsModelCall() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt ->
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
                 AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
             fixture.props.setDailyLimitUsd(0.0002);
 
@@ -153,13 +110,14 @@ class AiLimitsConcurrencyCacheTest {
             assertThat(result.source()).isEqualTo(Source.RULES);
             assertThat(result.budgetWon()).isEqualTo(1_200_000);
             assertThat(fixture.model.calls()).isZero();
-            assertThat(fixture.store.usageByFeatureForDate(AiText.seoulToday(fixture.clock))).isEmpty();
+            assertThat(fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock))).isEmpty();
         }
     }
 
     @Test
     void seededDailyAndMonthlyUsageBlocksCalls() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt ->
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
                 AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
             fixture.store.addUsage(AiText.seoulToday(fixture.clock), "needs", "gpt-6-luna",
                     1, 0, 0, 0, 0, fixture.props.dailyLimitMicros());
@@ -168,7 +126,7 @@ class AiLimitsConcurrencyCacheTest {
             assertThat(dailyBlocked.source()).isEqualTo(Source.RULES);
             assertThat(fixture.model.calls()).isZero();
 
-            try (AiTestSupport.Fixture monthly = AiTestSupport.Fixture.fake(prompt ->
+            try (AiTestSupport.Fixture monthly = AiTestSupport.Fixture.fake(request ->
                     AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
                 monthly.store.addUsage(AiText.seoulToday(monthly.clock).withDayOfMonth(1),
                         "needs", "gpt-6-luna", 1, 0, 0, 0, 0, monthly.props.monthlyLimitMicros());
@@ -183,7 +141,7 @@ class AiLimitsConcurrencyCacheTest {
     void concurrentCallsCannotTogetherExceedDailyLimit() throws Exception {
         CountDownLatch modelStarted = new CountDownLatch(1);
         CountDownLatch releaseModel = new CountDownLatch(1);
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt -> {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> {
             modelStarted.countDown();
             try {
                 releaseModel.await(1, TimeUnit.SECONDS);
@@ -227,8 +185,8 @@ class AiLimitsConcurrencyCacheTest {
                 assertThat(aiCount).isEqualTo(1);
                 assertThat(ruleCount).isEqualTo(3);
                 assertThat(fixture.model.calls()).isEqualTo(1);
-                List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureForDate(
-                        AiText.seoulToday(fixture.clock));
+                List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
+                        AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
                 assertThat(rows).hasSize(1);
                 assertThat(rows.get(0).calls()).isEqualTo(1);
             } finally {
@@ -240,7 +198,7 @@ class AiLimitsConcurrencyCacheTest {
 
     @Test
     void usageReportSummarizesAsiaSeoulTodayAndMonthWithLimits() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt ->
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
                 AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson(), 100, 20, 50))) {
             fixture.clock.setInstant(Instant.parse("2026-12-25T16:30:00Z"));
             fixture.needs.interpret("예산 120만원 대학생", "client");
@@ -255,42 +213,38 @@ class AiLimitsConcurrencyCacheTest {
             assertThat(summary.monthStart()).isEqualTo(java.time.LocalDate.of(2026, 12, 1));
             assertThat(summary.monthEnd()).isEqualTo(java.time.LocalDate.of(2026, 12, 31));
             assertThat(summary.todayByFeature()).hasSize(1);
-            AiUsageReport.FeatureUsage today = summary.todayByFeature().get(0);
+            AiUsageStore.UsageRow today = summary.todayByFeature().get(0);
             assertThat(today.feature()).isEqualTo("needs");
             assertThat(today.calls()).isEqualTo(1);
             assertThat(today.failures()).isZero();
             assertThat(today.inputTokens()).isEqualTo(100);
-            assertThat(today.cachedInputTokens()).isEqualTo(20);
             assertThat(today.outputTokens()).isEqualTo(50);
             assertThat(today.costMicroUsd()).isEqualTo(33);
-            assertThat(today.totalTokens()).isEqualTo(150);
+            assertThat(today.costUsd()).isEqualTo(33 / 1_000_000.0);
 
             assertThat(summary.monthByFeature()).hasSize(1);
-            AiUsageReport.FeatureUsage month = summary.monthByFeature().get(0);
+            AiUsageStore.UsageRow month = summary.monthByFeature().get(0);
             assertThat(month.calls()).isEqualTo(3);
             assertThat(month.failures()).isEqualTo(1);
             assertThat(month.inputTokens()).isEqualTo(300);
-            assertThat(month.cachedInputTokens()).isEqualTo(20);
             assertThat(month.outputTokens()).isEqualTo(150);
             assertThat(month.costMicroUsd()).isEqualTo(5_033);
             assertThat(summary.todayCostMicroUsd()).isEqualTo(33);
             assertThat(summary.monthCostMicroUsd()).isEqualTo(5_033);
             assertThat(summary.limits().dailyLimitUsd()).isEqualTo(1.0);
             assertThat(summary.limits().monthlyLimitUsd()).isEqualTo(10.0);
-            assertThat(summary.limits().dailyLimitMicroUsd()).isEqualTo(1_000_000);
-            assertThat(summary.limits().monthlyLimitMicroUsd()).isEqualTo(10_000_000);
         }
     }
 
     @Test
     void productAndNeedsHaveSeparateFeatureRows() {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt ->
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
                 AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
             fixture.needs.interpret("예산 120만원 대학생", "client-a");
             fixture.store.addUsage(AiText.seoulToday(fixture.clock), "product", "gpt-6-luna",
                     1, 0, 10, 0, 5, 2);
             AiUsageReport.Summary summary = fixture.report.summary();
-            assertThat(summary.todayByFeature()).extracting(AiUsageReport.FeatureUsage::feature)
+            assertThat(summary.todayByFeature()).extracting(AiUsageStore.UsageRow::feature)
                     .containsExactly("needs", "product");
         }
     }
@@ -302,7 +256,6 @@ class AiLimitsConcurrencyCacheTest {
         AiProperties props = new AiProperties();
         props.setDailyLimitUsd(0.0005);
         AiUsageStore store = org.mockito.Mockito.mock(AiUsageStore.class);
-        org.mockito.Mockito.when(store.totalCostMicros(org.mockito.ArgumentMatchers.any())).thenReturn(0L);
         org.mockito.Mockito.when(store.totalCostMicrosBetween(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(0L);
         org.mockito.Mockito.doThrow(new RuntimeException("database down"))

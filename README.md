@@ -69,10 +69,10 @@ PostgreSQL/Flyway 통합 테스트는 `POSTGRES_INTEGRATION_TESTS=true`와 `POST
 ```bash
 export LAPTOPGG_AI_ENABLED=true
 export OPENAI_API_KEY=<OpenAI API 키>
-# 선택: LAPTOPGG_AI_MODEL, LAPTOPGG_AI_DAILY_LIMIT_USD(기본 1), LAPTOPGG_AI_MONTHLY_LIMIT_USD(기본 10)
+# 선택: LAPTOPGG_AI_MODEL, LAPTOPGG_AI_TIMEOUT(기본 5s), LAPTOPGG_AI_MAX_COMPLETION_TOKENS(기본 400), LAPTOPGG_AI_REASONING_EFFORT(기본 none), LAPTOPGG_AI_DAILY_LIMIT_USD(기본 1), LAPTOPGG_AI_MONTHLY_LIMIT_USD(기본 10)
 ```
 
-AI는 문장을 조건으로 바꾸는 보조 기능이며, 키·한도·장애 시 규칙 해석으로 떨어진다. 응답은 서버에서 검증하며 상품·가격·사양·순위는 AI 응답에서 가져오지 않는다. 실제 병합 기준은 용도·휴대 빈도·운영체제·우선순위 등에서 AI 값이 우선하고, 예산은 규칙이 우선한다. 최대 무게·최소 RAM·최소 저장 공간·화면 크기·프로그램 목록은 규칙만으로 정하고 AI에 묻지 않는다. 문장에 윈도우만 언급하면 윈도우 포함 제품만 허용하고, 프리도스 수용·윈도우 직접 설치·윈도우 라이선스(제품키) 보유 등 근거가 분명할 때만 `WINDOWS_SELF_INSTALL`을 함께 허용한다. AI가 근거 없이 `WINDOWS_SELF_INSTALL`을 돌려줘도 서버에서 제거하고, 남은 목록이 없으면 규칙 해석 값을 쓴다. 상품 문구를 해석하는 AI 호출은 없앴다.
+AI는 문장을 조건으로 바꾸는 보조 기능이며, Spring AI나 OpenAI SDK 없이 `POST https://api.openai.com/v1/chat/completions`를 JDK `HttpClient`로 한 번만 호출한다. 요청 본문의 `store`는 항상 `false`라 사용자 문장을 OpenAI에 저장하지 않는다. 키·한도·장애 시 규칙 해석으로 떨어지며, 호출이 실패하거나 응답이 비어 있거나 거절·잘림·JSON 아님·200 아님·시간 초과면 재시도하지 않는다. 제한 시간(기본 5초)은 응답 본문을 다 받을 때까지 전체에 걸린다. 응답은 서버에서 검증하며 상품·가격·사양·순위는 AI 응답에서 가져오지 않는다. 실제 병합 기준은 용도·휴대 빈도·운영체제·우선순위 등에서 AI 값이 우선하고, 예산은 규칙이 우선한다. 최대 무게·최소 RAM·최소 저장 공간·화면 크기 범위는 규칙만으로 정하고 AI에 묻지 않는다. 문장에 윈도우만 언급하면 윈도우 포함 제품만 허용하고, 프리도스 수용·윈도우 직접 설치·윈도우 라이선스(제품키) 보유 등 근거가 분명할 때만 `WINDOWS_SELF_INSTALL`을 함께 허용한다. AI가 근거 없이 `WINDOWS_SELF_INSTALL`을 돌려줘도 서버에서 제거하고, 남은 목록이 없으면 규칙 해석 값을 쓴다. 상품 문구를 해석하는 AI 호출은 없앴다. 키·사용자 문장·응답 본문은 로그에 남기지 않고, 호출 요약과 실패 시 예외 종류 이름 또는 HTTP 상태 숫자만 남긴다.
 
 ## 문서
 

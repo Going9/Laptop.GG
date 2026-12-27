@@ -42,7 +42,7 @@ class HomePageControllerTest {
     void interpretRecordsAiEventAndRedirectsToQuestionCardWhenFieldsMissing() {
         InterpretedNeeds interpreted = new InterpretedNeeds(
                 null, null, List.of(), null, List.of(), null, null,
-                null, null, null, null, null, null, java.util.Set.of(), List.of(),
+                null, null, null, null, null, null, java.util.Set.of(),
                 List.of(Question.BUDGET, Question.PURPOSE, Question.CARRY, Question.OS), Source.AI);
         when(interpreter.interpret(eq("노트북이 필요해요"), any())).thenReturn(interpreted);
         HomePageController controller = new HomePageController(catalog, interpreter, insights);
@@ -63,7 +63,7 @@ class HomePageControllerTest {
                 1_200_000, going9.laptopgg.recommendation.Purpose.DOCUMENT, List.of(),
                 going9.laptopgg.recommendation.Carry.DAILY,
                 List.of(going9.laptopgg.recommendation.OsChoice.WINDOWS_PREINSTALLED),
-                false, null, null, null, null, null, null, null, java.util.Set.of(), List.of(),
+                false, null, null, null, null, null, null, null, java.util.Set.of(),
                 List.of(), Source.AI);
         when(interpreter.interpret(eq("예산 120만원 문서 작업 매일 윈도우"), any())).thenReturn(interpreted);
         HomePageController controller = new HomePageController(catalog, interpreter, insights);
@@ -83,7 +83,7 @@ class HomePageControllerTest {
                 1_200_000, going9.laptopgg.recommendation.Purpose.DOCUMENT, List.of(),
                 going9.laptopgg.recommendation.Carry.DAILY,
                 List.of(going9.laptopgg.recommendation.OsChoice.WINDOWS_PREINSTALLED),
-                false, null, null, null, null, null, null, null, java.util.Set.of(), List.of(),
+                false, null, null, null, null, null, null, null, java.util.Set.of(),
                 List.of(Question.OS), Source.RULES);
         when(interpreter.interpret(eq("규칙 문장"), any())).thenReturn(interpreted);
         HomePageController controller = new HomePageController(catalog, interpreter, insights);

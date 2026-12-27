@@ -24,54 +24,15 @@ public class AiUsageReport {
         YearMonth month = YearMonth.from(today);
         LocalDate monthStart = month.atDay(1);
         LocalDate monthEnd = month.atEndOfMonth();
-        List<FeatureUsage> todayUsage = store.usageByFeatureForDate(today).stream()
-                .map(AiUsageReport::featureUsage)
-                .toList();
-        List<FeatureUsage> monthUsage = store.usageByFeatureBetween(monthStart, monthEnd).stream()
-                .map(AiUsageReport::featureUsage)
-                .toList();
-        Limits limits = new Limits(
-                properties.getDailyLimitUsd(),
-                properties.getMonthlyLimitUsd(),
-                properties.dailyLimitMicros(),
-                properties.monthlyLimitMicros());
+        List<AiUsageStore.UsageRow> todayUsage = store.usageByFeatureBetween(today, today);
+        List<AiUsageStore.UsageRow> monthUsage = store.usageByFeatureBetween(monthStart, monthEnd);
+        Limits limits = new Limits(properties.getDailyLimitUsd(), properties.getMonthlyLimitUsd());
         return new Summary(today, monthStart, monthEnd, todayUsage, monthUsage, limits);
-    }
-
-    private static FeatureUsage featureUsage(AiUsageStore.UsageRow row) {
-        return new FeatureUsage(
-                row.feature(),
-                row.calls(),
-                row.failures(),
-                row.inputTokens(),
-                row.cachedInputTokens(),
-                row.outputTokens(),
-                row.costMicroUsd());
-    }
-
-    public record FeatureUsage(
-            String feature,
-            long calls,
-            long failures,
-            long inputTokens,
-            long cachedInputTokens,
-            long outputTokens,
-            long costMicroUsd
-    ) {
-        public long totalTokens() {
-            return inputTokens + outputTokens;
-        }
-
-        public double costUsd() {
-            return costMicroUsd / 1_000_000.0;
-        }
     }
 
     public record Limits(
             double dailyLimitUsd,
-            double monthlyLimitUsd,
-            long dailyLimitMicroUsd,
-            long monthlyLimitMicroUsd
+            double monthlyLimitUsd
     ) {
     }
 
@@ -79,24 +40,16 @@ public class AiUsageReport {
             LocalDate today,
             LocalDate monthStart,
             LocalDate monthEnd,
-            List<FeatureUsage> todayByFeature,
-            List<FeatureUsage> monthByFeature,
+            List<AiUsageStore.UsageRow> todayByFeature,
+            List<AiUsageStore.UsageRow> monthByFeature,
             Limits limits
     ) {
-        public List<FeatureUsage> todayFeatures() {
-            return todayByFeature;
-        }
-
-        public List<FeatureUsage> monthFeatures() {
-            return monthByFeature;
-        }
-
         public long todayCostMicroUsd() {
-            return todayByFeature.stream().mapToLong(FeatureUsage::costMicroUsd).sum();
+            return todayByFeature.stream().mapToLong(AiUsageStore.UsageRow::costMicroUsd).sum();
         }
 
         public long monthCostMicroUsd() {
-            return monthByFeature.stream().mapToLong(FeatureUsage::costMicroUsd).sum();
+            return monthByFeature.stream().mapToLong(AiUsageStore.UsageRow::costMicroUsd).sum();
         }
     }
 }

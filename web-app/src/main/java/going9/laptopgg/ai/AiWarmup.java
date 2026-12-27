@@ -2,7 +2,6 @@ package going9.laptopgg.ai;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
@@ -19,9 +18,6 @@ class AiWarmup {
             문장에 있는 값만 쓰고 나머지는 null 또는 빈 목록으로 둔다.
             """;
     private static final Logger log = LoggerFactory.getLogger(AiWarmup.class);
-    private static final BeanOutputConverter<AiNeedsDraft> CONVERTER =
-            new BeanOutputConverter<>(AiNeedsDraft.class);
-    private static final String SCHEMA = StrictJsonSchema.fromConverter(CONVERTER);
 
     private final AiClient aiClient;
     private final AtomicBoolean started = new AtomicBoolean();
@@ -45,8 +41,7 @@ class AiWarmup {
                     "warmup",
                     SYSTEM_PROMPT,
                     SENTENCE,
-                    SCHEMA,
-                    CONVERTER,
+                    StrictJsonSchema.SCHEMA,
                     AiProperties.WARMUP_TIMEOUT,
                     false);
         } catch (RuntimeException ex) {
