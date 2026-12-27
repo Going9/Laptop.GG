@@ -12,7 +12,7 @@ final class TextFacts {
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
 
     private static final Pattern BUDGET_RANGE = Pattern.compile(
-            "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만|천)?\\s*원?\\s*(?:~|-|–|—|부터)\\s*"
+            "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만|천)?\\s*원?\\s*(?:~|-|–|—|부터|에서)\\s*"
                     + "(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만|천)?\\s*원?",
             FLAGS);
     private static final Pattern BUDGET_MAN = Pattern.compile(
@@ -30,8 +30,23 @@ final class TextFacts {
                     + MIXED_AMOUNT + "만\\s*원?)", FLAGS);
     private static final Pattern BUDGET_KOREAN = Pattern.compile(
             "(?<![\\d,])([영공일이삼사오육륙칠팔구십백천만]+)\\s*원", FLAGS);
+    private static final Pattern BUDGET_UNITLESS_RANGE = Pattern.compile(
+            "(?<![\\d,.])(\\d{2,4})\\s*(?:에서|~|-|–|—|부터)\\s*(\\d{2,4})(?![\\d,.])", FLAGS);
+    private static final Pattern BUDGET_UNITLESS = Pattern.compile(
+            "(?<![\\d,.])(\\d{2,4})(?![\\d,.])", FLAGS);
+    private static final Pattern BUDGET_UNITLESS_KOREAN = Pattern.compile(
+            "(?<![\\d가-힣])([영공일이삼사오육륙칠팔구십백천]+)(?![\\d가-힣만원])", FLAGS);
+    private static final Pattern SPEC_UNIT_AFTER = Pattern.compile(
+            "^\\s*(?:gb|기가바이트|기가|g(?![a-z])|tb|테라바이트|테라|인치|형|inch|\"|″|kg|킬로그램|킬로|키로|그램|hz|헤르츠|mah|와트|mm|cm|년도|년생|년|화소|만원|만|천원|천|원|%|비트|bit)",
+            FLAGS);
+    private static final Pattern SPEC_UNIT_BEFORE = Pattern.compile(
+            "(?:램|ram|메모리|저장\\s*(?:공간|용량)?|저장소|ssd|하드(?:\\s*디스크)?|디스크|화면|무게|배터리|해상도|주사율|모델|화소|그래픽|gpu|vram|rtx|gtx)\\s*[:=]?\\s*$",
+            FLAGS);
     private static final Pattern BUDGET_CONTEXT = Pattern.compile(
-            "예산|최대|한도|이내|이하|지출|쓸\\s*수|까지", FLAGS);
+            "예산|최대|한도|이내|이하|지출|쓸\\s*수|까지|돈|언더|안쪽|사이|정도|선|미만|내외|쯤|있어요|있음|가격", FLAGS);
+    private static final Pattern REJECTED_SPEC = Pattern.compile(
+            "^\\s*(?:은|는|이|가|도|을|를)?\\s*(?:필요\\s*없|없어도\\s*(?:돼|되|괜찮|상관)?|빼고|말고|제외|싫|안\\s*(?:필요|돼|되)|불필요)",
+            FLAGS);
     private static final Pattern BUDGET_WEAK_CONTEXT = Pattern.compile("가격", FLAGS);
 
     private static final Pattern RAM_CONTEXT_BEFORE = Pattern.compile(
@@ -100,6 +115,12 @@ final class TextFacts {
 
     private static final Pattern WON_UNIT = Pattern.compile(
             "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만원|만\\s+원|천원|천\\s+원|원)", FLAGS);
+    private static final Pattern BUDGET_AMOUNT_DIGITS = Pattern.compile(
+            "(?<![\\d,])(\\d{1,9})(?![\\d,])", FLAGS);
+    private static final Pattern BUDGET_AMOUNT_KOREAN = Pattern.compile(
+            "(?<![0-9가-힣])([영공일이삼사오육륙칠팔구십백천만원]+)", FLAGS);
+    private static final Pattern BUDGET_AMOUNT_MIXED = Pattern.compile(
+            "(?<![0-9가-힣])((?:\\d{1,3}[십백천만])+\\s*원?)", FLAGS);
 
     private TextFacts() {
     }
@@ -125,6 +146,8 @@ final class TextFacts {
         collectKoreanBudget(text, BUDGET_KOREAN, 1, consumed, candidates);
         collectBudget(text, BUDGET_MAN, consumed, candidates, 1);
         collectBudget(text, BUDGET_WON, consumed, candidates, 1);
+        collectUnitlessRange(text, consumed, candidates);
+        collectUnitlessBudget(text, consumed, candidates);
         if (candidates.isEmpty()) {
             return null;
         }
@@ -132,6 +155,104 @@ final class TextFacts {
                 .max(Comparator.comparingInt(BudgetHit::score)
                         .thenComparingInt(candidate -> -candidate.start()))
                 .orElse(null);
+    }
+
+    private static void collectUnitlessRange(
+            String text,
+            boolean[] consumed,
+            List<BudgetHit> candidates
+    ) {
+        Matcher matcher = BUDGET_UNITLESS_RANGE.matcher(text);
+        while (matcher.find()) {
+            if (overlaps(consumed, matcher.start(), matcher.end())) {
+                continue;
+            }
+            Integer lower = parseInteger(matcher.group(1));
+            Integer upper = parseInteger(matcher.group(2));
+            if (lower == null || upper == null
+                    || !validUnitlessMan(lower) || !validUnitlessMan(upper)) {
+                continue;
+            }
+            if (specNumber(text, matcher.start(), matcher.start() + matcher.group(1).length())
+                    || specNumber(text, matcher.end() - matcher.group(2).length(), matcher.end())) {
+                continue;
+            }
+            if (!hasUnitlessBudgetContext(text, matcher.start(), matcher.end())) {
+                continue;
+            }
+            long value = Math.max(lower, upper) * 10_000L;
+            if (!validBudget(value)) {
+                continue;
+            }
+            candidates.add(new BudgetHit(matcher.start(), matcher.end(), (int) value,
+                    budgetScore(text, matcher.start(), matcher.end())));
+            markConsumed(consumed, matcher.start(), matcher.end());
+        }
+    }
+
+    private static void collectUnitlessBudget(
+            String text,
+            boolean[] consumed,
+            List<BudgetHit> candidates
+    ) {
+        Matcher digits = BUDGET_UNITLESS.matcher(text);
+        while (digits.find()) {
+            if (overlaps(consumed, digits.start(), digits.end())) {
+                continue;
+            }
+            Integer number = parseInteger(digits.group(1));
+            if (number == null || !validUnitlessMan(number)) {
+                continue;
+            }
+            if (specNumber(text, digits.start(), digits.end())
+                    || !hasUnitlessBudgetContext(text, digits.start(), digits.end())) {
+                continue;
+            }
+            candidates.add(new BudgetHit(digits.start(), digits.end(), number * 10_000,
+                    budgetScore(text, digits.start(), digits.end())));
+            markConsumed(consumed, digits.start(), digits.end());
+        }
+        Matcher korean = BUDGET_UNITLESS_KOREAN.matcher(text);
+        while (korean.find()) {
+            if (overlaps(consumed, korean.start(), korean.end())) {
+                continue;
+            }
+            Long number = parseKoreanAmount(korean.group(1));
+            if (number == null || number < 40 || number > 1000) {
+                continue;
+            }
+            if (specNumber(text, korean.start(), korean.end())
+                    || !hasUnitlessBudgetContext(text, korean.start(), korean.end())) {
+                continue;
+            }
+            long value = number * 10_000L;
+            if (!validBudget(value)) {
+                continue;
+            }
+            candidates.add(new BudgetHit(korean.start(), korean.end(), (int) value,
+                    budgetScore(text, korean.start(), korean.end())));
+            markConsumed(consumed, korean.start(), korean.end());
+        }
+    }
+
+    private static boolean validUnitlessMan(int number) {
+        return number >= 40 && number <= 1000;
+    }
+
+    private static boolean hasUnitlessBudgetContext(String text, int start, int end) {
+        String around = text.substring(Math.max(0, start - 12), Math.min(text.length(), end + 10));
+        return BUDGET_CONTEXT.matcher(around).find();
+    }
+
+    private static boolean specNumber(String text, int start, int end) {
+        String before = text.substring(Math.max(0, start - 12), start);
+        String after = text.substring(end, Math.min(text.length(), end + 10));
+        return SPEC_UNIT_BEFORE.matcher(before).find() || SPEC_UNIT_AFTER.matcher(after).find();
+    }
+
+    private static boolean rejectedSpec(String text, int end) {
+        String after = text.substring(end, Math.min(text.length(), end + 16));
+        return REJECTED_SPEC.matcher(after).find();
     }
 
     private static void collectBudget(
@@ -301,10 +422,6 @@ final class TextFacts {
         collectNumberPattern(text, RAM_CONTEXT_BEFORE, 1, consumed, hits, 4, 256);
         collectNumberPattern(text, RAM_CONTEXT_AFTER, 1, consumed, hits, 4, 256);
         collectNumberPattern(text, RAM_CONTEXT_BARE, 1, consumed, hits, 4, 256);
-        if (!hits.isEmpty()) {
-            hits.sort(Comparator.comparingInt(NumberHit::start));
-            return hits;
-        }
         Matcher matcher = GB_VALUE.matcher(text);
         while (matcher.find()) {
             if (overlaps(consumed, matcher.start(), matcher.end())) {
@@ -321,6 +438,7 @@ final class TextFacts {
             hits.add(new NumberHit(matcher.start(), matcher.end(), value));
             markConsumed(consumed, matcher.start(), matcher.end());
         }
+        hits.removeIf(hit -> rejectedSpec(text, hit.end()));
         hits.sort(Comparator.comparingInt(NumberHit::start));
         return hits;
     }
@@ -358,6 +476,7 @@ final class TextFacts {
             hits.add(new NumberHit(matcher.start(), matcher.end(), value));
             markConsumed(consumed, matcher.start(), matcher.end());
         }
+        hits.removeIf(hit -> rejectedSpec(text, hit.end()));
         hits.sort(Comparator.comparingInt(NumberHit::start));
         return hits;
     }
@@ -416,7 +535,7 @@ final class TextFacts {
             int end,
             Double value
     ) {
-        if (value == null || value < 0.5 || value > 5.0) {
+        if (value == null || value < 0.5 || value > 5.0 || rejectedSpec(text, end)) {
             return;
         }
         String after = text.substring(end, Math.min(text.length(), end + 8));
@@ -542,6 +661,71 @@ final class TextFacts {
             }
         }
         return false;
+    }
+
+    static boolean hasBudgetAmount(String text, long won) {
+        if (text == null || won <= 0) {
+            return false;
+        }
+        if (hasWonUnit(text, won)) {
+            return true;
+        }
+        Matcher digits = BUDGET_AMOUNT_DIGITS.matcher(text);
+        while (digits.find()) {
+            if (specNumber(text, digits.start(), digits.end())) {
+                continue;
+            }
+            Long parsed = parseLong(digits.group(1).replace(",", ""));
+            if (parsed != null && matchesAmount(digits.group(1), parsed, won)) {
+                return true;
+            }
+        }
+        Matcher mixed = BUDGET_AMOUNT_MIXED.matcher(text);
+        while (mixed.find()) {
+            if (specNumber(text, mixed.start(), mixed.end())) {
+                continue;
+            }
+            String raw = mixed.group(1);
+            Long parsed = parseKoreanAmount(raw);
+            if (parsed != null && matchesAmount(raw, parsed, won)) {
+                return true;
+            }
+        }
+        Matcher korean = BUDGET_AMOUNT_KOREAN.matcher(text);
+        while (korean.find()) {
+            if (specNumber(text, korean.start(), korean.end())) {
+                continue;
+            }
+            String raw = korean.group(1);
+            for (int attempt = 0; attempt <= 2 && !raw.isEmpty(); attempt++) {
+                Long parsed = parseKoreanAmount(raw);
+                if (parsed != null && matchesAmount(raw, parsed, won)) {
+                    return true;
+                }
+                char last = raw.charAt(raw.length() - 1);
+                if ("이가는은도을를".indexOf(last) < 0) {
+                    break;
+                }
+                raw = raw.substring(0, raw.length() - 1);
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesAmount(String raw, long parsed, long won) {
+        if (parsed == won) {
+            return true;
+        }
+        boolean hasUnit = raw.contains("만") || raw.contains("원");
+        return !hasUnit && parsed >= 40 && parsed <= 1000 && parsed * 10_000L == won;
+    }
+
+    private static Long parseLong(String raw) {
+        try {
+            return Long.valueOf(raw);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private static void markConsumed(boolean[] consumed, int start, int end) {

@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -19,48 +20,115 @@ final class NeedsRules {
     private static final Pattern MUST = Pattern.compile("꼭|무조건|필수|반드시|절대");
 
     private static final Map<Purpose, List<String>> PURPOSE_KEYWORDS = new LinkedHashMap<>();
+    private static final Map<Purpose, List<String>> MAJOR_KEYWORDS = new LinkedHashMap<>();
+    private static final Map<Purpose, List<String>> PURPOSE_PATTERNS = new LinkedHashMap<>();
+    private static final Set<String> GENERIC_STUDENT_KEYWORDS = Set.of(
+            "학생", "대학생", "대학교", "대학", "학교");
+    private static final List<KeywordRule> KEYWORD_RULES = new ArrayList<>();
 
     static {
         PURPOSE_KEYWORDS.put(Purpose.DOCUMENT, List.of(
                 "문서", "과제", "인강", "사무", "오피스", "엑셀", "파워포인트", "ppt",
                 "워드프로세서", "워드", "한글", "대학생", "대학교", "대학", "학생", "학교",
-                "강의", "수업", "논문", "숙제", "레포트", "보고서", "업무", "재택근무"));
+                "강의", "수업", "논문", "숙제", "레포트", "보고서", "업무", "재택근무",
+                "넷플릭스", "넷플", "왓챠", "티빙", "화상통화", "화상회의"));
         PURPOSE_KEYWORDS.put(Purpose.CODING, List.of(
                 "개발", "코딩", "프로그래밍", "프로그래머", "파이썬", "python", "자바",
                 "java", "자바스크립트", "javascript", "인텔리제이", "intellij", "vscode",
-                "vs code", "백엔드", "프론트엔드", "웹개발", "앱개발", "알고리즘",
-                "자료구조", "도커", "소프트웨어", "컴퓨터공학", "깃", "git"));
+                "vs code", "이클립스", "eclipse", "백엔드", "프론트엔드", "웹개발", "앱개발",
+                "알고리즘", "자료구조", "도커", "소프트웨어", "컴퓨터공학", "깃", "git",
+                "깃허브", "github", "코틀린", "kotlin", "c언어", "sql", "데이터베이스",
+                "안드로이드 스튜디오", "xcode"));
         PURPOSE_KEYWORDS.put(Purpose.PHOTO_DESIGN, List.of(
-                "포토샵", "photoshop", "디자인", "그래픽", "일러스트", "illustrator",
-                "피그마", "figma", "사진", "이미지 편집", "인디자인", "indesign",
-                "라이트룸", "lightroom"));
+                "포토샵", "photoshop", "포샵", "디자인", "그래픽", "일러스트", "일러",
+                "illustrator", "피그마", "figma", "사진", "이미지 편집", "인디자인",
+                "indesign", "라이트룸", "lightroom", "클립스튜디오", "클립 스튜디오"));
         PURPOSE_KEYWORDS.put(Purpose.VIDEO_EDIT, List.of(
-                "영상", "프리미어", "premiere", "동영상", "유튜브", "youtube",
-                "애프터이펙트", "after effects", "파이널컷", "final cut", "다빈치",
-                "davinci", "컷편집"));
+                "영상", "프리미어", "premiere", "애펙", "애프터이펙트", "after effects",
+                "동영상", "파이널컷", "final cut", "다빈치", "davinci", "컷편집"));
         PURPOSE_KEYWORDS.put(Purpose.LIGHT_GAME, List.of(
-                "롤", "발로란트", "valorant", "오버워치", "overwatch",
-                "리그오브레전드", "league of legends", "lol", "마인크래프트"));
+                "롤", "발로란트", "valorant", "오버워치", "overwatch", "옵치",
+                "리그오브레전드", "league of legends", "lol", "마인크래프트",
+                "메이플", "메이플스토리", "피파", "피파온라인", "fc온라인", "fc 온라인",
+                "서든", "서든어택", "스타크래프트", "롤체", "마크"));
         PURPOSE_KEYWORDS.put(Purpose.HEAVY_GAME, List.of(
                 "스팀", "steam", "배그", "배틀그라운드", "pubg", "사이버펑크",
                 "cyberpunk", "고사양 게임", "3a", "aaa", "엘든링", "레드데드",
-                "어쌔신 크리드", "콜오브듀티", "배틀필드", "디아블로", "월드오브워크래프트"));
+                "어쌔신 크리드", "어쌔신", "콜오브듀티", "배틀필드", "디아블로", "디아",
+                "월드오브워크래프트", "로스트아크", "로아", "몬스터헌터", "몬헌",
+                "검은사막", "스팀게임", "스팀 대작"));
         PURPOSE_KEYWORDS.put(Purpose.CAD_3D, List.of(
                 "캐드", "cad", "오토캐드", "autocad", "블렌더", "blender", "3d", "3디",
                 "모델링", "스케치업", "sketchup", "지브러시", "zbrush", "루미온",
-                "렌더링", "설계"));
+                "렌더링", "설계", "솔리드웍스", "솔웍", "카티아", "catia", "인벤터",
+                "레빗", "revit", "3ds max", "3ds", "퓨전360", "퓨전 360"));
+
+        MAJOR_KEYWORDS.put(Purpose.CAD_3D, List.of(
+                "건축", "건축과", "건축학", "건축공학", "기계과", "기계공학", "기계설계",
+                "기계 전공", "인테리어", "인테리어디자인", "인테리어 디자인", "인테리어 디자이너", "인테리어디자이너", "토목", "토목공학", "산업디자인",
+                "제품디자인", "금형", "자동차과", "항공공학", "조선공학", "모델러",
+                "화학공학", "전기과", "전자과"));
+        MAJOR_KEYWORDS.put(Purpose.CODING, List.of(
+                "컴공", "컴퓨터공학", "컴퓨터학", "컴퓨터과", "컴퓨터과학", "소프트웨어과",
+                "소프트웨어학과", "소프트웨어공학", "개발자", "프로그래머", "앱개발자",
+                "웹개발자", "데이터 분석가", "데이터분석", "데이터 사이언스", "데이터과학",
+                "전산과", "정보통신", "ai"));
+        MAJOR_KEYWORDS.put(Purpose.PHOTO_DESIGN, List.of(
+                "웹툰", "시각디자인", "만화가", "만화", "사진작가", "사진과", "사진학",
+                "그래픽 디자이너", "그래픽디자이너", "디자이너", "일러스트레이터", "편집디자인"));
+        MAJOR_KEYWORDS.put(Purpose.VIDEO_EDIT, List.of(
+                "영상과", "영상학", "영화과", "유튜버", "편집자", "영상 편집자", "크리에이터",
+                "촬영감독"));
+        MAJOR_KEYWORDS.put(Purpose.DOCUMENT, List.of(
+                "의대", "의학과", "의예과", "간호과", "간호학과", "간호대", "간호사",
+                "법대", "법학과", "법학", "로스쿨", "변호사", "경영학과", "경영학", "경영",
+                "번역가", "번역학", "번역", "통역", "경리", "회계", "세무", "공무원",
+                "공직", "교사", "선생님", "교수", "강사", "사무직", "비서", "행정직",
+                "행정", "마케팅", "영업", "약대", "치대", "수의대", "사서", "은행원"));
+
+        PURPOSE_PATTERNS.put(Purpose.DOCUMENT, List.of(
+                "(?:유튜브|youtube)(?![^.!?。\\n]{0,12}(?:편집|찍|촬영|올리|제작|크리에이터|채널))"));
+        PURPOSE_PATTERNS.put(Purpose.VIDEO_EDIT, List.of(
+                "(?:유튜브|youtube)[^.!?。\\n]{0,12}(?:편집|찍|촬영|올리|제작|크리에이터)"));
+
+        for (Map.Entry<Purpose, List<String>> entry : PURPOSE_KEYWORDS.entrySet()) {
+            for (String keyword : entry.getValue()) {
+                addKeywordRule(entry.getKey(), keyword, false, KEYWORD_RULES);
+            }
+        }
+        for (Map.Entry<Purpose, List<String>> entry : MAJOR_KEYWORDS.entrySet()) {
+            for (String keyword : entry.getValue()) {
+                addKeywordRule(entry.getKey(), keyword, true, KEYWORD_RULES);
+            }
+        }
+        for (Map.Entry<Purpose, List<String>> entry : PURPOSE_PATTERNS.entrySet()) {
+            for (String regex : entry.getValue()) {
+                KEYWORD_RULES.add(new KeywordRule(entry.getKey(), null,
+                        Pattern.compile(regex, Pattern.CASE_INSENSITIVE), false, false));
+            }
+        }
     }
 
     private static final Pattern HOME_CARRY = Pattern.compile(
-            "집에서만|집에서\\s*주로|주로\\s*집에서|재택|이동\\s*없이|외부\\s*이동\\s*없이|거의\\s*집에서",
+            "집에서만|집에서\\s*주로|주로\\s*집에서|재택|이동\\s*없이|외부\\s*이동\\s*없이|거의\\s*집에서"
+                    + "|책상에\\s*(?:고정|두|둘|놓)|고정해서|고정용"
+                    + "|휴대\\s*(?:를\\s*)?(?:안\\s*(?:하|해|함)|하지\\s*않|불필요)"
+                    + "|(?:들고|가지고)\\s*(?:다니지\\s*않|안\\s*다니)"
+                    + "|집에\\s*(?:두고|둘|놓고|놓을)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern DAILY_CARRY = Pattern.compile(
-            "통학|출퇴근|등교|출근|매일\\s*[^.!?。\\n]{0,12}(?:이동|들고|가지고|휴대|가방|다니|등교|통학|출퇴근)",
+            "통학|출퇴근|등교|출근|왔다\\s*갔다"
+                    + "|매일\\s*[^.!?。\\n]{0,12}(?:이동|들고|가지고|휴대|가방|다니|등교|통학|출퇴근)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern SOMETIMES_CARRY = Pattern.compile(
-            "가끔[^.!?。\\n]{0,25}(?:들고|가지고|이동|휴대|외출|출장|여행|가방|다니|다님|등교|통학|나가|외부)"
-                    + "|(?:들고|가지고|이동|휴대|외출|출장|여행|가방|다니|다님|등교|통학|나가|외부)"
-                    + "[^.!?。\\n]{0,25}가끔",
+            "가끔[^.!?。\\n]{0,25}(?:들고|가지고|이동|휴대|외출|출장|여행|가방|다니|다님|등교|통학|나가|외부|카페|도서관|야외)"
+                    + "|(?:들고|가지고|이동|휴대|외출|출장|여행|가방|다니|다님|등교|통학|나가|외부|카페|도서관|야외)"
+                    + "[^.!?。\\n]{0,25}가끔"
+                    + "|출장"
+                    + "|(?:한\\s*달|1\\s*달|한달|일주일|1\\s*주|매달|매주|한\\s*주)"
+                    + "[^.!?。\\n]{0,12}(?:한|두|두어|두세|서너|몇|1|2|3|4)\\s*번"
+                    + "|(?:두어|한두|두세|서너)\\s*번"
+                    + "[^.!?。\\n]{0,15}(?:들고|가지고|이동|휴대|외출|출장|여행|가방|다니|나가|카페|도서관|야외)",
             Pattern.CASE_INSENSITIVE);
 
     private static final Pattern WINDOWS = Pattern.compile(
@@ -118,6 +186,10 @@ final class NeedsRules {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern BALANCED_PRIORITY = Pattern.compile(
             "균형|밸런스|무난하게", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NEGATED_ACTIVITY = Pattern.compile(
+            "(?:안|못)\\s*(?:하|해|함|하고|하지|할|돌|쓰|씀|써|사용|봄|보|볼|봐|찍|켜|돌리|배우|됨|되|나|쓸|누|씁|작업|편집|설치|합|한|싶|원|좋|필요)"
+                    + "|필요\\s*없|말고|빼고|제외|싫|하지\\s*않|안\\s*함|안\\s*해|못\\s*씀|안\\s*씀|안\\s*돌|못\\s*쓰|못\\s*하",
+            Pattern.CASE_INSENSITIVE);
 
     private NeedsRules() {
     }
@@ -127,26 +199,11 @@ final class NeedsRules {
         TextFacts.BudgetHit budgetHit = TextFacts.findBudget(text);
         Integer budget = budgetHit == null ? null : budgetHit.value();
 
-        LinkedHashMap<Purpose, Integer> purposeFirst = new LinkedHashMap<>();
-        for (Map.Entry<Purpose, List<String>> entry : PURPOSE_KEYWORDS.entrySet()) {
-            int first = Integer.MAX_VALUE;
-            for (String keyword : entry.getValue()) {
-                int index = findKeyword(lower, keyword);
-                if (index >= 0 && index < first) {
-                    first = index;
-                }
-            }
-            if (first != Integer.MAX_VALUE) {
-                purposeFirst.put(entry.getKey(), first);
-            }
-        }
-        List<Map.Entry<Purpose, Integer>> orderedPurposes = new ArrayList<>(purposeFirst.entrySet());
-        orderedPurposes.sort(Comparator.comparingInt((Map.Entry<Purpose, Integer> entry) -> entry.getValue())
-                .thenComparingInt(entry -> entry.getKey().ordinal()));
-        Purpose primary = orderedPurposes.isEmpty() ? null : orderedPurposes.get(0).getKey();
-        List<Purpose> secondary = orderedPurposes.stream()
+        List<Purpose> purposes = purposeOrder(collectPurposeHits(text, lower));
+        applyPrimaryOverride(purposes);
+        Purpose primary = purposes.isEmpty() ? null : purposes.get(0);
+        List<Purpose> secondary = purposes.stream()
                 .skip(1)
-                .map(Map.Entry::getKey)
                 .filter(purpose -> purpose != primary)
                 .toList();
 
@@ -239,21 +296,21 @@ final class NeedsRules {
     }
 
     private static Carry interpretCarry(String text) {
-        if (HOME_CARRY.matcher(text).find()) {
-            return Carry.HOME;
-        }
         if (DAILY_CARRY.matcher(text).find()) {
             return Carry.DAILY;
         }
         if (SOMETIMES_CARRY.matcher(text).find()) {
             return Carry.SOMETIMES;
         }
+        if (HOME_CARRY.matcher(text).find()) {
+            return Carry.HOME;
+        }
         return null;
     }
 
     private static List<OsChoice> interpretOs(String text) {
         LinkedHashSet<OsChoice> choices = new LinkedHashSet<>();
-        boolean windows = WINDOWS.matcher(text).find();
+        boolean windows = hasAllowedWindows(text);
 
         if (hasAllowedMac(text)) {
             choices.add(OsChoice.MACOS);
@@ -300,9 +357,17 @@ final class NeedsRules {
     }
 
     private static boolean hasAllowedMac(String text) {
-        Matcher mac = MAC.matcher(text);
-        while (mac.find()) {
-            String after = windowAround(text, mac.end(), mac.end(), 0, 12);
+        return hasUnrejected(text, MAC);
+    }
+
+    private static boolean hasAllowedWindows(String text) {
+        return hasUnrejected(text, WINDOWS);
+    }
+
+    private static boolean hasUnrejected(String text, Pattern pattern) {
+        Matcher matcher = pattern.matcher(text);
+        while (matcher.find()) {
+            String after = windowAround(text, matcher.end(), matcher.end(), 0, 12);
             if (!MAC_REJECT.matcher(after).find()) {
                 return true;
             }
@@ -416,29 +481,155 @@ final class NeedsRules {
         return true;
     }
 
-    private static int findKeyword(String lowerText, String keyword) {
-        String lowerKeyword = keyword.toLowerCase(Locale.ROOT);
-        if (lowerKeyword.equals("롤")) {
-            return findRegex(lowerText, "(?<![가-힣])롤(?!러|링|백)");
+    private static void addKeywordRule(
+            Purpose purpose,
+            String rawKeyword,
+            boolean major,
+            List<KeywordRule> target
+    ) {
+        String keyword = rawKeyword.toLowerCase(Locale.ROOT);
+        boolean generic = !major && GENERIC_STUDENT_KEYWORDS.contains(keyword);
+        if (keyword.equals("롤")) {
+            target.add(new KeywordRule(purpose, null,
+                    Pattern.compile("(?<![가-힣])롤(?!러|링|백)"), major, generic));
+        } else if (keyword.equals("워드")) {
+            target.add(new KeywordRule(purpose, null,
+                    Pattern.compile("(?<!패스)워드"), major, generic));
+        } else if (keyword.equals("cad")) {
+            target.add(new KeywordRule(purpose, null,
+                    Pattern.compile("(?<![a-z])cad(?![a-z])", Pattern.CASE_INSENSITIVE), major, generic));
+        } else if (keyword.equals("lol")) {
+            target.add(new KeywordRule(purpose, null,
+                    Pattern.compile("(?<![a-z])lol(?![a-z])", Pattern.CASE_INSENSITIVE), major, generic));
+        } else if (keyword.equals("마크")) {
+            target.add(new KeywordRule(purpose, null,
+                    Pattern.compile("(?<!북)마크(?!(?:업|다운|저|로|크))"), major, generic));
+        } else if (keyword.chars().allMatch(ch -> ch < 128 && (Character.isLetterOrDigit(ch) || ch == ' '))) {
+            target.add(new KeywordRule(purpose, null,
+                    Pattern.compile("(?<![a-z0-9])" + Pattern.quote(keyword) + "(?![a-z0-9])",
+                            Pattern.CASE_INSENSITIVE), major, generic));
+        } else {
+            target.add(new KeywordRule(purpose, keyword, null, major, generic));
         }
-        if (lowerKeyword.equals("워드")) {
-            return findRegex(lowerText, "(?<!패스)워드");
-        }
-        if (lowerKeyword.equals("cad")) {
-            return findRegex(lowerText, "(?<![a-z])cad(?![a-z])");
-        }
-        if (lowerKeyword.equals("lol")) {
-            return findRegex(lowerText, "(?<![a-z])lol(?![a-z])");
-        }
-        if (lowerKeyword.chars().allMatch(ch -> ch < 128 && (Character.isLetterOrDigit(ch) || ch == ' '))) {
-            return findRegex(lowerText, "(?<![a-z0-9])" + Pattern.quote(lowerKeyword) + "(?![a-z0-9])");
-        }
-        return lowerText.indexOf(lowerKeyword);
     }
 
-    private static int findRegex(String text, String regex) {
-        Matcher matcher = Pattern.compile(regex).matcher(text);
-        return matcher.find() ? matcher.start() : -1;
+    private static List<PurposeHit> collectPurposeHits(String text, String lower) {
+        List<PurposeHit> raw = new ArrayList<>();
+        for (KeywordRule rule : KEYWORD_RULES) {
+            rule.collect(text, lower, raw);
+        }
+        raw.sort(Comparator.comparingInt(PurposeHit::start).thenComparingInt(PurposeHit::end));
+        List<PurposeHit> hits = new ArrayList<>();
+        for (int i = 0; i < raw.size(); i++) {
+            PurposeHit hit = raw.get(i);
+            int nextStart = text.length();
+            for (int j = i + 1; j < raw.size(); j++) {
+                int candidate = raw.get(j).start();
+                if (candidate >= hit.end()) {
+                    nextStart = candidate;
+                    break;
+                }
+            }
+            if (!isNegated(text, hit.end(), nextStart)) {
+                hits.add(hit);
+            }
+        }
+        hits.removeIf(hit -> hits.stream().anyMatch(other -> other.purpose() != hit.purpose()
+                && other.start() <= hit.start() && other.end() >= hit.end()
+                && other.end() - other.start() > hit.end() - hit.start()));
+        return hits;
+    }
+
+    private static boolean isNegated(String text, int from, int nextStart) {
+        int end = Math.min(text.length(), Math.min(nextStart, from + 18));
+        while (end > from && clauseBoundary(text.charAt(end - 1))) {
+            end--;
+        }
+        return end > from && NEGATED_ACTIVITY.matcher(text.substring(from, end)).find();
+    }
+
+    private static List<Purpose> purposeOrder(List<PurposeHit> hits) {
+        if (hits.isEmpty()) {
+            return List.of();
+        }
+        boolean hasMajor = hits.stream().anyMatch(PurposeHit::major);
+        if (!hasMajor) {
+            return new ArrayList<>(orderedPurposes(minStart(hits)));
+        }
+        List<PurposeHit> active = hits.stream().filter(hit -> !hit.generic()).toList();
+        if (active.isEmpty()) {
+            active = hits;
+        }
+        Map<Purpose, Integer> explicit = minStart(active.stream().filter(hit -> !hit.major()).toList());
+        Map<Purpose, Integer> major = minStart(active.stream().filter(PurposeHit::major).toList());
+        List<Purpose> purposes = new ArrayList<>();
+        for (Map.Entry<Purpose, Integer> entry : orderedEntries(explicit)) {
+            purposes.add(entry.getKey());
+        }
+        for (Map.Entry<Purpose, Integer> entry : orderedEntries(major)) {
+            if (!purposes.contains(entry.getKey())) {
+                purposes.add(entry.getKey());
+            }
+        }
+        return purposes;
+    }
+
+    private static Map<Purpose, Integer> minStart(List<PurposeHit> hits) {
+        LinkedHashMap<Purpose, Integer> first = new LinkedHashMap<>();
+        for (PurposeHit hit : hits) {
+            first.merge(hit.purpose(), hit.start(), Math::min);
+        }
+        return first;
+    }
+
+    private static List<Purpose> orderedPurposes(Map<Purpose, Integer> first) {
+        return orderedEntries(first).stream().map(Map.Entry::getKey).toList();
+    }
+
+    private static List<Map.Entry<Purpose, Integer>> orderedEntries(Map<Purpose, Integer> first) {
+        List<Map.Entry<Purpose, Integer>> entries = new ArrayList<>(first.entrySet());
+        entries.sort(Comparator.comparingInt((Map.Entry<Purpose, Integer> entry) -> entry.getValue())
+                .thenComparingInt(entry -> entry.getKey().ordinal()));
+        return entries;
+    }
+
+    private static void applyPrimaryOverride(List<Purpose> purposes) {
+        if (purposes.contains(Purpose.HEAVY_GAME) && purposes.contains(Purpose.LIGHT_GAME)) {
+            moveToFront(purposes, Purpose.HEAVY_GAME);
+        }
+        if (purposes.contains(Purpose.CODING) && purposes.contains(Purpose.DOCUMENT)) {
+            moveToFront(purposes, Purpose.CODING);
+        }
+    }
+
+    private static void moveToFront(List<Purpose> purposes, Purpose purpose) {
+        if (purposes instanceof ArrayList<Purpose> list && list.remove(purpose)) {
+            list.add(0, purpose);
+        }
+    }
+
+    private record KeywordRule(Purpose purpose, String literal, Pattern pattern, boolean major, boolean generic) {
+        void collect(String text, String lower, List<PurposeHit> hits) {
+            if (literal != null) {
+                int from = 0;
+                while (from <= lower.length()) {
+                    int index = lower.indexOf(literal, from);
+                    if (index < 0) {
+                        break;
+                    }
+                    hits.add(new PurposeHit(purpose, index, index + literal.length(), major, generic));
+                    from = index + Math.max(1, literal.length());
+                }
+                return;
+            }
+            Matcher matcher = pattern.matcher(text);
+            while (matcher.find()) {
+                hits.add(new PurposeHit(purpose, matcher.start(), matcher.end(), major, generic));
+            }
+        }
+    }
+
+    private record PurposeHit(Purpose purpose, int start, int end, boolean major, boolean generic) {
     }
 
     private record PriorityMatch(int index, Priority priority) {

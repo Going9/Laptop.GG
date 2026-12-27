@@ -166,4 +166,22 @@ class FasterInterpretTest {
                 .filter(message -> message.startsWith("AI call:"))
                 .toList();
     }
+
+    @Test
+    void interpretsFiveHundredCharactersWithinFiftyMilliseconds() {
+        String sample = "롤과 배그, 포토샵과 프리미어, 유튜브 편집, 예산은 150만원, "
+                + "학교 왔다갔다, 윈도우 말고 맥북, 램 16GB, 저장공간 512GB, 1.5kg, 14인치 ";
+        StringBuilder builder = new StringBuilder();
+        while (builder.length() < 500) {
+            builder.append(sample);
+        }
+        String text = builder.substring(0, 500);
+        for (int i = 0; i < 5; i++) {
+            NeedsRules.interpret(text);
+        }
+        long started = System.nanoTime();
+        NeedsRules.interpret(text);
+        long elapsedMillis = (System.nanoTime() - started) / 1_000_000;
+        assertThat(elapsedMillis).isLessThan(50);
+    }
 }

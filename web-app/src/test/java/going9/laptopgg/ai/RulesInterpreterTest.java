@@ -294,4 +294,94 @@ class RulesInterpreterTest {
                     .isEqualTo(Source.RULES);
         }
     }
+
+    @Test
+    void interpretsMajorsAndJobsWithoutStatedTasks() {
+        assertThat(NeedsRules.interpret("토목공학과 3학년").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
+        assertThat(NeedsRules.interpret("인테리어 디자이너").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
+        assertThat(NeedsRules.interpret("인테리어 디자이너").secondaryPurposes()).isEmpty();
+        assertThat(NeedsRules.interpret("소프트웨어학과 4학년").primaryPurpose()).isEqualTo(Purpose.CODING);
+        assertThat(NeedsRules.interpret("컴퓨터공학과 2학년").primaryPurpose()).isEqualTo(Purpose.CODING);
+        assertThat(NeedsRules.interpret("만화가 지망생").primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(NeedsRules.interpret("유튜버 준비 중").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("편집자 지망생").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("간호학과 신입생").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("법학과 학생").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("경영학과 복학생").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("공무원 준비생").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("경리 일하고 있어요").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+    }
+
+    @Test
+    void interpretsGameAndProgramNamesAndAbbreviations() {
+        assertThat(NeedsRules.interpret("로아랑 디아블로4").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+        assertThat(NeedsRules.interpret("몬헌 돌려요").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+        assertThat(NeedsRules.interpret("메이플이랑 피파").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("옵치 한 판").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("마크 서버 돌려요").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("솔웍이랑 카티아").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
+        assertThat(NeedsRules.interpret("애펙이랑 프리미어").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("포샵으로 보정해요").primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(NeedsRules.interpret("일러로 작업해요").primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+    }
+
+    @Test
+    void excludesNegatedActivitiesAndUsesRemainingOnes() {
+        InterpretedNeeds codingOnly = NeedsRules.interpret("코딩은 안 하고 영상 편집만 해요");
+        assertThat(codingOnly.primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(codingOnly.secondaryPurposes()).isEmpty();
+
+        InterpretedNeeds videoOff = NeedsRules.interpret("영상 편집 말고 코딩만 해요");
+        assertThat(videoOff.primaryPurpose()).isEqualTo(Purpose.CODING);
+        assertThat(videoOff.secondaryPurposes()).isEmpty();
+
+        assertThat(NeedsRules.interpret("롤은 안 해요").primaryPurpose()).isNull();
+        assertThat(NeedsRules.interpret("윈도우 말고 맥 OS로").allowedOs())
+                .containsExactly(OsChoice.MACOS);
+    }
+
+    @Test
+    void separatesViewingFromEditing() {
+        assertThat(NeedsRules.interpret("넷플릭스 보는 용").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("화상통화 자주 해요").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("유튜브를 찍어요").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("유튜브 편집해요").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("유튜브 보는 용").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+    }
+
+    @Test
+    void interpretsUnitlessBudgetsOnlyWithBudgetContext() {
+        assertThat(NeedsRules.interpret("예산 180").budgetWon()).isEqualTo(1_800_000);
+        assertThat(NeedsRules.interpret("최대 160").budgetWon()).isEqualTo(1_600_000);
+        assertThat(NeedsRules.interpret("100에서 140 사이").budgetWon()).isEqualTo(1_400_000);
+        assertThat(NeedsRules.interpret("150 안쪽").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("이백 언더").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("120에서 160만원까지").budgetWon()).isEqualTo(1_600_000);
+
+        assertThat(NeedsRules.interpret("RAM 512GB에 144Hz 화면").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("배터리 500 있어요").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("2024년 모델 500").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("무게 1200g").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("예산 5000").budgetWon()).isNull();
+    }
+
+    @Test
+    void interpretsCarryPhrases() {
+        assertThat(NeedsRules.interpret("책상에 고정해서 사용해요").carry()).isEqualTo(Carry.HOME);
+        assertThat(NeedsRules.interpret("휴대 안 하고 씁니다").carry()).isEqualTo(Carry.HOME);
+        assertThat(NeedsRules.interpret("집에 두고 써요").carry()).isEqualTo(Carry.HOME);
+        assertThat(NeedsRules.interpret("출장이 많아요").carry()).isEqualTo(Carry.SOMETIMES);
+        assertThat(NeedsRules.interpret("한 달에 두어 번").carry()).isEqualTo(Carry.SOMETIMES);
+        assertThat(NeedsRules.interpret("카페에서 가끔 써요").carry()).isEqualTo(Carry.SOMETIMES);
+        assertThat(NeedsRules.interpret("학교 왔다갔다 해요").carry()).isEqualTo(Carry.DAILY);
+        assertThat(NeedsRules.interpret("들고 출근해요").carry()).isEqualTo(Carry.DAILY);
+    }
+
+    @Test
+    void dropsRejectedSpecsBeforeTakingMinimum() {
+        assertThat(NeedsRules.interpret("16GB는 필요 없고 8GB 이상").minRamGb()).isEqualTo(8);
+        assertThat(NeedsRules.interpret("저장공간 512GB는 필요 없고 256GB 이상이면 돼요").minStorageGb())
+                .isEqualTo(256);
+        assertThat(NeedsRules.interpret("램 16GB 필요 없어요").minRamGb()).isNull();
+    }
 }
