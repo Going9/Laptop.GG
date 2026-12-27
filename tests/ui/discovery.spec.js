@@ -40,9 +40,10 @@ test('catalog: discovery, canonical URL and dated affiliate prices', async ({ pa
   await page.getByRole('link', { name: '전체', exact: true }).click();
   await expect(page.locator('.catalog-card').first()).toContainText('29');
   await page.locator('.catalog-card a').first().click();
-  const data = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
-  expect(data.name).toBe(await page.locator('h1').innerText());
-  expect(data.offers).toBeUndefined();
+  await expect(page).toHaveTitle('도감 노트북 29 사양·확인 가격 | LaptopGG');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content',
+    '도감 노트북 29 · Core Ultra 5 · 메모리 16GB · 저장공간 512GB');
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   await expect(page.locator('.detail-price')).toHaveText('1,000,000원');
   await expect(page.locator('.field-note time')).toHaveText('10월 1일 확인');
   await expect(page.locator('.field-note time')).toHaveAttribute('datetime', '2026-10-01');
@@ -52,7 +53,6 @@ test('catalog: discovery, canonical URL and dated affiliate prices', async ({ pa
   await expect(page.locator('.detail-actions .unavailable-reason'))
     .toHaveText('최근에 확인한 가격이 없어 다시 확인하는 중이에요.');
   await expect(page.locator('.detail-sticky-bar')).toHaveCount(0);
-  expect(data.aggregateRating).toBeUndefined();
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://laptopgg.com/laptops/29');
   expect((await page.request.get('/laptops?page=9999')).status()).toBe(404);
 });
