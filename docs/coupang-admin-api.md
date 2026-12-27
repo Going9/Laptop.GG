@@ -78,7 +78,7 @@ PATCH는 링크·가격·추천 이유를 교체한다(추천 이유를 생략�
 | `supportsPdCharging` | boolean |
 | `batteryCapacity` | 숫자 20~100 (Wh) |
 | `weight` | 숫자 0.1~20 (kg) |
-| `storageSlotCount` | 정수 0~20 |
+| `storageSlotCount` | 정수 0~20 (저장 슬롯 수, 기본 SSD 자리 포함) |
 | `modelFamily` | 문자열 128자 이하 |
 | `recommendationReason` | 문자열 1000자 이하 |
 | `evidence` | 근거 객체의 배열 |
@@ -149,7 +149,7 @@ PATCH는 링크·가격·추천 이유를 교체한다(추천 이유를 생략�
 | `NAME_SPEC_MISMATCH` | 상품명의 `(숫자GB/숫자GB)` 표기와 RAM·저장 공간 값이 다름 |
 | `PRICE_VOLATILITY` | 최근 24시간 가격 이력과 현재 가격의 최저~최고 차이가 25% 이상 |
 | `MISSING_REQUIRED_SPEC` | CPU, GPU, RAM, 저장 공간, 화면 크기, 무게, 운영체제 중 비어 있음 |
-| `MISSING_EVIDENCE` | 제조사·해상도·밝기·주사율·RAM 종류·교체 가능·TGP·포트·SD·PD 충전·배터리·저장 슬롯·모델 계열 값이 있는데 근거 행이 없음 |
+| `MISSING_EVIDENCE` | 제조사·해상도·밝기·주사율·RAM 종류·교체 가능·TGP·포트·SD·PD 충전·배터리·저장 슬롯 수(기본 SSD 자리 포함)·모델 계열 값이 있는데 근거 행이 없음 |
 
 `total`은 `issues` 개수와 같다.
 

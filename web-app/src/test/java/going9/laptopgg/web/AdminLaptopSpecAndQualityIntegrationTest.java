@@ -108,6 +108,15 @@ class AdminLaptopSpecAndQualityIntegrationTest {
         mvc.perform(put("/api/admin/laptops/" + id + "/specs")
                         .header("Authorization", auth)
                         .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"storageSlotCount\":21}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString(
+                        "저장 슬롯 수(기본 SSD 자리 포함)")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("추가 저장 슬롯"))));
+        mvc.perform(put("/api/admin/laptops/" + id + "/specs")
+                        .header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"evidence":[{"field":"resolution","value":"1920x1200",
                                  "sourceType":"BLOG","sourceUrl":"https://example.com/spec",

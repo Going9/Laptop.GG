@@ -172,8 +172,8 @@
                                 <dd><span class="spec-desc" th:text="${detail.storageCapacity != null ? detail.storageCapacity + 'GB' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
                             </div>
                             <div>
-                                <dt class="spec-term">추가 저장 슬롯</dt>
-                                <dd><span class="spec-desc" th:text="${detail.storageSlotCount != null ? detail.storageSlotCount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
+                                <dt class="spec-term">저장 슬롯</dt>
+                                <dd><span class="spec-desc" th:text="${detail.storageSlotCount != null ? '총 ' + detail.storageSlotCount + '개' : '확인되지 않았어요'}">확인되지 않았어요</span></dd>
                             </div>
                             <div>
                                 <dt class="spec-term">운영체제</dt>
