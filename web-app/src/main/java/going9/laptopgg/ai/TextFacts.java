@@ -19,13 +19,17 @@ final class TextFacts {
             "(?<![\\d,])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(만|천)\\s*원?", FLAGS);
     private static final Pattern BUDGET_WON = Pattern.compile(
             "(?<![\\d,])(\\d[\\d,]*)\\s*원", FLAGS);
-    private static final Pattern BUDGET_KOREAN_RANGE = Pattern.compile(
-            "(?<![\\d,])((?:\\d[\\d,]*(?:\\.\\d+)?|[영공일이삼사오육륙칠팔구십백천만])+)\\s*(?:만\\s*원?|원)?\\s*"
+    private static final String MIXED_AMOUNT = "(?:(?:\\d[\\d,]*(?:\\.\\d+)?|[천백십])\\s*)+";
+    private static final Pattern BUDGET_MIXED_RANGE = Pattern.compile(
+            "(?<![\\d,])(?=[\\d,.\\s]*\\d)(?=[\\d,.\\s천백십]*[천백십])(" + MIXED_AMOUNT + "만?\\s*원?)\\s*"
                     + "(?:~|-|–|—|부터)\\s*"
-                    + "((?:\\d[\\d,]*(?:\\.\\d+)?|[영공일이삼사오육륙칠팔구십백천만])+)\\s*(?:만\\s*원?|원)?",
+                    + "(?=[\\d,.\\s]*\\d)(?=[\\d,.\\s천백십]*[천백십])(" + MIXED_AMOUNT + "만\\s*원?)",
             FLAGS);
+    private static final Pattern BUDGET_MIXED = Pattern.compile(
+            "(?<![\\d,])(?=[\\d,.\\s]*\\d)(?=[\\d,.\\s천백십]*[천백십])("
+                    + MIXED_AMOUNT + "만\\s*원?)", FLAGS);
     private static final Pattern BUDGET_KOREAN = Pattern.compile(
-            "(?<![\\d,])((?:\\d[\\d,]*(?:\\.\\d+)?|[영공일이삼사오육륙칠팔구십백천만])+\\s*(?:만\\s*원?|원))", FLAGS);
+            "(?<![\\d,])([영공일이삼사오육륙칠팔구십백천만]+)\\s*원", FLAGS);
     private static final Pattern BUDGET_CONTEXT = Pattern.compile(
             "예산|최대|한도|이내|이하|지출|쓸\\s*수|까지", FLAGS);
     private static final Pattern BUDGET_WEAK_CONTEXT = Pattern.compile("가격", FLAGS);
@@ -116,23 +120,9 @@ final class TextFacts {
                 markConsumed(consumed, range.start(), range.end());
             }
         }
-        Matcher koreanRange = BUDGET_KOREAN_RANGE.matcher(text);
-        while (koreanRange.find()) {
-            String matched = koreanRange.group();
-            if (!matched.contains("원") && !matched.contains("만") && !matched.contains("천")) {
-                continue;
-            }
-            if (overlaps(consumed, koreanRange.start(), koreanRange.end())) {
-                continue;
-            }
-            Long value = parseKoreanAmount(koreanRange.group(2));
-            if (value != null && validBudget(value)) {
-                candidates.add(new BudgetHit(koreanRange.start(), koreanRange.end(), value.intValue(),
-                        budgetScore(text, koreanRange.start(), koreanRange.end())));
-                markConsumed(consumed, koreanRange.start(), koreanRange.end());
-            }
-        }
-        collectKoreanBudget(text, consumed, candidates);
+        collectKoreanBudget(text, BUDGET_MIXED_RANGE, 2, consumed, candidates);
+        collectKoreanBudget(text, BUDGET_MIXED, 1, consumed, candidates);
+        collectKoreanBudget(text, BUDGET_KOREAN, 1, consumed, candidates);
         collectBudget(text, BUDGET_MAN, consumed, candidates, 1);
         collectBudget(text, BUDGET_WON, consumed, candidates, 1);
         if (candidates.isEmpty()) {
@@ -167,13 +157,19 @@ final class TextFacts {
         }
     }
 
-    private static void collectKoreanBudget(String text, boolean[] consumed, List<BudgetHit> candidates) {
-        Matcher matcher = BUDGET_KOREAN.matcher(text);
+    private static void collectKoreanBudget(
+            String text,
+            Pattern pattern,
+            int group,
+            boolean[] consumed,
+            List<BudgetHit> candidates
+    ) {
+        Matcher matcher = pattern.matcher(text);
         while (matcher.find()) {
             if (overlaps(consumed, matcher.start(), matcher.end())) {
                 continue;
             }
-            Long value = parseKoreanAmount(matcher.group(1));
+            Long value = parseKoreanAmount(matcher.group(group));
             if (value == null || !validBudget(value)) {
                 continue;
             }

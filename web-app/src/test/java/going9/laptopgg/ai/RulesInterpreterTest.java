@@ -32,7 +32,14 @@ class RulesInterpreterTest {
                 Arguments.of("1백5십만원", 1_500_000),
                 Arguments.of("예산은 200만원", 2_000_000),
                 Arguments.of("예산 120~150만원", 1_500_000),
-                Arguments.of("예산은 이백만원", 2_000_000));
+                Arguments.of("예산은 이백만원", 2_000_000),
+                Arguments.of("일만 하는 노트북 120만원", 1_200_000),
+                Arguments.of("백만 번 고민했어요 예산은 130만원", 1_300_000),
+                Arguments.of("천만 화소 카메라, 예산 150만원", 1_500_000),
+                Arguments.of("예산 1백 50만원", 1_500_000),
+                Arguments.of("2백 50만원 정도", 2_500_000),
+                Arguments.of("예산 2 백만원", 2_000_000),
+                Arguments.of("문서 일만 해요. 예산 120만원", 1_200_000));
     }
 
     @ParameterizedTest
