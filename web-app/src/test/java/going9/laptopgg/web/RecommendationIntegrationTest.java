@@ -340,6 +340,10 @@ class RecommendationIntegrationTest {
                 .andExpect(jsonPath("$.recommendations[0].affiliateUrl")
                         .value("https://link.coupang.com/a/b"))
                 .andExpect(jsonPath("$.recommendations[1].id").value(aId))
+                .andExpect(jsonPath("$.recommendations[0].score")
+                        .value(org.hamcrest.Matchers.allOf(
+                                org.hamcrest.Matchers.greaterThan(0.0),
+                                org.hamcrest.Matchers.lessThan(100.0))))
                 .andExpect(jsonPath("$.recommendations[0].reasons[0].code").exists())
                 .andExpect(jsonPath("$.primaryPurpose").value("DOCUMENT"))
                 .andReturn().getResponse().getContentAsString();

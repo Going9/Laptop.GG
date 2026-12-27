@@ -237,4 +237,19 @@ class MatchRankingTest {
         assertThat(sorted).extracting(c -> c.offer().id())
                 .containsExactly(1L, 2L, 4L, 5L, 3L);
     }
+
+    @Test
+    void pickScoreIsRoundedToOneDecimalPlace() {
+        BuyerNeeds needs = document(2_000_000, Carry.HOME);
+        LaptopOffer offer = TestSupport.offer(1).cpu("125U").ram(16).storage(512).weight(1.4).build();
+        Recommendation recommendation = engine.recommend(needs, List.of(offer), TestSupport.NOW);
+        double raw = Evaluator.toCandidate(
+                needs, offer, Assessor.profile(offer), EnginePolicy.defaults(), false)
+                .matchScore().score();
+
+        assertThat(recommendation.best().orElseThrow().score())
+                .isEqualTo(Math.round(raw * 10.0) / 10.0);
+        assertThat(Math.abs(recommendation.best().orElseThrow().score() - raw))
+                .isLessThanOrEqualTo(0.05);
+    }
 }

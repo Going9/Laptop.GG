@@ -113,4 +113,21 @@ class SelfInstallRelaxationTest {
         assertThat(combined.exampleLaptopId()).isEqualTo(1L);
         assertThat(combined.exampleTotalCostWon()).isEqualTo(1_050_000L);
     }
+
+    @Test
+    void macOnlyBuyerNeverGetsWindowsSelfInstallSuggestion() {
+        BuyerNeeds macOnly = new BuyerNeeds(1_800_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
+                Set.of(OsChoice.MACOS), false, Priority.BALANCED, false,
+                Constraints.none(), Constraints.none());
+        LaptopOffer freedos = offer(1, 1_500_000, "freedos");
+        LaptopOffer windows = offer(2, 1_600_000, "Windows 11 Home");
+
+        Recommendation recommendation = engine.recommend(
+                macOnly, List.of(freedos, windows), TestSupport.NOW);
+
+        assertThat(recommendation.best()).isEmpty();
+        assertThat(recommendation.relaxations()).extracting(Relaxation::kind)
+                .doesNotContain(Relaxation.Kind.ALLOW_SELF_INSTALL,
+                        Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET);
+    }
 }

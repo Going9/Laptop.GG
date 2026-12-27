@@ -23,6 +23,7 @@ final class NoteFactory {
                 needs, offer, profile, candidate.windowsCostUnknown());
         List<Note> reasons = buildReasons(needs, candidate);
         List<Note> cautions = buildCautions(needs, candidate, profile);
+        double score = Math.round(candidate.matchScore().score() * 10.0) / 10.0;
         return new Pick(
                 offer,
                 candidate.totalCostWon(),
@@ -32,7 +33,8 @@ final class NoteFactory {
                 List.copyOf(reasons),
                 cautions.size() <= 5 ? List.copyOf(cautions) : List.copyOf(cautions.subList(0, 5)),
                 List.copyOf(unknownMap.values()),
-                differences);
+                differences,
+                score);
     }
 
     private static List<Note> buildReasons(BuyerNeeds needs, Candidate candidate) {
