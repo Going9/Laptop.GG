@@ -530,4 +530,106 @@ class RulesInterpreterTest {
         assertThat(NeedsRules.interpret("로블록스 해요").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
         assertThat(NeedsRules.interpret("라이노로 모델링").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
     }
+
+    @Test
+    void ignoresAppearanceDesignSpecGraphicsAndGenericAi() {
+        for (String sentence : List.of(
+                "디자인 예쁜 노트북", "그래픽카드 좋은 거", "그래픽 좋은 노트북",
+                "외장 그래픽 있는 거", "AI 기능 있는 노트북", "AI PC 추천")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose()).as(sentence).isNull();
+        }
+        for (String sentence : List.of(
+                "대학생인데 디자인 이쁜 거", "인강용인데 디자인도 중요해요", "디자인은 상관없어요 문서만")) {
+            InterpretedNeeds needs = NeedsRules.interpret(sentence);
+            assertThat(needs.primaryPurpose()).as(sentence).isEqualTo(Purpose.DOCUMENT);
+            assertThat(needs.secondaryPurposes()).as(sentence).isEmpty();
+        }
+        for (String sentence : List.of(
+                "디자인 작업", "디자인 해요", "디자인과", "디자인 전공", "시각디자인", "디자인용",
+                "디자인 프로그램", "그래픽 작업", "그래픽 디자인")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.PHOTO_DESIGN);
+        }
+        for (String sentence : List.of("AI 개발", "AI 전공", "인공지능 공부")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.CODING);
+        }
+    }
+
+    @Test
+    void separatesPhotoStorageAndVideoViewingFromEditing() {
+        for (String sentence : List.of(
+                "사진 많이 저장해요", "사진 보관용", "사진 정리", "영상 시청용", "영상 보는 용도",
+                "영상통화", "동영상 강의 봐요", "아이 사진 보관용")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.DOCUMENT);
+        }
+        for (String sentence : List.of("사진 보정", "사진 편집", "사진 작업")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.PHOTO_DESIGN);
+        }
+        for (String sentence : List.of("영상 편집", "영상 제작", "영상 만들어요")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.VIDEO_EDIT);
+        }
+        assertThat(NeedsRules.interpret("3D 게임").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+    }
+
+    @Test
+    void shortWordsAreNotReadInsideOtherWords() {
+        assertThat(NeedsRules.interpret("아줌마가 쓸 거예요").primaryPurpose()).isNull();
+        assertThat(NeedsRules.interpret("줌 회의").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        for (String sentence : List.of(
+                "롤러", "실로암", "북마크", "마크업", "일러두기", "자영업자")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose()).as(sentence).isNull();
+        }
+        assertThat(NeedsRules.interpret("롤 한 판").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("서든어택").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("디아블로").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+        assertThat(NeedsRules.interpret("로아 돌려요").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+        assertThat(NeedsRules.interpret("스타 한 판").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("스타일").primaryPurpose()).isNull();
+    }
+
+    @Test
+    void readsAdditionalCommonDocumentVideoPhotoAndGameTerms() {
+        for (String sentence : List.of(
+                "한컴으로 문서 작성", "노션 정리", "가계부 씁니다", "인터넷 서핑", "인터넷 뱅킹",
+                "웹서핑", "챗GPT 쓰는 용도", "사무용", "회사원", "취준생")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.DOCUMENT);
+        }
+        for (String sentence : List.of(
+                "인스타 릴스 편집", "쇼츠 만들어요", "브이로그", "캡컷", "트위치 방송", "방송 송출")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.VIDEO_EDIT);
+        }
+        for (String sentence : List.of("그림 그려요", "미대생", "프로크리에이트로 그려요")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.PHOTO_DESIGN);
+        }
+        for (String sentence : List.of(
+                "발로", "던파", "던전앤파이터", "리니지", "테트리스", "문명6", "FM 게임",
+                "캐주얼 게임", "가벼운 게임", "온라인 게임 가끔")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.LIGHT_GAME);
+        }
+        for (String sentence : List.of(
+                "GTA", "아이온2", "팰월드", "스텔라블레이드", "와우", "원신", "시티즈")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.HEAVY_GAME);
+        }
+        assertThat(NeedsRules.interpret("게임용 노트북").primaryPurpose()).isNull();
+        assertThat(NeedsRules.interpret("게임").primaryPurpose()).isNull();
+    }
+
+    @Test
+    void mapsElectronicsAndChemicalEngineeringToCoding() {
+        for (String sentence : List.of(
+                "전자과 대학생", "전기과", "화학공학과")) {
+            InterpretedNeeds needs = NeedsRules.interpret(sentence);
+            assertThat(needs.primaryPurpose()).as(sentence).isEqualTo(Purpose.CODING);
+            assertThat(needs.secondaryPurposes()).as(sentence).isEmpty();
+        }
+    }
 }

@@ -25,14 +25,21 @@ final class NeedsRules {
     private static final Set<String> GENERIC_STUDENT_KEYWORDS = Set.of(
             "학생", "대학생", "대학교", "대학", "학교");
     private static final List<KeywordRule> KEYWORD_RULES = new ArrayList<>();
+    private static final Set<String> SHORT_KOREAN_KEYWORDS = Set.of(
+            "줌", "롤", "일러", "디아", "로아", "마크", "서든", "발로", "스타", "영업");
+    private static final String SHORT_KOREAN_SUFFIX =
+            "(?=$|\\d|[\\s,.;:!?()\\[\\]~|/]"
+                    + "|(?:은|는|이|가|을|를|도|만|과|와|랑|이랑|하고|요|로|으로|에|에서|부터|까지|쯤"
+                    + "|해|하|할|함|했|돌|돌려|쓰|써|볼|보|봐|찍|배|용|게임|겜|수업|회의|강의|화상|모임|생각|좋|가능|있|없|직))";
 
     static {
         PURPOSE_KEYWORDS.put(Purpose.DOCUMENT, List.of(
                 "문서", "과제", "인강", "사무", "오피스", "엑셀", "파워포인트", "ppt",
-                "워드프로세서", "워드", "한글", "대학생", "대학교", "대학", "학생", "학교",
+                "워드프로세서", "워드", "한글", "한컴", "대학생", "대학교", "대학", "학생", "학교",
                 "강의", "수업", "논문", "숙제", "레포트", "보고서", "업무", "재택근무",
                 "넷플릭스", "넷플", "왓챠", "티빙", "화상통화", "화상회의", "줌", "zoom",
-                "블로그", "글쓰기", "주식", "차트"));
+                "블로그", "글쓰기", "주식", "차트", "노션", "가계부", "인터넷", "웹서핑",
+                "챗gpt", "chatgpt", "챗지피티", "사무용", "회사원", "취준생", "영상통화"));
         PURPOSE_KEYWORDS.put(Purpose.CODING, List.of(
                 "개발", "코딩", "프로그래밍", "프로그래머", "파이썬", "python", "자바",
                 "java", "자바스크립트", "javascript", "인텔리제이", "intellij", "vscode",
@@ -42,23 +49,28 @@ final class NeedsRules {
                 "안드로이드 스튜디오", "xcode", "유니티", "unity", "언리얼", "unreal",
                 "머신러닝", "딥러닝", "spss", "매트랩", "matlab", "r"));
         PURPOSE_KEYWORDS.put(Purpose.PHOTO_DESIGN, List.of(
-                "포토샵", "photoshop", "포샵", "디자인", "그래픽", "일러스트", "일러",
-                "illustrator", "피그마", "figma", "사진", "이미지 편집", "인디자인",
-                "indesign", "라이트룸", "lightroom", "클립스튜디오", "클립 스튜디오"));
+                "포토샵", "photoshop", "포샵", "일러스트", "일러",
+                "illustrator", "피그마", "figma", "이미지 편집", "인디자인",
+                "indesign", "라이트룸", "lightroom", "클립스튜디오", "클립 스튜디오",
+                "프로크리에이트", "procreate"));
         PURPOSE_KEYWORDS.put(Purpose.VIDEO_EDIT, List.of(
-                "영상", "프리미어", "premiere", "애펙", "애프터이펙트", "after effects",
-                "동영상", "파이널컷", "final cut", "다빈치", "davinci", "컷편집"));
+                "프리미어", "premiere", "애펙", "애프터이펙트", "after effects",
+                "파이널컷", "final cut", "다빈치", "davinci", "컷편집",
+                "브이로그", "릴스", "쇼츠", "캡컷", "트위치", "방송 송출", "송출", "방송"));
         PURPOSE_KEYWORDS.put(Purpose.LIGHT_GAME, List.of(
-                "롤", "발로란트", "valorant", "오버워치", "overwatch", "옵치",
+                "롤", "발로란트", "발로", "valorant", "오버워치", "overwatch", "옵치",
                 "리그오브레전드", "league of legends", "lol", "마인크래프트",
                 "메이플", "메이플스토리", "피파", "피파온라인", "fc온라인", "fc 온라인",
-                "서든", "서든어택", "스타크래프트", "롤체", "마크", "심즈", "로블록스"));
+                "서든", "서든어택", "스타크래프트", "롤체", "마크", "심즈", "로블록스",
+                "던파", "던전앤파이터", "리니지", "스타", "테트리스", "문명", "fm",
+                "온라인 게임", "캐주얼 게임", "가벼운 게임"));
         PURPOSE_KEYWORDS.put(Purpose.HEAVY_GAME, List.of(
                 "스팀", "steam", "배그", "배틀그라운드", "pubg", "사이버펑크",
                 "cyberpunk", "고사양 게임", "3a", "aaa", "엘든링", "레드데드",
                 "어쌔신 크리드", "어쌔신", "콜오브듀티", "배틀필드", "디아블로", "디아",
                 "월드오브워크래프트", "로스트아크", "로아", "몬스터헌터", "몬헌",
-                "검은사막", "스팀게임", "스팀 대작"));
+                "검은사막", "스팀게임", "스팀 대작", "gta", "아이온2", "아이온",
+                "팰월드", "스텔라블레이드", "스텔라 블레이드", "와우", "원신", "시티즈"));
         PURPOSE_KEYWORDS.put(Purpose.CAD_3D, List.of(
                 "캐드", "cad", "오토캐드", "autocad", "블렌더", "blender", "3d", "3디",
                 "모델링", "스케치업", "sketchup", "지브러시", "zbrush", "루미온",
@@ -68,16 +80,16 @@ final class NeedsRules {
         MAJOR_KEYWORDS.put(Purpose.CAD_3D, List.of(
                 "건축", "건축과", "건축학", "건축공학", "기계과", "기계공학", "기계설계",
                 "기계 전공", "인테리어", "인테리어디자인", "인테리어 디자인", "인테리어 디자이너", "인테리어디자이너", "토목", "토목공학", "산업디자인",
-                "제품디자인", "금형", "자동차과", "항공공학", "조선공학", "모델러",
-                "화학공학", "전기과", "전자과"));
+                "제품디자인", "금형", "자동차과", "항공공학", "조선공학", "모델러"));
         MAJOR_KEYWORDS.put(Purpose.CODING, List.of(
                 "컴공", "컴퓨터공학", "컴퓨터학", "컴퓨터과", "컴퓨터과학", "소프트웨어과",
                 "소프트웨어학과", "소프트웨어공학", "개발자", "프로그래머", "앱개발자",
                 "웹개발자", "데이터 분석가", "데이터분석", "데이터 사이언스", "데이터과학",
-                "전산과", "정보통신", "ai"));
+                "전산과", "정보통신", "전자과", "전기과", "전자공학", "전기공학", "화학공학"));
         MAJOR_KEYWORDS.put(Purpose.PHOTO_DESIGN, List.of(
                 "웹툰", "시각디자인", "만화가", "만화", "사진작가", "사진과", "사진학",
-                "그래픽 디자이너", "그래픽디자이너", "디자이너", "일러스트레이터", "편집디자인"));
+                "그래픽 디자이너", "그래픽디자이너", "디자이너", "일러스트레이터", "편집디자인",
+                "미대"));
         MAJOR_KEYWORDS.put(Purpose.VIDEO_EDIT, List.of(
                 "영상과", "영상학", "영화과", "유튜버", "편집자", "영상 편집자", "크리에이터",
                 "촬영감독"));
@@ -89,9 +101,24 @@ final class NeedsRules {
                 "행정", "마케팅", "영업", "약대", "치대", "수의대", "사서", "은행원"));
 
         PURPOSE_PATTERNS.put(Purpose.DOCUMENT, List.of(
-                "(?:유튜브|youtube)(?![^.!?。\\n]{0,12}(?:편집|찍|촬영|올리|제작|크리에이터|채널))"));
+                "(?:유튜브|youtube)(?![^.!?。\\n]{0,12}(?:편집|찍|촬영|올리|제작|크리에이터|채널))",
+                "(?:영상|동영상)\\s*(?:시청|보는|보기|볼|봄|봐|강의|강좌|수업)",
+                "사진[^.!?。\\n]{0,8}(?:저장|보관|정리|모으|백업)"));
         PURPOSE_PATTERNS.put(Purpose.VIDEO_EDIT, List.of(
-                "(?:유튜브|youtube)[^.!?。\\n]{0,12}(?:편집|찍|촬영|올리|제작|크리에이터)"));
+                "(?:유튜브|youtube)[^.!?。\\n]{0,12}(?:편집|찍|촬영|올리|제작|크리에이터)",
+                "(?:영상|동영상)\\s*(?:편집|제작|만들|촬영|올리|업로드|크리에이터)",
+                "(?:릴스|쇼츠|브이로그)[^.!?。\\n]{0,10}(?:만들|편집|제작|찍|올리|촬영)"));
+        PURPOSE_PATTERNS.put(Purpose.PHOTO_DESIGN, List.of(
+                "디자인(?:\\s*(?:작업|해요|해|합니다|함|일|업무|공부|수업|전공|과|학과|용|프로그램|직무|일해|쪽|하는|하시|배우|툴))",
+                "시각\\s*디자인",
+                "그래픽\\s*(?:작업|디자인|디자이너|편집|툴|프로그램|공부|수업|전공|과|용|해요|해|일)",
+                "사진\\s*(?:보정|편집|작업|찍|촬영|리터칭|수정)",
+                "그림\\s*(?:그려|그리|그리는|그릴|그림|작업|공부)"));
+        PURPOSE_PATTERNS.put(Purpose.CODING, List.of(
+                "(?<![a-z])ai(?![a-z])\\s*(?:개발|전공|공부|프로그래밍|코딩|모델|엔지니어|연구|학과|과|직무|분야|관련|서비스|만들|배우)",
+                "인공지능\\s*(?:개발|전공|공부|프로그래밍|코딩|모델|엔지니어|연구|학과|과|직무|분야|관련|서비스)"));
+        PURPOSE_PATTERNS.put(Purpose.HEAVY_GAME, List.of(
+                "3(?:d|디)\\s*게임"));
 
         for (Map.Entry<Purpose, List<String>> entry : PURPOSE_KEYWORDS.entrySet()) {
             for (String keyword : entry.getValue()) {
@@ -497,9 +524,10 @@ final class NeedsRules {
     ) {
         String keyword = rawKeyword.toLowerCase(Locale.ROOT);
         boolean generic = !major && GENERIC_STUDENT_KEYWORDS.contains(keyword);
-        if (keyword.equals("롤")) {
+        if (SHORT_KOREAN_KEYWORDS.contains(keyword)) {
             target.add(new KeywordRule(purpose, null,
-                    Pattern.compile("(?<![가-힣])롤(?!러|링|백)"), major, generic));
+                    Pattern.compile("(?<![가-힣])" + Pattern.quote(keyword) + SHORT_KOREAN_SUFFIX),
+                    major, generic));
         } else if (keyword.equals("워드")) {
             target.add(new KeywordRule(purpose, null,
                     Pattern.compile("(?<!패스)워드"), major, generic));
@@ -509,9 +537,6 @@ final class NeedsRules {
         } else if (keyword.equals("lol")) {
             target.add(new KeywordRule(purpose, null,
                     Pattern.compile("(?<![a-z])lol(?![a-z])", Pattern.CASE_INSENSITIVE), major, generic));
-        } else if (keyword.equals("마크")) {
-            target.add(new KeywordRule(purpose, null,
-                    Pattern.compile("(?<!북)마크(?!(?:업|다운|저|로|크))"), major, generic));
         } else if (keyword.chars().allMatch(ch -> ch < 128 && (Character.isLetterOrDigit(ch) || ch == ' '))) {
             target.add(new KeywordRule(purpose, null,
                     Pattern.compile("(?<![a-z0-9])" + Pattern.quote(keyword) + "(?![a-z0-9])",

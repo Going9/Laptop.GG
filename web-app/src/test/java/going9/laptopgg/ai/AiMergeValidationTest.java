@@ -373,7 +373,8 @@ class AiMergeValidationTest {
                     .contains("만원이 없어도")
                     .contains("책상에 고정", "학교 왔다갔다")
                     .contains("윈도우 말고 맥북")
-                    .contains("직접 적은 용도", "「도」로만");
+                    .contains("직접 적은 용도", "「도」로만")
+                    .contains("겉모습 디자인", "그래픽카드 사양", "영상 보기", "사진 보관");
         }
     }
 
