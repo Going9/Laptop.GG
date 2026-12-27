@@ -23,14 +23,6 @@ final class Preferences {
         };
     }
 
-    static Double mobilityAdvantageLimit(Carry carry) {
-        return switch (carry) {
-            case DAILY -> 1.6;
-            case SOMETIMES -> 1.9;
-            case HOME -> null;
-        };
-    }
-
     static List<Item> items(BuyerNeeds needs, LaptopOffer offer, Assessor.Profile profile) {
         return items(needs, offer, profile, true);
     }

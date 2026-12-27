@@ -1,15 +1,12 @@
 package going9.laptopgg.recommendation;
 
-/** The largest scoring benefit that an alternative offer has over the economical pick. */
+/** Why the alternative pick B is offered instead of the best match A. */
 public enum BenefitKind {
-    WEIGHT,
-    PRIMARY_FIT,
-    SECONDARY_PURPOSE,
-    GPU,
-    CPU,
+    CHEAPER,
+    LIGHTER,
+    FASTER,
     RAM,
-    STORAGE,
-    WINDOWS,
-    PREFERENCE,
-    BATTERY
+    BATTERY,
+    BIGGER_SCREEN,
+    BETTER_DISPLAY
 }

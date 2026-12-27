@@ -20,22 +20,21 @@ class ReviewFixTest {
     }
 
     private Pick onlyPick(BuyerNeeds needs, LaptopOffer offer) {
-        return engine.recommend(needs, List.of(offer), TestSupport.NOW).economical().orElseThrow();
+        return engine.recommend(needs, List.of(offer), TestSupport.NOW).best().orElseThrow();
     }
 
     @ParameterizedTest
     @CsvSource({
-            "DAILY,1.6,true,false",
-            "DAILY,1.61,false,false",
-            "SOMETIMES,1.9,true,false",
-            "SOMETIMES,1.91,false,false",
-            "SOMETIMES,1.99,false,false",
+            "DAILY,1.4,true,false",
+            "DAILY,1.5,false,false",
+            "SOMETIMES,1.7,true,false",
+            "SOMETIMES,1.85,false,false",
             "SOMETIMES,2.0,false,true",
             "SOMETIMES,2.3,false,true",
             "SOMETIMES,2.31,false,true",
             "DAILY,2.0,false,true"
     })
-    void mobilityReasonUsesSeparateThresholdFromPreference(
+    void mobilityReasonFollowsScoreThresholdWhileHeavyCautionStaysAtTwoKilograms(
             Carry carry, double weight, boolean mobilityReason, boolean heavyCaution
     ) {
         LaptopOffer offer = TestSupport.offer(1).cpu("125U").ram(16).storage(512)
@@ -108,8 +107,8 @@ class ReviewFixTest {
                 .os("Windows 11 Home").build();
         Recommendation recommendation = engine.recommend(
                 needs, List.of(snapCheap, normalExpensive), TestSupport.NOW);
-        assertThat(recommendation.economical()).isPresent();
-        assertThat(recommendation.economical().get().offer().id()).isEqualTo(2L);
+        assertThat(recommendation.best()).isPresent();
+        assertThat(recommendation.best().get().offer().id()).isEqualTo(2L);
         assertThat(recommendation.excluded()).isEmpty();
     }
 
@@ -119,9 +118,9 @@ class ReviewFixTest {
         LaptopOffer snap = TestSupport.offer(1).price(900_000).cpuManufacturer("퀄컴")
                 .cpu("Snapdragon X").gpu("Adreno").ram(16).os("Windows 11 Home").build();
         Recommendation recommendation = engine.recommend(needs, List.of(snap), TestSupport.NOW);
-        assertThat(recommendation.economical()).isPresent();
-        assertThat(recommendation.economical().get().offer().id()).isEqualTo(1L);
-        assertThat(recommendation.economical().get().cautions()).extracting(Note::text)
+        assertThat(recommendation.best()).isPresent();
+        assertThat(recommendation.best().get().offer().id()).isEqualTo(1L);
+        assertThat(recommendation.best().get().cautions()).extracting(Note::text)
                 .contains("일부 보안 프로그램·프린터·게임이 동작하지 않을 수 있어 "
                         + "쓰는 프로그램을 먼저 확인하세요.");
     }
@@ -135,7 +134,7 @@ class ReviewFixTest {
                 .cpu("Snapdragon X").gpu("Adreno").ram(16).os("Windows 11 Home").build();
         Recommendation recommendation = engine.recommend(
                 needs, List.of(base, snapWithWindows), TestSupport.NOW);
-        assertThat(recommendation.economical().orElseThrow().offer().id()).isEqualTo(1L);
+        assertThat(recommendation.best().orElseThrow().offer().id()).isEqualTo(1L);
         assertThat(recommendation.alternative()).isEmpty();
     }
 
@@ -149,7 +148,7 @@ class ReviewFixTest {
 
         Recommendation recommendation = engine.recommend(
                 needs, List.of(normal, snapCheap), TestSupport.NOW);
-        assertThat(recommendation.economical().orElseThrow().offer().id()).isEqualTo(1L);
+        assertThat(recommendation.best().orElseThrow().offer().id()).isEqualTo(1L);
         assertThat(recommendation.cheaperTradeoff()).isEmpty();
     }
 

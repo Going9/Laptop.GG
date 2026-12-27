@@ -87,7 +87,9 @@ final class TestSupport {
                         c[19].isEmpty() ? null : Integer.valueOf(c[19]),
                         c[20].isEmpty() ? null : Double.valueOf(c[20]),
                         c[21].isEmpty() ? null : Double.valueOf(c[21]),
-                        emptyToNull(c[22])));
+                        emptyToNull(c[22]),
+                        null,
+                        null));
             }
             return List.copyOf(offers);
         } catch (Exception e) {
@@ -123,6 +125,8 @@ final class TestSupport {
         private Double weightKg = 1.4;
         private Double batteryWh = 60.0;
         private String colorGamut = "sRGB 100%";
+        private String resolution;
+        private Integer refreshRateHz;
 
         private OfferBuilder(long id) {
             this.id = id;
@@ -155,12 +159,14 @@ final class TestSupport {
         OfferBuilder weight(Double value) { this.weightKg = value; return this; }
         OfferBuilder battery(Double value) { this.batteryWh = value; return this; }
         OfferBuilder gamut(String value) { this.colorGamut = value; return this; }
+        OfferBuilder resolution(String value) { this.resolution = value; return this; }
+        OfferBuilder refreshRate(Integer value) { this.refreshRateHz = value; return this; }
 
         LaptopOffer build() {
             return new LaptopOffer(id, name, modelFamily, priceWon, priceCheckedAt,
                     affiliateUrl, sourceProductUrl, active, offerStatus, cpuManufacturer, cpu, gpu,
                     tgpWatt, os, screenInch, brightnessNit, ramGb, ramUpgradeable, storageGb,
-                    storageSlots, weightKg, batteryWh, colorGamut);
+                    storageSlots, weightKg, batteryWh, colorGamut, resolution, refreshRateHz);
         }
     }
 }

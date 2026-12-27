@@ -1,6 +1,5 @@
 package going9.laptopgg.web.view;
 
-import going9.laptopgg.recommendation.Carry;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.Relaxation;
@@ -87,21 +86,11 @@ class ResultShortCopyTest {
     }
 
     @Test
-    void shortensEveryReasonCodeAndKeepsOriginalTextForUnknownCodes() {
-        assertThat(ResultShortCopy.reason(note("MOBILITY_OK", "무게가 1.49kg이라 가끔 들고 다니기 부담이 적어요."),
-                Carry.SOMETIMES)).isEqualTo("가끔 들고 다니기 좋아요.");
-        assertThat(ResultShortCopy.reason(note("MOBILITY_OK", "무게가 1.2kg이라 매일 들고 다니기 부담이 적어요."),
-                Carry.DAILY)).isEqualTo("매일 들고 다니기 좋아요.");
-        assertThat(ResultShortCopy.reason(note("RAM_OK", "RAM이 16GB라 여러 프로그램을 함께 켜기에 무난해요."),
-                Carry.SOMETIMES)).isEqualTo("여러 작업을 함께 하기 무난해요.");
-        assertThat(ResultShortCopy.reason(note("STORAGE_OK", "저장 공간이 512GB라 파일을 넉넉히 보관할 수 있어요."),
-                Carry.SOMETIMES)).isEqualTo("저장 공간이 넉넉해요.");
-        assertThat(ResultShortCopy.reason(note("COLOR_GAMUT_OK", "색역이 넓어 사진 보정과 디자인 작업에 유리해요."),
-                Carry.SOMETIMES)).isEqualTo("색역이 넓어 사진 작업에 좋아요.");
-        assertThat(ResultShortCopy.reason(note("BATTERY_OK", "배터리 용량이 60Wh라 오래 사용하기 좋아요."),
-                Carry.SOMETIMES)).isEqualTo("배터리 용량이 넉넉해요.");
+    void keepsEveryReasonSentenceAsWritten() {
+        Note mobility = note("MOBILITY_OK", "1.2kg이라 매일 들고 다니기 가벼워요.");
+        assertThat(ResultShortCopy.reason(mobility)).isEqualTo("1.2kg이라 매일 들고 다니기 가벼워요.");
         Note unlisted = note("PRIMARY_FIT_OK", "문서 작업과 강의 듣기에 충분해요.");
-        assertThat(ResultShortCopy.reason(unlisted, Carry.SOMETIMES)).isEqualTo("문서 작업과 강의 듣기에 충분해요.");
+        assertThat(ResultShortCopy.reason(unlisted)).isEqualTo("문서 작업과 강의 듣기에 충분해요.");
     }
 
     @Test
@@ -210,6 +199,40 @@ class ResultShortCopyTest {
         assertThat(ResultShortCopy.relaxationLabel(heavier)).isEqualTo("더 무거운 상품도 허용하기");
         Relaxation preferred = relaxation(Relaxation.Kind.PREFERRED_CONDITION, "maxWeightKg", 840_000);
         assertThat(ResultShortCopy.relaxationLabel(preferred)).isEqualTo("선호 조건 maxWeightKg 양보하기");
+    }
+
+    @Test
+    void relaxationBadgeNamesTheConditionToChange() {
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.RAISE_BUDGET, "1390000", 1_390_000)))
+                .isEqualTo("예산 1,390,000원이면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.ALLOW_SELF_INSTALL, "WINDOWS_SELF_INSTALL", 700_000)))
+                .isEqualTo("윈도우를 직접 설치하면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.ALLOW_SELF_INSTALL_AND_RAISE_BUDGET, "1290000", 1_290_000)))
+                .isEqualTo("직접 설치하고 예산 1,290,000원이면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.SECONDARY_PURPOSE, "LIGHT_GAME", 840_000)))
+                .isEqualTo("롤·발로란트를 빼면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.SECONDARY_PURPOSE, "HEAVY_GAME", 840_000)))
+                .isEqualTo("고사양 게임을 빼면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.ALLOW_MACOS, "MACOS", 840_000)))
+                .isEqualTo("맥북도 괜찮다면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.RAISE_WEIGHT, "1.4", 840_000)))
+                .isEqualTo("무게 1.4kg까지 보면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.LOWER_RAM, "16", 840_000)))
+                .isEqualTo("RAM 16GB까지 보면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.LOWER_STORAGE, "256", 840_000)))
+                .isEqualTo("저장 공간 256GB까지 보면");
+        assertThat(ResultShortCopy.relaxationBadge(
+                relaxation(Relaxation.Kind.WIDEN_SCREEN, "16", 840_000)))
+                .isEqualTo("화면 16형까지 보면");
     }
 
     @Test

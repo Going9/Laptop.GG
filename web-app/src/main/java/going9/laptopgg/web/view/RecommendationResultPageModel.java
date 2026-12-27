@@ -14,9 +14,12 @@ public record RecommendationResultPageModel(
         String trackingOs,
         RecommendationPickView a,
         RecommendationPickView b,
+        String aBadge,
+        String bBadge,
         DifferenceBandView differenceBand,
         List<ExclusionReasonView> noResultReasons,
         List<RelaxationSuggestionView> relaxations,
+        List<RelaxationCardView> proposals,
         CheaperTradeoffView cheaperTradeoff,
         List<ConditionAdjustmentView> adjustments,
         List<String> selectedPurposes,
@@ -35,5 +38,31 @@ public record RecommendationResultPageModel(
             String label,
             String resultUrl
     ) {
+    }
+
+    public record RelaxationCardView(
+            String cardId,
+            String slot,
+            String badge,
+            String resultUrl,
+            RecommendationPickView pick
+    ) {
+    }
+
+    public boolean showsAffiliateNote() {
+        if (a != null && a.affiliateUrl() != null) {
+            return true;
+        }
+        if (b != null && b.affiliateUrl() != null) {
+            return true;
+        }
+        if (proposals != null) {
+            for (RelaxationCardView proposal : proposals) {
+                if (proposal.pick() != null && proposal.pick().affiliateUrl() != null) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

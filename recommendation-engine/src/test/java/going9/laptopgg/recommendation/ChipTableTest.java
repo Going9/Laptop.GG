@@ -294,8 +294,8 @@ class ChipTableTest {
                 Carry.HOME, java.util.EnumSet.allOf(OsChoice.class), false, Priority.BALANCED,
                 false, Constraints.none(), Constraints.none());
         Recommendation recommendation = engine.recommend(needs, TestSupport.catalog(), TestSupport.NOW);
-        assertThat(recommendation.economical()).isNotEmpty();
-        assertThat(recommendation.economical().get().offer().id()).isNotIn(6518L, 8627L);
+        assertThat(recommendation.best()).isNotEmpty();
+        assertThat(recommendation.best().get().offer().id()).isNotIn(6518L, 8627L);
         assertThat(recommendation.excluded().getOrDefault(Exclusion.SPEC_HELD, 0))
                 .isGreaterThanOrEqualTo(2);
     }

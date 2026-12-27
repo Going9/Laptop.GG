@@ -27,18 +27,13 @@ class VideoEditImpactTest {
         Recommendation recommendation = engine.recommend(
                 needs, List.of(videoPossible, videoInsufficient), TestSupport.NOW);
         assertThat(recommendation.excluded()).containsEntry(Exclusion.PURPOSE_INSUFFICIENT, 1);
-        Pick economical = recommendation.economical().orElseThrow();
+        Pick economical = recommendation.best().orElseThrow();
         assertThat(economical.offer().id()).isEqualTo(1L);
         assertThat(economical.reasons()).extracting(Note::text)
                 .anyMatch(text -> text.contains("영상 편집도 함께"));
         assertThat(economical.cautions()).extracting(Note::code)
                 .doesNotContain("SECONDARY_FIT_INSUFFICIENT");
 
-        Relaxation tradeoff = recommendation.cheaperTradeoff().orElseThrow();
-        assertThat(tradeoff.kind()).isEqualTo(Relaxation.Kind.SECONDARY_PURPOSE);
-        assertThat(tradeoff.value()).isEqualTo("VIDEO_EDIT");
-        assertThat(tradeoff.exampleLaptopId()).isEqualTo(2L);
-        assertThat(tradeoff.exampleTotalCostWon()).isEqualTo(800_000L);
     }
 
     @Test
@@ -50,7 +45,7 @@ class VideoEditImpactTest {
                 .ram(16).storage(512).weight(1.5).os("Windows 11 Home").build();
 
         Recommendation recommendation = engine.recommend(needs, List.of(offer), TestSupport.NOW);
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.excluded()).containsEntry(Exclusion.PURPOSE_INSUFFICIENT, 1);
         Relaxation drop = recommendation.relaxations().stream()
                 .filter(item -> item.kind() == Relaxation.Kind.SECONDARY_PURPOSE)

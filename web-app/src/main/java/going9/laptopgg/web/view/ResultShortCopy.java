@@ -1,6 +1,5 @@
 package going9.laptopgg.web.view;
 
-import going9.laptopgg.recommendation.Carry;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.Purpose;
@@ -87,15 +86,8 @@ final class ResultShortCopy {
         return "는";
     }
 
-    static String reason(Note note, Carry carry) {
-        return switch (note.code()) {
-            case "MOBILITY_OK" -> (carry == Carry.DAILY ? "매일" : "가끔") + " 들고 다니기 좋아요.";
-            case "RAM_OK" -> "여러 작업을 함께 하기 무난해요.";
-            case "STORAGE_OK" -> "저장 공간이 넉넉해요.";
-            case "COLOR_GAMUT_OK" -> "색역이 넓어 사진 작업에 좋아요.";
-            case "BATTERY_OK" -> "배터리 용량이 넉넉해요.";
-            default -> note.text();
-        };
+    static String reason(Note note) {
+        return note.text();
     }
 
     static String difference(Difference difference, String originalText) {
@@ -202,6 +194,47 @@ final class ResultShortCopy {
             case HEAVIER -> "더 무거운 상품도 허용하기";
             case PREFERRED_CONDITION -> "선호 조건 " + relaxation.value() + " 양보하기";
         };
+    }
+
+    static String relaxationBadge(Relaxation relaxation) {
+        return switch (relaxation.kind()) {
+            case RAISE_BUDGET -> "예산 " + wonText(relaxation.value()) + "이면";
+            case ALLOW_SELF_INSTALL -> "윈도우를 직접 설치하면";
+            case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET ->
+                    "직접 설치하고 예산 " + wonText(relaxation.value()) + "이면";
+            case ALLOW_MACOS -> "맥북도 괜찮다면";
+            case SECONDARY_PURPOSE -> {
+                Purpose purpose = parsePurpose(relaxation.value());
+                String label = purpose == null ? relaxation.value() : Labels.needsPurpose(purpose);
+                yield label + objectParticle(label) + " 빼면";
+            }
+            case RAISE_WEIGHT -> "무게 " + relaxation.value() + "kg까지 보면";
+            case DROP_RAM_UPGRADE -> "RAM 추가 조건을 빼면";
+            case LOWER_RAM -> "RAM " + relaxation.value() + "GB까지 보면";
+            case LOWER_STORAGE -> "저장 공간 " + relaxation.value() + "GB까지 보면";
+            case WIDEN_SCREEN -> "화면 " + relaxation.value() + "형까지 보면";
+            case HEAVIER -> "무게 기준을 넓히면";
+            case PREFERRED_CONDITION -> "선호 조건을 양보하면";
+        };
+    }
+
+    private static String wonText(String raw) {
+        try {
+            return String.format(Locale.KOREA, "%,d원", Long.parseLong(raw.trim()));
+        } catch (RuntimeException ex) {
+            return raw + "원";
+        }
+    }
+
+    private static String objectParticle(String label) {
+        if (label == null || label.isBlank()) {
+            return "를";
+        }
+        char last = label.trim().charAt(label.trim().length() - 1);
+        if (last >= 0xAC00 && last <= 0xD7A3) {
+            return (last - 0xAC00) % 28 == 0 ? "를" : "을";
+        }
+        return "를";
     }
 
     static String relaxationAmount(Relaxation relaxation, boolean hasWindowsLicense, Integer windowsLicenseWon) {

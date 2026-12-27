@@ -67,7 +67,6 @@ class NeedsAndLinkBoundaryTest {
         EnginePolicy policy = EnginePolicy.defaults();
         assertThat(policy.priceMaxAge()).isEqualTo(Duration.ofHours(48));
         assertThat(policy.windowsLicenseWon()).isNull();
-        assertThat(policy.wonPerBenefitPoint()).isEqualTo(100_000);
     }
 
     @ParameterizedTest
@@ -144,7 +143,7 @@ class NeedsAndLinkBoundaryTest {
         LaptopOffer offer = TestSupport.offer(1).os(os).build();
         Recommendation recommendation = engine.recommend(TestSupport.needs(2_000_000, Purpose.DOCUMENT),
                 List.of(offer), TestSupport.NOW);
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.excluded()).containsEntry(Exclusion.OS_MISMATCH, 1);
     }
 
@@ -153,7 +152,7 @@ class NeedsAndLinkBoundaryTest {
         LaptopOffer offer = TestSupport.offer(1).os(null).build();
         Recommendation recommendation = engine.recommend(TestSupport.needs(2_000_000, Purpose.DOCUMENT),
                 List.of(offer), TestSupport.NOW);
-        assertThat(recommendation.economical()).isEmpty();
+        assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.excluded()).containsEntry(Exclusion.OS_MISMATCH, 1);
     }
 
@@ -167,9 +166,9 @@ class NeedsAndLinkBoundaryTest {
         BuyerNeeds preinstalledOnly = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.WINDOWS_PREINSTALLED), true, Priority.BALANCED, false,
                 Constraints.none(), Constraints.none());
-        assertThat(engine.recommend(self, List.of(offer), TestSupport.NOW).economical()).isNotEmpty();
+        assertThat(engine.recommend(self, List.of(offer), TestSupport.NOW).best()).isNotEmpty();
         Recommendation rejected = engine.recommend(preinstalledOnly, List.of(offer), TestSupport.NOW);
-        assertThat(rejected.economical()).isEmpty();
+        assertThat(rejected.best()).isEmpty();
         assertThat(rejected.excluded()).containsEntry(Exclusion.OS_MISMATCH, 1);
     }
 
@@ -184,7 +183,7 @@ class NeedsAndLinkBoundaryTest {
                 Carry.HOME, Set.of(OsChoice.WINDOWS_PREINSTALLED), true, Priority.BALANCED,
                 false, Constraints.none(), Constraints.none());
         assertThat(engine.recommend(onlyPreinstalled, List.of(windows, free, mac), TestSupport.NOW)
-                .economical().orElseThrow().offer().id()).isEqualTo(1L);
+                .best().orElseThrow().offer().id()).isEqualTo(1L);
         assertThat(engine.recommend(onlyPreinstalled, List.of(windows, free, mac), TestSupport.NOW)
                 .excluded().getOrDefault(Exclusion.OS_MISMATCH, 0)).isEqualTo(2);
 
@@ -195,13 +194,13 @@ class NeedsAndLinkBoundaryTest {
                 OsChoice.WINDOWS_SELF_INSTALL, OsChoice.WINDOWS_PREINSTALLED);
         Recommendation selfRecommendation = engine.recommend(
                 onlySelf, List.of(windows, free, mac), TestSupport.NOW);
-        assertThat(selfRecommendation.economical().orElseThrow().offer().id()).isEqualTo(1L);
+        assertThat(selfRecommendation.best().orElseThrow().offer().id()).isEqualTo(1L);
         assertThat(selfRecommendation.excluded()).containsEntry(Exclusion.OS_MISMATCH, 1);
 
         BuyerNeeds onlyMac = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(),
                 Carry.HOME, Set.of(OsChoice.MACOS), false, Priority.BALANCED,
                 false, Constraints.none(), Constraints.none());
         assertThat(engine.recommend(onlyMac, List.of(windows, free, mac), TestSupport.NOW)
-                .economical().orElseThrow().offer().id()).isEqualTo(3L);
+                .best().orElseThrow().offer().id()).isEqualTo(3L);
     }
 }

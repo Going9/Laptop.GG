@@ -38,7 +38,7 @@ class RandomInvariantTest {
             assertThat(excludedCount).isLessThanOrEqualTo(offers.size());
             first.excluded().values().forEach(count -> assertThat(count).isPositive());
 
-            if (first.economical().isEmpty()) {
+            if (first.best().isEmpty()) {
                 assertThat(first.alternative()).isEmpty();
                 assertThat(first.cheaperTradeoff()).isEmpty();
                 assertThat(first.relaxations()).hasSizeLessThanOrEqualTo(3);
@@ -52,7 +52,7 @@ class RandomInvariantTest {
                 }
             } else {
                 assertThat(first.relaxations()).isEmpty();
-                Pick a = first.economical().get();
+                Pick a = first.best().get();
                 assertValidPick(needs, a, now, first);
                 assertThat(a.differences()).isEmpty();
                 first.alternative().ifPresent(b -> {

@@ -34,7 +34,7 @@ public class RecommendationApiController {
     public RecommendationApiResponse recommendations(@ModelAttribute NeedsForm needsForm) {
         Recommendation recommendation = advice.recommend(needsForm);
         List<RecommendationApiResponse.RecommendationApiPick> picks = new ArrayList<>();
-        recommendation.economical().ifPresent(pick -> picks.add(apiPick(pick)));
+        recommendation.best().ifPresent(pick -> picks.add(apiPick(pick)));
         recommendation.alternative().ifPresent(pick -> picks.add(apiPick(pick)));
         List<RecommendationApiResponse.ExclusionResponse> excluded = recommendation.excluded().entrySet()
                 .stream()

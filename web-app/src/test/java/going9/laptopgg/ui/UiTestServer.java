@@ -170,11 +170,13 @@ public final class UiTestServer {
                                         is_supports_pd_charging, battery_capacity, storage_capacity, storage_slot_count,
                                         weight, price_checked_at, affiliate_url, affiliate_active, source_product_url,
                                         offer_status, model_family)
-                                    values (?, ?, ?, ?, ?, '인텔', ?, ?, '1920x1200', 300, 60, ?, 'LPDDR5X', ?,
+                                    values (?, ?, ?, ?, ?, '인텔', ?, ?, ?, ?, 60, ?, 'LPDDR5X', ?,
                                         ?, 0, 1, 2, 1, true, 55.0, ?, 1, ?, current_timestamp, ?, true, ?,
                                         'AVAILABLE', ?)
                                     """, id, name, imageUrl, 800000 + id * 10000,
-                                    cpu, "Windows 11 Home", id == 5 ? 16 : 14, ram, id != 4 && id != 5, graphics, storage, weight,
+                                    cpu, "Windows 11 Home", id == 5 ? 16 : 14,
+                                    id == 4 ? "2880x1800" : "1920x1200", id == 4 ? 400 : 300,
+                                    ram, id != 4 && id != 5, graphics, storage, weight,
                                     "https://link.coupang.com/a/ui-" + id,
                                     "https://www.coupang.com/vp/products/" + (1000 + id) + "?itemId=4&vendorItemId=5",
                                     "UI-FAM-" + id);
@@ -205,9 +207,9 @@ public final class UiTestServer {
                     for (int id = 4; id <= 5; id++) {
                         insert(connection, """
                                 insert into laptop_spec_evidence (laptop_id, field, "value", source_type, source_url, verified_at)
-                                values (?, 'resolution', '1920x1200', 'MANUFACTURER', 'https://example.com/ui-spec',
+                                values (?, 'resolution', ?, 'MANUFACTURER', 'https://example.com/ui-spec',
                                     timestamp with time zone '2026-12-20 03:00:00+00')
-                                """, id);
+                                """, id, id == 4 ? "2880x1800" : "1920x1200");
                     }
                     insert(connection, """
                             insert into laptop_spec_evidence (laptop_id, field, "value", source_type, source_url, verified_at)

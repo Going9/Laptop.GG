@@ -72,21 +72,63 @@ public class RecommendationPageModelFactory {
         List<String> errors = effective.validate();
         if (!errors.isEmpty()) {
             return new RecommendationResultPageModel(form, null, formUrl(effective),
-                    null, null, null, null, null, null, null,
-                    List.of(), List.of(), null, List.of(), List.of(), errors);
+                    null, null, null, null, null, null, null, null, null,
+                    List.of(), List.of(), List.of(), null, List.of(), List.of(), errors);
         }
         BuyerNeeds needs = effective.toBuyerNeeds();
         List<LaptopOffer> offers = advice.engineOffers();
         Recommendation recommendation = advice.recommend(needs, offers);
-        Pick a = recommendation.economical().orElse(null);
+        Pick a = recommendation.best().orElse(null);
         Pick b = recommendation.alternative().orElse(null);
+        String aBadge = a == null ? null : (b != null ? "A " : "") + "가장 잘 맞는 추천";
+        String bBadge = b == null ? null
+                : "B " + benefitLabel(recommendation.alternativeBenefit().orElse(null));
+
+        List<ProposalData> proposalData = new ArrayList<>();
+        List<Relaxation> leftoverRelaxations = new ArrayList<>();
+        if (a == null) {
+            java.util.Set<Long> shownIds = new java.util.HashSet<>();
+            for (Relaxation relaxation : recommendation.relaxations()) {
+                if (proposalData.size() >= 2) {
+                    leftoverRelaxations.add(relaxation);
+                    continue;
+                }
+                NeedsForm changed = applyRelaxation(effective.copy(), relaxation.kind(), relaxation.value());
+                Pick adjustedA = null;
+                BuyerNeeds adjustedNeeds = null;
+                if (changed != null && changed.validate().isEmpty()) {
+                    try {
+                        adjustedNeeds = changed.toBuyerNeeds();
+                        adjustedA = advice.recommend(adjustedNeeds, offers).best().orElse(null);
+                    } catch (RuntimeException ex) {
+                        adjustedA = null;
+                    }
+                }
+                if (adjustedA == null || !shownIds.add(adjustedA.offer().id())) {
+                    leftoverRelaxations.add(relaxation);
+                    continue;
+                }
+                proposalData.add(new ProposalData(relaxation, changed, adjustedNeeds, adjustedA));
+            }
+        }
+
         List<Long> ids = new ArrayList<>();
         if (a != null) ids.add(a.offer().id());
         if (b != null) ids.add(b.offer().id());
-        Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(ids);
+        for (ProposalData data : proposalData) ids.add(data.pick().offer().id());
+        Map<Long, PublicCatalogCard> cards = ids.isEmpty() ? Map.of() : catalog.cardsByIds(ids);
         RecommendationPickView aView = a == null ? null : pickView(a, cards, needs, effective);
-        RecommendationPickView bView = b == null ? null
-                : pickView(b, cards, needs, effective);
+        RecommendationPickView bView = b == null ? null : pickView(b, cards, needs, effective);
+        List<RecommendationResultPageModel.RelaxationCardView> proposals = new ArrayList<>();
+        for (int index = 0; index < proposalData.size(); index++) {
+            ProposalData data = proposalData.get(index);
+            proposals.add(new RecommendationResultPageModel.RelaxationCardView(
+                    "pick-proposal-" + (index + 1),
+                    index == 0 ? "A" : "B",
+                    ResultShortCopy.relaxationBadge(data.relaxation()),
+                    resultUrl(data.form()),
+                    pickView(data.pick(), cards, data.needs(), data.form())));
+        }
 
         RecommendationResultPageModel.DifferenceBandView band = null;
         if (a != null && b != null) {
@@ -103,17 +145,23 @@ public class RecommendationPageModelFactory {
                     .filter(difference -> difference.direction() == Difference.Direction.NEUTRAL)
                     .map(difference -> ResultShortCopy.difference(difference, difference.text())).toList();
             long delta = b.totalCostWon() - a.totalCostWon();
+            String extraCostLabel;
+            if (delta > 0) {
+                extraCostLabel = "B는 " + String.format(Locale.KOREA, "%,d원", delta) + " 더 내면";
+            } else if (delta < 0) {
+                extraCostLabel = "B는 " + String.format(Locale.KOREA, "%,d원", -delta) + " 아끼는 대신";
+            } else {
+                extraCostLabel = "B는 같은 가격에";
+            }
             band = new RecommendationResultPageModel.DifferenceBandView(
-                    "B는 " + String.format(Locale.KOREA, "%,d원", delta) + " 더 내면",
-                    better, worse, neutral,
-                    differenceAdvice(needs, rawDifferences,
-                            recommendation.alternativeBenefit().orElse(null)));
+                    extraCostLabel, better, worse, neutral,
+                    differenceAdvice(needs, recommendation.alternativeBenefit().orElse(null)));
         }
 
         List<ExclusionReasonView> noResultReasons = a == null ? topExclusions(recommendation) : List.of();
         Integer windowsLicenseWon = advice.policy() == null ? null : advice.policy().windowsLicenseWon();
         List<RelaxationSuggestionView> relaxations = new ArrayList<>();
-        for (Relaxation relaxation : recommendation.relaxations()) {
+        for (Relaxation relaxation : leftoverRelaxations) {
             relaxations.add(relaxationView(effective, needs, windowsLicenseWon, relaxation));
         }
         RecommendationResultPageModel.CheaperTradeoffView cheaperTradeoff = recommendation.cheaperTradeoff()
@@ -136,13 +184,34 @@ public class RecommendationPageModelFactory {
                 osKey,
                 aView,
                 bView,
+                aBadge,
+                bBadge,
                 band,
                 noResultReasons,
                 List.copyOf(relaxations),
+                List.copyOf(proposals),
                 cheaperTradeoff,
                 adjustments,
                 selectedPurposes(needs),
                 List.of());
+    }
+
+    private record ProposalData(Relaxation relaxation, NeedsForm form, BuyerNeeds needs, Pick pick) {
+    }
+
+    private static String benefitLabel(BenefitKind benefit) {
+        if (benefit == null) {
+            return "다른 선택";
+        }
+        return switch (benefit) {
+            case CHEAPER -> "더 저렴한 선택";
+            case LIGHTER -> "더 가벼운 선택";
+            case FASTER -> "그래픽이 더 강한 선택";
+            case RAM -> "RAM이 더 넉넉한 선택";
+            case BATTERY -> "배터리가 더 큰 선택";
+            case BIGGER_SCREEN -> "화면이 더 큰 선택";
+            case BETTER_DISPLAY -> "화면이 더 좋은 선택";
+        };
     }
 
     private static List<String> selectedPurposes(BuyerNeeds needs) {
@@ -192,26 +261,19 @@ public class RecommendationPageModelFactory {
         return String.join(" · ", parts);
     }
 
-    private static String differenceAdvice(
-            BuyerNeeds needs,
-            List<Difference> differences,
-            BenefitKind benefit
-    ) {
-        if (benefit != null) {
-            return switch (benefit) {
-                case GPU -> graphicsAdvice(needs);
-                case WEIGHT -> weightAdvice(needs);
-                case WINDOWS -> "윈도우를 따로 설치하기 싫으면 B, 아니면 A가 맞아요.";
-                case PRIMARY_FIT -> "주 용도에 더 맞는 제품을 원하면 B, 아니면 A가 맞아요.";
-                case SECONDARY_PURPOSE -> "함께 쓰는 용도에 더 맞는 제품을 원하면 B, 아니면 A가 맞아요.";
-                case CPU -> "더 빠른 처리를 원하면 B, 아니면 A가 맞아요.";
-                case RAM -> "넉넉한 RAM을 원하면 B, 아니면 A가 맞아요.";
-                case STORAGE -> "저장 공간이 더 넉넉하면 B, 아니면 A가 맞아요.";
-                case PREFERENCE -> "조건에 더 잘 맞는 제품을 원하면 B, 아니면 A가 맞아요.";
-                case BATTERY -> "배터리가 더 오래가면 좋으면 B, 아니면 A가 맞아요.";
-            };
+    private static String differenceAdvice(BuyerNeeds needs, BenefitKind benefit) {
+        if (benefit == null) {
+            return "";
         }
-        return fallbackAdvice(needs, differences);
+        return switch (benefit) {
+            case CHEAPER -> "가격을 아끼려면 B, 아니면 A가 맞아요.";
+            case LIGHTER -> weightAdvice(needs);
+            case FASTER -> graphicsAdvice(needs);
+            case RAM -> "넉넉한 RAM을 원하면 B, 아니면 A가 맞아요.";
+            case BATTERY -> "배터리가 더 오래가면 좋으면 B, 아니면 A가 맞아요.";
+            case BIGGER_SCREEN -> "화면이 더 큰 제품을 원하면 B, 아니면 A가 맞아요.";
+            case BETTER_DISPLAY -> "화면이 더 좋은 제품을 원하면 B, 아니면 A가 맞아요.";
+        };
     }
 
     private static String graphicsAdvice(BuyerNeeds needs) {
@@ -246,47 +308,6 @@ public class RecommendationPageModelFactory {
         return "더 가벼운 제품을 원하면 B, 가격을 아끼려면 A가 맞아요.";
     }
 
-    private static String fallbackAdvice(BuyerNeeds needs, List<Difference> differences) {
-        boolean bLighter = differences.stream().anyMatch(
-                d -> "weight".equals(d.field()) && d.direction() == Difference.Direction.BETTER);
-        boolean bHeavier = differences.stream().anyMatch(
-                d -> "weight".equals(d.field()) && d.direction() == Difference.Direction.WORSE);
-        boolean hasOtherBetter = differences.stream().anyMatch(
-                d -> !"weight".equals(d.field()) && d.direction() == Difference.Direction.BETTER);
-        boolean hasBetter = differences.stream().anyMatch(d -> d.direction() == Difference.Direction.BETTER);
-        boolean hasWorse = differences.stream().anyMatch(d -> d.direction() == Difference.Direction.WORSE);
-        if (needs.carry() == Carry.DAILY) {
-            if (bLighter) {
-                return "매일 들고 다니면 B, 주로 집이면 A가 맞아요.";
-            }
-            if (bHeavier) {
-                return "매일 들고 다니면 A, 주로 집이면 B가 맞아요.";
-            }
-        }
-        if (needs.carry() == Carry.HOME) {
-            if (hasBetter) {
-                return "주로 집이면 B, 가끔 들고 다니면 A가 맞아요.";
-            }
-            return "주로 집이면 A가 맞아요.";
-        }
-        if (bLighter && hasOtherBetter) {
-            return "자주 들고 다니면 B, 가끔이면 A가 맞아요.";
-        }
-        if (needs.priority() == Priority.PORTABILITY && (bLighter || bHeavier)) {
-            if (bLighter) {
-                return "가볍게 들고 다니면 B, 가격을 아끼려면 A가 맞아요.";
-            }
-            return "가볍게 들고 다니면 A, 다른 점이 필요하면 B가 맞아요.";
-        }
-        if (hasBetter) {
-            return "더 나은 사양을 원하면 B, 가격이 중요하면 A가 맞아요.";
-        }
-        if (hasWorse) {
-            return "B의 달라진 점이 필요 없으면 A가 맞아요.";
-        }
-        return "예산을 아끼려면 A, 조금 더 쓰려면 B가 맞아요.";
-    }
-
     private RecommendationPickView pickView(Pick pick, Map<Long, PublicCatalogCard> cards,
                                             BuyerNeeds needs, NeedsForm detailConditions) {
         LaptopOffer offer = pick.offer();
@@ -301,7 +322,6 @@ public class RecommendationPageModelFactory {
         String displayName = ResultShortCopy.displayName(
                 offer.name(), offer.ramGb(), offer.storageGb(), bodyLine);
         boolean hasWindowsLicense = needs != null && needs.hasWindowsLicense();
-        Carry carry = needs == null ? null : needs.carry();
         List<NoteView> unknowns = pick.unknowns().stream()
                 .filter(unknown -> !(pick.windowsCostUnknown() && "WINDOWS_COST_UNKNOWN".equals(unknown.code())))
                 .map(unknown -> new NoteView(unknown.code(), ResultShortCopy.unknownLabel(unknown)))
@@ -317,8 +337,8 @@ public class RecommendationPageModelFactory {
                 fits,
                 pick.reasons().stream()
                         .filter(reason -> !REDUNDANT_REASON_CODES.contains(reason.code()))
-                        .limit(2)
-                        .map(reason -> new NoteView(reason.code(), ResultShortCopy.reason(reason, carry)))
+                        .limit(3)
+                        .map(reason -> new NoteView(reason.code(), ResultShortCopy.reason(reason)))
                         .toList(),
                 pick.cautions().stream()
                         .filter(caution -> showCaution(caution, needs))
@@ -430,7 +450,7 @@ public class RecommendationPageModelFactory {
         Double requestedWeight = form.effectiveMaxWeightValue();
         Double weightBaseline = requestedWeight;
         if (weightBaseline == null) {
-            Pick recommendedA = original.economical().orElse(null);
+            Pick recommendedA = original.best().orElse(null);
             weightBaseline = recommendedA == null ? null : recommendedA.offer().weightKg();
         }
         if (weightBaseline != null) {
@@ -500,8 +520,8 @@ public class RecommendationPageModelFactory {
         } catch (RuntimeException ex) {
             adjusted = null;
         }
-        Pick originalA = original.economical().orElse(null);
-        Pick adjustedA = adjusted == null ? null : adjusted.economical().orElse(null);
+        Pick originalA = original.best().orElse(null);
+        Pick adjustedA = adjusted == null ? null : adjusted.best().orElse(null);
         if (adjustedA == null || samePick(originalA, adjustedA)) {
             return null;
         }

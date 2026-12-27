@@ -133,7 +133,7 @@ class RepresentativeScenarioTest {
                         List.of(TestSupport.offer(1401).price(1_900_000).cpuManufacturer("애플(ARM)").cpu("M5")
                                         .gpu("10코어").os("macOS Tahoe").build(),
                                 TestSupport.offer(1402).price(1_200_000).cpu("120U").ram(16).storage(512).build()),
-                        ids(1401L), ids(1402L), Map.of(), null, null, null, null, null),
+                        ids(1401L, 1402L), ids(), Map.of(), null, null, null, null, null),
                 s("롤 대학생에게 맥·스냅드래곤 금지", TestSupport.needs(2_000_000, Purpose.LIGHT_GAME, Carry.HOME),
                         List.of(TestSupport.offer(1501).price(1_500_000).cpuManufacturer("애플(ARM)").cpu("M5 PRO")
                                         .gpu("20코어").os("macOS Tahoe").ram(32).build(),
@@ -147,7 +147,7 @@ class RepresentativeScenarioTest {
                                         .tgp(90).weight(1.8).screen(16).storage(1024).build(),
                                 TestSupport.offer(1602).price(2_000_000).cpu("125U").ram(16).gpu("RTX4050")
                                         .tgp(90).build()),
-                        ids(1601L), ids(1602L), Map.of(), null, null, null, null, null),
+                        ids(1601L, 1602L), ids(), Map.of(), null, null, null, null, null),
                 s("화면 크기 필수", custom(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME, allOs(), false,
                                 false, new Constraints(null, null, null, null, 16, null)),
                         List.of(TestSupport.offer(1701).screen(14).price(800_000).build(),
@@ -189,7 +189,7 @@ class RepresentativeScenarioTest {
                                         .gpu("10코어").os("macOS Tahoe").ram(24).storage(512).build(),
                                 TestSupport.offer(2402).price(1_500_000).cpu("255H").ram(32).gpu("RTX3050")
                                         .storage(512).build()),
-                        ids(2401L), ids(2402L), Map.of(), null, null, null, null, null));
+                        ids(2401L, 2402L), ids(), Map.of(), null, null, null, null, null));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -199,17 +199,17 @@ class RepresentativeScenarioTest {
                 scenario.needs(), scenario.offers(), TestSupport.NOW);
         assertThat(recommendation.excluded()).containsAllEntriesOf(scenario.excluded());
         if (scenario.presentIds().isEmpty()) {
-            assertThat(recommendation.economical()).as("no candidate").isEmpty();
+            assertThat(recommendation.best()).as("no candidate").isEmpty();
             assertThat(recommendation.alternative()).isEmpty();
         } else {
             List<Long> drawn = new ArrayList<>();
-            recommendation.economical().ifPresent(p -> drawn.add(p.offer().id()));
+            recommendation.best().ifPresent(p -> drawn.add(p.offer().id()));
             recommendation.alternative().ifPresent(p -> drawn.add(p.offer().id()));
             assertThat(drawn).as("picked ids").containsExactlyInAnyOrderElementsOf(scenario.presentIds());
             if (!scenario.absentIds().isEmpty()) {
                 assertThat(drawn).doesNotContainAnyElementsOf(scenario.absentIds());
             }
-            Pick economical = recommendation.economical().orElseThrow();
+            Pick economical = recommendation.best().orElseThrow();
             if (scenario.totalCost() != null) {
                 assertThat(economical.totalCostWon()).isEqualTo(scenario.totalCost());
             }

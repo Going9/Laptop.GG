@@ -10,28 +10,19 @@ class ExampleReproductionTest {
     private final RecommendationEngine engine = new RecommendationEngine(EnginePolicy.defaults());
 
     @Test
-    void reproducesDocumentExampleWithFiftyThousandAndWeightDifference() {
+    void picksLighterDocumentLaptopOverHeavierCheaperOne() {
         BuyerNeeds needs = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.DAILY);
-        LaptopOffer a = TestSupport.offer(1).name("A").price(950_000).cpu("120U")
+        LaptopOffer heavierCheaper = TestSupport.offer(1).name("A").price(950_000).cpu("120U")
                 .ram(16).storage(512).weight(1.55).build();
-        LaptopOffer b = TestSupport.offer(2).name("B").price(1_070_000).cpu("120U")
+        LaptopOffer lighter = TestSupport.offer(2).name("B").price(1_070_000).cpu("120U")
                 .ram(16).storage(512).weight(1.20).build();
-        Recommendation recommendation = engine.recommend(needs, List.of(a, b), TestSupport.NOW);
+        Recommendation recommendation = engine.recommend(
+                needs, List.of(heavierCheaper, lighter), TestSupport.NOW);
 
-        assertThat(recommendation.economical()).isPresent();
-        assertThat(recommendation.economical().get().offer().id()).isEqualTo(1L);
-        assertThat(recommendation.economical().get().differences()).isEmpty();
-        assertThat(recommendation.alternative()).isPresent();
-        Pick alternative = recommendation.alternative().get();
-        assertThat(alternative.offer().id()).isEqualTo(2L);
-        assertThat(alternative.differences())
-                .anyMatch(d -> d.text().contains("350g"))
-                .anyMatch(d -> d.text().contains("12만원"));
-        assertThat(alternative.differences())
-                .anyMatch(d -> d.text().contains("350g")
-                        && d.direction() == Difference.Direction.BETTER)
-                .anyMatch(d -> d.text().contains("12만원")
-                        && d.direction() == Difference.Direction.WORSE);
+        assertThat(recommendation.best()).isPresent();
+        assertThat(recommendation.best().get().offer().id()).isEqualTo(2L);
+        assertThat(recommendation.best().get().differences()).isEmpty();
+        assertThat(recommendation.alternative()).isEmpty();
     }
 
     @Test

@@ -26,18 +26,17 @@ public final class RecommendationEngine {
                     relaxations,
                     Optional.empty());
         }
-        Candidate economical = best.get();
-        Optional<Candidate> alternative = Evaluator.findAlternative(
-                needs, economical, outcome.candidates(), policy);
-        Pick economicalPick = NoteFactory.createPick(needs, economical, List.of());
-        Optional<Pick> alternativePick = alternative.map(candidate -> NoteFactory.createPick(
-                needs, candidate, Differences.compare(economical.offer(), candidate.offer())));
-        Optional<BenefitKind> alternativeBenefit = alternative
-                .map(candidate -> Evaluator.dominantBenefit(needs, economical, candidate));
+        Candidate pickA = best.get();
+        Optional<Evaluator.Alternative> alternative = Evaluator.findAlternative(
+                needs, pickA, outcome.candidates());
+        Pick bestPick = NoteFactory.createPick(needs, pickA, List.of());
+        Optional<Pick> alternativePick = alternative.map(found -> NoteFactory.createPick(
+                needs, found.candidate(), Differences.compare(pickA.offer(), found.candidate().offer())));
+        Optional<BenefitKind> alternativeBenefit = alternative.map(Evaluator.Alternative::kind);
         Optional<Relaxation> cheaperTradeoff = TradeoffRelaxations.findCheaperTradeoff(
-                needs, economical, offers, now, policy);
+                needs, pickA, offers, now, policy);
         return new Recommendation(
-                Optional.of(economicalPick),
+                Optional.of(bestPick),
                 alternativePick,
                 outcome.excluded(),
                 List.of(),

@@ -221,8 +221,8 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   await expect(condition).not.toContainText('최대');
   await expect(condition).not.toContainText('포함');
   await expect(page.getByRole('link', { name: '조건 바꾸기', exact: true })).toHaveAttribute('href', /^\/recommends\?/);
-  await expect(page.locator('.pick-a .badge')).toHaveText('A 가장 경제적인 선택');
-  await expect(page.locator('.pick-b .badge')).toHaveText('B 더 낼 이유가 있는 대안');
+  await expect(page.locator('.pick-a .badge')).toHaveText('A 가장 잘 맞는 추천');
+  await expect(page.locator('.pick-b .badge')).toHaveText('B RAM이 더 넉넉한 선택');
   await expect(page.locator('.pick-a .pick-name')).toHaveText('MSI 모던 A16 LE J1M-R7');
   await expect(page.locator('.pick-b .pick-name')).toHaveText('HP 옴니북 7 Aero 13-bg1043AU');
   await expect(page.locator('.pick-a .price strong')).toHaveText('840,000원');
@@ -272,21 +272,17 @@ test('flow: sentence input, interpreted confirmation and A+B result', async ({ p
   await expect(page.locator('.result-shell')).not.toContainText('확인하지 못한 점은 없어요');
   await expect(page.locator('.result-shell')).not.toContainText('감수할 점은 없어요');
   await expect(page.locator('.result-shell')).not.toContainText('윈도우가 포함되어 있어 바로 사용할 수 있어요');
-  const shortReasons = new Set([
-    '매일 들고 다니기 좋아요.', '가끔 들고 다니기 좋아요.', '여러 작업을 함께 하기 무난해요.',
-    '저장 공간이 넉넉해요.', '색역이 넓어 사진 작업에 좋아요.', '배터리 용량이 넉넉해요.',
-  ]);
   for (const pick of ['.pick-a', '.pick-b']) {
     const reasons = page.locator(`${pick} .note-reason`);
     const reasonCount = await reasons.count();
     expect(reasonCount).toBeGreaterThanOrEqual(1);
-    expect(reasonCount).toBeLessThanOrEqual(2);
-    for (const text of await reasons.locator('span > span:last-child').allTextContents()) {
-      expect(shortReasons.has(text.trim()), text).toBe(true);
-    }
-    await expect(page.locator(`${pick} .note-reason`)).not.toContainText('윈도우가 포함되어 있어');
-    await expect(page.locator(`${pick} .note-reason`)).not.toContainText('충분해요');
+    expect(reasonCount).toBeLessThanOrEqual(3);
+    await expect(page.locator(`${pick} .notes`)).not.toContainText('윈도우가 포함되어 있어');
+    await expect(page.locator(`${pick} .notes`)).not.toContainText('충분해요');
   }
+  await expect(page.locator('.pick-a .notes')).toContainText('1.2kg이라 매일 들고 다니기 가벼워요.');
+  await expect(page.locator('.pick-a .notes')).toContainText('예산보다 36만원 덜 들어요.');
+  await expect(page.locator('.pick-b .notes')).toContainText('RAM 32GB라 여러 작업을 함께 해도 넉넉해요.');
   await expect(page.locator('.pick-b .delta')).toHaveCount(0);
   await expect(page.locator('.picks > .delta')).toHaveCount(1);
   await expect(page.locator('.picks > *')).toHaveCount(3);
@@ -1335,7 +1331,7 @@ test('copy: removed copy stays gone and fee disclosure remains on public screens
 
 test('result: windows cost unknown uses sale price label and hides duplicate unknown', async ({ page }) => {
   const errors = guardConsole(page);
-  await page.goto('/recommends/result?budget=90&purpose=DOCUMENT&carry=HOME&os=WINDOWS_SELF_INSTALL');
+  await page.goto('/recommends/result?budget=70&purpose=DOCUMENT&carry=HOME&os=WINDOWS_SELF_INSTALL');
   const pick = page.locator('.pick-a');
   await expect(pick).toContainText('프리도스');
   await expect(pick.locator('.price span')).toContainText('판매가');
@@ -1387,7 +1383,7 @@ test('results: B absent single card, empty proposal link and long error screens'
   await expect(page.locator('.delta')).toHaveCount(0);
   await expect(page.locator('.duo')).toHaveCount(0);
   await expect(page.locator('.pick')).toHaveCount(1);
-  await expect(page.locator('.pick-a .badge')).toHaveText('가장 경제적인 선택');
+  await expect(page.locator('.pick-a .badge')).toHaveText('가장 잘 맞는 추천');
   await expect(page.locator('.pick-a .price strong')).toHaveText('840,000원');
   await expect(page.locator('.pick-a .price')).toContainText('총비용');
   await expect(page.locator('.condition-line')).toContainText('84만원');
@@ -1417,11 +1413,34 @@ test('results: B absent single card, empty proposal link and long error screens'
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('추천 결과');
   await expect(page.locator('.condition-line')).toContainText('10만원');
   await expect(page.locator('.condition-line')).not.toContainText('최대');
-  await expect(page.locator('.top-note')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '조건에 맞는 제품을 찾지 못했어요' })).toBeVisible();
+  await expect(page.locator('.top-note')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: '조건에 맞는 제품이 없지만, 이건 어때요?' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '딱 맞는 제품은 없지만, 이건 어때요?' })).toBeVisible();
   await expect(page.locator('.adjustments')).toHaveCount(0);
   await expect(page.locator('.result-shell')).not.toContainText('조건을 바꿔 보면');
   await expect(page.locator('.result-shell')).not.toContainText('그래도 맞는 제품이 없어요');
+  const proposalCards = page.locator('.pick-proposal');
+  await expect(proposalCards).toHaveCount(2);
+  await expect(proposalCards.locator('.badge')).toHaveText(['예산 840,000원이면', '직접 설치하고 예산 700,000원이면']);
+  await expect(proposalCards.locator('.pick-name')).toHaveText(['MSI 모던 A16 LE J1M-R7', 'MSI 프리도스 게이밍 15']);
+  await expect(proposalCards.locator('.price strong')).toHaveText(['840,000원', '700,000원']);
+  await expect(page.locator('.relaxation-panel')).toHaveCount(0);
+  for (const [index, slot, id] of [[0, 'A', '4'], [1, 'B', '2']]) {
+    const card = proposalCards.nth(index);
+    await expect(card).toHaveAttribute('id', `pick-proposal-${index + 1}`);
+    const buy = card.locator('a[data-track-event="BUY_CLICK"]');
+    await expect(buy).toHaveText('쿠팡에서 가격 보기');
+    await expect(buy).toHaveAttribute('data-track-slot', slot);
+    await expect(buy).toHaveAttribute('data-track-laptop-id', id);
+    await expect(buy).toHaveAttribute('data-track-purpose', 'DOCUMENT');
+    await expect(buy).toHaveAttribute('data-track-budget', '100000');
+    await expect(buy).toHaveAttribute('data-track-carry', 'HOME');
+    await expect(buy).toHaveAttribute('data-track-os', 'WINDOWS_PREINSTALLED');
+    const resultLink = card.locator('.buy-result-link');
+    await expect(resultLink).toHaveText('이 조건으로 추천 보기');
+    await expect(resultLink).toHaveAttribute('href', /^\/recommends\/result\?/);
+    await expect(card.locator('.buy .button')).toHaveCount(3);
+  }
   const reasons = page.locator('.reason-list li');
   const reasonCount = await reasons.count();
   expect(reasonCount).toBeGreaterThanOrEqual(1);
@@ -1429,9 +1448,6 @@ test('results: B absent single card, empty proposal link and long error screens'
   const counts = await page.locator('.reason-list .reason-count').allTextContents();
   const numbers = counts.map(text => Number(text.replace(/[^\d]/g, '')));
   expect(numbers).toEqual([...numbers].sort((a, b) => b - a));
-  await expect(page.locator('.relaxation-title')).toHaveText('이렇게 바꾸면 있어요');
-  const proposal = page.locator('.empty-result .relaxation-link').first();
-  await expect(proposal).toHaveAttribute('href', /^\/recommends\/result\?/);
   await expect(page.locator('.empty-footer')).toContainText('노트북 도감 보기');
   await expect(page.locator('.empty-footer [data-share-result]')).toBeAttached();
   const catalogLink = page.getByRole('link', { name: '노트북 도감 보기', exact: true });
@@ -1444,19 +1460,22 @@ test('results: B absent single card, empty proposal link and long error screens'
   });
   expect(footer.columnGap).toBe(16);
   expect(footer.rowGap).toBe(16);
-  await proposal.click();
+  await proposalCards.first().locator('.buy-result-link').click();
+  await expect(page).toHaveURL(/budget=840000/);
   await expect(page.locator('.pick-a .price strong')).toHaveText('840,000원');
   await expect(page.locator('.delta')).toHaveCount(0);
   await expect(page.locator('.result-shell')).not.toContainText('더 비싼 제품을 권할 뚜렷한 이유를 찾지 못했어요.');
 
   await page.goto('/recommends/result?budget=90&purpose=DOCUMENT&also=HEAVY_GAME&carry=HOME&os=WINDOWS_PREINSTALLED');
-  await expect(page.getByRole('heading', { name: '조건에 맞는 제품을 찾지 못했어요' })).toBeVisible();
-  await expect(page.locator('.relaxation-link')).toHaveCount(3);
-  const dropPurpose = page.locator('.relaxation-link').filter({ hasText: '고사양 게임 빼기' });
-  await expect(dropPurpose).toContainText('840,000원');
-  await expect(dropPurpose).toHaveAttribute('href', /purpose=DOCUMENT/);
-  await expect(dropPurpose).not.toHaveAttribute('href', /also=HEAVY_GAME/);
-  await expect(page.locator('.top-note')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '딱 맞는 제품은 없지만, 이건 어때요?' })).toBeVisible();
+  await expect(page.locator('.pick-proposal')).toHaveCount(2);
+  await expect(page.locator('.pick-proposal .badge')).toHaveText(['윈도우를 직접 설치하면', '고사양 게임을 빼면']);
+  await expect(page.locator('.pick-proposal .pick-name')).toHaveText(['MSI 프리도스 게이밍 15', 'MSI 모던 A16 LE J1M-R7']);
+  await expect(page.locator('.relaxation-link')).toHaveCount(1);
+  const raiseBudget = page.locator('.relaxation-link');
+  await expect(raiseBudget.locator('.relaxation-label')).toHaveText('예산 올리기');
+  await expect(raiseBudget.locator('.relaxation-amount')).toHaveText('1,050,000원');
+  await expect(page.locator('.top-note')).toHaveCount(1);
   await expect(page.locator('.adjustments')).toHaveCount(0);
   await expect(page.locator('.result-shell')).not.toContainText('조건을 바꿔 보면');
   if (info.project.use.viewport.width === 1440) {
@@ -1464,11 +1483,14 @@ test('results: B absent single card, empty proposal link and long error screens'
     const resultIn = await page.locator('.result-in').boundingBox();
     expect(Math.abs(empty.width - resultIn.width)).toBeLessThanOrEqual(1);
     expect(Math.abs(empty.width - 600)).toBeLessThanOrEqual(1);
-    const reasonList = await page.locator('.reason-list').boundingBox();
+    const proposalsBox = await page.locator('.proposal-picks').boundingBox();
     const relaxationPanel = await page.locator('.relaxation-panel').boundingBox();
+    const reasonPanel = await page.locator('.reason-panel').boundingBox();
     const emptyTitle = await page.locator('#empty-title').boundingBox();
-    expect(Math.abs(reasonList.x - emptyTitle.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(relaxationPanel.x - emptyTitle.x)).toBeLessThanOrEqual(1);
+    for (const box of [proposalsBox, relaxationPanel, reasonPanel]) {
+      expect(Math.abs(box.width - 600)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.x - emptyTitle.x)).toBeLessThanOrEqual(1);
+    }
   }
   await layout(page);
 
@@ -1491,87 +1513,89 @@ test('results: B absent single card, empty proposal link and long error screens'
   expect(errors.filter(message => !message.includes('Failed to load resource'))).toEqual([]);
 });
 
-test('empty result suggestions: three single-line links with aligned amounts at 360px', async ({ page }, info) => {
+test('empty result proposals: two cards, leftover link and reasons at 360px', async ({ page }, info) => {
   if (info.project.use.viewport.width !== 360) return;
   const errors = guardConsole(page);
   await page.goto('/recommends/result?budget=90&purpose=DOCUMENT&also=HEAVY_GAME&carry=HOME&os=WINDOWS_PREINSTALLED');
-  await expect(page.getByRole('heading', { name: '조건에 맞는 제품을 찾지 못했어요' })).toBeVisible();
-  await expect(page.locator('.relaxation-title')).toHaveText('이렇게 바꾸면 있어요');
+  await expect(page.getByRole('heading', { name: '딱 맞는 제품은 없지만, 이건 어때요?' })).toBeVisible();
+  await expect(page.locator('.top-note')).toHaveCount(1);
+  const cards = page.locator('.pick-proposal');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.locator('.badge')).toHaveText(['윈도우를 직접 설치하면', '고사양 게임을 빼면']);
+  for (const [index, slot] of [[0, 'A'], [1, 'B']]) {
+    const card = cards.nth(index);
+    const buttons = card.locator('.buy .button');
+    await expect(buttons).toHaveText(['쿠팡에서 가격 보기', '자세히 보기', '이 조건으로 추천 보기']);
+    await expect(card.locator('a[data-track-event="BUY_CLICK"]')).toHaveAttribute('data-track-slot', slot);
+    const geometry = await card.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const controls = [...node.querySelectorAll('.buy .button')].map(control => control.getBoundingClientRect());
+      const badge = node.querySelector('.badge').getBoundingClientRect();
+      return {
+        overflow: controls.some(control => control.left < box.left - 1 || control.right > box.right + 1),
+        badgeInside: badge.left >= box.left - 1 && badge.right <= box.right + 1,
+      };
+    });
+    expect(geometry.overflow).toBe(false);
+    expect(geometry.badgeInside).toBe(true);
+  }
   const links = page.locator('.relaxation-link');
-  await expect(links).toHaveCount(3);
-  await expect(links.locator('.relaxation-label')).toHaveText([
-    '윈도우 직접 설치하기', '고사양 게임 빼기', '예산 올리기',
-  ]);
-  await expect(links.locator('.relaxation-amount')).toHaveText([
-    '700,000원 + 윈도우 구입비', '840,000원', '1,050,000원',
-  ]);
-  for (const link of await links.all()) {
-    await expect(link).toHaveAttribute('data-track-event', 'ADJUST_CLICK');
-    await expect(link).toHaveAttribute('data-track-slot', 'A');
-    await expect(link).toHaveAttribute('data-track-purpose', 'DOCUMENT');
-    await expect(link).toHaveAttribute('data-track-budget', '900000');
-    await expect(link).toHaveAttribute('data-track-carry', 'HOME');
-    await expect(link).toHaveAttribute('data-track-os', 'WINDOWS_PREINSTALLED');
-    await expect(link).toHaveAttribute('href', /^\/recommends\/result\?/);
-    await expect(link).not.toHaveAttribute('data-track-laptop-id', /\d+/);
-  }
-  const metrics = await page.locator('.relaxation-link').evaluateAll(nodes => nodes.map(link => {
-    const rect = link.getBoundingClientRect();
-    const label = link.querySelector('.relaxation-label');
-    const amount = link.querySelector('.relaxation-amount');
-    const labelStyle = getComputedStyle(label);
-    const labelRange = document.createRange();
-    labelRange.selectNodeContents(label);
-    const amountRange = document.createRange();
-    amountRange.selectNodeContents(amount);
-    return {
-      height: rect.height,
-      labelLeft: label.getBoundingClientRect().left,
-      labelWeight: Number(labelStyle.fontWeight),
-      labelLines: new Set([...labelRange.getClientRects()].map(item => Math.round(item.top))).size,
-      amountLines: new Set([...amountRange.getClientRects()].map(item => Math.round(item.top))).size,
-      amountLeft: amount.getBoundingClientRect().left,
-      amountRight: amount.getBoundingClientRect().right,
-      amountWhiteSpace: getComputedStyle(amount).whiteSpace,
-      overflow: rect.right > innerWidth + 1 || label.getBoundingClientRect().right > rect.right + 1
-        || amount.getBoundingClientRect().right > rect.right + 1,
-    };
-  }));
-  for (const row of metrics) {
-    expect(row.height).toBeGreaterThanOrEqual(48);
-    expect(row.labelWeight).toBeGreaterThanOrEqual(700);
-    expect(row.labelLines).toBe(1);
-    expect(row.amountLines).toBe(1);
-    expect(row.amountWhiteSpace).toBe('nowrap');
-    expect(row.overflow).toBe(false);
-    expect(Math.abs(row.labelLeft - metrics[0].labelLeft)).toBeLessThanOrEqual(1);
-    expect(Math.abs(row.amountLeft - metrics[0].amountLeft)).toBeLessThanOrEqual(1);
-    expect(Math.abs(row.amountRight - metrics[0].amountRight)).toBeLessThanOrEqual(1);
-  }
+  await expect(links).toHaveCount(1);
+  await expect(links.locator('.relaxation-label')).toHaveText(['예산 올리기']);
+  await expect(links.locator('.relaxation-amount')).toHaveText(['1,050,000원']);
+  const link = links.first();
+  await expect(link).toHaveAttribute('data-track-event', 'ADJUST_CLICK');
+  await expect(link).toHaveAttribute('data-track-slot', 'A');
+  await expect(link).toHaveAttribute('data-track-purpose', 'DOCUMENT');
+  await expect(link).toHaveAttribute('data-track-budget', '900000');
+  await expect(link).toHaveAttribute('data-track-carry', 'HOME');
+  await expect(link).toHaveAttribute('data-track-os', 'WINDOWS_PREINSTALLED');
+  await expect(link).toHaveAttribute('href', /^\/recommends\/result\?/);
+  const row = await link.evaluate(node => {
+    const label = node.querySelector('.relaxation-label');
+    const amount = node.querySelector('.relaxation-amount');
+    return { height: node.getBoundingClientRect().height, labelWeight: Number(getComputedStyle(label).fontWeight) };
+  });
+  expect(row.height).toBeGreaterThanOrEqual(48);
+  expect(row.labelWeight).toBeGreaterThanOrEqual(700);
   const structure = await page.evaluate(() => ({
     section: [...document.querySelector('.empty-result').children].map(node => node.className || node.id),
     footer: [...document.querySelector('.empty-footer').children].map(node => node.className || node.tagName.toLowerCase()),
   }));
-  expect(structure.section).toEqual(['empty-title', 'relaxation-panel', 'reason-panel', 'empty-footer']);
+  expect(structure.section).toEqual(['empty-title', 'proposal-picks', 'relaxation-panel', 'reason-panel', 'empty-footer']);
   expect(structure.footer).toEqual(['p', 'result-share']);
   await expect(page.locator('.reason-title')).toHaveText('맞지 않은 이유');
-  const emptyOrder = await page.evaluate(() => {
+  const order = await page.evaluate(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
     return {
       titleBottom: rect('#empty-title').bottom,
+      proposalsTop: rect('.proposal-picks').top,
+      proposalsBottom: rect('.proposal-picks').bottom,
       relaxationTop: rect('.relaxation-panel').top,
       relaxationBottom: rect('.relaxation-panel').bottom,
       reasonTop: rect('.reason-panel').top,
     };
   });
-  expect(emptyOrder.relaxationTop).toBeGreaterThanOrEqual(emptyOrder.titleBottom - 1);
-  expect(emptyOrder.reasonTop).toBeGreaterThanOrEqual(emptyOrder.relaxationBottom + 7);
-  for (const panel of ['.relaxation-panel', '.reason-panel']) {
-    await expect(page.locator(`${panel} h3`)).toHaveCount(1);
-    await expect(page.locator(`${panel} ul li`)).not.toHaveCount(0);
-  }
-  await expect(page.locator('.top-note')).toHaveCount(0);
+  expect(order.proposalsTop).toBeGreaterThanOrEqual(order.titleBottom - 1);
+  expect(order.relaxationTop).toBeGreaterThanOrEqual(order.proposalsBottom + 7);
+  expect(order.reasonTop).toBeGreaterThanOrEqual(order.relaxationBottom + 7);
   await expect(page.locator('.adjustments')).toHaveCount(0);
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('result: no result with a single proposal card', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends/result?budget=10&purpose=DOCUMENT&carry=HOME&os=WINDOWS_SELF_INSTALL');
+  await expect(page.getByRole('heading', { name: '딱 맞는 제품은 없지만, 이건 어때요?' })).toBeVisible();
+  const card = page.locator('.pick-proposal');
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('.badge')).toHaveText('예산 700,000원이면');
+  await expect(card.locator('.pick-name')).toHaveText('MSI 프리도스 게이밍 15');
+  await expect(card.locator('.buy .button')).toHaveText([
+    '쿠팡에서 가격 보기', '자세히 보기', '이 조건으로 추천 보기',
+  ]);
+  await expect(page.locator('.relaxation-panel')).toHaveCount(0);
   await layout(page);
   expect(errors).toEqual([]);
 });

@@ -18,37 +18,69 @@ class NoteContractTest {
 
     private Pick recommendPick(BuyerNeeds needs, LaptopOffer offer) {
         return engine.recommend(needs, List.of(offer), TestSupport.NOW)
-                .economical().orElseThrow();
+                .best().orElseThrow();
     }
 
     @Test
-    void reasonsAreLimitedToFourAndFollowPriorityOrder() {
-        BuyerNeeds needs = fullNeeds(Purpose.LIGHT_GAME, Set.of(Purpose.VIDEO_EDIT), Carry.DAILY);
-        LaptopOffer offer = TestSupport.offer(1).cpu("125U").gpu("RTX3050").ram(16)
-                .storage(512).weight(1.4).battery(70.0).os("Windows 11 Home").build();
+    void topThreeScoreAdvantagesComeWithConcreteValuesAfterFitAndOsNotes() {
+        BuyerNeeds needs = new BuyerNeeds(2_500_000, Purpose.VIDEO_EDIT, Set.of(), Carry.HOME,
+                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
+                Constraints.none(), Constraints.none());
+        LaptopOffer offer = TestSupport.offer(1).price(1_500_000).cpu("285H").gpu("RTX 5060")
+                .tgp(115).ram(32).storage(1024).weight(1.4).battery(90.0).brightness(500)
+                .screen(14).resolution("2880x1800").gamut("sRGB 100%").os("Windows 11 Home").build();
         Pick pick = recommendPick(needs, offer);
 
-        assertThat(pick.reasons()).hasSize(4);
-        assertThat(pick.reasons().get(0).text()).isEqualTo("롤·발로란트 같은 게임을 하기에 충분해요.");
-        assertThat(pick.reasons().get(1).text()).contains("영상 편집도 함께");
-        assertThat(pick.reasons().get(2).text()).contains("매일 들고 다니기");
-        assertThat(pick.reasons().get(3).text()).contains("윈도우가 포함");
-        assertThat(pick.reasons()).extracting(Note::text)
-                .noneMatch(text -> text.contains("CPU 성능 등급"))
-                .noneMatch(text -> text.contains("GPU 성능 등급"))
-                .noneMatch(text -> text.contains("예산"));
-    }
-
-    @Test
-    void maxFourReasonsCutLowerPriorityItems() {
-        BuyerNeeds needs = fullNeeds(Purpose.DOCUMENT, Set.of(Purpose.CODING), Carry.DAILY);
-        LaptopOffer offer = TestSupport.offer(1).cpu("125U").gpu("Radeon 680M").ram(32)
-                .storage(1024).weight(1.2).battery(80.0).os("Windows 11 Home").build();
-        Pick pick = recommendPick(needs, offer);
-
-        assertThat(pick.reasons()).hasSize(4);
         assertThat(pick.reasons()).extracting(Note::code)
-                .containsExactly("PRIMARY_FIT_OK", "SECONDARY_FIT_OK", "MOBILITY_OK", "OS_INCLUDED");
+                .contains("PRIMARY_FIT_OK", "OS_INCLUDED");
+        assertThat(pick.reasons()).extracting(Note::code)
+                .filteredOn(code -> !code.equals("PRIMARY_FIT_OK")
+                        && !code.equals("SECONDARY_FIT_OK") && !code.equals("OS_INCLUDED"))
+                .containsExactly("GPU_OK", "DISPLAY_OK", "COLOR_GAMUT_OK");
+        assertThat(pick.reasons()).extracting(Note::text)
+                .contains(
+                        "영상 편집을 하기에 충분해요.",
+                        "윈도우가 포함되어 있어 바로 사용할 수 있어요.",
+                        "RTX 5060(115W)이라 영상 편집에 여유가 있어요.",
+                        "화면이 밝고 또렷해요(500니트, 2880×1800).",
+                        "색 표현이 넓어 사진·영상 작업에 좋아요.");
+    }
+
+    @Test
+    void reasonsUseConcreteValuesAndLeaveOutHomeMobilityAndBattery() {
+        BuyerNeeds daily = TestSupport.needs(1_500_000, Purpose.DOCUMENT, Carry.DAILY);
+        LaptopOffer dailyOffer = TestSupport.offer(1).price(900_000).cpu("125U").ram(16).storage(512)
+                .weight(1.2).battery(30.0).brightness(450).resolution("1920x1080").build();
+        Pick dailyPick = recommendPick(daily, dailyOffer);
+        assertThat(dailyPick.reasons()).extracting(Note::text)
+                .contains("1.2kg이라 매일 들고 다니기 가벼워요.",
+                        "화면이 밝고 또렷해요(450니트, 1920×1080).",
+                        "예산보다 60만원 덜 들어요.");
+        assertThat(dailyPick.reasons()).extracting(Note::code).doesNotContain("BATTERY_OK");
+
+        BuyerNeeds home = TestSupport.needs(2_000_000, Purpose.DOCUMENT, Carry.HOME);
+        LaptopOffer homeOffer = TestSupport.offer(1).price(1_200_000).cpu("125U").ram(32)
+                .storage(1024).weight(1.4).battery(90.0).brightness(300).build();
+        Pick homePick = recommendPick(home, homeOffer);
+        assertThat(homePick.reasons()).extracting(Note::code)
+                .doesNotContain("MOBILITY_OK", "BATTERY_OK");
+        assertThat(homePick.reasons()).extracting(Note::text)
+                .contains("RAM 32GB라 여러 작업을 함께 해도 넉넉해요.",
+                        "저장 공간이 1TB라 넉넉해요.");
+
+        LaptopOffer quietGpu = TestSupport.offer(2).price(1_500_000).cpu("255H").gpu("RTX 5060")
+                .tgp(null).ram(32).storage(1024).weight(1.4).battery(70.0).brightness(300).build();
+        BuyerNeeds video = new BuyerNeeds(2_500_000, Purpose.VIDEO_EDIT, Set.of(), Carry.HOME,
+                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
+                Constraints.none(), Constraints.none());
+        assertThat(recommendPick(video, quietGpu).reasons()).extracting(Note::text)
+                .contains("RTX 5060이라 영상 편집에 여유가 있어요.");
+
+        BuyerNeeds dailyBattery = TestSupport.needs(1_500_000, Purpose.DOCUMENT, Carry.DAILY);
+        LaptopOffer batteryOffer = TestSupport.offer(3).price(1_300_000).cpu("125U").ram(16)
+                .storage(256).weight(2.0).battery(70.0).brightness(300).build();
+        assertThat(recommendPick(dailyBattery, batteryOffer).reasons()).extracting(Note::text)
+                .contains("배터리 용량이 넉넉해요(70Wh).");
     }
 
     @Test
