@@ -5,7 +5,6 @@ import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PurchaseEligibility;
 import going9.laptopgg.catalog.ResourceNotFoundException;
 import going9.laptopgg.recommendation.BuyerNeeds;
-import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.EnginePolicy;
 import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.recommendation.Recommendation;
@@ -15,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -55,24 +53,7 @@ public class AdviceService {
         return catalog.engineOffers();
     }
 
-    public List<Difference> compare(LaptopOffer base, LaptopOffer other) {
-        return engine.compare(base, other);
-    }
-
-    public Comparison compare(List<LaptopOffer> offers) {
-        if (offers == null || offers.size() < 2 || offers.size() > 3) {
-            throw new InvalidCommandException("비교할 상품은 2~3개를 선택해 주세요.");
-        }
-        LaptopOffer base = offers.get(0);
-        List<ComparisonItem> items = new ArrayList<>();
-        for (int i = 1; i < offers.size(); i++) {
-            LaptopOffer other = offers.get(i);
-            items.add(new ComparisonItem(other, engine.compare(base, other)));
-        }
-        return new Comparison(base, List.copyOf(items));
-    }
-
-    public Comparison compareByIds(List<Long> ids) {
+    public List<LaptopOffer> compareByIds(List<Long> ids) {
         if (ids == null || ids.size() < 2 || ids.size() > 3) {
             throw new InvalidCommandException("비교할 상품은 2~3개를 선택해 주세요.");
         }
@@ -94,7 +75,7 @@ public class AdviceService {
             }
             throw new ResourceNotFoundException("Laptop", ids);
         }
-        return compare(offers);
+        return offers;
     }
 
     public boolean linkable(LaptopOffer offer) {
@@ -111,11 +92,5 @@ public class AdviceService {
 
     public Instant now() {
         return clock.instant();
-    }
-
-    public record Comparison(LaptopOffer base, List<ComparisonItem> items) {
-    }
-
-    public record ComparisonItem(LaptopOffer offer, List<Difference> differences) {
     }
 }
