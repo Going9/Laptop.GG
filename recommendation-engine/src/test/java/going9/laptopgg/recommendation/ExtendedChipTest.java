@@ -175,6 +175,8 @@ class ExtendedChipTest {
                 .specIssues()).isEmpty();
         assertThat(engine.assess(TestSupport.offer(1).cpu("388H").gpu("Arc B390").build())
                 .specIssues()).isEmpty();
+        assertThat(engine.assess(TestSupport.offer(1).cpu("378H").gpu("Arc B390").build())
+                .specIssues()).isEmpty();
         assertThat(engine.assess(TestSupport.offer(1).cpu("386H").gpu("Arc B390").build())
                 .specIssues()).isNotEmpty();
         assertThat(engine.assess(TestSupport.offer(1).cpu("356H").gpu("Arc B390").build())

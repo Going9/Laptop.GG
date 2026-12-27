@@ -189,7 +189,7 @@ final class Assessor {
         if (!cpu.isEmpty()) {
             boolean invalidCombo = false;
             if (ARC_B390.matcher(gpu).find()) {
-                invalidCombo = !(cpu.contains("358H") || cpu.contains("368H") || cpu.contains("388H"));
+                invalidCombo = !(cpu.contains("358H") || cpu.contains("368H") || cpu.contains("378H") || cpu.contains("388H"));
             } else if (ARC_B370.matcher(gpu).find()) {
                 invalidCombo = !cpu.contains("338H");
             }
