@@ -25,7 +25,7 @@ pg_dump --format=custom --no-owner --no-acl --file="$partial" --dbname=laptopgg
 createdb --template=template0 "$verify_db"
 pg_restore --exit-on-error --no-owner --no-acl --dbname="$verify_db" "$partial"
 psql --no-psqlrc --set=ON_ERROR_STOP=1 --dbname="$verify_db" --tuples-only --no-align \
-    --command='select count(*) as laptops from laptop; select count(*) as comments from comment; select count(*) as scores from recommendation_score;'
+    --command='select count(*) as laptops from laptop; select count(*) as comments from comment;'
 
 archive="$backup_dir/laptopgg-$(date -u +%Y%m%dT%H%M%S.%NZ).dump"
 mv -- "$partial" "$archive"

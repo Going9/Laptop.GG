@@ -4,6 +4,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,14 +16,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "POSTGRES_INTEGRATION_TESTS", matches = "true")
 class PostgresFlywayMigrationTest {
-    private Flyway flyway() {
-        return Flyway.configure()
-                .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
-                        PostgresIntegrationDatabase.password())
-                .locations("classpath:db/migration")
-                .load();
-    }
-
     @Test
     void priceFreshnessMigrationPreservesKnownUtcObservationsAndExpiresUnknownPrices() throws Exception {
         var configuration = Flyway.configure()
@@ -105,7 +98,7 @@ class PostgresFlywayMigrationTest {
     }
 
     @Test
-    void migratingFromV18PreservesLaptopPriceHistoryCommentAndInstagramRows() throws Exception {
+    void migratingFromV18PreservesLaptopOfferPriceHistoryCommentAndInstagramRows() throws Exception {
         var configuration = Flyway.configure()
                 .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
                         PostgresIntegrationDatabase.password())
@@ -128,8 +121,6 @@ class PostgresFlywayMigrationTest {
                         select id, affiliate_url, price, price_checked_at from laptop where name='Preserved laptop';
                         insert into laptop_offer_price_history (laptop_id,affiliate_url,price,captured_at)
                         select id, affiliate_url, 1200000, '2026-12-19 01:02:03+00' from laptop where name='Preserved laptop';
-                        insert into laptop_price_history (laptop_id,price,captured_at)
-                        select id, price, timestamp '2026-12-18 01:02:03' from laptop where name='Preserved laptop';
                         insert into comment (author,content,pass_word,laptop_id)
                         select 'preserved-author','preserved-content','preserved-hash',id from laptop where name='Preserved laptop';
                         insert into instagram_collection (slug,title,post_code,posted_on,product_ids)
@@ -144,9 +135,6 @@ class PostgresFlywayMigrationTest {
             List<String> offerHistoryBefore = snapshot(connection,
                     "select laptop_id||'|'||affiliate_url||'|'||price||'|'||captured_at::text "
                             + "from laptop_offer_price_history order by id");
-            List<String> crawlerHistoryBefore = snapshot(connection,
-                    "select laptop_id||'|'||price||'|'||captured_at::text "
-                            + "from laptop_price_history order by id");
             List<String> commentsBefore = snapshot(connection,
                     "select laptop_id||'|'||author||'|'||content||'|'||pass_word from comment order by id");
             List<String> instagramBefore = snapshot(connection,
@@ -163,9 +151,6 @@ class PostgresFlywayMigrationTest {
             assertThat(snapshot(connection,
                     "select laptop_id||'|'||affiliate_url||'|'||price||'|'||captured_at::text "
                             + "from laptop_offer_price_history order by id")).isEqualTo(offerHistoryBefore);
-            assertThat(snapshot(connection,
-                    "select laptop_id||'|'||price||'|'||captured_at::text "
-                            + "from laptop_price_history order by id")).isEqualTo(crawlerHistoryBefore);
             assertThat(snapshot(connection,
                     "select laptop_id||'|'||author||'|'||content||'|'||pass_word from comment order by id"))
                     .isEqualTo(commentsBefore);
@@ -184,7 +169,99 @@ class PostgresFlywayMigrationTest {
         }
     }
 
-    private static List<String> snapshot(java.sql.Connection connection, String sql) throws Exception {
+    @Test
+    void migratingFromV22DropsLegacyObjectsAndPreservesCurrentRows() throws Exception {
+        var configuration = Flyway.configure()
+                .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
+                        PostgresIntegrationDatabase.password())
+                .locations("classpath:db/migration")
+                .cleanDisabled(false);
+        Flyway previous = configuration.target("22").load();
+        previous.clean();
+        previous.migrate();
+        try (var connection = DriverManager.getConnection(
+                PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
+                PostgresIntegrationDatabase.password())) {
+            assertThat(relationExists(connection, "recommendation_score")).isTrue();
+            assertThat(relationExists(connection, "laptop_profile")).isTrue();
+            assertThat(relationExists(connection, "laptop_price_history")).isTrue();
+            assertThat(relationExists(connection, "laptop_usage")).isTrue();
+            assertThat(relationExists(connection, "crawler_run")).isTrue();
+            assertThat(relationExists(connection, "comment_invalid_legacy")).isTrue();
+            assertThat(relationExists(connection, "idx_laptop_product_code")).isTrue();
+            assertThat(relationExists(connection, "idx_laptop_detail_page")).isTrue();
+            assertThat(relationExists(connection, "idx_laptop_recommend_price_weight")).isTrue();
+            assertThat(relationExists(connection, "idx_laptop_recommend_price_screen")).isTrue();
+            try (var statement = connection.createStatement()) {
+                statement.execute("""
+                        insert into laptop (name,image_url,detail_page,product_code,last_detailed_crawled_at,price,
+                            price_checked_at,affiliate_url,affiliate_active,recommendation_reason,source_product_url)
+                        values ('Preserved laptop','/p.svg','/p','P-1',timestamp '2026-12-19 01:02:03',
+                            1230000,'2026-12-20 01:02:03+00','https://link.coupang.com/a/preserved',true,
+                            'private memo','https://www.coupang.com/vp/products/123?itemId=4&vendorItemId=5');
+                        insert into laptop_offer_price_history (laptop_id,affiliate_url,price,captured_at)
+                        select id, affiliate_url, price, price_checked_at from laptop where name='Preserved laptop';
+                        insert into laptop_offer_price_history (laptop_id,affiliate_url,price,captured_at)
+                        select id, affiliate_url, 1200000, '2026-12-19 01:02:03+00' from laptop where name='Preserved laptop';
+                        insert into comment (author,content,pass_word,laptop_id)
+                        select 'preserved-author','preserved-content','preserved-hash',id from laptop where name='Preserved laptop';
+                        insert into laptop_spec_evidence (laptop_id,field,"value",source_type,source_url,verified_at)
+                        select id,'resolution','1920x1200','MANUFACTURER','https://example.com/spec',
+                            '2026-12-20 03:00:00+00' from laptop where name='Preserved laptop';
+                        """);
+            }
+            List<String> laptopBefore = snapshot(connection,
+                    "select id||'|'||name||'|'||coalesce(price::text,'')||'|'||price_checked_at::text||'|'||"
+                            + "coalesce(affiliate_url,'')||'|'||affiliate_active::text||'|'||"
+                            + "coalesce(recommendation_reason,'')||'|'||coalesce(source_product_url,'') "
+                            + "from laptop order by id");
+            List<String> offerHistoryBefore = snapshot(connection,
+                    "select laptop_id||'|'||affiliate_url||'|'||price||'|'||captured_at::text "
+                            + "from laptop_offer_price_history order by id");
+            List<String> commentsBefore = snapshot(connection,
+                    "select laptop_id||'|'||author||'|'||content||'|'||pass_word from comment order by id");
+            List<String> evidenceBefore = snapshot(connection,
+                    "select laptop_id||'|'||field||'|'||\"value\"||'|'||source_type||'|'||source_url||'|'||"
+                            + "verified_at::text from laptop_spec_evidence order by id");
+
+            configuration.target("latest").load().migrate();
+
+            assertThat(snapshot(connection,
+                    "select id||'|'||name||'|'||coalesce(price::text,'')||'|'||price_checked_at::text||'|'||"
+                            + "coalesce(affiliate_url,'')||'|'||affiliate_active::text||'|'||"
+                            + "coalesce(recommendation_reason,'')||'|'||coalesce(source_product_url,'') "
+                            + "from laptop order by id")).isEqualTo(laptopBefore);
+            assertThat(snapshot(connection,
+                    "select laptop_id||'|'||affiliate_url||'|'||price||'|'||captured_at::text "
+                            + "from laptop_offer_price_history order by id")).isEqualTo(offerHistoryBefore);
+            assertThat(snapshot(connection,
+                    "select laptop_id||'|'||author||'|'||content||'|'||pass_word from comment order by id"))
+                    .isEqualTo(commentsBefore);
+            assertThat(snapshot(connection,
+                    "select laptop_id||'|'||field||'|'||\"value\"||'|'||source_type||'|'||source_url||'|'||"
+                            + "verified_at::text from laptop_spec_evidence order by id")).isEqualTo(evidenceBefore);
+
+            assertThat(relationExists(connection, "recommendation_score")).isFalse();
+            assertThat(relationExists(connection, "laptop_profile")).isFalse();
+            assertThat(relationExists(connection, "laptop_price_history")).isFalse();
+            assertThat(relationExists(connection, "laptop_usage")).isFalse();
+            assertThat(relationExists(connection, "crawler_run")).isFalse();
+            assertThat(relationExists(connection, "comment_invalid_legacy")).isFalse();
+            assertThat(relationExists(connection, "idx_laptop_product_code")).isFalse();
+            assertThat(relationExists(connection, "idx_laptop_detail_page")).isFalse();
+            assertThat(relationExists(connection, "idx_laptop_recommend_price_weight")).isFalse();
+            assertThat(relationExists(connection, "idx_laptop_recommend_price_screen")).isFalse();
+            assertThat(laptopColumns(connection))
+                    .doesNotContain("detail_page", "product_code", "last_detailed_crawled_at");
+            for (String kept : List.of(
+                    "laptop", "laptop_offer_price_history", "laptop_spec_evidence", "comment",
+                    "insight_daily", "ai_usage", "instagram_collection")) {
+                assertThat(relationExists(connection, kept)).as(kept).isTrue();
+            }
+        }
+    }
+
+    private static List<String> snapshot(Connection connection, String sql) throws Exception {
         List<String> rows = new ArrayList<>();
         try (var statement = connection.createStatement(); var result = statement.executeQuery(sql)) {
             while (result.next()) {
@@ -192,6 +269,31 @@ class PostgresFlywayMigrationTest {
             }
         }
         return rows;
+    }
+
+    private static boolean relationExists(Connection connection, String name) throws Exception {
+        try (var statement = connection.prepareStatement("select to_regclass(?::text) is not null")) {
+            statement.setString(1, "public." + name);
+            try (var result = statement.executeQuery()) {
+                assertThat(result.next()).isTrue();
+                return result.getBoolean(1);
+            }
+        }
+    }
+
+    private static List<String> laptopColumns(Connection connection) throws Exception {
+        List<String> columns = new ArrayList<>();
+        try (var statement = connection.prepareStatement("""
+                select column_name
+                from information_schema.columns
+                where table_schema = 'public'
+                  and table_name = 'laptop'
+                """); var result = statement.executeQuery()) {
+            while (result.next()) {
+                columns.add(result.getString(1));
+            }
+        }
+        return columns;
     }
 
     @Test
@@ -216,46 +318,25 @@ class PostgresFlywayMigrationTest {
                 }
                 assertThat(tableNames).contains(
                         "laptop",
+                        "laptop_offer_price_history",
+                        "laptop_spec_evidence",
+                        "comment",
+                        "instagram_collection",
+                        "insight_daily",
+                        "ai_usage");
+                assertThat(tableNames).doesNotContain(
                         "laptop_profile",
                         "laptop_usage",
                         "laptop_price_history",
-                        "laptop_spec_evidence",
                         "crawler_run",
-                        "recommendation_score");
+                        "recommendation_score",
+                        "comment_invalid_legacy");
             }
 
-            try (var statement = connection.prepareStatement("""
-                    select column_name
-                    from information_schema.columns
-                    where table_schema = 'public'
-                      and table_name = 'laptop'
-                    """)) {
-                try (var resultSet = statement.executeQuery()) {
-                    var columns = new java.util.HashSet<String>();
-                    while (resultSet.next()) {
-                        columns.add(resultSet.getString("column_name"));
-                    }
-                    assertThat(columns).contains(
-                            "offer_status", "offer_status_note", "offer_status_at", "model_family");
-                }
-            }
-
-            try (var statement = connection.prepareStatement("""
-                    select column_name
-                    from information_schema.columns
-                    where table_schema = 'public'
-                      and table_name = 'crawler_run'
-                    """)) {
-                try (var resultSet = statement.executeQuery()) {
-                    var columns = new java.util.HashSet<String>();
-                    while (resultSet.next()) {
-                        columns.add(resultSet.getString("column_name"));
-                    }
-                    assertThat(columns).contains(
-                            "filter_profile", "status", "processed_count", "detail_refresh_count",
-                            "price_only_updated_count", "failure_samples", "started_at", "ended_at");
-                }
-            }
+            assertThat(laptopColumns(connection))
+                    .contains("offer_status", "offer_status_note", "offer_status_at", "model_family",
+                            "source_product_url", "price_checked_at")
+                    .doesNotContain("detail_page", "product_code", "last_detailed_crawled_at");
 
             try (var statement = connection.prepareStatement("""
                     select conname, convalidated
@@ -282,75 +363,20 @@ class PostgresFlywayMigrationTest {
 
             assertThatThrownBy(() -> {
                 try (var statement = connection.prepareStatement("""
-                        insert into public.laptop (name, image_url, detail_page)
-                        values ('', 'https://example.com/laptop.jpg', 'https://example.com/detail')
+                        insert into public.laptop (name, image_url)
+                        values ('', 'https://example.com/laptop.jpg')
                         """)) {
                     statement.executeUpdate();
                 }
             }).hasMessageContaining("chk_laptop_name_required");
             assertThatThrownBy(() -> {
                 try (var statement = connection.prepareStatement("""
-                        insert into public.laptop (name, image_url, detail_page)
-                        values ('Valid Laptop', '   ', 'https://example.com/detail')
+                        insert into public.laptop (name, image_url)
+                        values ('Valid Laptop', '   ')
                         """)) {
                     statement.executeUpdate();
                 }
             }).hasMessageContaining("chk_laptop_image_url_required");
-            try (var statement = connection.prepareStatement("""
-                    select conname, convalidated
-                    from pg_constraint c
-                    join pg_class t on t.oid = c.conrelid
-                    join pg_namespace n on n.oid = t.relnamespace
-                    where n.nspname = 'public'
-                      and t.relname = 'laptop_usage'
-                      and c.contype = 'c'
-                    """)) {
-                try (var resultSet = statement.executeQuery()) {
-                    Map<String, Boolean> constraints = new LinkedHashMap<>();
-                    while (resultSet.next()) {
-                        constraints.put(resultSet.getString("conname"), resultSet.getBoolean("convalidated"));
-                    }
-                    assertThat(constraints).containsEntry("chk_laptop_usage_value_required", false);
-                }
-            }
-
-            long validLaptopId;
-            try (var statement = connection.prepareStatement("""
-                    insert into public.laptop (name, image_url, detail_page)
-                    values ('Valid Laptop', 'https://example.com/laptop.jpg', 'https://example.com/detail')
-                    returning id
-                    """)) {
-                try (var resultSet = statement.executeQuery()) {
-                    assertThat(resultSet.next()).isTrue();
-                    validLaptopId = resultSet.getLong("id");
-                }
-            }
-
-            assertThatThrownBy(() -> {
-                try (var statement = connection.prepareStatement("""
-                        insert into public.laptop_usage (laptop_id, laptop_usage)
-                        values (?, ' ')
-                        """)) {
-                    statement.setLong(1, validLaptopId);
-                    statement.executeUpdate();
-                }
-            }).hasMessageContaining("chk_laptop_usage_value_required");
-
-            try (var statement = connection.prepareStatement("""
-                    select column_name
-                    from information_schema.columns
-                    where table_schema = 'public'
-                      and table_name = 'recommendation_score'
-                    """)) {
-                try (var resultSet = statement.executeQuery()) {
-                    var columns = new java.util.HashSet<String>();
-                    while (resultSet.next()) {
-                        columns.add(resultSet.getString("column_name"));
-                    }
-                    assertThat(columns).contains(
-                            "laptop_id", "use_case", "gate_score", "static_score", "budget_weight", "updated_at");
-                }
-            }
 
             try (var statement = connection.prepareStatement("""
                     select column_name
@@ -365,21 +391,6 @@ class PostgresFlywayMigrationTest {
                         columns.add(resultSet.getString("column_name"));
                     }
                     assertThat(columns).contains("id", "author", "content", "pass_word", "laptop_id");
-                }
-            }
-
-            try (var statement = connection.prepareStatement("""
-                    select column_name
-                    from information_schema.columns
-                    where table_schema = 'public'
-                      and table_name = 'comment_invalid_legacy'
-                    """)) {
-                try (var resultSet = statement.executeQuery()) {
-                    var columns = new java.util.HashSet<String>();
-                    while (resultSet.next()) {
-                        columns.add(resultSet.getString("column_name"));
-                    }
-                    assertThat(columns).contains("original_comment_id", "reason", "archived_at");
                 }
             }
         }
