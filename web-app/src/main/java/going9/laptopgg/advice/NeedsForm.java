@@ -263,13 +263,6 @@ public class NeedsForm {
         return purposeProvided ? null : Purpose.DOCUMENT;
     }
 
-    public static Purpose legacyPurpose(String value) {
-        if (value == null) return null;
-        String normalized = value.trim().toUpperCase(Locale.ROOT);
-        Purpose direct = enumOrNull(normalized, Purpose.class);
-        return direct != null ? direct : LEGACY_USE_CASES.get(normalized);
-    }
-
     private Parsed parseAll() {
         List<String> errors = new ArrayList<>();
         Long budgetValue = parseBudgetWon(budget, errors);

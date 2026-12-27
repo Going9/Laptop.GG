@@ -11,7 +11,7 @@ React나 UI 라이브러리로 전환하지 않는다. 모듈은 `recommendation
 
 - `home.html`: 홈·최근 상품·자연어 조건 입력
 - `recommendation-form.html`: 추천 조건 입력(`/recommends`), `recommendation-result.html`: 추천 결과(`/recommends/result`)
-- `check.html`: 구매 전 확인(`/check`), `compare.html`: 노트북 비교(`/compare`)
+- `compare.html`: 노트북 비교(`/compare`)
 - `catalog.html`: 노트북 도감(`/laptops`), `laptop-detail.html`: 상품 상세(`/laptops/{id}`)
 - `instagram.html`: 인스타그램 모음(`/instagram`)
 - `admin/laptops.html`: 관리 목록, `admin/laptop-detail.html`: 관리 상세, `admin/laptop-edit.html`: 관리 등록·수정, `admin/display-color.html`: 화면 색 사양 관리
@@ -21,7 +21,7 @@ React나 UI 라이브러리로 전환하지 않는다. 모듈은 `recommendation
 
 - 루트와 해당 하위 AGENTS.md를 읽고 실제 체크아웃을 기준으로 조사한다.
 - 공통 파일의 모든 호출부, 화면, 테스트, fixture, 배포 workflow까지 영향을 확인한다.
-- 요청 파라미터, `th:object`/`th:field`, JavaScript의 ID/data 속성을 함께 확인한다. 추천 입력·결과 폼은 GET으로 최상위 모델 속성 `needsForm`(`NeedsForm`)에 바인딩한다(`RecommendationPageController`의 `/recommends`, `/recommends/result`). 구매 전 확인은 `checkForm`(`CheckForm`), 관리자 폼은 `form`(`AdminLaptopForm`)이다. 중첩 모델은 field 이름에 접두사를 만들어 서버 바인딩을 깨뜨릴 수 있다.
+- 요청 파라미터, `th:object`/`th:field`, JavaScript의 ID/data 속성을 함께 확인한다. 추천 입력·결과 폼은 GET으로 최상위 모델 속성 `needsForm`(`NeedsForm`)에 바인딩한다(`RecommendationPageController`의 `/recommends`, `/recommends/result`). 관리자 폼은 `form`(`AdminLaptopForm`)이다. 중첩 모델은 field 이름에 접두사를 만들어 서버 바인딩을 깨뜨릴 수 있다.
 - 추천 로직과 DB 스키마 변경을 UI 변경에 섞지 않는다. 사용자 동작·검증·오류 처리를 보존한다. 댓글 내용은 기존 DB 한도 255자와 입력창/공통 생성·수정 validator가 일치해야 한다. 경계값 저장과 초과 요청 거부를 검사한다.
 - 추천 규칙·등급·판정·비용 계산은 `recommendation-engine`에서만 바꾸고 `docs/v2/design.md`의 해당 규칙을 함께 수정한다.
 - Flyway 마이그레이션은 새 파일을 추가만 한다. 이미 적용된 마이그레이션 파일은 고치지 않는다.
@@ -37,7 +37,7 @@ React나 UI 라이브러리로 전환하지 않는다. 모듈은 `recommendation
 
 ## 실행 기준
 
-변경 영향과 위험에 맞는 최소한의 검사를 선택한다. UI 검사는 `npm run test:ui` 하나이며 Chromium 1440×900과 WebKit 360×800에서 배치·상호작용 26개를 실행한다.
+변경 영향과 위험에 맞는 최소한의 검사를 선택한다. UI 검사는 `npm run test:ui` 하나이며 Chromium 1440×900과 WebKit 360×800에서 배치·상호작용 검사를 실행한다.
 
 - 문서·주석·UI에 영향 없는 변경: 관련 정적 검사 또는 서버 테스트만 수행한다.
 - 한 화면의 문구·스타일·동작: `npm run test:ui -- --grep 'detail:'`처럼 영향 화면만 실행하고 모바일·데스크톱을 직접 확인한다.

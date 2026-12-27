@@ -1,5 +1,6 @@
 package going9.laptopgg.web;
 
+import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,7 +25,7 @@ public record CatalogSeo(
         this(title, description, url, "website", null, null);
     }
 
-    public static CatalogSeo product(LaptopDetailResponse item) {
+    public static CatalogSeo product(LaptopDetail item) {
         String url = SITE_ORIGIN + "/laptops/" + item.id();
         List<String> facts = new ArrayList<>();
         String displayCpu = LaptopDisplayTextPolicy.cpuLabel(item.cpuManufacturer(), item.cpu());

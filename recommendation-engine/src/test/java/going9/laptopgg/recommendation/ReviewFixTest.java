@@ -155,9 +155,6 @@ class ReviewFixTest {
 
     @Test
     void arcB370AndB390IntegratedGpusAreNotTreatedAsExternalGpu() {
-        BuyerNeeds heavy = new BuyerNeeds(2_000_000, Purpose.HEAVY_GAME, Set.of(), Carry.HOME,
-                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
         for (String gpu : List.of("Arc B390", "Intel Arc B370")) {
             String cpu = gpu.contains("B390") ? "358H" : "338H";
             LaptopOffer lowTgp = TestSupport.offer(1).cpu(cpu).gpu(gpu).tgp(30).ram(16).build();
@@ -167,10 +164,6 @@ class ReviewFixTest {
             assertThat(engine.assess(lowTgp).fits().get(Purpose.HEAVY_GAME))
                     .isEqualTo(engine.assess(TestSupport.offer(2).cpu(cpu).gpu(gpu).tgp(90).ram(16).build())
                             .fits().get(Purpose.HEAVY_GAME));
-
-            LaptopOffer unknownTgp = TestSupport.offer(1).cpu(cpu).gpu(gpu).tgp(null).ram(16).build();
-            PurchaseCheck check = engine.check(heavy, unknownTgp, List.of(), TestSupport.NOW);
-            assertThat(check.unknowns()).extracting(Note::code).doesNotContain("TGP_UNKNOWN");
         }
     }
 }

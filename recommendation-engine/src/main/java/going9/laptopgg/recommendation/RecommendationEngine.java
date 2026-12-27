@@ -55,12 +55,6 @@ public final class RecommendationEngine {
         return NoteFactory.generalCautions(offer);
     }
 
-    public PurchaseCheck check(BuyerNeeds needs, LaptopOffer target, List<LaptopOffer> catalog, Instant now) {
-        Objects.requireNonNull(needs, "needs");
-        Objects.requireNonNull(now, "now");
-        return Checker.check(needs, target, catalog, now, policy);
-    }
-
     public List<Difference> compare(LaptopOffer base, LaptopOffer other) {
         Objects.requireNonNull(base, "base");
         Objects.requireNonNull(other, "other");

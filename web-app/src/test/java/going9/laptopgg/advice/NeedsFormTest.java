@@ -7,6 +7,7 @@ import going9.laptopgg.recommendation.Purpose;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,20 +15,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class NeedsFormTest {
     @Test
     void mapsLegacyUseCasesToNewPurposes() {
-        List<String> document = List.of("NOT_SURE", "OFFICE_STUDY", "PORTABLE_OFFICE", "BATTERY_FIRST",
-                "OFFICE", "LIGHT_OFFICE", "LONG_BATTERY");
-        for (String legacy : document) {
+        Map<String, Purpose> legacy = Map.ofEntries(
+                Map.entry("NOT_SURE", Purpose.DOCUMENT),
+                Map.entry("OFFICE_STUDY", Purpose.DOCUMENT),
+                Map.entry("PORTABLE_OFFICE", Purpose.DOCUMENT),
+                Map.entry("BATTERY_FIRST", Purpose.DOCUMENT),
+                Map.entry("CASUAL_GAME", Purpose.LIGHT_GAME),
+                Map.entry("ONLINE_GAME", Purpose.LIGHT_GAME),
+                Map.entry("AAA_GAME", Purpose.HEAVY_GAME),
+                Map.entry("CREATOR", Purpose.PHOTO_DESIGN),
+                Map.entry("OFFICE", Purpose.DOCUMENT),
+                Map.entry("OFFICE_LOL", Purpose.LIGHT_GAME),
+                Map.entry("LIGHT_OFFICE", Purpose.DOCUMENT),
+                Map.entry("LIGHT_GAMING", Purpose.LIGHT_GAME),
+                Map.entry("MAINSTREAM_GAMING", Purpose.LIGHT_GAME),
+                Map.entry("HEAVY_GAMING", Purpose.HEAVY_GAME),
+                Map.entry("LONG_BATTERY", Purpose.DOCUMENT));
+        for (Map.Entry<String, Purpose> entry : legacy.entrySet()) {
             NeedsForm form = new NeedsForm();
             form.setPurpose("");
-            form.setUseCase(legacy);
-            assertThat(form.toBuyerNeeds().primaryPurpose()).as(legacy).isEqualTo(Purpose.DOCUMENT);
+            form.setUseCase(entry.getKey());
+            assertThat(form.toBuyerNeeds().primaryPurpose()).as(entry.getKey()).isEqualTo(entry.getValue());
         }
-        assertThat(legacyPurpose("CASUAL_GAME")).isEqualTo(Purpose.LIGHT_GAME);
-        assertThat(legacyPurpose("ONLINE_GAME")).isEqualTo(Purpose.LIGHT_GAME);
-        assertThat(legacyPurpose("AAA_GAME")).isEqualTo(Purpose.HEAVY_GAME);
-        assertThat(legacyPurpose("CREATOR")).isEqualTo(Purpose.PHOTO_DESIGN);
-        assertThat(legacyPurpose("OFFICE_LOL")).isEqualTo(Purpose.LIGHT_GAME);
-        assertThat(legacyPurpose("HEAVY_GAMING")).isEqualTo(Purpose.HEAVY_GAME);
     }
 
     @Test
@@ -156,9 +165,5 @@ class NeedsFormTest {
         NeedsForm form = new NeedsForm();
         form.setAlso(List.of("CODING", "PHOTO_DESIGN", "VIDEO_EDIT", "LIGHT_GAME"));
         assertThat(form.validate()).contains("함께 하는 일은 3개까지 고를 수 있어요.");
-    }
-
-    private static Purpose legacyPurpose(String value) {
-        return NeedsForm.legacyPurpose(value);
     }
 }
