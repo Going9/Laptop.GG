@@ -15,7 +15,7 @@ v2 기준일 2026-12-25. 공통 UI 기준은 [ui-design.md](ui-design.md), 추�
 ## 검색 노출
 
 - canonical·Open Graph·제목·설명의 기준 호스트는 요청 Host가 아니라 `https://laptopgg.com`이다. 도감·홈·추천 입력·상세·인스타 화면에 화면별 제목·설명·canonical을 둔다.
-- 상품 JSON-LD는 보이는 상품명·설명·존재하는 HTTPS 이미지·가격을 사용한다. `affiliateUrl`, 48시간 이내 가격 확인 플래그, 확인일, 양의 가격이 모두 있을 때만 `Offer`를 넣는다. 재고·평점·배송·보증·판매자 정보는 만들지 않는다. 가격은 확인 당시 값이며 구매 전 판매 페이지 확인이 필요하다.
+- 상품 JSON-LD는 보이는 상품명·설명·존재하는 HTTPS 이미지·가격을 사용한다. `affiliateUrl`, 48시간 이내 가격 확인 플래그, 확인일, 양의 가격이 모두 있을 때만 `Product`와 `Offer`를 함께 넣는다. 하나라도 맞지 않으면(가격이 오래됨, 구매할 수 없음, 가격 없음) JSON-LD를 아예 내보내지 않고 제목·설명·canonical·Open Graph만 둔다. `offers`·`review`·`aggregateRating`이 없는 `Product`를 만들거나 재고·평점·배송·보증·판매자 정보·오래된 가격을 지어내지 않는다. 가격은 확인 당시 값이며 구매 전 판매 페이지 확인이 필요하다.
 - `/sitemap.xml`은 `/`, `/recommends`, `/laptops`, `/instagram`과 공개 상세 ID만 포함한다. 확인할 수 없는 `lastmod`는 넣지 않는다.
 - `/robots.txt`는 `/admin/`, `/api/`, `/actuator/`를 막고 sitemap을 알린다. `/admin/`, `/api/`, `/recommends/result`, `/compare`에는 `X-Robots-Tag: noindex, nofollow`를 보내고 결과·관리 HTML에도 noindex를 둔다. 이 헤더는 로그인 보호를 대체하지 않는다.
 - Search Central의 [Product snippets](https://developers.google.com/search/docs/appearance/structured-data/product-snippet), [sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview) 기준을 적용했다. 검색 지표 상승, 색인 및 리치 결과 노출을 보장하지 않는다.
