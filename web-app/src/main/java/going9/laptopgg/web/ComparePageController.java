@@ -9,6 +9,7 @@ import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.recommendation.LaptopOffer;
+import going9.laptopgg.recommendation.RecommendationEngine;
 import going9.laptopgg.web.view.ComparePageModel;
 import going9.laptopgg.web.view.ComparePageModel.Standing;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,11 +32,14 @@ public class ComparePageController {
     private final AdviceService advice;
     private final PublicCatalog catalog;
     private final InsightRecorder insights;
+    private final RecommendationEngine engine;
 
-    public ComparePageController(AdviceService advice, PublicCatalog catalog, InsightRecorder insights) {
+    public ComparePageController(AdviceService advice, PublicCatalog catalog, InsightRecorder insights,
+                                 RecommendationEngine engine) {
         this.advice = advice;
         this.catalog = catalog;
         this.insights = insights;
+        this.engine = engine;
     }
 
     @GetMapping("/compare")
@@ -44,24 +48,19 @@ public class ComparePageController {
         ComparePageModel page;
         Long baseId = null;
         try {
-            AdviceService.Comparison comparison = advice.compareByIds(ids);
-            List<LaptopOffer> offers = new ArrayList<>();
-            offers.add(comparison.base());
-            comparison.items().forEach(item -> offers.add(item.offer()));
-            baseId = comparison.base().id();
+            List<LaptopOffer> offers = advice.compareByIds(ids);
+            baseId = offers.get(0).id();
             List<Long> offerIds = offers.stream().map(LaptopOffer::id).toList();
             Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(offerIds);
             List<ComparePageModel.CompareProductView> products = offers.stream()
                     .map(offer -> product(offer, cards.get(offer.id())))
                     .toList();
-            Map<String, List<Standing>> standings = CompareRatings.evaluate(
-                    offers, advice::compare);
+            Map<String, List<Standing>> standings = CompareRatings.evaluate(offers, engine);
             page = new ComparePageModel(products, rows(offers, standings), List.of());
         } catch (InvalidCommandException ex) {
             page = new ComparePageModel(List.of(), List.of(), List.of(ex.getMessage()));
         }
         model.addAttribute("comparePage", page);
-        model.addAttribute("comparison", page);
         model.addAttribute("noindex", true);
         if (baseId != null && !InsightHttp.isBot(request)) {
             try {
@@ -77,20 +76,10 @@ public class ComparePageController {
         return new ComparePageModel.CompareProductView(
                 offer.id(),
                 displayName(offer),
-                offer.modelFamily(),
                 offer.priceWon(),
                 card == null ? null : card.getPriceDateText(),
                 card == null ? null : card.imageUrl(),
-                LaptopDisplayTextPolicy.shortCpuName(offer.cpuManufacturer(), offer.cpu()),
-                LaptopDisplayTextPolicy.shortGpuName(offer.gpu()),
-                offer.ramGb(),
-                offer.storageGb(),
-                offer.screenInch(),
-                offer.weightKg(),
-                offer.batteryWh(),
-                LaptopDisplayTextPolicy.humanizeOs(offer.os()),
                 LaptopDisplayTextPolicy.needsSeparateWindowsCost(offer.os()),
-                offer.colorGamut(),
                 advice.eligible(offer) ? offer.affiliateUrl() : null,
                 "/laptops/" + offer.id());
     }
