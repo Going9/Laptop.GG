@@ -244,6 +244,73 @@ class RulesInterpreterTest {
     }
 
     @Test
+    void ambiguousSameKindNumbersStayPreferenceUnlessChosenValueIsExplicitMust() {
+        InterpretedNeeds firstRam = NeedsRules.interpret("32GB까지는 필요 없고 16GB면 돼요");
+        assertThat(firstRam.minRamGb()).isEqualTo(32);
+        assertThat(firstRam.must()).doesNotContain("ram");
+
+        InterpretedNeeds screens = NeedsRules.interpret("15인치 쓰다가 더 작은 13인치로 가려고요");
+        assertThat(screens.minScreenInch()).isEqualTo(15);
+        assertThat(screens.must()).doesNotContain("screen");
+
+        for (String text : List.of(
+                "14인치나 15인치면 좋겠어요",
+                "지금 8기가 쓰는데 느려서 16기가로 바꾸고 싶어요",
+                "영상 편집하는데 VRAM 8GB에 램 32GB")) {
+            InterpretedNeeds needs = NeedsRules.interpret(text);
+            assertThat(needs.must()).as(text).doesNotContain("ram", "screen");
+        }
+
+        InterpretedNeeds distinctKinds = NeedsRules.interpret("램 32gb 16인치 코딩 개발용 250만원");
+        assertThat(distinctKinds.must()).containsExactlyInAnyOrder("ram", "screen");
+
+        InterpretedNeeds singleRange = NeedsRules.interpret("13~14인치");
+        assertThat(singleRange.minScreenInch()).isEqualTo(13);
+        assertThat(singleRange.maxScreenInch()).isEqualTo(14);
+        assertThat(singleRange.must()).containsExactly("screen");
+
+        InterpretedNeeds chosenRam = NeedsRules.interpret("꼭 32GB, 16GB도 봤어요");
+        assertThat(chosenRam.minRamGb()).isEqualTo(32);
+        assertThat(chosenRam.must()).containsExactly("ram");
+
+        InterpretedNeeds otherRam = NeedsRules.interpret("32GB 또는 16GB가 꼭 필요해요");
+        assertThat(otherRam.minRamGb()).isEqualTo(32);
+        assertThat(otherRam.must()).doesNotContain("ram");
+
+        InterpretedNeeds chosenScreen = NeedsRules.interpret("꼭 15인치나 13인치");
+        assertThat(chosenScreen.must()).containsExactly("screen");
+
+        InterpretedNeeds otherScreen = NeedsRules.interpret("15인치나 꼭 13인치");
+        assertThat(otherScreen.must()).doesNotContain("screen");
+    }
+
+    @Test
+    void smallAbsentOrWhateverWordsMakeOnlyTheirConditionPreference() {
+        InterpretedNeeds storage = NeedsRules.interpret("외장하드 1TB 있어서 저장공간은 작아도 돼요");
+        assertThat(storage.minStorageGb()).isEqualTo(1024);
+        assertThat(storage.must()).doesNotContain("storage");
+
+        InterpretedNeeds absent = NeedsRules.interpret("램 32GB 없어도 돼요");
+        assertThat(absent.must()).doesNotContain("ram");
+
+        InterpretedNeeds whatever = NeedsRules.interpret("무게 1.5kg 상관없어요");
+        assertThat(whatever.maxWeightKg()).isEqualTo(1.5);
+        assertThat(whatever.must()).doesNotContain("weight");
+
+        InterpretedNeeds atLeast = NeedsRules.interpret("적어도 32GB");
+        assertThat(atLeast.minRamGb()).isEqualTo(32);
+        assertThat(atLeast.must()).containsExactly("ram");
+
+        InterpretedNeeds explicitRam = NeedsRules.interpret("무조건 32GB, 무게는 상관없어요");
+        assertThat(explicitRam.minRamGb()).isEqualTo(32);
+        assertThat(explicitRam.must()).containsExactly("ram");
+
+        InterpretedNeeds enough = NeedsRules.interpret("램 32기가 정도는 있어야 해요");
+        assertThat(enough.minRamGb()).isEqualTo(32);
+        assertThat(enough.must()).containsExactly("ram");
+    }
+
+    @Test
     void lenientPhraseAppliesOnlyToItsOwnClause() {
         InterpretedNeeds comma = NeedsRules.interpret("램은 32GB, 무게는 가능하면 1.3kg 이하");
         assertThat(comma.minRamGb()).isEqualTo(32);

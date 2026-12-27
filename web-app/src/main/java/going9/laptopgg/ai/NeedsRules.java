@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,10 +31,13 @@ final class NeedsRules {
             Pattern.compile("기왕이면"),
             Pattern.compile("선호"),
             Pattern.compile("면\\s*더\\s*좋"),
-            Pattern.compile("있으면\\s*(?:더\\s*)?좋"));
+            Pattern.compile("있으면\\s*(?:더\\s*)?좋"),
+            Pattern.compile("작아도"),
+            Pattern.compile("없어도"),
+            Pattern.compile("상관\\s*없"));
     private static final Pattern APPROXIMATE_AFTER = Pattern.compile("^\\s*(정도|쯤|내외|안팎)");
     private static final Pattern APPROXIMATE_REQUIRED = Pattern.compile(
-            "^\\s*(?:은|는|이|가|도)?\\s*(?:돼야|되어야|되야|까지|이상|이하|초과|미만|부터|필요)");
+            "^\\s*(?:은|는|이|가|도)?\\s*(?:돼야|되어야|되야|있어야|까지|이상|이하|초과|미만|부터|필요)");
     private static final List<String> CLAUSE_ENDINGS = List.of("지만", "는데", "은데", "인데", "한데", "고");
 
     private static final Map<Purpose, List<String>> PURPOSE_KEYWORDS = new LinkedHashMap<>();
@@ -267,7 +271,8 @@ final class NeedsRules {
         Boolean windowsLicense = interpretWindowsLicense(text);
         Priority priority = interpretPriority(text);
 
-        List<TextFacts.WeightHit> weightHits = TextFacts.findWeight(text).stream()
+        List<TextFacts.WeightHit> allWeightHits = TextFacts.findWeight(text);
+        List<TextFacts.WeightHit> weightHits = allWeightHits.stream()
                 .filter(hit -> !hit.lowerBound())
                 .toList();
         Double maxWeight = weightHits.isEmpty() ? null : weightHits.get(weightHits.size() - 1).value();
@@ -286,26 +291,47 @@ final class NeedsRules {
         Integer maxScreen = screen.max();
 
         LinkedHashSet<String> must = new LinkedHashSet<>();
-        if (maxWeight != null && defaultMust(text, List.of(new Span(
-                weightHits.get(weightHits.size() - 1).start(),
-                weightHits.get(weightHits.size() - 1).end())))) {
-            must.add("weight");
+        if (maxWeight != null) {
+            TextFacts.WeightHit chosenWeight = weightHits.get(weightHits.size() - 1);
+            List<Span> allWeightSpans = allWeightHits.stream()
+                    .map(hit -> new Span(hit.start(), hit.end())).toList();
+            List<Span> chosenWeightSpans = allWeightHits.stream()
+                    .filter(hit -> Double.compare(hit.value(), chosenWeight.value()) == 0)
+                    .map(hit -> new Span(hit.start(), hit.end())).toList();
+            if (defaultMust(text, allWeightSpans, chosenWeightSpans, differentWeights(allWeightHits))) {
+                must.add("weight");
+            }
         }
-        if (minRam != null && defaultMust(text, List.of(new Span(
-                ramHits.get(0).start(), ramHits.get(0).end())))) {
-            must.add("ram");
+        if (minRam != null) {
+            TextFacts.NumberHit chosenRam = ramHits.get(0);
+            if (defaultMust(text, numberSpans(ramHits),
+                    numberSpans(ramHits.stream().filter(hit -> hit.value() == chosenRam.value()).toList()),
+                    differentNumbers(ramHits))) {
+                must.add("ram");
+            }
         }
         if (ramUpgradeable != null && mustNear(text, List.of(new Span(
                 upgradeHit.start(), upgradeHit.end())))) {
             must.add("ramUpgrade");
         }
-        if (minStorage != null && defaultMust(text, List.of(new Span(
-                storageHits.get(0).start(), storageHits.get(0).end())))) {
-            must.add("storage");
+        if (minStorage != null) {
+            TextFacts.NumberHit chosenStorage = storageHits.get(0);
+            if (defaultMust(text, numberSpans(storageHits),
+                    numberSpans(storageHits.stream().filter(hit -> hit.value() == chosenStorage.value()).toList()),
+                    differentNumbers(storageHits))) {
+                must.add("storage");
+            }
         }
-        if ((minScreen != null || maxScreen != null) && !screen.hits().isEmpty()
-                && defaultMust(text, screen.hits().stream().map(hit -> new Span(hit.start(), hit.end())).toList())) {
-            must.add("screen");
+        if ((minScreen != null || maxScreen != null) && !screen.hits().isEmpty()) {
+            List<Span> allScreenSpans = screen.hits().stream()
+                    .map(hit -> new Span(hit.start(), hit.end())).toList();
+            List<Span> chosenScreenSpans = screen.hits().stream()
+                    .filter(hit -> (minScreen != null && minScreen.equals(hit.min()))
+                            || (maxScreen != null && maxScreen.equals(hit.max())))
+                    .map(hit -> new Span(hit.start(), hit.end())).toList();
+            if (defaultMust(text, allScreenSpans, chosenScreenSpans, differentScreens(screen.hits()))) {
+                must.add("screen");
+            }
         }
 
         List<Question> questions = questions(budget, primary, carry, allowedOs);
@@ -507,14 +533,99 @@ final class NeedsRules {
         }
     }
 
-    private static boolean defaultMust(String text, List<Span> spans) {
-        if (hasMatchInClause(text, NEGATED_MUST, spans)) {
+    private static boolean defaultMust(
+            String text,
+            List<Span> allSpans,
+            List<Span> chosenSpans,
+            boolean ambiguous
+    ) {
+        if (hasMatchInClause(text, NEGATED_MUST, chosenSpans)) {
             return false;
         }
-        if (hasMatchInClause(text, MUST, spans)) {
+        if (ambiguous) {
+            return hasAttachedMust(text, chosenSpans, allSpans);
+        }
+        if (hasMatchInClause(text, MUST, chosenSpans)) {
             return true;
         }
-        return !hasLenient(text, spans);
+        return !hasLenient(text, chosenSpans);
+    }
+
+    private static boolean hasAttachedMust(String text, List<Span> chosenSpans, List<Span> allSpans) {
+        Matcher mustMatcher = MUST.matcher(text);
+        while (mustMatcher.find()) {
+            int mustStart = mustMatcher.start();
+            int mustEnd = mustMatcher.end();
+            int bestGap = Integer.MAX_VALUE;
+            for (Span span : allSpans) {
+                if (sameClause(text, mustStart, span.start())) {
+                    bestGap = Math.min(bestGap, mustGap(text, mustStart, mustEnd, span));
+                }
+            }
+            if (bestGap > 18) {
+                continue;
+            }
+            for (Span chosen : chosenSpans) {
+                if (sameClause(text, mustStart, chosen.start())
+                        && mustGap(text, mustStart, mustEnd, chosen) == bestGap) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int mustGap(String text, int mustStart, int mustEnd, Span span) {
+        if (mustEnd < span.start()) {
+            return span.start() - mustEnd;
+        }
+        if (span.end() < mustStart) {
+            return mustStart - span.end();
+        }
+        return 0;
+    }
+
+    private static List<Span> numberSpans(List<TextFacts.NumberHit> hits) {
+        return hits.stream().map(hit -> new Span(hit.start(), hit.end())).toList();
+    }
+
+    private static boolean differentNumbers(List<TextFacts.NumberHit> hits) {
+        if (hits.size() < 2) {
+            return false;
+        }
+        int first = hits.get(0).value();
+        for (TextFacts.NumberHit hit : hits) {
+            if (hit.value() != first) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean differentWeights(List<TextFacts.WeightHit> hits) {
+        if (hits.size() < 2) {
+            return false;
+        }
+        double first = hits.get(0).value();
+        for (TextFacts.WeightHit hit : hits) {
+            if (Double.compare(hit.value(), first) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean differentScreens(List<TextFacts.ScreenHit> hits) {
+        if (hits.size() < 2) {
+            return false;
+        }
+        TextFacts.ScreenHit first = hits.get(0);
+        for (TextFacts.ScreenHit hit : hits) {
+            if (!Objects.equals(hit.min(), first.min()) || !Objects.equals(hit.max(), first.max())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasLenient(String text, List<Span> spans) {

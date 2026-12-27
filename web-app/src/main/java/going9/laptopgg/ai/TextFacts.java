@@ -767,7 +767,7 @@ final class TextFacts {
             }
             if (validScreen(min) && validScreen(max)) {
                 parts.add(new ScreenPart(min, max, true, true));
-                spans.add(new ScreenHit(range.start(), range.end()));
+                spans.add(new ScreenHit(range.start(), range.end(), min, max));
                 markConsumed(consumed, range.start(), range.end());
             }
         }
@@ -794,14 +794,16 @@ final class TextFacts {
                 lower = false;
                 upper = false;
             }
+            ScreenPart part;
             if (lower) {
-                parts.add(new ScreenPart(screen, null, true, false));
+                part = new ScreenPart(screen, null, true, false);
             } else if (upper) {
-                parts.add(new ScreenPart(null, screen, false, true));
+                part = new ScreenPart(null, screen, false, true);
             } else {
-                parts.add(new ScreenPart(screen, screen, true, true));
+                part = new ScreenPart(screen, screen, true, true);
             }
-            spans.add(new ScreenHit(single.start(), single.end()));
+            parts.add(part);
+            spans.add(new ScreenHit(single.start(), single.end(), part.min(), part.max()));
             markConsumed(consumed, single.start(), single.end());
         }
         Integer min = null;
@@ -986,7 +988,7 @@ final class TextFacts {
     record UpgradeHit(boolean value, int start, int end) {
     }
 
-    record ScreenHit(int start, int end) {
+    record ScreenHit(int start, int end, Integer min, Integer max) {
     }
 
     record ScreenResult(Integer min, Integer max, List<ScreenHit> hits) {
