@@ -135,7 +135,7 @@ public class LaptopSpecService {
             if (value == null) clearedFields.add("batteryCapacity");
         }
         if (payload.containsKey("storageSlotCount")) {
-            Integer value = integerValue(payload.get("storageSlotCount"), "추가 저장 슬롯 수", 0, 20);
+            Integer value = integerValue(payload.get("storageSlotCount"), "저장 슬롯 수(기본 SSD 자리 포함)", 0, 20);
             laptop.setStorageSlotCount(value);
             if (value == null) clearedFields.add("storageSlotCount");
         }
