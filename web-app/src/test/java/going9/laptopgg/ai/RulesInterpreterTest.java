@@ -632,4 +632,46 @@ class RulesInterpreterTest {
             assertThat(needs.secondaryPurposes()).as(sentence).isEmpty();
         }
     }
+
+    @Test
+    void readsBudgetAfterStrongPrefixAndStandaloneEndAmount() {
+        assertThat(NeedsRules.interpret("포토샵 조금 해요 예산 200 매일 들고 다님").budgetWon())
+                .isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("가격 180 나중에 결정").budgetWon()).isEqualTo(1_800_000);
+        assertThat(NeedsRules.interpret("돈 220 오늘 쓸 거예요").budgetWon()).isEqualTo(2_200_000);
+        assertThat(NeedsRules.interpret("최대 250 매장에서 봤어요").budgetWon()).isEqualTo(2_500_000);
+        assertThat(NeedsRules.interpret("예산 200GB").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("예산 200곡").budgetWon()).isNull();
+
+        assertThat(NeedsRules.interpret("하려고요 220").budgetWon()).isEqualTo(2_200_000);
+        assertThat(NeedsRules.interpret("오래가는 거 180").budgetWon()).isEqualTo(1_800_000);
+        assertThat(NeedsRules.interpret("갤럭시북 220").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("맥북 180").budgetWon()).isNull();
+    }
+
+    @Test
+    void readsWeakBudgetAfterRoParticle() {
+        assertThat(NeedsRules.interpret("가볍고 예쁜 걸로 120 정도요").budgetWon()).isEqualTo(1_200_000);
+        assertThat(NeedsRules.interpret("문서용으로 150 정도요").budgetWon()).isEqualTo(1_500_000);
+    }
+
+    @Test
+    void interpretsMacDoAsAcceptingWindowsToo() {
+        assertThat(NeedsRules.interpret("맥도 좋아요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS);
+        assertThat(NeedsRules.interpret("맥북도 괜찮아요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS);
+        assertThat(NeedsRules.interpret("맥 원해요").allowedOs()).containsExactly(OsChoice.MACOS);
+        assertThat(NeedsRules.interpret("맥만").allowedOs()).containsExactly(OsChoice.MACOS);
+        assertThat(NeedsRules.interpret("윈도우 말고 맥도 좋아요").allowedOs())
+                .containsExactly(OsChoice.MACOS);
+    }
+
+    @Test
+    void interpretsPhotoStudioAndRetouchingAsPhotoDesign() {
+        assertThat(NeedsRules.interpret("사진관 운영해요 보정 작업").primaryPurpose())
+                .isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(NeedsRules.interpret("사진관에서 보정해요").primaryPurpose())
+                .isEqualTo(Purpose.PHOTO_DESIGN);
+    }
 }

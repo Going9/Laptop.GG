@@ -44,10 +44,13 @@ final class TextFacts {
     private static final Pattern BUDGET_DECIMAL_KOREAN = Pattern.compile(
             "(?<![\\d,가-힣])(\\d+\\.\\d+)\\s*([천백십])\\s*만\\s*원?", FLAGS);
     private static final Pattern SPEC_UNIT_AFTER = Pattern.compile(
-            "^\\s*(?:gb|기가바이트|기가|g(?![a-z])|tb|테라바이트|테라|인치|형|inch|\"|″|kg|킬로그램|킬로|키로|그램|hz|헤르츠|mah|와트|w(?![a-z])|mm|cm|년도|년생|년|화소수|화소|만원|만|천원|천|원|%|비트|bit|명|장|개|페이지|쪽|줄|시간|분|초|회|번|배|픽셀|프레임|fps|h(?![a-z])|p(?![a-z]))",
+            "^\\s*(?:gb|기가바이트|기가|g(?![a-z])|tb|테라바이트|테라|인치|형|inch|\"|″|kg|킬로그램|킬로|키로|그램|hz|헤르츠|mah|와트|w(?![a-z])|mm|cm|년도|년생|년|화소수|화소|만원|만|천원|천|원|%|비트|bit|명|장|개|페이지|쪽|줄|시간|분|초|회|번|배|픽셀|프레임|fps|h(?![a-z])|p(?![a-z])"
+                    + "|곡|권|개월|잔|병|마리|벌|켤레|세트|박스|봉|알|점|층|칸|가지|회차|인분|그릇|걸음)",
             FLAGS);
     private static final Pattern SPEC_UNIT_BEFORE = Pattern.compile(
-            "(?:밝기|용량|램|ram|메모리|저장\\s*(?:공간|용량)?|저장소|ssd|하드(?:\\s*디스크)?|디스크|주사율|화면(?:\\s*(?:크기|밝기|주사율))?|무게|배터리|해상도|모델|화소수?|그래픽(?:\\s*(?:카드|칩|성능))?|gpu|vram|rtx|gtx|radeon|라데온|arc|인텔|intel|라이젠|ryzen|스냅드래곤|ultra|코어|모니터|키|프레임|소음|점수|cpu|화질|목소리)\\s*(?:은|는|이|가|도|의)?\\s*[:=]?\\s*$",
+            "(?:밝기|용량|램|ram|메모리|저장\\s*(?:공간|용량)?|저장소|ssd|하드(?:\\s*디스크)?|디스크|주사율|화면(?:\\s*(?:크기|밝기|주사율))?|무게|배터리|해상도|모델|화소수?|그래픽(?:\\s*(?:카드|칩|성능))?|gpu|vram|rtx|gtx|radeon|라데온|arc|인텔|intel|라이젠|ryzen|스냅드래곤|ultra|코어|모니터|키|프레임|소음|점수|cpu|화질|목소리"
+                    + "|맥북|갤럭시북|그램|에어|울트라|프로|씽크패드|아이디어패드|리전|옴니북|젠북|비보북|서피스|xps"
+                    + "|삼성|엘지|레노버|아수스|asus|hp|델|dell|msi|에이서|acer|아이폰|아이패드|갤럭시|태블릿)\\s*(?:은|는|이|가|도|의)?\\s*[:=]?\\s*$",
             FLAGS);
     private static final Pattern BUDGET_UPPER_CONTEXT = Pattern.compile(
             "최대|까지|언더|안쪽|이하|이내|미만|전후|안\\s*넘|넘지\\s*않|넘게", FLAGS);
@@ -67,6 +70,8 @@ final class TextFacts {
     private static final Pattern BUDGET_TAIL_WEAK_OK = Pattern.compile(
             "^\\s*(?:[.,!?。;]|$|(?:요|로|면|가|이|은|는|도|만|쯤|정도|까지|하고|입|이에요|입니다|예요|해|했|돼|되|좋|괜찮|생각|예상|가능|적당|중|주세요|주|쓸|사용))",
             FLAGS);
+    private static final Pattern STRONG_BUDGET_PREFIX = Pattern.compile(
+            "(?:예산|가격|돈|최대)\\s*(?:은|는|이|가|을|를|도)?\\s*$", FLAGS);
     private static final Pattern BUDGET_TAIL_BARE = Pattern.compile(
             "^\\s*(?:인데|이고|이면|이라|이에요|입니다|이요|예요|요|은|는|이|가|을|를|만|로|면|하고|[.,!?。;]|$)",
             FLAGS);
@@ -205,7 +210,7 @@ final class TextFacts {
                     || specNumber(text, matcher.end() - matcher.group(2).length(), matcher.end())) {
                 continue;
             }
-            if (!hasAllowedBudgetTail(text, matcher.end())
+            if ((!hasStrongBudgetPrefix(text, matcher.start()) && !hasAllowedBudgetTail(text, matcher.end()))
                     || !hasUnitlessBudgetContext(text, matcher.start(), matcher.end(), true)) {
                 continue;
             }
@@ -233,9 +238,7 @@ final class TextFacts {
             if (number == null || !validUnitlessMan(number)) {
                 continue;
             }
-            if (specNumber(text, digits.start(), digits.end())
-                    || !hasAllowedBudgetTail(text, digits.end())
-                    || !hasUnitlessBudgetContext(text, digits.start(), digits.end(), false)) {
+            if (!isUnitlessBudgetAllowed(text, digits.start(), digits.end(), number, false)) {
                 continue;
             }
             candidates.add(new BudgetHit(digits.start(), digits.end(), number * 10_000,
@@ -251,9 +254,7 @@ final class TextFacts {
             if (number == null || number < 50 || number > 1000) {
                 continue;
             }
-            if (specNumber(text, korean.start(), korean.end())
-                    || !hasAllowedBudgetTail(text, korean.end())
-                    || !hasUnitlessBudgetContext(text, korean.start(), korean.end(), false)) {
+            if (!isUnitlessBudgetAllowed(text, korean.start(), korean.end(), number.intValue(), false)) {
                 continue;
             }
             long value = number * 10_000L;
@@ -273,9 +274,7 @@ final class TextFacts {
             if (number == null || number < 50 || number > 1000) {
                 continue;
             }
-            if (specNumber(text, mixed.start(), mixed.end())
-                    || !hasAllowedBudgetTail(text, mixed.end())
-                    || !hasUnitlessBudgetContext(text, mixed.start(), mixed.end(), false)) {
+            if (!isUnitlessBudgetAllowed(text, mixed.start(), mixed.end(), number.intValue(), false)) {
                 continue;
             }
             long value = number * 10_000L;
@@ -360,6 +359,46 @@ final class TextFacts {
         return number >= 50 && number <= 1000;
     }
 
+    private static boolean isUnitlessBudgetAllowed(
+            String text,
+            int start,
+            int end,
+            int number,
+            boolean range
+    ) {
+        if (specNumber(text, start, end)) {
+            return false;
+        }
+        boolean strongPrefix = hasStrongBudgetPrefix(text, start);
+        if (!strongPrefix && !hasAllowedBudgetTail(text, end)) {
+            return false;
+        }
+        if (hasUnitlessBudgetContext(text, start, end, range)) {
+            return true;
+        }
+        return !range && isStandaloneEndBudget(text, start, end, number);
+    }
+
+    private static boolean hasStrongBudgetPrefix(String text, int start) {
+        String before = text.substring(Math.max(0, start - 12), start);
+        return STRONG_BUDGET_PREFIX.matcher(before).find();
+    }
+
+    private static boolean isStandaloneEndBudget(String text, int start, int end, int number) {
+        if (number < 100 || number > 500) {
+            return false;
+        }
+        String tail = text.substring(end);
+        if (!tail.matches("\\s*(?:이요|예요|요|입니다|이에요)?\\s*[.,!?。~]*\\s*")) {
+            return false;
+        }
+        String before = text.substring(Math.max(0, start - 12), start);
+        if (before.matches(".*(?:[~\\-–—]|부터|에서)\\s*$")) {
+            return false;
+        }
+        return !specNumber(text, start, end);
+    }
+
     private static boolean hasAllowedBudgetTail(String text, int end) {
         String tail = text.substring(end);
         if (BUDGET_TAIL_STRONG.matcher(tail).find()) {
@@ -393,7 +432,8 @@ final class TextFacts {
             clauseStart--;
         }
         String prefix = text.substring(clauseStart, start).strip();
-        if (prefix.isEmpty() || BUDGET_WEAK_PREFIX.matcher(prefix).matches()) {
+        if (prefix.isEmpty() || BUDGET_WEAK_PREFIX.matcher(prefix).matches()
+                || prefix.endsWith("로")) {
             return true;
         }
         return prefix.matches(".*(?:이고|인데|는데|하지만|하니|해서|하며|하면|지만|면서)\\s*");

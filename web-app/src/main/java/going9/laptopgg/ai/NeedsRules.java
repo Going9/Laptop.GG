@@ -52,7 +52,7 @@ final class NeedsRules {
                 "포토샵", "photoshop", "포샵", "일러스트", "일러",
                 "illustrator", "피그마", "figma", "이미지 편집", "인디자인",
                 "indesign", "라이트룸", "lightroom", "클립스튜디오", "클립 스튜디오",
-                "프로크리에이트", "procreate"));
+                "프로크리에이트", "procreate", "사진관", "보정"));
         PURPOSE_KEYWORDS.put(Purpose.VIDEO_EDIT, List.of(
                 "프리미어", "premiere", "애펙", "애프터이펙트", "after effects",
                 "파이널컷", "final cut", "다빈치", "davinci", "컷편집",
@@ -178,6 +178,9 @@ final class NeedsRules {
     private static final Pattern MAC_REJECT = Pattern.compile(
             "^\\s*(?:은|는|이|가|도)?\\s*(?:말고|빼고|제외|싫"
                     + "|안\\s*(?:쓰|쓸|써|사용|원|원해|할|해)|못\\s*(?:쓰|사용)|필요\\s*없)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern MAC_DO = Pattern.compile(
+            "^\\s*도(?=$|[\\s,./!?]|는|가|이|요|만|또|역시)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern DIRECT_SELF_INSTALL = Pattern.compile(
             "직접[^.!?。\\n]{0,12}(?:설치|셋업|깔)"
@@ -345,12 +348,16 @@ final class NeedsRules {
 
     private static List<OsChoice> interpretOs(String text) {
         LinkedHashSet<OsChoice> choices = new LinkedHashSet<>();
+        boolean windowsMentioned = WINDOWS.matcher(text).find();
         boolean windows = hasAllowedWindows(text);
+        boolean windowsRejected = windowsMentioned && !windows;
+        boolean mac = hasAllowedMac(text);
+        boolean macDo = hasAllowedMacDo(text) && !windowsRejected;
 
-        if (hasAllowedMac(text)) {
+        if (mac) {
             choices.add(OsChoice.MACOS);
         }
-        if (windows) {
+        if (windows || macDo) {
             choices.add(OsChoice.WINDOWS_PREINSTALLED);
         }
         if (allowsSelfInstall(text)) {
@@ -393,6 +400,17 @@ final class NeedsRules {
 
     private static boolean hasAllowedMac(String text) {
         return hasUnrejected(text, MAC);
+    }
+
+    private static boolean hasAllowedMacDo(String text) {
+        Matcher matcher = MAC.matcher(text);
+        while (matcher.find()) {
+            String after = windowAround(text, matcher.end(), matcher.end(), 0, 12);
+            if (!MAC_REJECT.matcher(after).find() && MAC_DO.matcher(after).find()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasAllowedWindows(String text) {
