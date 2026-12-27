@@ -8,6 +8,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 final class Relaxations {
     private Relaxations() {
@@ -190,38 +192,14 @@ final class Relaxations {
             EnginePolicy policy,
             List<Relaxation> out
     ) {
-        Double current = needs.required().maxWeightKg();
-        if (current == null) {
-            return;
-        }
-        Constraints dropped = new Constraints(null, needs.required().minRamGb(),
-                needs.required().ramUpgradeable(), needs.required().minStorageGb(),
-                needs.required().minScreenInch(), needs.required().maxScreenInch());
-        BuyerNeeds withoutWeight = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), dropped, needs.preferred(), needs.secondaryPurposes());
-        Double newMax = null;
-        for (LaptopOffer offer : offers) {
-            if (offer == null || offer.weightKg() == null || offer.weightKg() <= current + 1e-9) {
-                continue;
-            }
-            Assessor.Profile profile = Assessor.profile(offer);
-            if (Evaluator.exclusionFor(withoutWeight, offer, profile, now, policy) == null
-                    && (newMax == null || offer.weightKg() < newMax)) {
-                newMax = offer.weightKg();
-            }
-        }
-        if (newMax == null) {
-            return;
-        }
-        double relaxedWeight = newMax;
-        Constraints changed = new Constraints(relaxedWeight, needs.required().minRamGb(),
-                needs.required().ramUpgradeable(), needs.required().minStorageGb(),
-                needs.required().minScreenInch(), needs.required().maxScreenInch());
-        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), changed, needs.preferred(), needs.secondaryPurposes());
-        bestCandidate(modified, offers, now, policy).ifPresent(best ->
-                out.add(new Relaxation(Relaxation.Kind.RAISE_WEIGHT,
-                        Numbers.compact(relaxedWeight), best.offer().id(), best.totalCostWon())));
+        relax(needs, offers, now, policy, needs.required().maxWeightKg(),
+                LaptopOffer::weightKg, Direction.UP,
+                (constraints, value) -> new Constraints(value, constraints.minRamGb(),
+                        constraints.ramUpgradeable(), constraints.minStorageGb(),
+                        constraints.minScreenInch(), constraints.maxScreenInch()))
+                .ifPresent(relaxed -> out.add(new Relaxation(Relaxation.Kind.RAISE_WEIGHT,
+                        Numbers.compact(relaxed.value()), relaxed.best().offer().id(),
+                        relaxed.best().totalCostWon())));
     }
 
     private static void addDropRamUpgrade(
@@ -251,38 +229,14 @@ final class Relaxations {
             EnginePolicy policy,
             List<Relaxation> out
     ) {
-        Integer current = needs.required().minRamGb();
-        if (current == null) {
-            return;
-        }
-        Constraints dropped = new Constraints(needs.required().maxWeightKg(), null,
-                needs.required().ramUpgradeable(), needs.required().minStorageGb(),
-                needs.required().minScreenInch(), needs.required().maxScreenInch());
-        BuyerNeeds withoutRam = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), dropped, needs.preferred(), needs.secondaryPurposes());
-        Integer newMin = null;
-        for (LaptopOffer offer : offers) {
-            if (offer == null || offer.ramGb() == null || offer.ramGb() >= current) {
-                continue;
-            }
-            Assessor.Profile profile = Assessor.profile(offer);
-            if (Evaluator.exclusionFor(withoutRam, offer, profile, now, policy) == null
-                    && (newMin == null || offer.ramGb() > newMin)) {
-                newMin = offer.ramGb();
-            }
-        }
-        if (newMin == null) {
-            return;
-        }
-        int relaxedRam = newMin;
-        Constraints changed = new Constraints(needs.required().maxWeightKg(), relaxedRam,
-                needs.required().ramUpgradeable(), needs.required().minStorageGb(),
-                needs.required().minScreenInch(), needs.required().maxScreenInch());
-        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), changed, needs.preferred(), needs.secondaryPurposes());
-        bestCandidate(modified, offers, now, policy).ifPresent(best ->
-                out.add(new Relaxation(Relaxation.Kind.LOWER_RAM,
-                        String.valueOf(relaxedRam), best.offer().id(), best.totalCostWon())));
+        relax(needs, offers, now, policy, needs.required().minRamGb(),
+                LaptopOffer::ramGb, Direction.DOWN,
+                (constraints, value) -> new Constraints(constraints.maxWeightKg(), value,
+                        constraints.ramUpgradeable(), constraints.minStorageGb(),
+                        constraints.minScreenInch(), constraints.maxScreenInch()))
+                .ifPresent(relaxed -> out.add(new Relaxation(Relaxation.Kind.LOWER_RAM,
+                        String.valueOf(relaxed.value()), relaxed.best().offer().id(),
+                        relaxed.best().totalCostWon())));
     }
 
     private static void addLowerStorage(
@@ -292,38 +246,14 @@ final class Relaxations {
             EnginePolicy policy,
             List<Relaxation> out
     ) {
-        Integer current = needs.required().minStorageGb();
-        if (current == null) {
-            return;
-        }
-        Constraints dropped = new Constraints(needs.required().maxWeightKg(),
-                needs.required().minRamGb(), needs.required().ramUpgradeable(), null,
-                needs.required().minScreenInch(), needs.required().maxScreenInch());
-        BuyerNeeds withoutStorage = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), dropped, needs.preferred(), needs.secondaryPurposes());
-        Integer newMin = null;
-        for (LaptopOffer offer : offers) {
-            if (offer == null || offer.storageGb() == null || offer.storageGb() >= current) {
-                continue;
-            }
-            Assessor.Profile profile = Assessor.profile(offer);
-            if (Evaluator.exclusionFor(withoutStorage, offer, profile, now, policy) == null
-                    && (newMin == null || offer.storageGb() > newMin)) {
-                newMin = offer.storageGb();
-            }
-        }
-        if (newMin == null) {
-            return;
-        }
-        int relaxedStorage = newMin;
-        Constraints changed = new Constraints(needs.required().maxWeightKg(),
-                needs.required().minRamGb(), needs.required().ramUpgradeable(), relaxedStorage,
-                needs.required().minScreenInch(), needs.required().maxScreenInch());
-        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), changed, needs.preferred(), needs.secondaryPurposes());
-        bestCandidate(modified, offers, now, policy).ifPresent(best ->
-                out.add(new Relaxation(Relaxation.Kind.LOWER_STORAGE,
-                        String.valueOf(relaxedStorage), best.offer().id(), best.totalCostWon())));
+        relax(needs, offers, now, policy, needs.required().minStorageGb(),
+                LaptopOffer::storageGb, Direction.DOWN,
+                (constraints, value) -> new Constraints(constraints.maxWeightKg(),
+                        constraints.minRamGb(), constraints.ramUpgradeable(), value,
+                        constraints.minScreenInch(), constraints.maxScreenInch()))
+                .ifPresent(relaxed -> out.add(new Relaxation(Relaxation.Kind.LOWER_STORAGE,
+                        String.valueOf(relaxed.value()), relaxed.best().offer().id(),
+                        relaxed.best().totalCostWon())));
     }
 
     private static void addWidenScreen(
@@ -357,38 +287,15 @@ final class Relaxations {
             Integer currentMin,
             Integer currentMax
     ) {
-        if (currentMin == null) {
-            return null;
-        }
-        Constraints dropped = new Constraints(needs.required().maxWeightKg(),
-                needs.required().minRamGb(), needs.required().ramUpgradeable(),
-                needs.required().minStorageGb(), null, currentMax);
-        BuyerNeeds withoutMin = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), dropped, needs.preferred(), needs.secondaryPurposes());
-        Integer newMin = null;
-        for (LaptopOffer offer : offers) {
-            if (offer == null || offer.screenInch() == null || offer.screenInch() >= currentMin) {
-                continue;
-            }
-            Assessor.Profile profile = Assessor.profile(offer);
-            if (Evaluator.exclusionFor(withoutMin, offer, profile, now, policy) == null
-                    && (newMin == null || offer.screenInch() > newMin)) {
-                newMin = offer.screenInch();
-            }
-        }
-        if (newMin == null) {
-            return null;
-        }
-        int relaxedMin = newMin;
-        Constraints changed = new Constraints(needs.required().maxWeightKg(),
-                needs.required().minRamGb(), needs.required().ramUpgradeable(),
-                needs.required().minStorageGb(), relaxedMin, currentMax);
-        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), changed, needs.preferred(), needs.secondaryPurposes());
-        Optional<Candidate> best = bestCandidate(modified, offers, now, policy);
-        return best.map(candidate -> new ScreenChoice((double) currentMin - relaxedMin,
-                new Relaxation(Relaxation.Kind.WIDEN_SCREEN, String.valueOf(relaxedMin),
-                        candidate.offer().id(), candidate.totalCostWon()))).orElse(null);
+        return relax(needs, offers, now, policy, currentMin, LaptopOffer::screenInch,
+                Direction.DOWN,
+                (constraints, value) -> new Constraints(constraints.maxWeightKg(),
+                        constraints.minRamGb(), constraints.ramUpgradeable(),
+                        constraints.minStorageGb(), value, constraints.maxScreenInch()))
+                .map(relaxed -> new ScreenChoice((double) currentMin - relaxed.value(),
+                        new Relaxation(Relaxation.Kind.WIDEN_SCREEN, String.valueOf(relaxed.value()),
+                                relaxed.best().offer().id(), relaxed.best().totalCostWon())))
+                .orElse(null);
     }
 
     private static ScreenChoice upperScreen(
@@ -399,38 +306,90 @@ final class Relaxations {
             Integer currentMin,
             Integer currentMax
     ) {
-        if (currentMax == null) {
-            return null;
+        return relax(needs, offers, now, policy, currentMax, LaptopOffer::screenInch,
+                Direction.UP,
+                (constraints, value) -> new Constraints(constraints.maxWeightKg(),
+                        constraints.minRamGb(), constraints.ramUpgradeable(),
+                        constraints.minStorageGb(), constraints.minScreenInch(), value))
+                .map(relaxed -> new ScreenChoice((double) relaxed.value() - currentMax,
+                        new Relaxation(Relaxation.Kind.WIDEN_SCREEN, String.valueOf(relaxed.value()),
+                                relaxed.best().offer().id(), relaxed.best().totalCostWon())))
+                .orElse(null);
+    }
+
+    private static <T extends Number> Optional<Relaxed<T>> relax(
+            BuyerNeeds needs,
+            List<LaptopOffer> offers,
+            Instant now,
+            EnginePolicy policy,
+            T current,
+            Function<LaptopOffer, T> valueOf,
+            Direction direction,
+            BiFunction<Constraints, T, Constraints> condition
+    ) {
+        if (current == null) {
+            return Optional.empty();
         }
-        Constraints dropped = new Constraints(needs.required().maxWeightKg(),
-                needs.required().minRamGb(), needs.required().ramUpgradeable(),
-                needs.required().minStorageGb(), currentMin, null);
-        BuyerNeeds withoutMax = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), dropped, needs.preferred(), needs.secondaryPurposes());
-        Integer newMax = null;
+        BuyerNeeds without = copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
+                condition.apply(needs.required(), null), needs.preferred(),
+                needs.secondaryPurposes());
+        T nearest = null;
         for (LaptopOffer offer : offers) {
-            if (offer == null || offer.screenInch() == null || offer.screenInch() <= currentMax) {
+            if (offer == null) {
+                continue;
+            }
+            T value = valueOf.apply(offer);
+            if (value == null || !direction.beyond(value.doubleValue(), current.doubleValue())) {
                 continue;
             }
             Assessor.Profile profile = Assessor.profile(offer);
-            if (Evaluator.exclusionFor(withoutMax, offer, profile, now, policy) == null
-                    && (newMax == null || offer.screenInch() < newMax)) {
-                newMax = offer.screenInch();
+            if (Evaluator.exclusionFor(without, offer, profile, now, policy) == null
+                    && (nearest == null
+                            || direction.closer(value.doubleValue(), nearest.doubleValue()))) {
+                nearest = value;
             }
         }
-        if (newMax == null) {
-            return null;
+        if (nearest == null) {
+            return Optional.empty();
         }
-        int relaxedMax = newMax;
-        Constraints changed = new Constraints(needs.required().maxWeightKg(),
-                needs.required().minRamGb(), needs.required().ramUpgradeable(),
-                needs.required().minStorageGb(), currentMin, relaxedMax);
-        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), changed, needs.preferred(), needs.secondaryPurposes());
-        Optional<Candidate> best = bestCandidate(modified, offers, now, policy);
-        return best.map(candidate -> new ScreenChoice((double) relaxedMax - currentMax,
-                new Relaxation(Relaxation.Kind.WIDEN_SCREEN, String.valueOf(relaxedMax),
-                        candidate.offer().id(), candidate.totalCostWon()))).orElse(null);
+        T relaxedValue = nearest;
+        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
+                condition.apply(needs.required(), relaxedValue), needs.preferred(),
+                needs.secondaryPurposes());
+        return bestCandidate(modified, offers, now, policy)
+                .map(best -> new Relaxed<>(relaxedValue, best));
+    }
+
+    private enum Direction {
+        UP {
+            @Override
+            boolean beyond(double value, double current) {
+                return value > current + 1e-9;
+            }
+
+            @Override
+            boolean closer(double candidate, double best) {
+                return candidate < best;
+            }
+        },
+        DOWN {
+            @Override
+            boolean beyond(double value, double current) {
+                return value < current - 1e-9;
+            }
+
+            @Override
+            boolean closer(double candidate, double best) {
+                return candidate > best;
+            }
+        };
+
+        abstract boolean beyond(double value, double current);
+
+        abstract boolean closer(double candidate, double best);
+    }
+
+    private record Relaxed<T extends Number>(T value, Candidate best) {
     }
 
     private static Optional<Candidate> bestCandidate(
