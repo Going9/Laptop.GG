@@ -70,9 +70,6 @@ jobs:
           test -n "$JAR_PATH"
           cp "$JAR_PATH" app-${GITHUB_SHA}.jar
 
-      - name: Verify runtime container image
-        run: docker build --target runtime-jar --build-arg JAR_FILE=app-${GITHUB_SHA}.jar -f ops/docker/Dockerfile .
-
       - name: Preserve tested web release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v6

@@ -1,9 +1,0 @@
-.git
-build
-**/build
-node_modules
-**/node_modules
-output
-**/output
-.env
-**/.env
