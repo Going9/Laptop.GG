@@ -3,11 +3,11 @@ package going9.laptopgg.web;
 import going9.laptopgg.advice.NeedsForm;
 import going9.laptopgg.catalog.LaptopDetailPageData;
 import going9.laptopgg.catalog.LaptopDetailService;
+import going9.laptopgg.comment.CommentModels;
 import going9.laptopgg.comment.CommentService;
 import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
-import going9.laptopgg.web.dto.response.CommentResponse;
 import going9.laptopgg.web.CatalogSeo;
 import going9.laptopgg.web.view.ConditionUrls;
 import going9.laptopgg.web.view.LaptopDetailPageModel;
@@ -42,9 +42,7 @@ public class LaptopPageController {
                                    @ModelAttribute("detailConditions") NeedsForm detailConditions,
                                    Model model, HttpServletRequest request) {
         LaptopDetailPageData data = detailService.getPage(laptopId);
-        List<CommentResponse> comments = commentService.listByLaptop(laptopId).stream()
-                .map(CommentResponse::from)
-                .toList();
+        List<CommentModels.CommentResult> comments = commentService.listByLaptop(laptopId);
         NeedsForm validatedConditions = validatedConditions(detailConditions, request);
         LaptopDetailPageModel page = modelFactory.create(laptopId, data, comments, validatedConditions);
         model.addAttribute("laptopPage", page);

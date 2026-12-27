@@ -10,7 +10,7 @@ v2 기준일 2026-12-25. 공통 UI 기준은 [ui-design.md](ui-design.md), 추�
 - 옛 `/check`는 id가 있으면 `/laptops/{id}`, q가 있으면 `/laptops?q=`, 나머지는 `/laptops`로 301 보낸다. `POST /check/interpret`는 없다.
 - `/laptops/{id}`는 공개 상품 상세다. 이미지·제품명·가격·주요 행동을 먼저 보여주고, 가격 변동은 서버가 만든 계단형 SVG와 접을 수 있는 변동 내역 표로 함께 제공한다. 사양 근거와 관리자용 색 정확도·메모는 공개하지 않는다. 색역은 확인된 값만 표시한다.
 - `/compare?ids=`는 공개 상품 2~3개를 비교하며 noindex다. `/instagram`은 게시물별 상품을 공개 카탈로그에서 동적으로 읽는다.
-- 고정 주소 `/sitemap.xml`, `/robots.txt`, `/api/*`, `/actuator/health/**`를 유지한다. `/api/laptops?id=`, `/api/recommends`, `/api/recommendations`, `/api/comments`는 기존 계약을 유지한다.
+- 고정 주소 `/sitemap.xml`, `/robots.txt`, `/api/*`, `/actuator/health/**`를 유지한다. `/api/laptops?id=`, `/api/recommendations`는 기존 계약을 유지한다.
 
 ## 검색 노출
 

@@ -292,33 +292,6 @@ class RecommendationIntegrationTest {
     }
 
     @Test
-    void postRecommendApiKeepsLegacyJsonKeysAndUsesEngineOrder() throws Exception {
-        String json = mvc.perform(post("/api/recommends")
-                        .contentType("application/json")
-                        .content("{\"budget\":950000,\"maxWeightKg\":2.0,\"useCase\":\"OFFICE_STUDY\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].id").value(aId))
-                .andExpect(jsonPath("$.content[0].name").value("A 노트북"))
-                .andExpect(jsonPath("$.content[0].score").value(100.0))
-                .andExpect(jsonPath("$.content[0].manufacturer").value("A"))
-                .andExpect(jsonPath("$.content[0].reasons").isArray())
-                .andExpect(jsonPath("$.content[1].id").value(bId))
-                .andExpect(jsonPath("$.content[1].score").value(100.0))
-                .andExpect(jsonPath("$.page").value(0))
-                .andExpect(jsonPath("$.size").value(10))
-                .andExpect(jsonPath("$.totalElements").value(2))
-                .andExpect(jsonPath("$.totalPages").value(1))
-                .andExpect(jsonPath("$.hasNext").value(false))
-                .andExpect(jsonPath("$.hasPrevious").value(false))
-                .andExpect(jsonPath("$.sort").isArray())
-                .andReturn().getResponse().getContentAsString();
-        assertThat(json).contains("\"id\"", "\"score\"", "\"imgLink\"", "\"price\"", "\"name\"",
-                "\"manufacturer\"", "\"weight\"", "\"screenSize\"", "\"cpu\"", "\"gpu\"",
-                "\"resolutionLabel\"", "\"reasons\"", "\"affiliatePriceDate\"");
-        assertThat(json).doesNotContain("affiliateUrl", "recommendationReason");
-    }
-
-    @Test
     void getRecommendationsApiReturnsOwnRecordsAndOnlyEligibleAffiliateUrls() throws Exception {
         String json = mvc.perform(get("/api/recommendations")
                         .param("budget", "950000")
@@ -401,12 +374,6 @@ class RecommendationIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(apiDetail).contains("\"cpu\":\"340\"").doesNotContain("AMD 340");
-        String legacyApi = mvc.perform(post("/api/recommends")
-                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content("{\"budget\":950000,\"maxWeightKg\":2.0,\"useCase\":\"OFFICE_STUDY\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        assertThat(legacyApi).contains("\"cpu\":\"340\"").doesNotContain("AMD 340");
     }
 
     @Test

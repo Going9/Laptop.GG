@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 @Service
 @Transactional
@@ -49,101 +51,44 @@ public class LaptopSpecService {
                 .orElseThrow(() -> new NoSuchElementException("상품을 찾을 수 없습니다."));
         Set<String> clearedFields = new HashSet<>();
 
-        if (payload.containsKey("cpuManufacturer")) {
-            String value = stringValue(payload.get("cpuManufacturer"), "CPU 제조사", 255);
-            laptop.setCpuManufacturer(value);
-            if (value == null) clearedFields.add("cpuManufacturer");
-        }
-        if (payload.containsKey("cpu")) {
-            String value = stringValue(payload.get("cpu"), "CPU", 255);
-            laptop.setCpu(value);
-            if (value == null) clearedFields.add("cpu");
-        }
-        if (payload.containsKey("graphicsType")) {
-            String value = stringValue(payload.get("graphicsType"), "그래픽", 255);
-            laptop.setGraphicsType(value);
-            if (value == null) clearedFields.add("graphicsType");
-        }
-        if (payload.containsKey("weight")) {
-            Double value = doubleValue(payload.get("weight"), "무게", 0.1, 20.0);
-            laptop.setWeight(value);
-            if (value == null) clearedFields.add("weight");
-        }
-        if (payload.containsKey("recommendationReason")) {
-            String value = stringValue(payload.get("recommendationReason"), "추천 이유", 1000);
-            laptop.setRecommendationReason(value);
-            if (value == null) clearedFields.add("recommendationReason");
-        }
-        if (payload.containsKey("resolution")) {
-            String value = stringValue(payload.get("resolution"), "해상도", 255);
-            laptop.setResolution(value);
-            if (value == null) clearedFields.add("resolution");
-        }
-        if (payload.containsKey("brightness")) {
-            Integer value = integerValue(payload.get("brightness"), "밝기", 150, 2000);
-            laptop.setBrightness(value);
-            if (value == null) clearedFields.add("brightness");
-        }
-        if (payload.containsKey("refreshRate")) {
-            Integer value = integerValue(payload.get("refreshRate"), "화면 주사율", 1, 1000);
-            laptop.setRefreshRate(value);
-            if (value == null) clearedFields.add("refreshRate");
-        }
-        if (payload.containsKey("ramType")) {
-            String value = stringValue(payload.get("ramType"), "RAM 종류", 255);
-            laptop.setRamType(value);
-            if (value == null) clearedFields.add("ramType");
-        }
-        if (payload.containsKey("ramReplaceable")) {
-            Boolean value = booleanValue(payload.get("ramReplaceable"), "RAM 교체 가능 여부");
-            laptop.setIsRamReplaceable(value);
-            if (value == null) clearedFields.add("ramReplaceable");
-        }
-        if (payload.containsKey("tgp")) {
-            Integer value = integerValue(payload.get("tgp"), "TGP", 0, 1000);
-            laptop.setTgp(value);
-            if (value == null) clearedFields.add("tgp");
-        }
-        if (payload.containsKey("thunderboltCount")) {
-            Integer value = integerValue(payload.get("thunderboltCount"), "썬더볼트 포트 수", 0, 20);
-            laptop.setThunderboltCount(value);
-            if (value == null) clearedFields.add("thunderboltCount");
-        }
-        if (payload.containsKey("usbCCount")) {
-            Integer value = integerValue(payload.get("usbCCount"), "USB-C 포트 수", 0, 20);
-            laptop.setUsbCCount(value);
-            if (value == null) clearedFields.add("usbCCount");
-        }
-        if (payload.containsKey("usbACount")) {
-            Integer value = integerValue(payload.get("usbACount"), "USB-A 포트 수", 0, 20);
-            laptop.setUsbACount(value);
-            if (value == null) clearedFields.add("usbACount");
-        }
-        if (payload.containsKey("sdCard")) {
-            String value = stringValue(payload.get("sdCard"), "SD 카드 슬롯", 255);
-            laptop.setSdCard(value);
-            if (value == null) clearedFields.add("sdCard");
-        }
-        if (payload.containsKey("supportsPdCharging")) {
-            Boolean value = booleanValue(payload.get("supportsPdCharging"), "USB-C 충전 지원 여부");
-            laptop.setIsSupportsPdCharging(value);
-            if (value == null) clearedFields.add("supportsPdCharging");
-        }
-        if (payload.containsKey("batteryCapacity")) {
-            Double value = doubleValue(payload.get("batteryCapacity"), "배터리 용량", 20.0, 100.0);
-            laptop.setBatteryCapacity(value);
-            if (value == null) clearedFields.add("batteryCapacity");
-        }
-        if (payload.containsKey("storageSlotCount")) {
-            Integer value = integerValue(payload.get("storageSlotCount"), "저장 슬롯 수(기본 SSD 자리 포함)", 0, 20);
-            laptop.setStorageSlotCount(value);
-            if (value == null) clearedFields.add("storageSlotCount");
-        }
-        if (payload.containsKey("modelFamily")) {
-            String value = stringValue(payload.get("modelFamily"), "모델 계열", 128);
-            laptop.setModelFamily(value);
-            if (value == null) clearedFields.add("modelFamily");
-        }
+        updateField(payload, clearedFields, "cpuManufacturer",
+                raw -> stringValue(raw, "CPU 제조사", 255), laptop::setCpuManufacturer);
+        updateField(payload, clearedFields, "cpu",
+                raw -> stringValue(raw, "CPU", 255), laptop::setCpu);
+        updateField(payload, clearedFields, "graphicsType",
+                raw -> stringValue(raw, "그래픽", 255), laptop::setGraphicsType);
+        updateField(payload, clearedFields, "weight",
+                raw -> doubleValue(raw, "무게", 0.1, 20.0), laptop::setWeight);
+        updateField(payload, clearedFields, "recommendationReason",
+                raw -> stringValue(raw, "추천 이유", 1000), laptop::setRecommendationReason);
+        updateField(payload, clearedFields, "resolution",
+                raw -> stringValue(raw, "해상도", 255), laptop::setResolution);
+        updateField(payload, clearedFields, "brightness",
+                raw -> integerValue(raw, "밝기", 150, 2000), laptop::setBrightness);
+        updateField(payload, clearedFields, "refreshRate",
+                raw -> integerValue(raw, "화면 주사율", 1, 1000), laptop::setRefreshRate);
+        updateField(payload, clearedFields, "ramType",
+                raw -> stringValue(raw, "RAM 종류", 255), laptop::setRamType);
+        updateField(payload, clearedFields, "ramReplaceable",
+                raw -> booleanValue(raw, "RAM 교체 가능 여부"), laptop::setIsRamReplaceable);
+        updateField(payload, clearedFields, "tgp",
+                raw -> integerValue(raw, "TGP", 0, 1000), laptop::setTgp);
+        updateField(payload, clearedFields, "thunderboltCount",
+                raw -> integerValue(raw, "썬더볼트 포트 수", 0, 20), laptop::setThunderboltCount);
+        updateField(payload, clearedFields, "usbCCount",
+                raw -> integerValue(raw, "USB-C 포트 수", 0, 20), laptop::setUsbCCount);
+        updateField(payload, clearedFields, "usbACount",
+                raw -> integerValue(raw, "USB-A 포트 수", 0, 20), laptop::setUsbACount);
+        updateField(payload, clearedFields, "sdCard",
+                raw -> stringValue(raw, "SD 카드 슬롯", 255), laptop::setSdCard);
+        updateField(payload, clearedFields, "supportsPdCharging",
+                raw -> booleanValue(raw, "USB-C 충전 지원 여부"), laptop::setIsSupportsPdCharging);
+        updateField(payload, clearedFields, "batteryCapacity",
+                raw -> doubleValue(raw, "배터리 용량", 20.0, 100.0), laptop::setBatteryCapacity);
+        updateField(payload, clearedFields, "storageSlotCount",
+                raw -> integerValue(raw, "저장 슬롯 수(기본 SSD 자리 포함)", 0, 20), laptop::setStorageSlotCount);
+        updateField(payload, clearedFields, "modelFamily",
+                raw -> stringValue(raw, "모델 계열", 128), laptop::setModelFamily);
 
         Assessment assessment = engine.assess(LaptopOfferMapper.toOffer(laptop));
         if (!assessment.specIssues().isEmpty()) {
@@ -167,6 +112,18 @@ public class LaptopSpecService {
             }
         }
         return view(laptop);
+    }
+
+    private <T> void updateField(Map<String, Object> payload, Set<String> clearedFields, String field,
+                                 Function<Object, T> parser, Consumer<T> setter) {
+        if (!payload.containsKey(field)) {
+            return;
+        }
+        T value = parser.apply(payload.get(field));
+        setter.accept(value);
+        if (value == null) {
+            clearedFields.add(field);
+        }
     }
 
     private void mergeEvidence(Long laptopId, List<EvidenceInput> inputs, Set<String> clearedFields) {

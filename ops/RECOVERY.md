@@ -14,14 +14,13 @@
 
 ### 패키지와 계정
 
-Ubuntu 24.04 기준이다. systemd/JAR 방식은 Java 21과 도구를 설치한다.
+Ubuntu 24.04 기준이다. Java 21과 도구를 설치한다.
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y openjdk-21-jre-headless postgresql-client gpg nginx certbot python3-certbot-nginx curl
 ```
 
-Docker 방식은 Docker Engine과 compose plugin만 설치한다. 앱 컨테이너는 비루트 사용자로 실행되며 호스트 Java가 필요 없다.
 DB 서버에는 PostgreSQL 16을 설치한다. 기존 runbook의 `postgres` 계정과, 복제 백업을 받는 웹 서버에는 `laptopgg-backup` 계정을 만든다.
 
 ### DB 생성과 복원
@@ -47,7 +46,6 @@ sudo -u postgres psql -c "alter role laptopgg nocreatedb;"
 `ops/env/laptopgg.env.example`을 복사해 비밀번호와 DB 주소를 채운다. 파일 권한은 `0600`으로 둔다.
 
 - systemd/JAR: `/home/ubuntu/laptopgg/laptopgg.env`, 프로필 `postgres,deploy`
-- Docker: `ops/env/laptopgg.env`로 두면 `ops/docker/compose.yml`의 `env_file`이 읽는다. Compose 변수 `${POSTGRES_PASSWORD}`는 `ops/docker/.env` 또는 실행 환경에 별도로 넣는다. 앱 컨테이너는 `deploy` 프로필이 `127.0.0.1`에 바인딩하므로 `SPRING_PROFILES_ACTIVE=postgres`만 사용한다.
 - 새 키: `LAPTOPGG_AI_ENABLED`, `OPENAI_API_KEY`, `LAPTOPGG_AI_MODEL`, `LAPTOPGG_AI_DAILY_LIMIT_USD`, `LAPTOPGG_AI_MONTHLY_LIMIT_USD`, `LAPTOPGG_WINDOWS_LICENSE_WON`. 키가 없거나 비어 있으면 AI는 꺼 두고 규칙 기반 해석으로 동작한다.
 
 오프사이트/알림 설정은 `ops/env/offsite.env.example`과 `ops/env/alert.env.example`을 `/etc/laptopgg/`에 복사한다.
@@ -57,7 +55,7 @@ sudo -u postgres psql -c "alter role laptopgg nocreatedb;"
 
 ### 앱 실행
 
-systemd 방식은 [RUNBOOK.md](RUNBOOK.md)의 Web App Setup을 따라 release JAR symlink와 `laptopgg.service`를 설치한다.
+systemd로 [RUNBOOK.md](RUNBOOK.md)의 Web App Setup을 따라 release JAR symlink와 `laptopgg.service`를 설치한다.
 Java 21이 필요하다.
 
 ```bash
@@ -65,20 +63,6 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now laptopgg
 curl -fsS http://127.0.0.1:8080/actuator/health/readiness
 ```
-
-Docker 방식은 저장소 루트에서 이미지를 만들고 올린다. 이미 만든 JAR를 쓸 때는 빌드 컨텍스트 안의 경로를 `JAR_FILE`로 넘겨 `runtime-jar` target을 쓴다.
-
-```bash
-docker build -f ops/docker/Dockerfile -t laptopgg-web:local .
-# 또는 미리 만든 JAR 사용:
-# docker build --target runtime-jar --build-arg JAR_FILE=web-app/build/libs/web-app-0.0.1-SNAPSHOT.jar \
-#   -f ops/docker/Dockerfile -t laptopgg-web:local .
-POSTGRES_PASSWORD='<new-password>' docker compose -f ops/docker/compose.yml up -d
-curl -fsS http://127.0.0.1:8080/actuator/health/readiness
-```
-
-개발용 DB 포트를 열 때만 `-f ops/docker/compose.dev.yml`을 덧붙인다. 이 덮어쓰기는 DB 포트를 `127.0.0.1:5432`에만 노출한다.
-운영에서는 기본 compose를 쓰고 DB 포트를 외부에 열지 않는다. DB는 이름 있는 볼륨에 저장되며 앱은 읽기 전용 루트와 `/tmp` tmpfs로 실행된다.
 
 ### Nginx, TLS, DNS 전환
 
@@ -122,8 +106,7 @@ ls -lt releases | head
 2. 가능하면 복구 연습 DB에서 이전 JAR를 먼저 띄워 Flyway 검증, JPA `ddl-auto=validate`, readiness가 통과하는지 확인한다.
 3. 운영에서 롤백할 때는 symlink를 이전 JAR로 바꾸고 `laptopgg`를 재시작한 뒤 readiness와 주요 화면을 확인한다.
 4. 로그에 Flyway 검증 오류나 스키마 검증 오류가 나오면 즉시 새 JAR로 되돌리고, 스키마를 손으로 고치지 말고 전방 수정(fix-forward) 배포를 준비한다.
-5. Docker 방식도 같은 원칙이다. 새 이미지는 이전 JAR를 넣은 이미지로 교체하고, DB 볼륨은 되돌리지 않는다.
-6. 이전 JAR가 만든 데이터나 새 컬럼을 무시해도 되는지 [design.md](../docs/v2/design.md)의 호환성 절과 실제 화면으로 확인한다. 확인 결과와 사용한 이미지/JAR 해시를 기록한다.
+5. 이전 JAR가 만든 데이터나 새 컬럼을 무시해도 되는지 [design.md](../docs/v2/design.md)의 호환성 절과 실제 화면으로 확인한다. 확인 결과와 사용한 JAR 해시를 기록한다.
 
 ## 4. 서버 접근을 잃었을 때
 
@@ -169,7 +152,6 @@ ls -lt releases | head
 검증하지 않은 것:
 
 - 운영 서버 접속, 운영 백업/복제본의 실제 복원, 실제 오프사이트 GPG 키와 rclone 원격 업로드
-- `docker/Dockerfile` 이미지 빌드와 컨테이너 앱 기동(Gradle 의존성/네트워크가 필요한 빌드는 실행하지 않음)
 - `verify-restore.sh`의 복원 도중 오류·타임아웃 시 컨테이너 정리 경로(성공 경로의 평문·암호문만 반복 실행)
 - systemd 유닛·타이머 설치와 실제 `OnFailure` 알림 동작
 - Nginx·TLS·DNS 전환과 신규 서버 처음부터 끝까지의 전체 재구축

@@ -9,6 +9,7 @@ import going9.laptopgg.web.view.RecommendationResultPageModel;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.util.LinkedMultiValueMap;
 
@@ -19,6 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -100,13 +102,34 @@ class RecommendationPageControllerTest {
         when(factory.resultPage(needsForm)).thenReturn(result);
         ExtendedModelMap model = new ExtendedModelMap();
 
-        String viewName = controller.showRecommendationResult(model, needsForm);
+        String viewName = controller.showRecommendationResult(model, needsForm, new MockHttpServletRequest());
 
         assertThat(viewName).isEqualTo("recommendation-result");
         assertThat(model.get("result")).isSameAs(result);
         assertThat(model.get("needsForm")).isSameAs(needsForm);
         assertThat(model.get("noindex")).isEqualTo(true);
         verify(insights).record(eq(InsightEvent.RESULT_EMPTY), eq(""), isNull(), any());
+    }
+
+    @Test
+    void resultPageRecordsGeneralUserAgentButNotBot() {
+        NeedsForm needsForm = new NeedsForm();
+        RecommendationResultPageModel result = new RecommendationResultPageModel(
+                needsForm, List.of(), "문서·강의 · 가끔 휴대 · 150만원 · 윈도우",
+                "/recommends?budget=150", "DOCUMENT", 1_500_000, "SOMETIMES", "WINDOWS_PREINSTALLED",
+                null, null, null, null, List.of(), List.of(), null, List.of(), List.of(), List.of());
+        when(factory.resultPage(needsForm)).thenReturn(result);
+        MockHttpServletRequest browser = new MockHttpServletRequest();
+        browser.addHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64)");
+        MockHttpServletRequest bot = new MockHttpServletRequest();
+        bot.addHeader("User-Agent", "Googlebot/2.1 (+http://www.google.com/bot.html)");
+
+        assertThat(controller.showRecommendationResult(new ExtendedModelMap(), needsForm, browser))
+                .isEqualTo("recommendation-result");
+        assertThat(controller.showRecommendationResult(new ExtendedModelMap(), needsForm, bot))
+                .isEqualTo("recommendation-result");
+
+        verify(insights, times(1)).record(eq(InsightEvent.RESULT_EMPTY), eq(""), isNull(), any());
     }
 
     @Test

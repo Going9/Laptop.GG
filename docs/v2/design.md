@@ -136,7 +136,7 @@ GPU 등급: 0 기본 내장(Intel Graphics, Intel Arc Graphics, Iris Xe, 세부 
 
 ## 6. 구매 전 검증
 
-같은 엔진을 사용한다. 고른 용도(주 용도와 부가 용도) 전부를 확인해 부가 용도 판정이 INSUFFICIENT면 OTHER_OPTION, UNKNOWN이면 INSUFFICIENT_INFO로 판정한다. 결과는 BUY(구매 추천), CONDITIONAL(조건부 추천), OTHER_OPTION(다른 옵션 권장), INSUFFICIENT_INFO(판단 보류) 중 하나다. 확인되지 않은 항목마다 판매자에게 물어볼 문장을 준다. 확인되지 않은 항목과 질문은 `Pick.unknowns`와 같은 용도 관련성 규칙을 쓰되 RAM 증설 가능·운영체제·무게는 유지한다. 추천·상세·비교·도감의 구매 링크/버튼은 모두 4절 추천 자격의 1~5 조건을 만족할 때만 노출한다. 가격 확인이 만료된 상품은 구매 링크 대신 금액과 확인 날짜만 보여준다. 공개 `/check` 화면과 상품 문구 해석 AI 호출은 없애고 도감 검색으로 합쳤으며, 구매 전 검증 엔진과 API는 유지한다.
+추천·상세·비교·도감의 구매 링크/버튼은 모두 4절 추천 자격의 1~5 조건을 만족할 때만 노출한다. 가격 확인이 만료된 상품은 구매 링크 대신 금액과 확인 날짜만 보여준다.
 
 ## 7. AI 사용 경계
 
@@ -166,11 +166,11 @@ NeedsInterpreter가 AI 스키마로 요청하는 항목은 예산, 주·부 용�
 - 카드 화면은 JavaScript 없이 동작하는 `GET /recommends/ask` 폼이다. 선택 즉시 다음 질문으로 넘어가며, 숨은 필드로 이미 찾은 조건을 그대로 넘긴다. 주소를 직접 고쳐 잘못된 값을 넣으면 그 항목만 다시 묻고, 브라우저 뒤로 가기도 이전 카드로 돌아가 새 답으로 이어 간다. 질문이 바뀌면 제목으로 포커스를 옮기고, `noindex`를 붙인다. 사용자가 적은 문장 원문은 주소나 화면에 남기지 않는다.
 - 네 항목이 모두 모이면 `/recommends/result`로 이동한다. 결과 화면의 조건 한 줄과 「조건 바꾸기」는 그대로이며, 문장 흐름에서도 「조건 바꾸기」를 열면 모든 해석 조건이 채워진 전체 조건 화면이 나온다.
 - AI를 쓰지 않았거나 해석에 실패한 규칙 결과(`Source.RULES`)는 기존처럼 `303 /recommends?...&from=text&ask=...`로 보내 「이렇게 이해했어요」 요약과 전체 조건 화면을 유지한다. 「직접 고를게요」와 전체 조건 화면은 바꾸지 않는다.
-- 홈 제출 중 문구는 「노트북을 찾고 있어요」로 쓴다. `INTERPRET_AI`·`INTERPRET_RULES`는 문장 해석 요청마다 한 번, `RESULT_SHOWN`(또는 결과 없음 이벤트)은 결과 화면마다 한 번 기록한다.
+- 홈 제출 중 문구는 「노트북을 찾고 있어요」로 쓴다. `INTERPRET_AI`·`INTERPRET_RULES`는 문장 해석 요청마다 한 번, `RESULT_SHOWN`(또는 결과 없음 이벤트)은 결과 화면마다 한 번 기록한다. 봇 User-Agent 요청은 기록하지 않는다.
 
 ## 8. 호환성
 
-- 유지하는 주소: `/`, `/recommends`, `/laptops`, `/laptops/{id}`, `/instagram`, `/sitemap.xml`, `/robots.txt`, `/admin/laptops/**`, `/api/admin/laptops/**`(가격 갱신 배치와 랩탑봇이 사용), `/api/laptops?id=`, `/api/recommends`, `/api/comments`, `/actuator/health/**`. 옛 `/check`는 id가 있으면 `/laptops/{id}`, q가 있으면 `/laptops?q=`, 나머지는 `/laptops`로 301 보낸다.
+- 유지하는 주소: `/`, `/recommends`, `/laptops`, `/laptops/{id}`, `/instagram`, `/sitemap.xml`, `/robots.txt`, `/admin/laptops/**`, `/api/admin/laptops/**`(가격 갱신 배치와 랩탑봇이 사용), `/api/laptops?id=`, `/actuator/health/**`. 옛 `/check`는 id가 있으면 `/laptops/{id}`, q가 있으면 `/laptops?q=`, 나머지는 `/laptops`로 301 보낸다.
 - 관리자 API의 요청·응답 JSON 필드 이름과 상태 코드는 바꾸지 않는다. 필드 추가만 허용한다.
 - 다나와 레거시 테이블·컬럼은 제거했다. 레거시 컬럼을 쓰던 이전 JAR로 되돌리면 스키마 검증을 통과하지 못하므로 새 JAR로 전방 수정한다.
 

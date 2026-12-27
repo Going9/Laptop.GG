@@ -62,15 +62,6 @@ final class Evaluator {
             BuyerNeeds needs,
             LaptopOffer offer,
             Assessor.Profile profile,
-            EnginePolicy policy
-    ) {
-        return toCandidate(needs, offer, profile, policy, false);
-    }
-
-    static Candidate toCandidate(
-            BuyerNeeds needs,
-            LaptopOffer offer,
-            Assessor.Profile profile,
             EnginePolicy policy,
             boolean ignoreSnapdragonPreference
     ) {
@@ -152,18 +143,6 @@ final class Evaluator {
             case INSUFFICIENT -> Exclusion.PURPOSE_INSUFFICIENT;
             case POSSIBLE, SUFFICIENT -> null;
         };
-    }
-
-    static boolean eligible(LaptopOffer offer, Instant now, EnginePolicy policy, Assessor.Profile profile) {
-        if (offer == null || profile == null) {
-            return false;
-        }
-        return offer.active()
-                && AffiliateLinks.isPartnerLink(offer.affiliateUrl())
-                && AffiliateLinks.identifiesOption(offer.sourceProductUrl())
-                && offer.offerStatus() == OfferStatus.AVAILABLE
-                && isPriceFresh(offer, now, policy)
-                && profile.assessment().specIssues().isEmpty();
     }
 
     static boolean isPriceFresh(LaptopOffer offer, Instant now, EnginePolicy policy) {

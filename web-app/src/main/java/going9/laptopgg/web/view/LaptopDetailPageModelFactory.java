@@ -1,14 +1,14 @@
 package going9.laptopgg.web.view;
 
 import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDetailPageData;
 import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
+import going9.laptopgg.comment.CommentModels;
 import going9.laptopgg.pricing.PriceTrend;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.Purpose;
-import going9.laptopgg.web.LaptopDetailResponse;
 import going9.laptopgg.web.dto.request.CommentRequest;
-import going9.laptopgg.web.dto.response.CommentResponse;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -17,13 +17,13 @@ import java.util.List;
 @Component
 public class LaptopDetailPageModelFactory {
     public LaptopDetailPageModel create(Long laptopId, LaptopDetailPageData data,
-                                        List<CommentResponse> comments) {
+                                        List<CommentModels.CommentResult> comments) {
         return create(laptopId, data, comments, null);
     }
 
     public LaptopDetailPageModel create(Long laptopId, LaptopDetailPageData data,
-                                        List<CommentResponse> comments, NeedsForm conditions) {
-        LaptopDetailResponse detail = LaptopDetailResponse.from(data.detail());
+                                        List<CommentModels.CommentResult> comments, NeedsForm conditions) {
+        LaptopDetail detail = data.detail();
         List<PurposeFitView> fits = new ArrayList<>();
         List<PurposeFitView> recommended = new ArrayList<>();
         List<PurposeFitView> possible = new ArrayList<>();

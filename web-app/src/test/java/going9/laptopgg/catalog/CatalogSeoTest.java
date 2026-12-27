@@ -1,7 +1,6 @@
 package going9.laptopgg.catalog;
 
 import going9.laptopgg.web.CatalogSeo;
-import going9.laptopgg.web.LaptopDetailResponse;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CatalogSeoTest {
     @Test
     void productSeoAdvertisesOnlyFreshActiveOffersAndEscapesScriptTerminators() {
-        LaptopDetailResponse item = response("Example <Link> & Co", "https://example.com/laptop.jpg",
+        LaptopDetail item = response("Example <Link> & Co", "https://example.com/laptop.jpg",
                 "https://link.coupang.com/a/example", "2026-12-22", true, 1_200_000);
 
         CatalogSeo seo = CatalogSeo.product(item);
@@ -56,15 +55,15 @@ class CatalogSeoTest {
         assertThat(zeroPrice.json()).isNull();
     }
 
-    private static LaptopDetailResponse response(
+    private static LaptopDetail response(
             String name, String imageUrl, String affiliateUrl, String date, boolean fresh, Integer price) {
         return response(name, imageUrl, affiliateUrl, date, fresh, price, false, null);
     }
 
-    private static LaptopDetailResponse response(
+    private static LaptopDetail response(
             String name, String imageUrl, String affiliateUrl, String date, boolean fresh, Integer price,
             boolean priceStale, String purchaseBlockedReason) {
-        return new LaptopDetailResponse(
+        return new LaptopDetail(
                 10L, name, imageUrl, "Example", price,
                 "인텔", "Core Ultra", "윈도우 11 홈", 14, "1920x1200", 300, 60,
                 16, "LPDDR5X", false, "Intel Graphics", 0, 1, 2, 1, null, true, 60.0,
