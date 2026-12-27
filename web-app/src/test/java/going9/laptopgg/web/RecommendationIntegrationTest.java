@@ -153,13 +153,10 @@ class RecommendationIntegrationTest {
         RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
                 .getModel().get("result");
         assertThat(page.a()).isNull();
-        assertThat(page.relaxations()).extracting(RelaxationSuggestionView::kind)
-                .containsExactly("RAISE_BUDGET", "ALLOW_SELF_INSTALL_AND_RAISE_BUDGET");
+        assertThat(page.relaxations()).extracting(RelaxationSuggestionView::shortLabel)
+                .containsExactly("예산 올리기", "직접 설치하고 예산 올리기");
         RelaxationSuggestionView combined = page.relaxations().get(1);
-        assertThat(combined.shortLabel()).isEqualTo("직접 설치하고 예산 올리기");
         assertThat(combined.amountText()).isEqualTo("1,100,000원 + 윈도우 구입비");
-        assertThat(combined.exampleLaptopId()).isEqualTo(freedosId);
-        assertThat(combined.exampleTotalCostWon()).isEqualTo(1_100_000L);
         assertThat(combined.resultUrl())
                 .contains("budget=1100000", "os=WINDOWS_PREINSTALLED", "os=WINDOWS_SELF_INSTALL");
         String noResultHtml = result.getResponse().getContentAsString();
@@ -213,7 +210,7 @@ class RecommendationIntegrationTest {
                 .anyMatch(reason -> reason.code().equals("OVER_BUDGET"));
         assertThat(page.relaxations()).isNotEmpty();
         RelaxationSuggestionView raise = page.relaxations().stream()
-                .filter(item -> item.kind().equals("RAISE_BUDGET"))
+                .filter(item -> item.shortLabel().equals("예산 올리기"))
                 .findFirst().orElseThrow();
         assertThat(raise.resultUrl()).contains("/recommends/result?").contains("budget=700000");
         assertThat(raise.shortLabel()).isEqualTo("예산 올리기");

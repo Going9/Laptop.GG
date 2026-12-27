@@ -95,13 +95,13 @@ public class RecommendationPageModelFactory {
                     .toList();
             List<String> better = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.BETTER)
-                    .map(difference -> shortDifference(difference, a.offer(), b.offer())).toList();
+                    .map(difference -> ResultShortCopy.difference(difference, difference.text())).toList();
             List<String> worse = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.WORSE)
-                    .map(difference -> shortDifference(difference, a.offer(), b.offer())).toList();
+                    .map(difference -> ResultShortCopy.difference(difference, difference.text())).toList();
             List<String> neutral = rawDifferences.stream()
                     .filter(difference -> difference.direction() == Difference.Direction.NEUTRAL)
-                    .map(difference -> shortDifference(difference, a.offer(), b.offer())).toList();
+                    .map(difference -> ResultShortCopy.difference(difference, difference.text())).toList();
             long delta = b.totalCostWon() - a.totalCostWon();
             band = new RecommendationResultPageModel.DifferenceBandView(
                     "B는 " + String.format(Locale.KOREA, "%,d원", delta) + " 더 내면",
@@ -116,9 +116,8 @@ public class RecommendationPageModelFactory {
         for (Relaxation relaxation : recommendation.relaxations()) {
             relaxations.add(relaxationView(effective, needs, windowsLicenseWon, relaxation));
         }
-        RelaxationSuggestionView cheaperTradeoff = recommendation.cheaperTradeoff()
-                .map(relaxation -> cheaperTradeoffView(effective, needs, windowsLicenseWon,
-                        relaxation, offers))
+        RecommendationResultPageModel.CheaperTradeoffView cheaperTradeoff = recommendation.cheaperTradeoff()
+                .map(relaxation -> cheaperTradeoffView(effective, relaxation, offers))
                 .orElse(null);
         List<ConditionAdjustmentView> adjustments = a == null ? List.of()
                 : adjustments(effective, recommendation, offers);
@@ -191,30 +190,6 @@ public class RecommendationPageModelFactory {
             parts.add(String.join(", ", os));
         }
         return String.join(" · ", parts);
-    }
-
-    private static String shortDifference(Difference difference, LaptopOffer base, LaptopOffer other) {
-        return ResultShortCopy.difference(difference, differenceText(difference, base, other));
-    }
-
-    private static String differenceText(Difference difference, LaptopOffer base, LaptopOffer other) {
-        String text = difference.text();
-        if (text == null || difference.field() == null || !difference.field().startsWith("cpu")) {
-            return text;
-        }
-        if (base == null || other == null || base.cpu() == null || other.cpu() == null) {
-            return text;
-        }
-        String baseCpu = base.cpu().trim();
-        String otherCpu = other.cpu().trim();
-        if (baseCpu.isEmpty() || otherCpu.isEmpty()) {
-            return text;
-        }
-        String baseLabel = LaptopDisplayTextPolicy.cpuLabel(base.cpuManufacturer(), base.cpu());
-        String otherLabel = LaptopDisplayTextPolicy.cpuLabel(other.cpuManufacturer(), other.cpu());
-        String rawPair = "(" + baseCpu + " → " + otherCpu + ")";
-        String displayPair = "(" + baseLabel + " → " + otherLabel + ")";
-        return text.replace(rawPair, displayPair);
     }
 
     private static String differenceAdvice(
@@ -387,26 +362,18 @@ public class RecommendationPageModelFactory {
         NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
         String url = changed == null ? null : resultUrl(changed);
         return new RelaxationSuggestionView(
-                relaxation.kind().name(),
-                null,
                 url,
-                relaxation.value(),
-                relaxation.exampleLaptopId(),
-                relaxation.exampleTotalCostWon(),
                 ResultShortCopy.relaxationLabel(relaxation),
                 ResultShortCopy.relaxationAmount(relaxation, needs.hasWindowsLicense(), windowsLicenseWon));
     }
 
-    private RelaxationSuggestionView cheaperTradeoffView(
-            NeedsForm original, BuyerNeeds needs, Integer windowsLicenseWon,
-            Relaxation relaxation, List<LaptopOffer> offers) {
-        RelaxationSuggestionView base = relaxationView(original, needs, windowsLicenseWon, relaxation);
+    private RecommendationResultPageModel.CheaperTradeoffView cheaperTradeoffView(
+            NeedsForm original, Relaxation relaxation, List<LaptopOffer> offers) {
+        NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
+        String url = changed == null ? null : resultUrl(changed);
         String name = laptopName(relaxation.exampleLaptopId(), offers);
         String label = tradeoffSentence(relaxation, name, relaxation.exampleTotalCostWon());
-        return new RelaxationSuggestionView(
-                base.kind(), label, base.resultUrl(), base.value(),
-                base.exampleLaptopId(), base.exampleTotalCostWon(),
-                base.shortLabel(), base.amountText());
+        return new RecommendationResultPageModel.CheaperTradeoffView(label, url);
     }
 
     private String laptopName(long id, List<LaptopOffer> offers) {

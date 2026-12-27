@@ -164,7 +164,6 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.a()).isNull();
         assertThat(page.relaxations()).hasSize(1);
         RelaxationSuggestionView suggestion = page.relaxations().get(0);
-        assertThat(suggestion.kind()).isEqualTo("SECONDARY_PURPOSE");
         assertThat(suggestion.shortLabel()).isEqualTo("고사양 게임 빼기");
         assertThat(suggestion.resultUrl())
                 .contains("also=PHOTO_DESIGN")
@@ -188,7 +187,6 @@ class RecommendationPageModelFactoryTest {
 
         assertThat(page.errors()).isEmpty();
         RelaxationSuggestionView suggestion = page.relaxations().get(0);
-        assertThat(suggestion.kind()).isEqualTo("ALLOW_SELF_INSTALL_AND_RAISE_BUDGET");
         assertThat(suggestion.shortLabel()).isEqualTo("직접 설치하고 예산 올리기");
         assertThat(suggestion.resultUrl())
                 .contains("budget=1599000", "os=WINDOWS_PREINSTALLED", "os=WINDOWS_SELF_INSTALL");

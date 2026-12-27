@@ -17,7 +17,7 @@ public record RecommendationResultPageModel(
         DifferenceBandView differenceBand,
         List<ExclusionReasonView> noResultReasons,
         List<RelaxationSuggestionView> relaxations,
-        RelaxationSuggestionView cheaperTradeoff,
+        CheaperTradeoffView cheaperTradeoff,
         List<ConditionAdjustmentView> adjustments,
         List<String> selectedPurposes,
         List<String> errors
@@ -28,6 +28,12 @@ public record RecommendationResultPageModel(
             List<String> worse,
             List<String> neutral,
             String advice
+    ) {
+    }
+
+    public record CheaperTradeoffView(
+            String label,
+            String resultUrl
     ) {
     }
 }
