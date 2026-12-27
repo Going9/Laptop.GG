@@ -51,8 +51,8 @@ public class AiClient implements AutoCloseable {
             String userMessage,
             String jsonSchema
     ) {
-        return call(
-                feature, clientKey, systemPrompt, userMessage, jsonSchema,
+        return callFor(
+                AiNeedsDraft.class, feature, clientKey, systemPrompt, userMessage, jsonSchema,
                 properties.effectiveTimeout(), true);
     }
 
@@ -65,11 +65,39 @@ public class AiClient implements AutoCloseable {
             Duration timeout,
             boolean applyRateLimit
     ) {
+        return callFor(
+                AiNeedsDraft.class, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                timeout, applyRateLimit);
+    }
+
+    <T> Optional<T> callWithoutRateLimit(
+            Class<T> responseType,
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema
+    ) {
+        return callFor(
+                responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                properties.effectiveTimeout(), false);
+    }
+
+    <T> Optional<T> callFor(
+            Class<T> responseType,
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema,
+            Duration timeout,
+            boolean applyRateLimit
+    ) {
         long startedNanos = System.nanoTime();
         CallSummary summary = new CallSummary();
         try {
-            Optional<AiNeedsDraft> result = callInternal(
-                    feature, clientKey, systemPrompt, userMessage, jsonSchema,
+            Optional<T> result = callInternal(
+                    responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
                     timeout, applyRateLimit, summary);
             summary.success = result.isPresent();
             return result;
@@ -84,7 +112,8 @@ public class AiClient implements AutoCloseable {
         return properties.isEnabled() && apiKey != null && !apiKey.isBlank();
     }
 
-    private Optional<AiNeedsDraft> callInternal(
+    private <T> Optional<T> callInternal(
+            Class<T> responseType,
             AiFeature feature,
             String clientKey,
             String systemPrompt,
@@ -172,7 +201,7 @@ public class AiClient implements AutoCloseable {
         AiUsageTracker.Usage usage = usageOf(root);
         summary.outputTokens = usage == null ? 0 : usage.outputTokens();
         try {
-            AiNeedsDraft parsed = parseDraft(root);
+            T parsed = parseDraft(root, responseType);
             usageTracker.complete(reservation, true, usage);
             return Optional.of(parsed);
         } catch (RuntimeException ex) {
@@ -206,7 +235,7 @@ public class AiClient implements AutoCloseable {
         return MAPPER.writeValueAsString(body);
     }
 
-    private static AiNeedsDraft parseDraft(JsonNode root) {
+    private static <T> T parseDraft(JsonNode root, Class<T> responseType) {
         JsonNode choices = root.get("choices");
         if (choices == null || !choices.isArray() || choices.isEmpty()) {
             throw new IllegalStateException("no choices");
@@ -233,7 +262,7 @@ public class AiClient implements AutoCloseable {
         if (content == null || content.isBlank()) {
             throw new IllegalStateException("empty content");
         }
-        AiNeedsDraft parsed = MAPPER.readValue(content, AiNeedsDraft.class);
+        T parsed = MAPPER.readValue(content, responseType);
         if (parsed == null) {
             throw new IllegalStateException("empty draft");
         }
