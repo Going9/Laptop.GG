@@ -132,6 +132,23 @@ class MissingChipTableTest {
                 Arguments.of("NVIDIA RTX A3000", 3),
                 Arguments.of("NVIDIA RTX A5500 Laptop GPU", 4),
                 Arguments.of("NVIDIA RTX 5000 Ada", 6),
+                Arguments.of("NVIDIA RTX 4000 Ada Generation", 6),
+                Arguments.of("RTX 4000 Ada", 6),
+                Arguments.of("NVIDIA RTX 3500 Ada Generation", 5),
+                Arguments.of("RTX 3500 Ada", 5),
+                Arguments.of("NVIDIA RTX 3000 Ada Generation", 4),
+                Arguments.of("RTX 3000 Ada", 4),
+                Arguments.of("NVIDIA RTX 2000 Ada Generation", 4),
+                Arguments.of("RTX 2000 Ada", 4),
+                Arguments.of("NVIDIA RTX 1000 Ada Generation", 3),
+                Arguments.of("RTX 1000 Ada", 3),
+                Arguments.of("NVIDIA RTX 500 Ada Generation", 2),
+                Arguments.of("RTX 500 Ada", 2),
+                Arguments.of("RTX PRO 1000", 3),
+                Arguments.of("RTX PRO 2000", 4),
+                Arguments.of("RTX PRO 3000", 5),
+                Arguments.of("RTX PRO 4000", 6),
+                Arguments.of("RTX A3000", 3),
                 Arguments.of("RTX PRO 500", 2),
                 Arguments.of("RTX PRO 5000", 6),
                 Arguments.of("Radeon 820M", 0),
@@ -164,6 +181,17 @@ class MissingChipTableTest {
         assertThat(Chips.gpuTier(null, null, "RTX A500")).isEqualTo(2);
         assertThat(Chips.gpuTier(null, null, "RTX A5500")).isEqualTo(4);
         assertThat(Chips.gpuTier(null, null, "NVIDIA RTX A5500 Laptop GPU")).isEqualTo(4);
+    }
+
+    @Test
+    void rtxAdaTiersDoNotMixWithWorkstationOrOlderNames() {
+        assertThat(Chips.gpuTier(null, null, "RTX 500 Ada")).isEqualTo(2);
+        assertThat(Chips.gpuTier(null, null, "NVIDIA RTX 500 Ada Generation")).isEqualTo(2);
+        assertThat(Chips.gpuTier(null, null, "RTX 5000 Ada")).isEqualTo(6);
+        assertThat(Chips.gpuTier(null, null, "NVIDIA RTX 5000 Ada Generation")).isEqualTo(6);
+        assertThat(Chips.gpuTier(null, null, "RTX A1000")).isNull();
+        assertThat(Chips.gpuTier(null, null, "RTX A2000")).isNull();
+        assertThat(Chips.gpuTier(null, null, "RTX A3000")).isEqualTo(3);
     }
 
     @Test
