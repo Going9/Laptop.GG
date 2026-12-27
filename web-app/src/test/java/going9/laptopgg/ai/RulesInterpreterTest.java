@@ -480,4 +480,54 @@ class RulesInterpreterTest {
         assertThat(NeedsRules.interpret("150은 넘지 말아주세요").budgetWon()).isEqualTo(1_500_000);
         assertThat(NeedsRules.interpret("신입생이라 100 넘는 건 부담돼요").budgetWon()).isEqualTo(1_000_000);
     }
+
+    @Test
+    void directPurposeReplacesGuessedMajorUnlessConnectedOnlyWithDo() {
+        List<String> directOnly = List.of(
+                "기계과 학생인데 문서 작업용이에요",
+                "건축과 다니는데 롤 하려고요",
+                "건축 사무소 다니는데 엑셀만 씁니다",
+                "유튜버인데 이동용으로 문서 작업할 거예요",
+                "영상과 학생인데 문서용 가벼운 거",
+                "디자이너인데 집에서 롤만 해요",
+                "개발자인데 집에서 배그 하려고요",
+                "간호사인데 롤 해요");
+        for (String sentence : directOnly) {
+            InterpretedNeeds needs = NeedsRules.interpret(sentence);
+            assertThat(needs.secondaryPurposes()).as(sentence).isEmpty();
+        }
+        assertThat(NeedsRules.interpret("기계과 학생인데 문서 작업용이에요").primaryPurpose())
+                .isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("건축과 다니는데 롤 하려고요").primaryPurpose())
+                .isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("유튜버인데 이동용으로 문서 작업할 거예요").primaryPurpose())
+                .isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("디자이너인데 집에서 롤만 해요").primaryPurpose())
+                .isEqualTo(Purpose.LIGHT_GAME);
+
+        InterpretedNeeds codingDo = NeedsRules.interpret("컴공인데 롤도 해요");
+        assertThat(codingDo.primaryPurpose()).isEqualTo(Purpose.CODING);
+        assertThat(codingDo.secondaryPurposes()).containsExactly(Purpose.LIGHT_GAME);
+
+        InterpretedNeeds designDo = NeedsRules.interpret("디자인 전공이고 영상 편집도 배워요");
+        assertThat(designDo.primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(designDo.secondaryPurposes()).containsExactly(Purpose.VIDEO_EDIT);
+    }
+
+    @Test
+    void interpretsAdditionalDocumentCodingAndProgramTerms() {
+        for (String sentence : List.of("줌 회의", "화상회의", "블로그 글쓰기", "주식 차트 보기")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.DOCUMENT);
+        }
+        for (String sentence : List.of(
+                "유니티로 만들기", "언리얼로 만들기", "머신러닝 공부", "딥러닝 공부",
+                "R이랑 SPSS", "매트랩으로 계산")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.CODING);
+        }
+        assertThat(NeedsRules.interpret("심즈 해요").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("로블록스 해요").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("라이노로 모델링").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
+    }
 }

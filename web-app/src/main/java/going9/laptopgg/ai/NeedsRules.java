@@ -31,14 +31,16 @@ final class NeedsRules {
                 "문서", "과제", "인강", "사무", "오피스", "엑셀", "파워포인트", "ppt",
                 "워드프로세서", "워드", "한글", "대학생", "대학교", "대학", "학생", "학교",
                 "강의", "수업", "논문", "숙제", "레포트", "보고서", "업무", "재택근무",
-                "넷플릭스", "넷플", "왓챠", "티빙", "화상통화", "화상회의"));
+                "넷플릭스", "넷플", "왓챠", "티빙", "화상통화", "화상회의", "줌", "zoom",
+                "블로그", "글쓰기", "주식", "차트"));
         PURPOSE_KEYWORDS.put(Purpose.CODING, List.of(
                 "개발", "코딩", "프로그래밍", "프로그래머", "파이썬", "python", "자바",
                 "java", "자바스크립트", "javascript", "인텔리제이", "intellij", "vscode",
                 "vs code", "이클립스", "eclipse", "백엔드", "프론트엔드", "웹개발", "앱개발",
                 "알고리즘", "자료구조", "도커", "소프트웨어", "컴퓨터공학", "깃", "git",
                 "깃허브", "github", "코틀린", "kotlin", "c언어", "sql", "데이터베이스",
-                "안드로이드 스튜디오", "xcode"));
+                "안드로이드 스튜디오", "xcode", "유니티", "unity", "언리얼", "unreal",
+                "머신러닝", "딥러닝", "spss", "매트랩", "matlab", "r"));
         PURPOSE_KEYWORDS.put(Purpose.PHOTO_DESIGN, List.of(
                 "포토샵", "photoshop", "포샵", "디자인", "그래픽", "일러스트", "일러",
                 "illustrator", "피그마", "figma", "사진", "이미지 편집", "인디자인",
@@ -50,7 +52,7 @@ final class NeedsRules {
                 "롤", "발로란트", "valorant", "오버워치", "overwatch", "옵치",
                 "리그오브레전드", "league of legends", "lol", "마인크래프트",
                 "메이플", "메이플스토리", "피파", "피파온라인", "fc온라인", "fc 온라인",
-                "서든", "서든어택", "스타크래프트", "롤체", "마크"));
+                "서든", "서든어택", "스타크래프트", "롤체", "마크", "심즈", "로블록스"));
         PURPOSE_KEYWORDS.put(Purpose.HEAVY_GAME, List.of(
                 "스팀", "steam", "배그", "배틀그라운드", "pubg", "사이버펑크",
                 "cyberpunk", "고사양 게임", "3a", "aaa", "엘든링", "레드데드",
@@ -61,7 +63,7 @@ final class NeedsRules {
                 "캐드", "cad", "오토캐드", "autocad", "블렌더", "blender", "3d", "3디",
                 "모델링", "스케치업", "sketchup", "지브러시", "zbrush", "루미온",
                 "렌더링", "설계", "솔리드웍스", "솔웍", "카티아", "catia", "인벤터",
-                "레빗", "revit", "3ds max", "3ds", "퓨전360", "퓨전 360"));
+                "레빗", "revit", "3ds max", "3ds", "퓨전360", "퓨전 360", "라이노", "rhino"));
 
         MAJOR_KEYWORDS.put(Purpose.CAD_3D, List.of(
                 "건축", "건축과", "건축학", "건축공학", "기계과", "기계공학", "기계설계",
@@ -188,6 +190,9 @@ final class NeedsRules {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern BALANCED_PRIORITY = Pattern.compile(
             "균형|밸런스|무난하게", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DO_PARTICLE = Pattern.compile(
+            "^\\s*(?:[가-힣]{1,4})?도(?=$|[\\s,.;!?]|해|하|쓰|돌|보|할|했|함|돼|되|좋|가능|배|써)",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATED_ACTIVITY = Pattern.compile(
             "^\\s*(?:(?:편집|작업|공부|사용|활동|게임|용도|전공|스터디|일|보정|모델링)\\s*)?"
                     + "(?:은|는|이|가|도|을|를|만|에는|에서|으로|로|와|과|랑|이랑)?\\s*(?:"
@@ -203,8 +208,7 @@ final class NeedsRules {
         TextFacts.BudgetHit budgetHit = TextFacts.findBudget(text);
         Integer budget = budgetHit == null ? null : budgetHit.value();
 
-        List<Purpose> purposes = purposeOrder(collectPurposeHits(text, lower));
-        applyPrimaryOverride(purposes);
+        List<Purpose> purposes = purposeOrder(text, collectPurposeHits(text, lower));
         Purpose primary = purposes.isEmpty() ? null : purposes.get(0);
         List<Purpose> secondary = purposes.stream()
                 .skip(1)
@@ -537,6 +541,9 @@ final class NeedsRules {
         hits.removeIf(hit -> hits.stream().anyMatch(other -> other.purpose() != hit.purpose()
                 && other.start() <= hit.start() && other.end() >= hit.end()
                 && other.end() - other.start() > hit.end() - hit.start()));
+        hits.removeIf(hit -> hits.stream().anyMatch(other -> other.purpose() == hit.purpose()
+                && other.start() <= hit.start() && other.end() >= hit.end()
+                && other.end() - other.start() > hit.end() - hit.start()));
         return hits;
     }
 
@@ -545,29 +552,46 @@ final class NeedsRules {
         return end > from && NEGATED_ACTIVITY.matcher(text.substring(from, end)).find();
     }
 
-    private static List<Purpose> purposeOrder(List<PurposeHit> hits) {
+    private static List<Purpose> purposeOrder(String text, List<PurposeHit> hits) {
         if (hits.isEmpty()) {
             return List.of();
         }
         boolean hasMajor = hits.stream().anyMatch(PurposeHit::major);
         if (!hasMajor) {
-            return new ArrayList<>(orderedPurposes(minStart(hits)));
+            return withPrimaryOverride(new ArrayList<>(orderedPurposes(minStart(hits))));
         }
         List<PurposeHit> active = hits.stream().filter(hit -> !hit.generic()).toList();
         if (active.isEmpty()) {
             active = hits;
         }
-        Map<Purpose, Integer> explicit = minStart(active.stream().filter(hit -> !hit.major()).toList());
-        Map<Purpose, Integer> major = minStart(active.stream().filter(PurposeHit::major).toList());
-        List<Purpose> purposes = new ArrayList<>();
-        for (Map.Entry<Purpose, Integer> entry : orderedEntries(explicit)) {
-            purposes.add(entry.getKey());
+        List<PurposeHit> direct = active.stream().filter(hit -> !hit.major()).toList();
+        List<PurposeHit> major = active.stream().filter(PurposeHit::major).toList();
+        if (direct.isEmpty()) {
+            return withPrimaryOverride(new ArrayList<>(orderedPurposes(minStart(major))));
         }
-        for (Map.Entry<Purpose, Integer> entry : orderedEntries(major)) {
-            if (!purposes.contains(entry.getKey())) {
+        boolean allDirectDo = direct.stream().allMatch(hit -> hasDoParticle(text, hit.end()));
+        if (allDirectDo) {
+            List<Purpose> purposes = new ArrayList<>();
+            for (Map.Entry<Purpose, Integer> entry : orderedEntries(minStart(major))) {
                 purposes.add(entry.getKey());
             }
+            for (Map.Entry<Purpose, Integer> entry : orderedEntries(minStart(direct))) {
+                if (!purposes.contains(entry.getKey())) {
+                    purposes.add(entry.getKey());
+                }
+            }
+            return purposes;
         }
+        return withPrimaryOverride(new ArrayList<>(orderedPurposes(minStart(direct))));
+    }
+
+    private static boolean hasDoParticle(String text, int end) {
+        int limit = Math.min(text.length(), end + 12);
+        return end < limit && DO_PARTICLE.matcher(text.substring(end, limit)).find();
+    }
+
+    private static List<Purpose> withPrimaryOverride(List<Purpose> purposes) {
+        applyPrimaryOverride(purposes);
         return purposes;
     }
 
