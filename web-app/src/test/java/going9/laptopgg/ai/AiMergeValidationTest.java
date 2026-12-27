@@ -358,4 +358,70 @@ class AiMergeValidationTest {
         assertThat(merged.must()).doesNotContain("ramUpgrade");
     }
 
+
+    @Test
+    void aiPromptKeepsSentenceRulesWithinDoubleLength() {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(prompt ->
+                AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
+            fixture.needs.interpret("예산은 150 안쪽이고 배그를 해요", "client");
+            String system = fixture.model.requests().get(0).json()
+                    .get("messages").get(0).get("content").asString();
+            assertThat(system.length()).isLessThanOrEqualTo(1918);
+            assertThat(system)
+                    .contains("건축과", "웹툰", "로아", "유튜브 보는 용", "유튜브 편집")
+                    .contains("하지 않는다고 한 일은 빼고")
+                    .contains("만원이 없어도")
+                    .contains("책상에 고정", "학교 왔다갔다")
+                    .contains("윈도우 말고 맥북")
+                    .contains("직접 적은 용도", "「도」로만")
+                    .contains("겉모습 디자인", "그래픽카드 사양", "영상 보기", "사진 보관");
+        }
+    }
+
+    @Test
+    void acceptsAiBudgetWithoutWonUnitOnlyWhenNumberIsInSentence() {
+        AiNeedsDraft aiBudget = new AiNeedsDraft(
+                1_500_000, null, null, null, null, null, null, null, null);
+        InterpretedNeeds noRulesBudget = NeedsRules.interpret("150이 좋아요 문서용");
+        assertThat(noRulesBudget.budgetWon()).isNull();
+        InterpretedNeeds merged = AiNeedsMerger.merge("150이 좋아요 문서용", noRulesBudget, aiBudget);
+        assertThat(merged.budgetWon()).isEqualTo(1_500_000);
+
+        InterpretedNeeds korean = NeedsRules.interpret("이백이 좋아요 문서용");
+        assertThat(korean.budgetWon()).isNull();
+        AiNeedsDraft aiTwoMillion = new AiNeedsDraft(
+                2_000_000, null, null, null, null, null, null, null, null);
+        assertThat(AiNeedsMerger.merge("이백이 좋아요 문서용", korean, aiTwoMillion).budgetWon())
+                .isEqualTo(2_000_000);
+
+        AiNeedsDraft invented = new AiNeedsDraft(
+                1_600_000, null, null, null, null, null, null, null, null);
+        InterpretedNeeds rejected = AiNeedsMerger.merge("150이 좋아요 문서용", noRulesBudget, invented);
+        assertThat(rejected.budgetWon()).isNull();
+
+        InterpretedNeeds storage = NeedsRules.interpret("150GB 저장공간이 좋아요");
+        assertThat(storage.budgetWon()).isNull();
+        assertThat(AiNeedsMerger.merge("150GB 저장공간이 좋아요", storage, aiBudget).budgetWon())
+                .isNull();
+    }
+
+    @Test
+    void aiAnswerDoesNotGetGuessedMajorPurposeBack() {
+        String machineMajor = "기계과 학생인데 문서 작업용이에요";
+        InterpretedNeeds rules = NeedsRules.interpret(machineMajor);
+        assertThat(rules.secondaryPurposes()).isEmpty();
+        AiNeedsDraft draft = new AiNeedsDraft(
+                null, "DOCUMENT", List.of(), null, null, null, null, null, null);
+        InterpretedNeeds merged = AiNeedsMerger.merge(machineMajor, rules, draft);
+        assertThat(merged.primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(merged.secondaryPurposes()).isEmpty();
+
+        String architectureMajor = "건축과 다니는데 롤 하려고요";
+        InterpretedNeeds architectureRules = NeedsRules.interpret(architectureMajor);
+        AiNeedsDraft gameDraft = new AiNeedsDraft(
+                null, "LIGHT_GAME", List.of(), null, null, null, null, null, null);
+        InterpretedNeeds gameMerged = AiNeedsMerger.merge(architectureMajor, architectureRules, gameDraft);
+        assertThat(gameMerged.primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(gameMerged.secondaryPurposes()).isEmpty();
+    }
 }

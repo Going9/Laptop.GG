@@ -20,7 +20,7 @@ final class AiNeedsMerger {
 
     static InterpretedNeeds merge(String source, InterpretedNeeds rules, AiNeedsDraft draft) {
         Integer budget = rules.budgetWon() != null ? rules.budgetWon()
-                : validBudget(draft.budgetWon()) && TextFacts.hasWonUnit(source, draft.budgetWon())
+                : validBudget(draft.budgetWon()) && TextFacts.hasBudgetAmount(source, draft.budgetWon())
                 ? draft.budgetWon() : null;
 
         Purpose aiPrimary = parseEnum(Purpose.class, draft.primaryPurpose());

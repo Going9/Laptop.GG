@@ -71,10 +71,10 @@ class RulesInterpreterTest {
     }
 
     @Test
-    void koreanUnitBudgetRangeMatchesPlainRangeAndNeedsManUnit() {
+    void koreanUnitBudgetRangeMatchesPlainRangeAndReadsWeakBudgetWord() {
         assertThat(NeedsRules.interpret("2백~3백만원").budgetWon())
                 .isEqualTo(NeedsRules.interpret("200~300만원").budgetWon());
-        assertThat(NeedsRules.interpret("예산 2백 정도").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("예산 2백 정도").budgetWon()).isEqualTo(2_000_000);
     }
 
     @ParameterizedTest
@@ -293,5 +293,385 @@ class RulesInterpreterTest {
             assertThat(fixture.needs.interpret("  " + fiveHundred + "  ", "client").source())
                     .isEqualTo(Source.RULES);
         }
+    }
+
+    @Test
+    void interpretsMajorsAndJobsWithoutStatedTasks() {
+        assertThat(NeedsRules.interpret("토목공학과 3학년").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
+        assertThat(NeedsRules.interpret("인테리어 디자이너").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
+        assertThat(NeedsRules.interpret("인테리어 디자이너").secondaryPurposes()).isEmpty();
+        assertThat(NeedsRules.interpret("소프트웨어학과 4학년").primaryPurpose()).isEqualTo(Purpose.CODING);
+        assertThat(NeedsRules.interpret("컴퓨터공학과 2학년").primaryPurpose()).isEqualTo(Purpose.CODING);
+        assertThat(NeedsRules.interpret("만화가 지망생").primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(NeedsRules.interpret("유튜버 준비 중").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("편집자 지망생").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("간호학과 신입생").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("법학과 학생").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("경영학과 복학생").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("공무원 준비생").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("경리 일하고 있어요").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+    }
+
+    @Test
+    void interpretsGameAndProgramNamesAndAbbreviations() {
+        assertThat(NeedsRules.interpret("로아랑 디아블로4").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+        assertThat(NeedsRules.interpret("몬헌 돌려요").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+        assertThat(NeedsRules.interpret("메이플이랑 피파").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("옵치 한 판").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("마크 서버 돌려요").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("솔웍이랑 카티아").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
+        assertThat(NeedsRules.interpret("애펙이랑 프리미어").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("포샵으로 보정해요").primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(NeedsRules.interpret("일러로 작업해요").primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+    }
+
+    @Test
+    void excludesNegatedActivitiesAndUsesRemainingOnes() {
+        InterpretedNeeds codingOnly = NeedsRules.interpret("코딩은 안 하고 영상 편집만 해요");
+        assertThat(codingOnly.primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(codingOnly.secondaryPurposes()).isEmpty();
+
+        InterpretedNeeds videoOff = NeedsRules.interpret("영상 편집 말고 코딩만 해요");
+        assertThat(videoOff.primaryPurpose()).isEqualTo(Purpose.CODING);
+        assertThat(videoOff.secondaryPurposes()).isEmpty();
+
+        assertThat(NeedsRules.interpret("롤은 안 해요").primaryPurpose()).isNull();
+        assertThat(NeedsRules.interpret("윈도우 말고 맥 OS로").allowedOs())
+                .containsExactly(OsChoice.MACOS);
+    }
+
+    @Test
+    void separatesViewingFromEditing() {
+        assertThat(NeedsRules.interpret("넷플릭스 보는 용").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("화상통화 자주 해요").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("유튜브를 찍어요").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("유튜브 편집해요").primaryPurpose()).isEqualTo(Purpose.VIDEO_EDIT);
+        assertThat(NeedsRules.interpret("유튜브 보는 용").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+    }
+
+    @Test
+    void interpretsUnitlessBudgetsOnlyWithBudgetContext() {
+        assertThat(NeedsRules.interpret("예산 180").budgetWon()).isEqualTo(1_800_000);
+        assertThat(NeedsRules.interpret("최대 160").budgetWon()).isEqualTo(1_600_000);
+        assertThat(NeedsRules.interpret("100에서 140 사이").budgetWon()).isEqualTo(1_400_000);
+        assertThat(NeedsRules.interpret("150 안쪽").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("이백 언더").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("120에서 160만원까지").budgetWon()).isEqualTo(1_600_000);
+
+        assertThat(NeedsRules.interpret("RAM 512GB에 144Hz 화면").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("배터리 500 있어요").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("2024년 모델 500").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("무게 1200g").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("예산 5000").budgetWon()).isNull();
+    }
+
+    @Test
+    void interpretsCarryPhrases() {
+        assertThat(NeedsRules.interpret("책상에 고정해서 사용해요").carry()).isEqualTo(Carry.HOME);
+        assertThat(NeedsRules.interpret("휴대 안 하고 씁니다").carry()).isEqualTo(Carry.HOME);
+        assertThat(NeedsRules.interpret("집에 두고 써요").carry()).isEqualTo(Carry.HOME);
+        assertThat(NeedsRules.interpret("출장이 많아요").carry()).isEqualTo(Carry.SOMETIMES);
+        assertThat(NeedsRules.interpret("한 달에 두어 번").carry()).isEqualTo(Carry.SOMETIMES);
+        assertThat(NeedsRules.interpret("카페에서 가끔 써요").carry()).isEqualTo(Carry.SOMETIMES);
+        assertThat(NeedsRules.interpret("학교 왔다갔다 해요").carry()).isEqualTo(Carry.DAILY);
+        assertThat(NeedsRules.interpret("들고 출근해요").carry()).isEqualTo(Carry.DAILY);
+        assertThat(NeedsRules.interpret("매일은 아니고 주말에만 집에 가져가요").carry())
+                .isEqualTo(Carry.SOMETIMES);
+        assertThat(NeedsRules.interpret("가방에 넣고 매일 다녀요").carry()).isEqualTo(Carry.DAILY);
+        assertThat(NeedsRules.interpret("책상에만 둘 거예요").carry()).isEqualTo(Carry.HOME);
+    }
+
+    @Test
+    void dropsRejectedSpecsBeforeTakingMinimum() {
+        assertThat(NeedsRules.interpret("16GB는 필요 없고 8GB 이상").minRamGb()).isEqualTo(8);
+        assertThat(NeedsRules.interpret("저장공간 512GB는 필요 없고 256GB 이상이면 돼요").minStorageGb())
+                .isEqualTo(256);
+        assertThat(NeedsRules.interpret("램 16GB 필요 없어요").minRamGb()).isNull();
+    }
+
+    @Test
+    void ignoresNegationOfAnotherTargetWhenReadingPurpose() {
+        List<String[]> cases = List.of(
+                new String[]{"영상 편집용인데 돈은 신경 안 써도 돼요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데. 무게는 신경 안 써요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데, 소음 안 났으면 좋겠어요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데 휴대는 안 해요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데 너무 비싼 건 싫어요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데 집 밖에는 안 들고 나가요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데 게임은 안 해요", "VIDEO_EDIT"},
+                new String[]{"코딩하는데 렉 안 걸리는 거", "CODING"},
+                new String[]{"코딩하는데 맥은 안 써요", "CODING"},
+                new String[]{"롤 하는데 돈은 신경 안 써도 돼요", "LIGHT_GAME"},
+                new String[]{"롤 하는데 게임은 안 해요", "LIGHT_GAME"},
+                new String[]{"롤 하는데, 휴대는 안 해요", "LIGHT_GAME"},
+                new String[]{"포토샵 쓰는데 렉 안 걸리는 거", "PHOTO_DESIGN"},
+                new String[]{"문서 작업하는데 돈은 신경 안 써도 돼요", "DOCUMENT"},
+                new String[]{"배그 하는데 렉 안 걸리는 거", "HEAVY_GAME"},
+                new String[]{"배그 하는데 너무 비싼 건 싫어요", "HEAVY_GAME"},
+                new String[]{"캐드 돌리는데 돈은 신경 안 써도 돼요", "CAD_3D"},
+                new String[]{"캐드 돌리는데 게임은 안 해요", "CAD_3D"},
+                new String[]{"개발용이고 돈은 신경 안 써도 돼요", "CODING"});
+        for (String[] item : cases) {
+            InterpretedNeeds needs = NeedsRules.interpret(item[0]);
+            assertThat(needs.primaryPurpose()).as(item[0]).isEqualTo(Purpose.valueOf(item[1]));
+        }
+        assertThat(NeedsRules.interpret("코딩하는데 맥은 안 써요").allowedOs()).isEmpty();
+        InterpretedNeeds lol = NeedsRules.interpret("롤 하는데, 휴대는 안 해요");
+        assertThat(lol.carry()).isEqualTo(Carry.HOME);
+    }
+
+    @Test
+    void readsWeakAndTierBudgetExpressionsAndRejectsSpecNumbers() {
+        assertThat(NeedsRules.interpret("120~150").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("120-150").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("200 안 넘게").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("150 넘지 않게").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("150전후").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("2백 정도").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("100만원 넘고 150만원 안 넘게").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("100만원대").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("100만원대 초반").budgetWon()).isEqualTo(1_300_000);
+        assertThat(NeedsRules.interpret("100만원대 중반").budgetWon()).isEqualTo(1_600_000);
+        assertThat(NeedsRules.interpret("100만원대 후반").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("150만원대").budgetWon()).isEqualTo(1_600_000);
+        assertThat(NeedsRules.interpret("200대 초반").budgetWon()).isEqualTo(2_300_000);
+        assertThat(NeedsRules.interpret("200 정도").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("한 150 정도 생각해요").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("180 있어요").budgetWon()).isEqualTo(1_800_000);
+        assertThat(NeedsRules.interpret("백오십 정도").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("만원 단위로 150").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("가격은 170 선").budgetWon()).isEqualTo(1_700_000);
+
+        for (String sentence : List.of(
+                "밝기는 500 정도", "용량 500 정도", "ultra 7 155h 정도",
+                "갤럭시북 360 있어요", "맥북 128 정도", "100명 정도 앞에서 발표",
+                "하루 200 페이지 정도", "학생 120명 있어요", "키 180 정도",
+                "사진 200장 정도 보정", "영상 100개 정도 편집", "4K 60 정도 뽑기",
+                "집에 모니터 240 있어요", "로아 100 정도 나오면", "주사율 240 정도",
+                "램 64까지", "밝기 400 이상 노트북", "화면 120~150", "무게 1.5 이하")) {
+            assertThat(NeedsRules.interpret(sentence).budgetWon()).as(sentence).isNull();
+        }
+    }
+
+    @Test
+    void rejectsAgeAndCountNumbersAndNonBudgetSuffixes() {
+        for (String sentence : List.of(
+                "20대 대학생 과제용", "30대 직장인인데 코딩해요", "40대 주부 유튜브 봐요",
+                "50대 부모님 선물", "60대 초반 아버지가 쓰실 거예요", "70대 중반 할머니",
+                "80대 후반 어르신용", "90대 할아버지", "20대 후반 직장인 게임용",
+                "40대 중반이고 문서 작업", "노트북 50대 사야 해요", "학교에서 100대 구매",
+                "회사에서 30대 구매하려고요", "소음 40 이하", "40도 안 넘게", "40 이하 소음",
+                "60도 안 넘게", "약 100곡 정도 작곡", "120 정도 화질", "60프레임 정도",
+                "144프레임 정도 뽑고 싶어요", "CPU 점수 200 정도")) {
+            assertThat(NeedsRules.interpret(sentence).budgetWon()).as(sentence).isNull();
+        }
+
+        assertThat(NeedsRules.interpret("90만원대").budgetWon()).isEqualTo(1_000_000);
+        assertThat(NeedsRules.interpret("80만원대 후반").budgetWon()).isEqualTo(900_000);
+        assertThat(NeedsRules.interpret("200만원대 초반").budgetWon()).isEqualTo(2_300_000);
+        assertThat(NeedsRules.interpret("200대 초반").budgetWon()).isEqualTo(2_300_000);
+        assertThat(NeedsRules.interpret("300대 중반").budgetWon()).isEqualTo(3_600_000);
+        assertThat(NeedsRules.interpret("1.5백만원").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("삼백까지").budgetWon()).isEqualTo(3_000_000);
+        assertThat(NeedsRules.interpret("100 생각했는데 120도 가능").budgetWon()).isEqualTo(1_200_000);
+        assertThat(NeedsRules.interpret("예산은 100인데 좋으면 120까지").budgetWon()).isEqualTo(1_200_000);
+        assertThat(NeedsRules.interpret("한 100 생각 중").budgetWon()).isEqualTo(1_000_000);
+        assertThat(NeedsRules.interpret("100 넘으면 안 돼요").budgetWon()).isEqualTo(1_000_000);
+        assertThat(NeedsRules.interpret("150은 넘지 말아주세요").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("신입생이라 100 넘는 건 부담돼요").budgetWon()).isEqualTo(1_000_000);
+    }
+
+    @Test
+    void directPurposeReplacesGuessedMajorUnlessConnectedOnlyWithDo() {
+        List<String> directOnly = List.of(
+                "기계과 학생인데 문서 작업용이에요",
+                "건축과 다니는데 롤 하려고요",
+                "건축 사무소 다니는데 엑셀만 씁니다",
+                "유튜버인데 이동용으로 문서 작업할 거예요",
+                "영상과 학생인데 문서용 가벼운 거",
+                "디자이너인데 집에서 롤만 해요",
+                "개발자인데 집에서 배그 하려고요",
+                "간호사인데 롤 해요");
+        for (String sentence : directOnly) {
+            InterpretedNeeds needs = NeedsRules.interpret(sentence);
+            assertThat(needs.secondaryPurposes()).as(sentence).isEmpty();
+        }
+        assertThat(NeedsRules.interpret("기계과 학생인데 문서 작업용이에요").primaryPurpose())
+                .isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("건축과 다니는데 롤 하려고요").primaryPurpose())
+                .isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("유튜버인데 이동용으로 문서 작업할 거예요").primaryPurpose())
+                .isEqualTo(Purpose.DOCUMENT);
+        assertThat(NeedsRules.interpret("디자이너인데 집에서 롤만 해요").primaryPurpose())
+                .isEqualTo(Purpose.LIGHT_GAME);
+
+        InterpretedNeeds codingDo = NeedsRules.interpret("컴공인데 롤도 해요");
+        assertThat(codingDo.primaryPurpose()).isEqualTo(Purpose.CODING);
+        assertThat(codingDo.secondaryPurposes()).containsExactly(Purpose.LIGHT_GAME);
+
+        InterpretedNeeds designDo = NeedsRules.interpret("디자인 전공이고 영상 편집도 배워요");
+        assertThat(designDo.primaryPurpose()).isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(designDo.secondaryPurposes()).containsExactly(Purpose.VIDEO_EDIT);
+    }
+
+    @Test
+    void interpretsAdditionalDocumentCodingAndProgramTerms() {
+        for (String sentence : List.of("줌 회의", "화상회의", "블로그 글쓰기", "주식 차트 보기")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.DOCUMENT);
+        }
+        for (String sentence : List.of(
+                "유니티로 만들기", "언리얼로 만들기", "머신러닝 공부", "딥러닝 공부",
+                "R이랑 SPSS", "매트랩으로 계산")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.CODING);
+        }
+        assertThat(NeedsRules.interpret("심즈 해요").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("로블록스 해요").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("라이노로 모델링").primaryPurpose()).isEqualTo(Purpose.CAD_3D);
+    }
+
+    @Test
+    void ignoresAppearanceDesignSpecGraphicsAndGenericAi() {
+        for (String sentence : List.of(
+                "디자인 예쁜 노트북", "그래픽카드 좋은 거", "그래픽 좋은 노트북",
+                "외장 그래픽 있는 거", "AI 기능 있는 노트북", "AI PC 추천")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose()).as(sentence).isNull();
+        }
+        for (String sentence : List.of(
+                "대학생인데 디자인 이쁜 거", "인강용인데 디자인도 중요해요", "디자인은 상관없어요 문서만")) {
+            InterpretedNeeds needs = NeedsRules.interpret(sentence);
+            assertThat(needs.primaryPurpose()).as(sentence).isEqualTo(Purpose.DOCUMENT);
+            assertThat(needs.secondaryPurposes()).as(sentence).isEmpty();
+        }
+        for (String sentence : List.of(
+                "디자인 작업", "디자인 해요", "디자인과", "디자인 전공", "시각디자인", "디자인용",
+                "디자인 프로그램", "그래픽 작업", "그래픽 디자인")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.PHOTO_DESIGN);
+        }
+        for (String sentence : List.of("AI 개발", "AI 전공", "인공지능 공부")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.CODING);
+        }
+    }
+
+    @Test
+    void separatesPhotoStorageAndVideoViewingFromEditing() {
+        for (String sentence : List.of(
+                "사진 많이 저장해요", "사진 보관용", "사진 정리", "영상 시청용", "영상 보는 용도",
+                "영상통화", "동영상 강의 봐요", "아이 사진 보관용")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.DOCUMENT);
+        }
+        for (String sentence : List.of("사진 보정", "사진 편집", "사진 작업")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.PHOTO_DESIGN);
+        }
+        for (String sentence : List.of("영상 편집", "영상 제작", "영상 만들어요")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.VIDEO_EDIT);
+        }
+        assertThat(NeedsRules.interpret("3D 게임").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+    }
+
+    @Test
+    void shortWordsAreNotReadInsideOtherWords() {
+        assertThat(NeedsRules.interpret("아줌마가 쓸 거예요").primaryPurpose()).isNull();
+        assertThat(NeedsRules.interpret("줌 회의").primaryPurpose()).isEqualTo(Purpose.DOCUMENT);
+        for (String sentence : List.of(
+                "롤러", "실로암", "북마크", "마크업", "일러두기", "자영업자")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose()).as(sentence).isNull();
+        }
+        assertThat(NeedsRules.interpret("롤 한 판").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("서든어택").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("디아블로").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+        assertThat(NeedsRules.interpret("로아 돌려요").primaryPurpose()).isEqualTo(Purpose.HEAVY_GAME);
+        assertThat(NeedsRules.interpret("스타 한 판").primaryPurpose()).isEqualTo(Purpose.LIGHT_GAME);
+        assertThat(NeedsRules.interpret("스타일").primaryPurpose()).isNull();
+    }
+
+    @Test
+    void readsAdditionalCommonDocumentVideoPhotoAndGameTerms() {
+        for (String sentence : List.of(
+                "한컴으로 문서 작성", "노션 정리", "가계부 씁니다", "인터넷 서핑", "인터넷 뱅킹",
+                "웹서핑", "챗GPT 쓰는 용도", "사무용", "회사원", "취준생")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.DOCUMENT);
+        }
+        for (String sentence : List.of(
+                "인스타 릴스 편집", "쇼츠 만들어요", "브이로그", "캡컷", "트위치 방송", "방송 송출")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.VIDEO_EDIT);
+        }
+        for (String sentence : List.of("그림 그려요", "미대생", "프로크리에이트로 그려요")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.PHOTO_DESIGN);
+        }
+        for (String sentence : List.of(
+                "발로", "던파", "던전앤파이터", "리니지", "테트리스", "문명6", "FM 게임",
+                "캐주얼 게임", "가벼운 게임", "온라인 게임 가끔")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.LIGHT_GAME);
+        }
+        for (String sentence : List.of(
+                "GTA", "아이온2", "팰월드", "스텔라블레이드", "와우", "원신", "시티즈")) {
+            assertThat(NeedsRules.interpret(sentence).primaryPurpose())
+                    .as(sentence).isEqualTo(Purpose.HEAVY_GAME);
+        }
+        assertThat(NeedsRules.interpret("게임용 노트북").primaryPurpose()).isNull();
+        assertThat(NeedsRules.interpret("게임").primaryPurpose()).isNull();
+    }
+
+    @Test
+    void mapsElectronicsAndChemicalEngineeringToCoding() {
+        for (String sentence : List.of(
+                "전자과 대학생", "전기과", "화학공학과")) {
+            InterpretedNeeds needs = NeedsRules.interpret(sentence);
+            assertThat(needs.primaryPurpose()).as(sentence).isEqualTo(Purpose.CODING);
+            assertThat(needs.secondaryPurposes()).as(sentence).isEmpty();
+        }
+    }
+
+    @Test
+    void readsBudgetAfterStrongPrefixAndStandaloneEndAmount() {
+        assertThat(NeedsRules.interpret("포토샵 조금 해요 예산 200 매일 들고 다님").budgetWon())
+                .isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("가격 180 나중에 결정").budgetWon()).isEqualTo(1_800_000);
+        assertThat(NeedsRules.interpret("돈 220 오늘 쓸 거예요").budgetWon()).isEqualTo(2_200_000);
+        assertThat(NeedsRules.interpret("최대 250 매장에서 봤어요").budgetWon()).isEqualTo(2_500_000);
+        assertThat(NeedsRules.interpret("예산 200GB").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("예산 200곡").budgetWon()).isNull();
+
+        assertThat(NeedsRules.interpret("하려고요 220").budgetWon()).isEqualTo(2_200_000);
+        assertThat(NeedsRules.interpret("오래가는 거 180").budgetWon()).isEqualTo(1_800_000);
+        assertThat(NeedsRules.interpret("갤럭시북 220").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("맥북 180").budgetWon()).isNull();
+    }
+
+    @Test
+    void readsWeakBudgetAfterRoParticle() {
+        assertThat(NeedsRules.interpret("가볍고 예쁜 걸로 120 정도요").budgetWon()).isEqualTo(1_200_000);
+        assertThat(NeedsRules.interpret("문서용으로 150 정도요").budgetWon()).isEqualTo(1_500_000);
+    }
+
+    @Test
+    void interpretsMacDoAsAcceptingWindowsToo() {
+        assertThat(NeedsRules.interpret("맥도 좋아요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS);
+        assertThat(NeedsRules.interpret("맥북도 괜찮아요").allowedOs())
+                .containsExactly(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS);
+        assertThat(NeedsRules.interpret("맥 원해요").allowedOs()).containsExactly(OsChoice.MACOS);
+        assertThat(NeedsRules.interpret("맥만").allowedOs()).containsExactly(OsChoice.MACOS);
+        assertThat(NeedsRules.interpret("윈도우 말고 맥도 좋아요").allowedOs())
+                .containsExactly(OsChoice.MACOS);
+    }
+
+    @Test
+    void interpretsPhotoStudioAndRetouchingAsPhotoDesign() {
+        assertThat(NeedsRules.interpret("사진관 운영해요 보정 작업").primaryPurpose())
+                .isEqualTo(Purpose.PHOTO_DESIGN);
+        assertThat(NeedsRules.interpret("사진관에서 보정해요").primaryPurpose())
+                .isEqualTo(Purpose.PHOTO_DESIGN);
     }
 }
