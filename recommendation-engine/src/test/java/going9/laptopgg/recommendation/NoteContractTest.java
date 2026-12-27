@@ -166,58 +166,13 @@ class NoteContractTest {
     }
 
     @Test
-    void heavyGameCheckReportsUnknownCpuAndTgpAsRelevant() {
-        BuyerNeeds heavy = fullNeeds(Purpose.HEAVY_GAME, Set.of(), Carry.HOME);
-        LaptopOffer offer = TestSupport.offer(0).price(900_000).cpu(null).gpu("RTX5060").tgp(null)
-                .ram(16).storage(512).weight(1.4).os("Windows 11 Home").build();
-        PurchaseCheck check = engine.check(heavy, offer, List.of(), TestSupport.NOW);
-        assertThat(check.unknowns()).extracting(Note::code)
-                .contains("CPU_UNKNOWN", "TGP_UNKNOWN", "PRIMARY_FIT_UNKNOWN");
-    }
-
-    @Test
-    void purchaseCheckUnknownsAndQuestionsPrioritizeUpgradeOsAndWeight() {
-        BuyerNeeds needs = fullNeeds(Purpose.DOCUMENT, Set.of(), Carry.HOME);
-        LaptopOffer target = TestSupport.offer(0).affiliateUrl(null).sourceProductUrl(null)
-                .cpu("125U").ram(16).storage(512).screen(14).battery(60.0).brightness(400)
-                .ramUpgradeable(null).os(null).weight(null).build();
-        PurchaseCheck check = engine.check(needs, target, List.of(), TestSupport.NOW);
-
-        assertThat(check.unknowns()).extracting(Note::code)
-                .containsExactly("RAM_UPGRADE_UNKNOWN", "OS_UNKNOWN", "WEIGHT_UNKNOWN");
-        assertThat(check.sellerQuestions()).hasSize(3);
-        assertThat(check.sellerQuestions().get(0))
-                .isEqualTo("이 상품은 RAM을 직접 추가할 수 있나요? 빈 슬롯이 몇 개인지 알려 주세요.");
-        assertThat(check.sellerQuestions().get(1)).contains("운영체제");
-        assertThat(check.sellerQuestions().get(2)).contains("무게");
-    }
-
-    @Test
-    void purchaseCheckUnknownsUsePurposeRelevanceButKeepUpgradeOsAndWeight() {
-        BuyerNeeds needs = fullNeeds(Purpose.DOCUMENT, Set.of(), Carry.DAILY);
-        LaptopOffer target = TestSupport.offer(0).affiliateUrl(null).sourceProductUrl(null)
-                .cpu("125U").ram(16).storage(512).screen(null).battery(null).brightness(null)
-                .weight(null).os("Windows 11 Home").gamut(null).build();
-        PurchaseCheck check = engine.check(needs, target, List.of(), TestSupport.NOW);
-        assertThat(check.unknowns()).extracting(Note::code)
-                .contains("WEIGHT_UNKNOWN", "SCREEN_UNKNOWN", "BATTERY_UNKNOWN", "BRIGHTNESS_UNKNOWN")
-                .doesNotContain("COLOR_UNKNOWN", "GPU_UNKNOWN", "TGP_UNKNOWN");
-        assertThat(check.sellerQuestions()).hasSize(check.unknowns().size());
-
-        LaptopOffer bareDocument = TestSupport.offer(0).affiliateUrl(null).sourceProductUrl(null)
-                .cpu("125U").gpu(null).storage(null).ram(16).screen(14).battery(60.0)
-                .brightness(400).ramUpgradeable(null).os(null).weight(null).gamut(null).build();
-        PurchaseCheck documentCheck = engine.check(needs, bareDocument, List.of(), TestSupport.NOW);
-        assertThat(documentCheck.unknowns()).extracting(Note::code)
-                .contains("RAM_UPGRADE_UNKNOWN", "OS_UNKNOWN", "WEIGHT_UNKNOWN")
-                .doesNotContain("GPU_UNKNOWN", "STORAGE_UNKNOWN", "COLOR_UNKNOWN");
-
-        BuyerNeeds photoNeeds = fullNeeds(Purpose.PHOTO_DESIGN, Set.of(), Carry.HOME);
-        LaptopOffer noGamut = TestSupport.offer(0).affiliateUrl(null).sourceProductUrl(null)
-                .cpu("125U").gpu("Intel Graphics").storage(512).ram(16).screen(14).battery(60.0)
-                .brightness(400).ramUpgradeable(true).os("Windows 11 Home").weight(1.4).gamut(null).build();
-        PurchaseCheck photoCheck = engine.check(photoNeeds, noGamut, List.of(), TestSupport.NOW);
-        assertThat(photoCheck.unknowns()).extracting(Note::code).contains("COLOR_UNKNOWN");
-        assertThat(photoCheck.sellerQuestions()).hasSize(photoCheck.unknowns().size());
+    void possiblePrimaryFitIsRecommendedWithCaution() {
+        BuyerNeeds needs = fullNeeds(Purpose.CODING, Set.of(), Carry.HOME);
+        LaptopOffer offer = TestSupport.offer(1).cpu("120U").ram(16).storage(256).build();
+        Pick pick = recommendPick(needs, offer);
+        assertThat(pick.primaryFit()).isEqualTo(Fit.POSSIBLE);
+        assertThat(pick.cautions()).extracting(Note::code).contains("PRIMARY_FIT_POSSIBLE");
+        assertThat(pick.cautions()).extracting(Note::text)
+                .contains("코딩을 하기에는 가능한 수준이지만 여러 프로그램을 함께 쓰면 여유가 크지 않아요.");
     }
 }

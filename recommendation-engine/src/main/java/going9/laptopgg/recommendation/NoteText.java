@@ -67,18 +67,6 @@ final class NoteText {
         };
     }
 
-    static String purposeLabel(Purpose purpose) {
-        return switch (purpose) {
-            case DOCUMENT -> "문서 작업";
-            case CODING -> "코딩";
-            case PHOTO_DESIGN -> "사진·디자인";
-            case VIDEO_EDIT -> "영상 편집";
-            case LIGHT_GAME -> "가벼운 게임";
-            case HEAVY_GAME -> "고사양 게임";
-            case CAD_3D -> "CAD·3D 작업";
-        };
-    }
-
     static List<Purpose> sortedSecondary(BuyerNeeds needs) {
         return needs.secondaryPurposes().stream()
                 .sorted(Comparator.comparingInt(Enum::ordinal)).toList();
