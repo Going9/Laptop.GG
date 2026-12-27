@@ -355,6 +355,38 @@ class LaptopDetailPageRenderingTest {
                 .doesNotContain("caution-mark", "고사양 게임에는 성능이 부족해요.");
     }
 
+    @Test
+    void storageSlotLabelShowsTotalCountIncludingBaseSsdAndUnknownFallback() throws Exception {
+        Long[] ids = {33L, 34L, 35L};
+        Integer[] counts = {1, 2, null};
+        String[] labels = {"총 1개", "총 2개", "확인되지 않았어요"};
+        for (int i = 0; i < ids.length; i++) {
+            when(detailService.getPage(ids[i])).thenReturn(pageData(detailWithStorageSlotCount(ids[i], counts[i])));
+            when(commentService.listByLaptop(ids[i])).thenReturn(List.of());
+        }
+        for (int i = 0; i < ids.length; i++) {
+            String html = mockMvc.perform(get("/laptops/" + ids[i]))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(html).as("slot count " + counts[i])
+                    .containsPattern("<dt class=\"spec-term\">저장 슬롯</dt>\\s*<dd>\\s*"
+                            + "<span class=\"spec-desc\">" + labels[i] + "</span>")
+                    .doesNotContain("추가 저장 슬롯");
+        }
+    }
+
+    private static LaptopDetail detailWithStorageSlotCount(long id, Integer storageSlotCount) {
+        LaptopDetail base = detail(id, 1_490_000, 0);
+        return new LaptopDetail(
+                base.id(), base.name(), base.imageUrl(), base.manufacturer(), base.price(),
+                base.cpuManufacturer(), base.cpu(), base.os(), base.screenSize(), base.resolution(),
+                base.brightness(), base.refreshRate(), base.ramSize(), base.ramType(), base.isRamReplaceable(),
+                base.graphicsType(), base.tgp(), base.thunderboltCount(), base.usbCCount(), base.usbACount(),
+                base.sdCard(), base.isSupportsPdCharging(), base.batteryCapacity(), base.storageCapacity(),
+                storageSlotCount, base.weight(), base.affiliateUrl(), base.displayColor(),
+                base.affiliateManaged(), base.affiliatePriceDate(), base.affiliatePriceFresh());
+    }
+
     private static long countOccurrences(String text, String needle) {
         long count = 0;
         int index = 0;
