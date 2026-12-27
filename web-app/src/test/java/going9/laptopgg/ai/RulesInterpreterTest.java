@@ -452,4 +452,32 @@ class RulesInterpreterTest {
             assertThat(NeedsRules.interpret(sentence).budgetWon()).as(sentence).isNull();
         }
     }
+
+    @Test
+    void rejectsAgeAndCountNumbersAndNonBudgetSuffixes() {
+        for (String sentence : List.of(
+                "20대 대학생 과제용", "30대 직장인인데 코딩해요", "40대 주부 유튜브 봐요",
+                "50대 부모님 선물", "60대 초반 아버지가 쓰실 거예요", "70대 중반 할머니",
+                "80대 후반 어르신용", "90대 할아버지", "20대 후반 직장인 게임용",
+                "40대 중반이고 문서 작업", "노트북 50대 사야 해요", "학교에서 100대 구매",
+                "회사에서 30대 구매하려고요", "소음 40 이하", "40도 안 넘게", "40 이하 소음",
+                "60도 안 넘게", "약 100곡 정도 작곡", "120 정도 화질", "60프레임 정도",
+                "144프레임 정도 뽑고 싶어요", "CPU 점수 200 정도")) {
+            assertThat(NeedsRules.interpret(sentence).budgetWon()).as(sentence).isNull();
+        }
+
+        assertThat(NeedsRules.interpret("90만원대").budgetWon()).isEqualTo(1_000_000);
+        assertThat(NeedsRules.interpret("80만원대 후반").budgetWon()).isEqualTo(900_000);
+        assertThat(NeedsRules.interpret("200만원대 초반").budgetWon()).isEqualTo(2_300_000);
+        assertThat(NeedsRules.interpret("200대 초반").budgetWon()).isEqualTo(2_300_000);
+        assertThat(NeedsRules.interpret("300대 중반").budgetWon()).isEqualTo(3_600_000);
+        assertThat(NeedsRules.interpret("1.5백만원").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("삼백까지").budgetWon()).isEqualTo(3_000_000);
+        assertThat(NeedsRules.interpret("100 생각했는데 120도 가능").budgetWon()).isEqualTo(1_200_000);
+        assertThat(NeedsRules.interpret("예산은 100인데 좋으면 120까지").budgetWon()).isEqualTo(1_200_000);
+        assertThat(NeedsRules.interpret("한 100 생각 중").budgetWon()).isEqualTo(1_000_000);
+        assertThat(NeedsRules.interpret("100 넘으면 안 돼요").budgetWon()).isEqualTo(1_000_000);
+        assertThat(NeedsRules.interpret("150은 넘지 말아주세요").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("신입생이라 100 넘는 건 부담돼요").budgetWon()).isEqualTo(1_000_000);
+    }
 }

@@ -35,26 +35,41 @@ final class TextFacts {
     private static final Pattern BUDGET_UNITLESS = Pattern.compile(
             "(?<![\\d,.])(\\d{2,4})(?![\\d,.])", FLAGS);
     private static final Pattern BUDGET_UNITLESS_KOREAN = Pattern.compile(
-            "(?<![\\d가-힣])([영공일이삼사오육륙칠팔구십백천]+)(?![\\d가-힣만원])", FLAGS);
+            "(?<![\\d가-힣])([영공일이삼사오육륙칠팔구십백천]+)(?![0-9만원])", FLAGS);
     private static final Pattern BUDGET_UNITLESS_MIXED = Pattern.compile(
-            "(?<![\\d가-힣])(\\d{1,3}[십백천][0-9영공일이삼사오육륙칠팔구십백천]*)(?![\\d가-힣만원])", FLAGS);
+            "(?<![\\d가-힣])(\\d{1,3}[십백천][0-9영공일이삼사오육륙칠팔구십백천]*)(?![0-9만원])", FLAGS);
     private static final Pattern BUDGET_RANGE_TIER = Pattern.compile(
             "(?<![\\d,])(\\d{2,4})\\s*(만\\s*원|만|원)?\\s*대(?:요|는|가|도|만|부터|까지)?(?![가-힣])(?:\\s*(초반|중반|후반))?",
             FLAGS);
+    private static final Pattern BUDGET_DECIMAL_KOREAN = Pattern.compile(
+            "(?<![\\d,가-힣])(\\d+\\.\\d+)\\s*([천백십])\\s*만\\s*원?", FLAGS);
     private static final Pattern SPEC_UNIT_AFTER = Pattern.compile(
             "^\\s*(?:gb|기가바이트|기가|g(?![a-z])|tb|테라바이트|테라|인치|형|inch|\"|″|kg|킬로그램|킬로|키로|그램|hz|헤르츠|mah|와트|w(?![a-z])|mm|cm|년도|년생|년|화소수|화소|만원|만|천원|천|원|%|비트|bit|명|장|개|페이지|쪽|줄|시간|분|초|회|번|배|픽셀|프레임|fps|h(?![a-z])|p(?![a-z]))",
             FLAGS);
     private static final Pattern SPEC_UNIT_BEFORE = Pattern.compile(
-            "(?:밝기|용량|램|ram|메모리|저장\\s*(?:공간|용량)?|저장소|ssd|하드(?:\\s*디스크)?|디스크|주사율|화면(?:\\s*(?:크기|밝기|주사율))?|무게|배터리|해상도|모델|화소수?|그래픽(?:\\s*(?:카드|칩|성능))?|gpu|vram|rtx|gtx|radeon|라데온|arc|인텔|intel|라이젠|ryzen|스냅드래곤|ultra|코어|모니터|키|프레임)\\s*(?:은|는|이|가|도|의)?\\s*[:=]?\\s*$",
+            "(?:밝기|용량|램|ram|메모리|저장\\s*(?:공간|용량)?|저장소|ssd|하드(?:\\s*디스크)?|디스크|주사율|화면(?:\\s*(?:크기|밝기|주사율))?|무게|배터리|해상도|모델|화소수?|그래픽(?:\\s*(?:카드|칩|성능))?|gpu|vram|rtx|gtx|radeon|라데온|arc|인텔|intel|라이젠|ryzen|스냅드래곤|ultra|코어|모니터|키|프레임|소음|점수|cpu|화질|목소리)\\s*(?:은|는|이|가|도|의)?\\s*[:=]?\\s*$",
             FLAGS);
     private static final Pattern BUDGET_UPPER_CONTEXT = Pattern.compile(
             "최대|까지|언더|안쪽|이하|이내|미만|전후|안\\s*넘|넘지\\s*않|넘게", FLAGS);
     private static final Pattern BUDGET_STRONG_CONTEXT = Pattern.compile(
-            "예산|가격|한도|지출|쓸\\s*수|돈(?:은|이|을|도|$|\\s)|최대|까지|언더|안쪽|이하|이내|미만|안\\s*넘|넘지\\s*않|넘게|전후|만원\\s*단위"
+            "예산|가격|한도|지출|쓸\\s*수|돈(?:은|이|을|도|$|\\s)|최대|까지|언더|안쪽|이하|이내|미만|안\\s*넘|넘지|넘게|넘는|넘으면|전후|만원\\s*단위"
                     + "|사이(?:요|다|$|[\\s,./!?])|선(?:에서|으로|에|쯤|정도|$|[\\s,./!?])",
             FLAGS);
     private static final Pattern BUDGET_WEAK_CONTEXT = Pattern.compile(
-            "정도|있어요|있음|생각|쯤|내외", FLAGS);
+            "정도|있어요|있음|생각|가능|쯤|내외", FLAGS);
+    private static final Pattern BUDGET_TAIL_STRONG = Pattern.compile(
+            "^\\s*(?:(?:은|는|이|가|을|를|만)\\s*)?(?:까지|이하|이내|안쪽|언더|미만|사이|선|전후"
+                    + "|(?:안\\s*)?넘지\\s*(?:않(?:게|아도|아|는)?|말아(?:\\s*주(?:세요|셔요|십시오)?)?|마(?:\\s*주(?:세요|셔요)?)?)"
+                    + "|안\\s*넘(?:게|어|어도|는\\s*건|는|으면(?:\\s*안\\s*돼\\S*)?)"
+                    + "|넘는(?:\\s*건)?|넘으면(?:\\s*안\\s*돼\\S*)?)", FLAGS);
+    private static final Pattern BUDGET_TAIL_WEAK = Pattern.compile(
+            "^\\s*(?:(?:은|는|이|가|을|를|만|도)\\s*)?(?:정도|쯤|있어요|있어|있음|생각|가능)", FLAGS);
+    private static final Pattern BUDGET_TAIL_WEAK_OK = Pattern.compile(
+            "^\\s*(?:[.,!?。;]|$|(?:요|로|면|가|이|은|는|도|만|쯤|정도|까지|하고|입|이에요|입니다|예요|해|했|돼|되|좋|괜찮|생각|예상|가능|적당|중|주세요|주|쓸|사용))",
+            FLAGS);
+    private static final Pattern BUDGET_TAIL_BARE = Pattern.compile(
+            "^\\s*(?:인데|이고|이면|이라|이에요|입니다|이요|예요|요|은|는|이|가|을|를|만|로|면|하고|[.,!?。;]|$)",
+            FLAGS);
     private static final Pattern BUDGET_WEAK_PREFIX = Pattern.compile("한|대략|약|총|그냥");
     private static final Pattern REJECTED_SPEC = Pattern.compile(
             "^\\s*(?:은|는|이|가|도|을|를)?\\s*(?:필요\\s*없|없어도\\s*(?:돼|되|괜찮|상관)?|빼고|말고|제외|싫|안\\s*(?:필요|돼|되)|불필요)",
@@ -152,6 +167,7 @@ final class TextFacts {
                 markConsumed(consumed, range.start(), range.end());
             }
         }
+        collectDecimalKoreanBudget(text, consumed, candidates);
         collectKoreanBudget(text, BUDGET_MIXED_RANGE, 2, consumed, candidates);
         collectKoreanBudget(text, BUDGET_MIXED, 1, consumed, candidates);
         collectKoreanBudget(text, BUDGET_KOREAN, 1, consumed, candidates);
@@ -165,7 +181,7 @@ final class TextFacts {
         }
         return candidates.stream()
                 .max(Comparator.comparingInt(BudgetHit::score)
-                        .thenComparingInt(candidate -> -candidate.start()))
+                        .thenComparingInt(BudgetHit::start))
                 .orElse(null);
     }
 
@@ -189,7 +205,8 @@ final class TextFacts {
                     || specNumber(text, matcher.end() - matcher.group(2).length(), matcher.end())) {
                 continue;
             }
-            if (!hasUnitlessBudgetContext(text, matcher.start(), matcher.end(), true)) {
+            if (!hasAllowedBudgetTail(text, matcher.end())
+                    || !hasUnitlessBudgetContext(text, matcher.start(), matcher.end(), true)) {
                 continue;
             }
             long value = Math.max(lower, upper) * 10_000L;
@@ -217,6 +234,7 @@ final class TextFacts {
                 continue;
             }
             if (specNumber(text, digits.start(), digits.end())
+                    || !hasAllowedBudgetTail(text, digits.end())
                     || !hasUnitlessBudgetContext(text, digits.start(), digits.end(), false)) {
                 continue;
             }
@@ -230,10 +248,11 @@ final class TextFacts {
                 continue;
             }
             Long number = parseKoreanAmount(korean.group(1));
-            if (number == null || number < 40 || number > 1000) {
+            if (number == null || number < 50 || number > 1000) {
                 continue;
             }
             if (specNumber(text, korean.start(), korean.end())
+                    || !hasAllowedBudgetTail(text, korean.end())
                     || !hasUnitlessBudgetContext(text, korean.start(), korean.end(), false)) {
                 continue;
             }
@@ -251,10 +270,11 @@ final class TextFacts {
                 continue;
             }
             Long number = parseKoreanAmount(mixed.group(1));
-            if (number == null || number < 40 || number > 1000) {
+            if (number == null || number < 50 || number > 1000) {
                 continue;
             }
             if (specNumber(text, mixed.start(), mixed.end())
+                    || !hasAllowedBudgetTail(text, mixed.end())
                     || !hasUnitlessBudgetContext(text, mixed.start(), mixed.end(), false)) {
                 continue;
             }
@@ -265,6 +285,35 @@ final class TextFacts {
             candidates.add(new BudgetHit(mixed.start(), mixed.end(), (int) value,
                     budgetScore(text, mixed.start(), mixed.end())));
             markConsumed(consumed, mixed.start(), mixed.end());
+        }
+    }
+
+    private static void collectDecimalKoreanBudget(
+            String text,
+            boolean[] consumed,
+            List<BudgetHit> candidates
+    ) {
+        Matcher matcher = BUDGET_DECIMAL_KOREAN.matcher(text);
+        while (matcher.find()) {
+            if (overlaps(consumed, matcher.start(), matcher.end())) {
+                continue;
+            }
+            Double number = parseDouble(matcher.group(1));
+            if (number == null) {
+                continue;
+            }
+            long unit = switch (matcher.group(2)) {
+                case "천" -> 1_000L;
+                case "백" -> 100L;
+                default -> 10L;
+            };
+            long value = Math.round(number * unit * 10_000L);
+            if (!validBudget(value)) {
+                continue;
+            }
+            candidates.add(new BudgetHit(matcher.start(), matcher.end(), (int) value,
+                    budgetScore(text, matcher.start(), matcher.end())));
+            markConsumed(consumed, matcher.start(), matcher.end());
         }
     }
 
@@ -279,14 +328,22 @@ final class TextFacts {
                 continue;
             }
             Integer number = parseInteger(matcher.group(1));
-            if (number == null || number < 40 || number > 1000) {
+            if (number == null) {
+                continue;
+            }
+            boolean hasWon = matcher.group(2) != null;
+            String suffix = matcher.group(3);
+            if (hasWon) {
+                if (number < 40 || number > 1000) {
+                    continue;
+                }
+            } else if (number < 100 || number > 900 || suffix == null) {
                 continue;
             }
             if (specNumber(text, matcher.start(), matcher.end())) {
                 continue;
             }
             long step = number % 100 == 0 ? 100 : 10;
-            String suffix = matcher.group(3);
             long offset = suffix == null || suffix.equals("후반") ? step
                     : suffix.equals("초반") ? step * 3 / 10 : step * 6 / 10;
             long value = (number + offset) * 10_000L;
@@ -300,7 +357,19 @@ final class TextFacts {
     }
 
     private static boolean validUnitlessMan(int number) {
-        return number >= 40 && number <= 1000;
+        return number >= 50 && number <= 1000;
+    }
+
+    private static boolean hasAllowedBudgetTail(String text, int end) {
+        String tail = text.substring(end);
+        if (BUDGET_TAIL_STRONG.matcher(tail).find()) {
+            return true;
+        }
+        Matcher weak = BUDGET_TAIL_WEAK.matcher(tail);
+        if (weak.find()) {
+            return BUDGET_TAIL_WEAK_OK.matcher(tail.substring(weak.end())).find();
+        }
+        return BUDGET_TAIL_BARE.matcher(tail).find();
     }
 
     private static boolean hasUnitlessBudgetContext(String text, int start, int end, boolean range) {
@@ -327,7 +396,7 @@ final class TextFacts {
         if (prefix.isEmpty() || BUDGET_WEAK_PREFIX.matcher(prefix).matches()) {
             return true;
         }
-        return prefix.matches(".*(?:이고|인데|하지만|하니|해서|하며|하면|지만|면서)\\s*");
+        return prefix.matches(".*(?:이고|인데|는데|하지만|하니|해서|하며|하면|지만|면서)\\s*");
     }
 
     private static boolean specNumber(String text, int start, int end) {
