@@ -14,13 +14,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
         "LAPTOPGG_AFFILIATE_ONLY=true",
@@ -28,7 +33,11 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.jpa.properties.hibernate.generate_statistics=true"
 })
 @ActiveProfiles("test")
+@AutoConfigureMockMvc
 class QueryCountIntegrationTest {
+    @Autowired
+    private MockMvc mvc;
+
     @Autowired
     private CatalogService catalog;
 
@@ -77,29 +86,33 @@ class QueryCountIntegrationTest {
     }
 
     @Test
-    void directoryPageUsesDatabasePaginationAndSearchQueriesWithoutCategoryScans() {
+    void directoryPageLoadsPublishedCatalogInOneQueryForBrowseAndSearch() throws Exception {
         for (int i = 0; i < 30; i++) {
             create("Paged catalog " + i, 500_000 + i * 10_000, 16, 512, 1.2);
         }
         Statistics stats = statistics();
         stats.clear();
 
-        PublicCatalogPage newest = publicCatalog.directoryPage(0, 24, null, "newest");
+        MvcResult browse = mvc.perform(get("/laptops"))
+                .andExpect(status().isOk())
+                .andReturn();
+        PublicCatalogPage newest = (PublicCatalogPage) browse.getModelAndView().getModel().get("catalog");
         assertThat(newest.rows()).hasSize(24);
         assertThat(newest.total()).isEqualTo(30);
         assertThat(newest.pages()).isEqualTo(2);
         assertThat(newest.rows().get(0).name()).isEqualTo("Paged catalog 29");
-        assertThat(stats.getPrepareStatementCount()).isEqualTo(2L);
+        assertThat(browse.getResponse().getContentAsString()).contains("Paged catalog 29");
+        assertThat(stats.getPrepareStatementCount()).isEqualTo(1L);
 
         stats.clear();
-        PublicCatalogPage searched = publicCatalog.directoryPage(0, 24, "catalog 1", "price");
+        MvcResult search = mvc.perform(get("/laptops").param("q", "catalog 1"))
+                .andExpect(status().isOk())
+                .andReturn();
+        PublicCatalogPage searched = (PublicCatalogPage) search.getModelAndView().getModel().get("catalog");
         assertThat(searched.rows()).isNotEmpty();
-        assertThat(searched.rows()).allMatch(row -> row.name().contains("catalog 1"));
+        assertThat(searched.rows()).allMatch(row -> CatalogSearch.matches(row.name(), "catalog 1"));
         assertThat(searched.total()).isLessThanOrEqualTo(30);
-        assertThat(stats.getPrepareStatementCount()).isBetween(1L, 2L);
-
-        stats.clear();
-        assertThat(publicCatalog.searchPublished("catalog 2")).isNotEmpty();
+        assertThat(search.getResponse().getContentAsString()).contains("catalog 1");
         assertThat(stats.getPrepareStatementCount()).isEqualTo(1L);
     }
 

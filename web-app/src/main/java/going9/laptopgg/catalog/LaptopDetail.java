@@ -35,6 +35,10 @@ public record LaptopDetail(
         boolean priceStale,
         String purchaseBlockedReason
 ) {
+    public LaptopDetail {
+        displayColor = DisplayColor.ofGamut(displayColor == null ? null : displayColor.getColorGamut());
+    }
+
     public LaptopDetail(
             Long id,
             String name,
