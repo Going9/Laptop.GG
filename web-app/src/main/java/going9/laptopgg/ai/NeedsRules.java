@@ -111,19 +111,20 @@ final class NeedsRules {
 
     private static final Pattern HOME_CARRY = Pattern.compile(
             "집에서만|집에서\\s*주로|주로\\s*집에서|재택|이동\\s*없이|외부\\s*이동\\s*없이|거의\\s*집에서"
-                    + "|책상에\\s*(?:고정|두|둘|놓)|고정해서|고정용"
-                    + "|휴대\\s*(?:를\\s*)?(?:안\\s*(?:하|해|함)|하지\\s*않|불필요)"
+                    + "|책상에(?:만|는|도)?\\s*(?:고정|두|둘|놓)|고정해서|고정용"
+                    + "|휴대\\s*(?:[를는은도]\\s*)?(?:안\\s*(?:하|해|함)|하지\\s*않|불필요)"
                     + "|(?:들고|가지고)\\s*(?:다니지\\s*않|안\\s*다니)"
                     + "|집에\\s*(?:두고|둘|놓고|놓을)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern DAILY_CARRY = Pattern.compile(
             "통학|출퇴근|등교|출근|왔다\\s*갔다"
-                    + "|매일\\s*[^.!?。\\n]{0,12}(?:이동|들고|가지고|휴대|가방|다니|등교|통학|출퇴근)",
+                    + "|매일\\s*[^.!?。\\n]{0,12}(?:이동|들고|가지고|가져|휴대|가방|다니|다녀|다님|등교|통학|출퇴근)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern SOMETIMES_CARRY = Pattern.compile(
-            "가끔[^.!?。\\n]{0,25}(?:들고|가지고|이동|휴대|외출|출장|여행|가방|다니|다님|등교|통학|나가|외부|카페|도서관|야외)"
-                    + "|(?:들고|가지고|이동|휴대|외출|출장|여행|가방|다니|다님|등교|통학|나가|외부|카페|도서관|야외)"
+            "가끔[^.!?。\\n]{0,25}(?:들고|가지고|가져|이동|휴대|외출|출장|여행|가방|다니|다녀|다님|등교|통학|나가|외부|카페|도서관|야외)"
+                    + "|(?:들고|가지고|가져|이동|휴대|외출|출장|여행|가방|다니|다녀|다님|등교|통학|나가|외부|카페|도서관|야외)"
                     + "[^.!?。\\n]{0,25}가끔"
+                    + "|(?:주말|주말에만|주말마다)[^.!?。\\n]{0,20}(?:들고|가지고|가져|이동|휴대|외출|여행|가방|다니|다녀|나가|카페|도서관|야외)"
                     + "|출장"
                     + "|(?:한\\s*달|1\\s*달|한달|일주일|1\\s*주|매달|매주|한\\s*주)"
                     + "[^.!?。\\n]{0,12}(?:한|두|두어|두세|서너|몇|1|2|3|4)\\s*번"
@@ -146,7 +147,8 @@ final class NeedsRules {
             "윈도우|윈도|windows|운영체제|(?<![a-z])os(?![a-z])",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern MAC_REJECT = Pattern.compile(
-            "^\\s*(?:은|는|이|가|도)?\\s*(?:말고|빼고|제외|싫)",
+            "^\\s*(?:은|는|이|가|도)?\\s*(?:말고|빼고|제외|싫"
+                    + "|안\\s*(?:쓰|쓸|써|사용|원|원해|할|해)|못\\s*(?:쓰|사용)|필요\\s*없)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern DIRECT_SELF_INSTALL = Pattern.compile(
             "직접[^.!?。\\n]{0,12}(?:설치|셋업|깔)"
@@ -187,8 +189,10 @@ final class NeedsRules {
     private static final Pattern BALANCED_PRIORITY = Pattern.compile(
             "균형|밸런스|무난하게", Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATED_ACTIVITY = Pattern.compile(
-            "(?:안|못)\\s*(?:하|해|함|하고|하지|할|돌|쓰|씀|써|사용|봄|보|볼|봐|찍|켜|돌리|배우|됨|되|나|쓸|누|씁|작업|편집|설치|합|한|싶|원|좋|필요)"
-                    + "|필요\\s*없|말고|빼고|제외|싫|하지\\s*않|안\\s*함|안\\s*해|못\\s*씀|안\\s*씀|안\\s*돌|못\\s*쓰|못\\s*하",
+            "^\\s*(?:(?:편집|작업|공부|사용|활동|게임|용도|전공|스터디|일|보정|모델링)\\s*)?"
+                    + "(?:은|는|이|가|도|을|를|만|에는|에서|으로|로|와|과|랑|이랑)?\\s*(?:"
+                    + "(?:안|못)\\s*(?:하|해|함|하고|하지|할|돌|쓰|씀|써|사용|봄|보|볼|봐|찍|켜|돌리|배우|됨|되|나|쓸|누|씁|작업|편집|설치|합|한|싶|원|좋|필요)"
+                    + "|필요\\s*없|말고|빼고|제외|싫|하지\\s*않|안\\s*함|안\\s*해|못\\s*씀|안\\s*씀|안\\s*돌|못\\s*쓰|못\\s*하)",
             Pattern.CASE_INSENSITIVE);
 
     private NeedsRules() {
@@ -520,31 +524,24 @@ final class NeedsRules {
         }
         raw.sort(Comparator.comparingInt(PurposeHit::start).thenComparingInt(PurposeHit::end));
         List<PurposeHit> hits = new ArrayList<>();
-        for (int i = 0; i < raw.size(); i++) {
-            PurposeHit hit = raw.get(i);
-            int nextStart = text.length();
-            for (int j = i + 1; j < raw.size(); j++) {
-                int candidate = raw.get(j).start();
-                if (candidate >= hit.end()) {
-                    nextStart = candidate;
-                    break;
-                }
-            }
-            if (!isNegated(text, hit.end(), nextStart)) {
+        List<PurposeHit> negated = new ArrayList<>();
+        for (PurposeHit hit : raw) {
+            if (isNegated(text, hit.end())) {
+                negated.add(hit);
+            } else {
                 hits.add(hit);
             }
         }
+        hits.removeIf(hit -> negated.stream().anyMatch(other -> other.purpose() == hit.purpose()
+                && other.start() <= hit.start() && other.end() >= hit.end()));
         hits.removeIf(hit -> hits.stream().anyMatch(other -> other.purpose() != hit.purpose()
                 && other.start() <= hit.start() && other.end() >= hit.end()
                 && other.end() - other.start() > hit.end() - hit.start()));
         return hits;
     }
 
-    private static boolean isNegated(String text, int from, int nextStart) {
-        int end = Math.min(text.length(), Math.min(nextStart, from + 18));
-        while (end > from && clauseBoundary(text.charAt(end - 1))) {
-            end--;
-        }
+    private static boolean isNegated(String text, int from) {
+        int end = Math.min(text.length(), from + 32);
         return end > from && NEGATED_ACTIVITY.matcher(text.substring(from, end)).find();
     }
 

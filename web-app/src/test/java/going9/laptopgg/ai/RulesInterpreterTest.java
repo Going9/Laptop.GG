@@ -71,10 +71,10 @@ class RulesInterpreterTest {
     }
 
     @Test
-    void koreanUnitBudgetRangeMatchesPlainRangeAndNeedsManUnit() {
+    void koreanUnitBudgetRangeMatchesPlainRangeAndReadsWeakBudgetWord() {
         assertThat(NeedsRules.interpret("2백~3백만원").budgetWon())
                 .isEqualTo(NeedsRules.interpret("200~300만원").budgetWon());
-        assertThat(NeedsRules.interpret("예산 2백 정도").budgetWon()).isNull();
+        assertThat(NeedsRules.interpret("예산 2백 정도").budgetWon()).isEqualTo(2_000_000);
     }
 
     @ParameterizedTest
@@ -375,6 +375,10 @@ class RulesInterpreterTest {
         assertThat(NeedsRules.interpret("카페에서 가끔 써요").carry()).isEqualTo(Carry.SOMETIMES);
         assertThat(NeedsRules.interpret("학교 왔다갔다 해요").carry()).isEqualTo(Carry.DAILY);
         assertThat(NeedsRules.interpret("들고 출근해요").carry()).isEqualTo(Carry.DAILY);
+        assertThat(NeedsRules.interpret("매일은 아니고 주말에만 집에 가져가요").carry())
+                .isEqualTo(Carry.SOMETIMES);
+        assertThat(NeedsRules.interpret("가방에 넣고 매일 다녀요").carry()).isEqualTo(Carry.DAILY);
+        assertThat(NeedsRules.interpret("책상에만 둘 거예요").carry()).isEqualTo(Carry.HOME);
     }
 
     @Test
@@ -383,5 +387,69 @@ class RulesInterpreterTest {
         assertThat(NeedsRules.interpret("저장공간 512GB는 필요 없고 256GB 이상이면 돼요").minStorageGb())
                 .isEqualTo(256);
         assertThat(NeedsRules.interpret("램 16GB 필요 없어요").minRamGb()).isNull();
+    }
+
+    @Test
+    void ignoresNegationOfAnotherTargetWhenReadingPurpose() {
+        List<String[]> cases = List.of(
+                new String[]{"영상 편집용인데 돈은 신경 안 써도 돼요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데. 무게는 신경 안 써요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데, 소음 안 났으면 좋겠어요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데 휴대는 안 해요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데 너무 비싼 건 싫어요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데 집 밖에는 안 들고 나가요", "VIDEO_EDIT"},
+                new String[]{"영상 편집용인데 게임은 안 해요", "VIDEO_EDIT"},
+                new String[]{"코딩하는데 렉 안 걸리는 거", "CODING"},
+                new String[]{"코딩하는데 맥은 안 써요", "CODING"},
+                new String[]{"롤 하는데 돈은 신경 안 써도 돼요", "LIGHT_GAME"},
+                new String[]{"롤 하는데 게임은 안 해요", "LIGHT_GAME"},
+                new String[]{"롤 하는데, 휴대는 안 해요", "LIGHT_GAME"},
+                new String[]{"포토샵 쓰는데 렉 안 걸리는 거", "PHOTO_DESIGN"},
+                new String[]{"문서 작업하는데 돈은 신경 안 써도 돼요", "DOCUMENT"},
+                new String[]{"배그 하는데 렉 안 걸리는 거", "HEAVY_GAME"},
+                new String[]{"배그 하는데 너무 비싼 건 싫어요", "HEAVY_GAME"},
+                new String[]{"캐드 돌리는데 돈은 신경 안 써도 돼요", "CAD_3D"},
+                new String[]{"캐드 돌리는데 게임은 안 해요", "CAD_3D"},
+                new String[]{"개발용이고 돈은 신경 안 써도 돼요", "CODING"});
+        for (String[] item : cases) {
+            InterpretedNeeds needs = NeedsRules.interpret(item[0]);
+            assertThat(needs.primaryPurpose()).as(item[0]).isEqualTo(Purpose.valueOf(item[1]));
+        }
+        assertThat(NeedsRules.interpret("코딩하는데 맥은 안 써요").allowedOs()).isEmpty();
+        InterpretedNeeds lol = NeedsRules.interpret("롤 하는데, 휴대는 안 해요");
+        assertThat(lol.carry()).isEqualTo(Carry.HOME);
+    }
+
+    @Test
+    void readsWeakAndTierBudgetExpressionsAndRejectsSpecNumbers() {
+        assertThat(NeedsRules.interpret("120~150").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("120-150").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("200 안 넘게").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("150 넘지 않게").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("150전후").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("2백 정도").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("100만원 넘고 150만원 안 넘게").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("100만원대").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("100만원대 초반").budgetWon()).isEqualTo(1_300_000);
+        assertThat(NeedsRules.interpret("100만원대 중반").budgetWon()).isEqualTo(1_600_000);
+        assertThat(NeedsRules.interpret("100만원대 후반").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("150만원대").budgetWon()).isEqualTo(1_600_000);
+        assertThat(NeedsRules.interpret("200대 초반").budgetWon()).isEqualTo(2_300_000);
+        assertThat(NeedsRules.interpret("200 정도").budgetWon()).isEqualTo(2_000_000);
+        assertThat(NeedsRules.interpret("한 150 정도 생각해요").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("180 있어요").budgetWon()).isEqualTo(1_800_000);
+        assertThat(NeedsRules.interpret("백오십 정도").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("만원 단위로 150").budgetWon()).isEqualTo(1_500_000);
+        assertThat(NeedsRules.interpret("가격은 170 선").budgetWon()).isEqualTo(1_700_000);
+
+        for (String sentence : List.of(
+                "밝기는 500 정도", "용량 500 정도", "ultra 7 155h 정도",
+                "갤럭시북 360 있어요", "맥북 128 정도", "100명 정도 앞에서 발표",
+                "하루 200 페이지 정도", "학생 120명 있어요", "키 180 정도",
+                "사진 200장 정도 보정", "영상 100개 정도 편집", "4K 60 정도 뽑기",
+                "집에 모니터 240 있어요", "로아 100 정도 나오면", "주사율 240 정도",
+                "램 64까지", "밝기 400 이상 노트북", "화면 120~150", "무게 1.5 이하")) {
+            assertThat(NeedsRules.interpret(sentence).budgetWon()).as(sentence).isNull();
+        }
     }
 }
