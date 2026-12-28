@@ -72,9 +72,31 @@ class AdminLaptopApiIntegrationTest {
         assertThat(json.get("dropped").isArray()).isTrue();
         assertThat(json.get("downgraded").isArray()).isTrue();
 
+        String customResponse = mvc.perform(post(url).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"예산 100만원 문서 작업\",\"instructions\":\"시험 지시문\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(mapper.readTree(customResponse).at("/current/budgetWon").asInt()).isEqualTo(1_000_000);
+
+        String noCurrentResponse = mvc.perform(post(url).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"예산 100만원 문서 작업\",\"includeCurrent\":false}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode noCurrent = mapper.readTree(noCurrentResponse);
+        assertThat(noCurrent.at("/current").isNull()).isTrue();
+        assertThat(noCurrent.at("/currentMs").asLong()).isZero();
+        assertThat(noCurrent.at("/template/fields").isObject()).isTrue();
+
         String tooLong = "{\"text\":\"" + "가".repeat(501) + "\"}";
         mvc.perform(post(url).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(tooLong))
+                .andExpect(status().isBadRequest());
+        String instructionsTooLong = "{\"text\":\"예산 100만원\",\"instructions\":\""
+                + "가".repeat(8_001) + "\"}";
+        mvc.perform(post(url).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(instructionsTooLong))
                 .andExpect(status().isBadRequest());
         mvc.perform(post(url).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"   \"}"))

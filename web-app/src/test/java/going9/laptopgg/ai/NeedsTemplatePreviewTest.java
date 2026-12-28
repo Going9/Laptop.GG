@@ -427,6 +427,153 @@ class NeedsTemplatePreviewTest {
         assertThat(field(response, "os").source()).isEqualTo("USER_MUST");
     }
 
+    @Test
+    void usesCustomInstructionsForThisPreviewAndKeepsCatalogSuffix() {
+        String currentJson = AiTestSupport.needsJson(
+                1_200_000, "DOCUMENT", "[]", "HOME", null, null, null, null, null);
+        NeedsTemplateDraft templateDraft = new NeedsTemplateDraft(
+                "STUDENT", List.of(), null, List.of(), List.of());
+        String custom = "이번 시험만 쓰는 지시문\n두 번째 줄";
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
+                respond(request, templateDraft, currentJson))) {
+            NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client, CATALOG);
+            NeedsTemplatePreviewResponse response = service.preview("예산 120만원 대학생", custom, true);
+
+            assertThat(fixture.model.calls()).isEqualTo(2);
+            JsonNode templateRequest = MAPPER.readTree(fixture.model.requests().get(1).body());
+            String systemPrompt = templateRequest.at("/messages/0/content").asString();
+            assertThat(systemPrompt).startsWith(custom + "\n");
+            assertThat(systemPrompt)
+                    .contains("\"fields\"", "\"categories\"", "대학생 과제")
+                    .doesNotContain("가장 가까운 카테고리를 고른 다음");
+            JsonNode currentRequest = MAPPER.readTree(fixture.model.requests().get(0).body());
+            assertThat(currentRequest.at("/messages/0/content").asString())
+                    .contains("당신은 노트북 구매 요구사항을 구조화하는 해석기다.")
+                    .doesNotContain(custom);
+            assertThat(response.current()).isNotNull();
+            assertThat(response.currentMs()).isGreaterThanOrEqualTo(0L);
+            assertThat(response.template().category()).isEqualTo("STUDENT");
+        }
+    }
+
+    @Test
+    void skipsCurrentCallWhenIncludeCurrentIsFalse() {
+        NeedsTemplateDraft templateDraft = new NeedsTemplateDraft(
+                "STUDENT", List.of(), null, List.of(), List.of());
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
+                respond(request, templateDraft, AiTestSupport.emptyNeedsJson()))) {
+            NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client, CATALOG);
+            NeedsTemplatePreviewResponse response = service.preview("예산 120만원 대학생", null, false);
+
+            assertThat(fixture.model.calls()).isEqualTo(1);
+            JsonNode requestJson = MAPPER.readTree(fixture.model.requests().get(0).body());
+            assertThat(requestJson.at("/response_format/json_schema/schema/properties").has("category")).isTrue();
+            assertThat(response.current()).isNull();
+            assertThat(response.currentMs()).isZero();
+            assertThat(response.template().category()).isEqualTo("STUDENT");
+            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
+            assertThat(rows).extracting(AiUsageStore.UsageRow::feature).containsExactly("needs_template");
+        }
+    }
+
+    @Test
+    void rejectsInstructionsLongerThanEightThousandCharacters() {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
+                AiTestSupport.chatResponse("{}"))) {
+            NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client, CATALOG);
+            assertThat(org.assertj.core.api.Assertions.assertThatThrownBy(
+                            () -> service.preview("대학생", "가".repeat(8_001), true))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("8000"));
+            assertThat(fixture.model.calls()).isZero();
+        }
+    }
+
+    @Test
+    void splitsMultipleListValuesByCommaAndSlash() {
+        String text = "윈도우 직접 설치, 맥도 좋아요. 삼성/LG. HP,DELL";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("os", "WINDOWS_SELF_INSTALL,MACOS", "MUST",
+                                "윈도우 직접 설치, 맥도 좋아요"),
+                        new NeedsTemplateDraft.ChangeDraft("brandInclude", "SAMSUNG/LG", "MUST", "삼성/LG"),
+                        new NeedsTemplateDraft.ChangeDraft("brandExclude", "HP,DELL", "MUST", "HP,DELL")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat((List<String>) field(response, "os").must())
+                .containsExactlyInAnyOrder("WINDOWS_SELF_INSTALL", "WINDOWS_PREINSTALLED", "MACOS");
+        assertThat((List<String>) field(response, "brandInclude").must())
+                .containsExactly("SAMSUNG", "LG");
+        assertThat((List<String>) field(response, "brandExclude").must())
+                .containsExactly("HP", "DELL");
+    }
+
+    @Test
+    void dropsMeaninglessMinimumValuesIncludingZeroGpuTier() {
+        String text = "용량은 안 따져요. GPU도 상관없어요.";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("storage", "128", "MUST", "용량은 안 따져요"),
+                        new NeedsTemplateDraft.ChangeDraft("gpuTier", "0", "MUST", "GPU도 상관없어요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped())
+                .extracting(NeedsTemplatePreviewResponse.Dropped::field,
+                        NeedsTemplatePreviewResponse.Dropped::reason)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("storage", "MEANINGLESS_VALUE"),
+                        org.assertj.core.groups.Tuple.tuple("gpuTier", "MEANINGLESS_VALUE"));
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(field(response, "storage").must()).isNull();
+        assertThat(field(response, "storage").want()).isNull();
+        assertThat(field(response, "gpuTier").must()).isNull();
+        assertThat(field(response, "gpuTier").want()).isNull();
+    }
+
+    @Test
+    void downgradesGpuTierMustWhenQuoteDoesNotMentionGraphics() {
+        String text = "애프터이펙트로 영상 편집을 해요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("gpuTier", "3", "MUST", "애프터이펙트")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded())
+                .extracting(NeedsTemplatePreviewResponse.Downgraded::field,
+                        NeedsTemplatePreviewResponse.Downgraded::reason)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("gpuTier", "GPU_QUOTE_MISSING"));
+        assertThat(field(response, "gpuTier").must()).isNull();
+        assertThat(field(response, "gpuTier").want()).isEqualTo(3L);
+        assertThat(field(response, "gpuTier").source()).isEqualTo("USER_WANT");
+    }
+
+    @Test
+    void keepsGpuTierMustWhenQuoteNamesGraphicsOrCard() {
+        for (String quote : List.of("그래픽", "외장", "GPU", "RTX 4050")) {
+            String text = "노트북 " + quote + " 좋아요";
+            NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                    null, List.of(), null,
+                    List.of(new NeedsTemplateDraft.ChangeDraft("gpuTier", "3", "MUST", quote)),
+                    List.of());
+            NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+            assertThat(response.dropped()).as(quote).isEmpty();
+            assertThat(response.downgraded()).as(quote).isEmpty();
+            assertThat(number(field(response, "gpuTier").must())).as(quote).isEqualTo(3.0);
+            assertThat(field(response, "gpuTier").want()).as(quote).isNull();
+            assertThat(field(response, "gpuTier").source()).as(quote).isEqualTo("USER_MUST");
+        }
+    }
+
     private static NeedsTemplatePreviewResponse preview(
             String text, NeedsTemplateDraft draft, String currentJson) {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> respond(request, draft, currentJson))) {

@@ -29,6 +29,9 @@ final class NeedsTemplateValidator {
     private static final String GPU_TIER_FIELD = "gpuTier";
     private static final String OS_FIELD = "os";
     private static final Pattern WEIGHT_RANGE_WORD = Pattern.compile("초반|중반|후반|대");
+    private static final Pattern GPU_MENTION = Pattern.compile("그래픽|외장|gpu", Pattern.CASE_INSENSITIVE);
+    private static final String MEANINGLESS_VALUE = "MEANINGLESS_VALUE";
+    private static final String GPU_QUOTE_MISSING = "GPU_QUOTE_MISSING";
 
     private NeedsTemplateValidator() {
     }
@@ -207,6 +210,16 @@ final class NeedsTemplateValidator {
                     continue;
                 }
             }
+            if (field.type() == FieldType.MIN && field.min() != null
+                    && value instanceof Number number && number.doubleValue() <= field.min()) {
+                dropped.add(new Dropped(field.key(), change.value(), change.quote(), MEANINGLESS_VALUE));
+                continue;
+            }
+            if (GPU_TIER_FIELD.equals(field.key()) && "MUST".equals(level)
+                    && !mentionsGpu(change.quote())) {
+                downgraded.add(new Downgraded(field.key(), value, change.quote(), GPU_QUOTE_MISSING));
+                level = "WANT";
+            }
             if (field.quoteNumber() && value instanceof Number number
                     && !quoteMatchesNumber(field, change.quote(), number.doubleValue())) {
                 downgraded.add(new Downgraded(field.key(), value, change.quote(), "QUOTE_NUMBER_MISSING"));
@@ -260,7 +273,7 @@ final class NeedsTemplateValidator {
                 if (field.type() == FieldType.ENUM_LIST) {
                     LinkedHashSet<String> values = new LinkedHashSet<>();
                     for (ValidChange change : fieldChanges) {
-                        values.add(String.valueOf(change.value()));
+                        addListValues(values, change.value());
                     }
                     if (OS_FIELD.equals(field.key())
                             && values.contains(OsChoice.WINDOWS_SELF_INSTALL.name())) {
@@ -292,6 +305,16 @@ final class NeedsTemplateValidator {
                 target.want = want.value();
                 target.source = Source.USER_WANT.name();
             }
+        }
+    }
+
+    private static void addListValues(Set<String> target, Object value) {
+        if (value instanceof List<?> list) {
+            for (Object item : list) {
+                target.add(String.valueOf(item));
+            }
+        } else {
+            target.add(String.valueOf(value));
         }
     }
 
@@ -353,12 +376,29 @@ final class NeedsTemplateValidator {
                 }
                 yield value == Math.rint(value) ? (Object) Long.valueOf((long) value) : (Object) Double.valueOf(value);
             }
-            case ENUM, ENUM_LIST -> {
+            case ENUM -> {
                 String value = raw.trim();
                 if (!field.values().contains(value)) {
                     throw new InvalidValueException("INVALID_VALUE");
                 }
                 yield value;
+            }
+            case ENUM_LIST -> {
+                List<String> values = new ArrayList<>();
+                for (String part : raw.split("[,/]")) {
+                    String value = part.trim();
+                    if (value.isEmpty()) {
+                        continue;
+                    }
+                    if (!field.values().contains(value)) {
+                        throw new InvalidValueException("INVALID_VALUE");
+                    }
+                    values.add(value);
+                }
+                if (values.isEmpty()) {
+                    throw new InvalidValueException("INVALID_VALUE");
+                }
+                yield values.size() == 1 ? values.get(0) : List.copyOf(values);
             }
             case BOOLEAN -> {
                 String value = raw.trim().toLowerCase(Locale.ROOT);
@@ -368,6 +408,16 @@ final class NeedsTemplateValidator {
                 yield Boolean.valueOf(value);
             }
         };
+    }
+
+    private static boolean mentionsGpu(String quote) {
+        if (quote == null || quote.isBlank()) {
+            return false;
+        }
+        if (GPU_MENTION.matcher(quote).find()) {
+            return true;
+        }
+        return Chips.gpuTier(null, null, quote) != null;
     }
 
     private static String quoteError(String quote, String normalizedSentence) {
