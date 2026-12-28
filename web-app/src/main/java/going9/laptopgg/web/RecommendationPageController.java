@@ -74,6 +74,7 @@ public class RecommendationPageController {
         model.put("baseAlso", needs.also());
         model.put("baseBudget", needs.budgetWon() == null ? "" : String.valueOf(needs.budgetWon()));
         model.put("changedFields", String.join(",", queryService.changedFields(needs)));
+        model.put("existingSet", queryService.toQueryParams(needs).getOrDefault("set", List.of()));
         model.put("seo", new CatalogSeo(
                 "Laptop.GG · 노트북 추천",
                 "예산과 하는 일, 휴대 조건을 고르면 조건에 맞는 노트북을 골라 드려요.",

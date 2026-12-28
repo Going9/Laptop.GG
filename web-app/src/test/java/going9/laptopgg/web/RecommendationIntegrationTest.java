@@ -126,6 +126,29 @@ class RecommendationIntegrationTest {
     }
 
     @Test
+    void userConditionSameAsCategoryStaysInUrlAndShowsAsTopCondition() throws Exception {
+        MvcResult redirect = mvc.perform(get("/recommends/result")
+                        .param("purpose", "CODING")
+                        .param("minRam", "32")
+                        .param("budget", "2000000"))
+                .andExpect(status().isSeeOther())
+                .andReturn();
+        String location = redirect.getResponse().getHeader("Location");
+        assertThat(location).contains("category=DEVELOPER", "budget=2000000", "set=ram:WANT:32");
+        MvcResult result = mvc.perform(get(URI.create(location)))
+                .andExpect(status().isOk())
+                .andReturn();
+        RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
+                .getModel().get("result");
+        assertThat(page.errors()).isEmpty();
+        assertThat(page.topConditions()).extracting(chip -> chip.label())
+                .contains("RAM 32GB 이상 되도록");
+        assertThat(page.baseConditions()).extracting(chip -> chip.label())
+                .contains("RAM 16GB 이상 꼭")
+                .allMatch(label -> label.startsWith("CPU ") || !label.startsWith("문서용"));
+    }
+
+    @Test
     void conditionPickerShowsCatalogGroupsAndSubmittedFormPreservesOnlyUserChanges() throws Exception {
         String html = mvc.perform(get("/recommends")
                         .param("category", "COMMUTER")
@@ -139,7 +162,8 @@ class RecommendationIntegrationTest {
                         "name=\"must_brandInclude\"", "value=\"SAMSUNG\"",
                         "data-category-templates=")
                 .doesNotContain("name=\"purpose\"", "name=\"maxWeight\"", "name=\"minRam\"",
-                        "style=\"");
+                        "style=\"")
+                .contains("name=\"existingSet\"", "value=\"weight:MUST:1.3\"");
         MvcResult formRedirect = mvc.perform(get("/recommends/result")
                         .param("baseCategory", "COMMUTER")
                         .param("category", "STUDENT")

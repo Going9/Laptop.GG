@@ -12,6 +12,7 @@
         </div>
         <input type="hidden" name="baseCategory" th:value="${baseCategory}">
         <input type="hidden" name="baseAlso" th:each="value : ${baseAlso}" th:value="${value}">
+        <input type="hidden" name="existingSet" th:each="value : ${existingSet}" th:value="${value}">
         <input type="hidden" name="also" th:each="value : ${needs.also}" th:value="${value}">
 
         <section class="card" id="field-category" tabindex="-1">

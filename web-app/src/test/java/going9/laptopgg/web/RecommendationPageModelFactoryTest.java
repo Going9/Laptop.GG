@@ -109,7 +109,7 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.topConditions()).extracting(ConditionChipView::label)
                 .contains("직장인 사무", "100만원 이하", "1.4kg 이하 되도록");
         assertThat(page.baseConditions()).extracting(ConditionChipView::label)
-                .contains("RAM 16GB 이상 꼭", "문서용 이상 꼭");
+                .contains("RAM 16GB 이상 꼭", "CPU 문서용 이상 꼭");
         assertThat(page.editUrl()).startsWith("/recommends?category=OFFICE").contains("set=weight:WANT:1.4");
         assertThat(page.a().reasons()).extracting(NoteView::code).containsExactly("RAM_OK");
     }

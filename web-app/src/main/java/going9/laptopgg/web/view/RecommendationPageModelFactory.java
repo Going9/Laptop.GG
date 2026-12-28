@@ -346,7 +346,6 @@ public class RecommendationPageModelFactory {
     }
 
     private ConditionViews conditionViews(RecommendationNeeds needs) {
-        NeedsTemplateResult base = needs.baseTemplate(templateCatalog);
         NeedsTemplateResult completed = needs.completedTemplate(templateCatalog);
         String editBase = formUrl(needs);
         List<ConditionChipView> top = new ArrayList<>();
@@ -367,45 +366,61 @@ public class RecommendationPageModelFactory {
             top.add(new ConditionChipView("budget", Labels.wonShort(needs.budgetWon()) + " 이하", null,
                     editBase + "#field-budget", null, false, false));
         }
-        Set<String> changedFields = new LinkedHashSet<>();
-        for (Field field : templateCatalog.fields()) {
-            FieldValue before = base.fields().get(field.key());
-            FieldValue after = completed.fields().get(field.key());
-            if (before == null || after == null) {
+        Set<String> explicitFields = new LinkedHashSet<>();
+        Map<String, Set<String>> explicitLevels = new LinkedHashMap<>();
+        for (NeedsTemplateMerger.Change change : needs.changes()) {
+            if (change == null || change.field() == null || templateCatalog.field(change.field()) == null) {
                 continue;
             }
-            boolean changed = !Objects.equals(before.must(), after.must())
-                    || !Objects.equals(before.want(), after.want());
-            if (!changed) {
-                continue;
-            }
-            changedFields.add(field.key());
-            String removeUrl = resultUrl(needs.withChangesForField(field.key(),
-                    List.of(new NeedsTemplateMerger.Change(field.key(), NeedsTemplateMerger.Change.OFF, null))));
-            if (!Objects.equals(before.must(), after.must()) && after.must() != null) {
-                top.add(chip(field, after.must(), NeedsTemplateMerger.Change.MUST,
-                        editBase + "#field-" + field.key(), removeUrl, false));
-            }
-            if (!Objects.equals(before.want(), after.want()) && after.want() != null) {
-                top.add(chip(field, after.want(), NeedsTemplateMerger.Change.WANT,
-                        editBase + "#field-" + field.key(), removeUrl, false));
+            explicitFields.add(change.field());
+            if (change.value() != null && !NeedsTemplateMerger.Change.OFF.equals(change.level())) {
+                explicitLevels.computeIfAbsent(change.field(), ignored -> new LinkedHashSet<>())
+                        .add(change.level());
             }
         }
         for (Field field : templateCatalog.fields()) {
-            if (changedFields.contains(field.key())) {
-                continue;
-            }
             FieldValue after = completed.fields().get(field.key());
             if (after == null) {
                 continue;
             }
+            String editUrl = editBase + "#field-" + field.key();
+            boolean explicit = explicitFields.contains(field.key());
+            String removeUrl = explicit
+                    ? resultUrl(needs.withChangesForField(field.key(),
+                    List.of(new NeedsTemplateMerger.Change(field.key(), NeedsTemplateMerger.Change.OFF, null))))
+                    : null;
+            if (field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST) {
+                Object value = after.must() != null ? after.must() : after.want();
+                if (value == null) {
+                    continue;
+                }
+                String level = after.must() != null
+                        ? NeedsTemplateMerger.Change.MUST : NeedsTemplateMerger.Change.WANT;
+                if (explicit) {
+                    top.add(chip(field, value, level, editUrl, removeUrl, false));
+                } else {
+                    folded.add(chip(field, value, level, editUrl, null, true));
+                }
+                continue;
+            }
+            Set<String> touched = explicitLevels.getOrDefault(field.key(), Set.of());
             if (after.must() != null) {
-                folded.add(chip(field, after.must(), NeedsTemplateMerger.Change.MUST,
-                        editBase + "#field-" + field.key(), null, true));
+                if (touched.contains(NeedsTemplateMerger.Change.MUST)) {
+                    top.add(chip(field, after.must(), NeedsTemplateMerger.Change.MUST,
+                            editUrl, removeUrl, false));
+                } else {
+                    folded.add(chip(field, after.must(), NeedsTemplateMerger.Change.MUST,
+                            editUrl, null, true));
+                }
             }
             if (after.want() != null) {
-                folded.add(chip(field, after.want(), NeedsTemplateMerger.Change.WANT,
-                        editBase + "#field-" + field.key(), null, true));
+                if (touched.contains(NeedsTemplateMerger.Change.WANT)) {
+                    top.add(chip(field, after.want(), NeedsTemplateMerger.Change.WANT,
+                            editUrl, removeUrl, false));
+                } else {
+                    folded.add(chip(field, after.want(), NeedsTemplateMerger.Change.WANT,
+                            editUrl, null, true));
+                }
             }
         }
         return new ConditionViews(List.copyOf(top), List.copyOf(folded));

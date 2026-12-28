@@ -133,6 +133,18 @@ public class NeedsQueryService {
         }
         RecommendationNeeds baseNeeds = new RecommendationNeeds(baseCategory, baseAlso, budget, List.of());
         NeedsTemplateResult baseTemplate = baseNeeds.baseTemplate(catalog);
+        List<NeedsTemplateMerger.Change> hiddenChanges = new ArrayList<>();
+        LinkedHashSet<String> hiddenErrors = new LinkedHashSet<>();
+        for (String raw : values(params, "existingSet")) {
+            parseSet(raw, hiddenChanges, hiddenErrors);
+        }
+        RecommendationNeeds previousNeeds = new RecommendationNeeds(
+                baseCategory, baseAlso, budget, hiddenChanges);
+        NeedsTemplateResult previousTemplate = previousNeeds.completedTemplate(catalog);
+        LinkedHashMap<String, List<NeedsTemplateMerger.Change>> existingByField = new LinkedHashMap<>();
+        for (NeedsTemplateMerger.Change change : hiddenChanges) {
+            existingByField.computeIfAbsent(change.field(), ignored -> new ArrayList<>()).add(change);
+        }
         List<NeedsTemplateMerger.Change> changes = new ArrayList<>();
         for (Field field : catalog.fields()) {
             NeedsTemplateResult.FieldValue baseValue = baseTemplate.fields().get(field.key());
@@ -159,11 +171,42 @@ public class NeedsQueryService {
                     displayedWant = parseFormValue(field, wantRaw, errors);
                 }
             }
+            List<NeedsTemplateMerger.Change> existing = existingByField.get(field.key());
+            if (existing != null) {
+                NeedsTemplateResult.FieldValue previous = previousTemplate.fields().get(field.key());
+                Object previousMust = previous == null ? null : previous.must();
+                Object previousWant = previous == null ? null : previous.want();
+                if (Objects.equals(previousMust, displayedMust)
+                        && Objects.equals(previousWant, displayedWant)) {
+                    changes.addAll(existing);
+                    continue;
+                }
+            }
             if (Objects.equals(baseMust, displayedMust) && Objects.equals(baseWant, displayedWant)) {
+                if (existing == null) {
+                    continue;
+                }
+                if (displayedMust == null && displayedWant == null) {
+                    changes.add(new NeedsTemplateMerger.Change(field.key(), NeedsTemplateMerger.Change.OFF, null));
+                } else if (field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST) {
+                    changes.add(new NeedsTemplateMerger.Change(
+                            field.key(), NeedsTemplateMerger.Change.MUST, displayedMust));
+                } else if (displayedWant != null) {
+                    changes.add(new NeedsTemplateMerger.Change(
+                            field.key(), NeedsTemplateMerger.Change.WANT, displayedWant));
+                } else {
+                    changes.add(new NeedsTemplateMerger.Change(
+                            field.key(), NeedsTemplateMerger.Change.MUST, displayedMust));
+                }
                 continue;
             }
             if (displayedMust == null && displayedWant == null) {
                 changes.add(new NeedsTemplateMerger.Change(field.key(), NeedsTemplateMerger.Change.OFF, null));
+                continue;
+            }
+            if (field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST) {
+                changes.add(new NeedsTemplateMerger.Change(
+                        field.key(), NeedsTemplateMerger.Change.MUST, displayedMust));
                 continue;
             }
             if (!Objects.equals(baseMust, displayedMust)) {
@@ -192,21 +235,13 @@ public class NeedsQueryService {
     }
 
     public List<String> changedFields(RecommendationNeeds needs) {
-        if (needs == null) {
+        if (needs == null || needs.changes().isEmpty()) {
             return List.of();
         }
-        NeedsTemplateResult base = needs.baseTemplate(catalog);
-        NeedsTemplateResult completed = needs.completedTemplate(catalog);
-        List<String> result = new ArrayList<>();
-        for (Field field : catalog.fields()) {
-            NeedsTemplateResult.FieldValue before = base.fields().get(field.key());
-            NeedsTemplateResult.FieldValue after = completed.fields().get(field.key());
-            if (before == null || after == null) {
-                continue;
-            }
-            if (!Objects.equals(before.must(), after.must())
-                    || !Objects.equals(before.want(), after.want())) {
-                result.add(field.key());
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        for (NeedsTemplateMerger.Change change : needs.changes()) {
+            if (change != null && catalog.field(change.field()) != null) {
+                result.add(change.field());
             }
         }
         return List.copyOf(result);
@@ -353,13 +388,15 @@ public class NeedsQueryService {
         if (budget == null && errors.isEmpty()) {
             errors.add("예산을 입력해 주세요.");
         }
+        boolean carryProvided = hasParam(params, "carry");
         String carryRaw = first(params, "carry");
         if (carryRaw == null) {
             carryRaw = "SOMETIMES";
         }
         String carry = parseEnum(carryRaw, "휴대 빈도", errors);
+        boolean osProvided = params.containsKey("os");
         List<String> osRaw = values(params, "os");
-        if (!hasParam(params, "os")) {
+        if (!osProvided) {
             osRaw = List.of("WINDOWS_PREINSTALLED");
         }
         List<String> os = new ArrayList<>();
@@ -410,10 +447,10 @@ public class NeedsQueryService {
         }
         List<NeedsTemplateMerger.Change> changes = new ArrayList<>();
         if (category != null) {
-            if (carry != null) {
+            if (carryProvided && carry != null) {
                 changes.add(new NeedsTemplateMerger.Change("carry", NeedsTemplateMerger.Change.MUST, carry));
             }
-            if (!os.isEmpty()) {
+            if (osProvided && !os.isEmpty()) {
                 changes.add(new NeedsTemplateMerger.Change("os", NeedsTemplateMerger.Change.MUST, List.copyOf(os)));
             }
         }
@@ -703,44 +740,66 @@ public class NeedsQueryService {
     }
 
     private List<String> setParams(RecommendationNeeds needs) {
-        NeedsTemplateResult base = needs.baseTemplate(catalog);
-        NeedsTemplateResult completed = needs.completedTemplate(catalog);
-        LinkedHashSet<String> orderedKeys = new LinkedHashSet<>();
+        LinkedHashMap<String, List<NeedsTemplateMerger.Change>> grouped = new LinkedHashMap<>();
         for (NeedsTemplateMerger.Change change : needs.changes()) {
-            if (catalog.field(change.field()) != null) {
-                orderedKeys.add(change.field());
+            if (change != null && change.field() != null && catalog.field(change.field()) != null) {
+                grouped.computeIfAbsent(change.field(), ignored -> new ArrayList<>()).add(change);
             }
         }
-        for (Field field : catalog.fields()) {
-            orderedKeys.add(field.key());
-        }
+        NeedsTemplateResult completed = needs.completedTemplate(catalog);
         List<String> sets = new ArrayList<>();
-        for (String key : orderedKeys) {
+        for (Map.Entry<String, List<NeedsTemplateMerger.Change>> entry : grouped.entrySet()) {
+            String key = entry.getKey();
             Field field = catalog.field(key);
-            NeedsTemplateResult.FieldValue before = base.fields().get(key);
+            if (field == null) {
+                continue;
+            }
+            List<NeedsTemplateMerger.Change> fieldChanges = entry.getValue();
+            boolean off = fieldChanges.stream().anyMatch(change -> NeedsTemplateMerger.Change.OFF.equals(change.level()));
             NeedsTemplateResult.FieldValue after = completed.fields().get(key);
-            if (field == null || before == null || after == null) {
+            if (off || after == null || (after.must() == null && after.want() == null)) {
+                sets.add(key + ":OFF");
                 continue;
             }
-            if (Objects.equals(before.must(), after.must()) && Objects.equals(before.want(), after.want())) {
-                continue;
-            }
-            if (after.must() == null && after.want() == null) {
-                sets.add(field.key() + ":OFF");
-                continue;
-            }
-            boolean mustChanged = !Objects.equals(before.must(), after.must());
-            boolean wantChanged = !Objects.equals(before.want(), after.want());
-            if (mustChanged) {
-                sets.add(field.key() + ":MUST:" + (after.must() == null ? "OFF"
-                        : NeedsTemplateNumbers.format(after.must())));
-            }
-            if (after.want() != null) {
-                if (mustChanged || wantChanged) {
-                    sets.add(field.key() + ":WANT:" + NeedsTemplateNumbers.format(after.want()));
+            if (field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST) {
+                NeedsTemplateMerger.Change picked = null;
+                boolean anyMust = false;
+                for (NeedsTemplateMerger.Change change : fieldChanges) {
+                    if (change.value() != null) {
+                        picked = change;
+                        if (NeedsTemplateMerger.Change.MUST.equals(change.level())) {
+                            anyMust = true;
+                        }
+                    }
                 }
-            } else if (wantChanged && !mustChanged && after.must() != null) {
-                sets.add(field.key() + ":MUST:" + NeedsTemplateNumbers.format(after.must()));
+                if (picked == null) {
+                    sets.add(key + ":OFF");
+                } else {
+                    String level = anyMust ? NeedsTemplateMerger.Change.MUST : picked.level();
+                    sets.add(key + ":" + level + ":" + NeedsTemplateNumbers.format(picked.value()));
+                }
+                continue;
+            }
+            NeedsTemplateMerger.Change must = null;
+            NeedsTemplateMerger.Change want = null;
+            boolean mustTouched = false;
+            boolean wantTouched = false;
+            for (NeedsTemplateMerger.Change change : fieldChanges) {
+                if (NeedsTemplateMerger.Change.MUST.equals(change.level())) {
+                    must = change;
+                    mustTouched = true;
+                } else if (NeedsTemplateMerger.Change.WANT.equals(change.level())) {
+                    want = change;
+                    wantTouched = true;
+                }
+            }
+            if (mustTouched) {
+                sets.add(key + ":MUST:" + (must.value() == null ? "OFF"
+                        : NeedsTemplateNumbers.format(must.value())));
+            }
+            if (wantTouched && (want.value() != null || !mustTouched || must.value() == null)) {
+                sets.add(key + ":WANT:" + (want.value() == null ? "OFF"
+                        : NeedsTemplateNumbers.format(want.value())));
             }
         }
         return sets;

@@ -169,7 +169,7 @@ GPU 등급: 0 기본 내장(Intel Graphics, Intel Arc Graphics, Iris Xe, 세부 
 - 완성된 템플릿은 `NeedsTemplateCatalog`의 카테고리 기본값(필수 `must`, 선호 `want`, `carry`, `os`, `asWeight`)에 사용자 변경을 덮어써 만든다. AI 응답을 검증해 합치는 `NeedsTemplateValidator`와 주소·폼의 조건이 같은 `NeedsTemplateMerger`를 쓴다. `also` 카테고리는 `must`/`want`만 더 까다로운 값(MIN은 큰 값, MAX는 작은 값)으로 합치고 `carry`, `os`, `asWeight`는 주 카테고리 값을 쓴다.
 - 완성된 템플릿은 `TemplateNeedsAdapter`가 엔진 `BuyerNeeds`로 옮긴다. 용도는 카테고리 `purpose`, 함께 하는 용도는 `also`의 `purpose`다. 템플릿 `must`는 `required`, 사용자가 말한 `want`는 `preferred`, 카테고리가 정한 `want`는 `categoryPreferred`로 나누고 `asWeight`도 카테고리 값을 넘긴다.
 - 사용자 `MUST`는 그 칸의 카테고리 `must`와 `want`를 모두 바꾸고, `WANT`는 `want`만 바꾼다. `set=field:OFF`는 그 칸의 조건을 모두 끈다. `carry`, `os`, `priority`, 제조사 목록처럼 MUST/WANT 구분이 의미 없는 칸은 값으로만 바꾼다.
-- 주소는 `/recommends/result?category=COMMUTER&also=LIGHT_GAME&budget=1500000&set=weight:MUST:1.3&set=asTier:MUST:2&set=ram:WANT:32` 형식이다. 카테고리 기본값과 같은 칸은 주소에 넣지 않는다.
+- 주소는 `/recommends/result?category=COMMUTER&also=LIGHT_GAME&budget=1500000&set=weight:MUST:1.3&set=asTier:MUST:2&set=ram:WANT:32` 형식이다. 사용자가 말한 값과 AI 해석·예전 주소에서 온 값은 카테고리 기본값과 같아도 `set`으로 남긴다. 조건 고르기 화면에서는 이미 `set`에 있던 칸이거나 카테고리와 다르게 고른 칸만 `set`으로 남긴다.
 - 예전 주소와 `GET /api/recommendations`의 `purpose`, `carry`, `os`, `maxWeight`, `minRam`, `must` 같은 매개변수는 계속 받는다. `DOCUMENT`는 `carry=DAILY`이면 `STUDENT`, 아니면 `OFFICE`이고 `os`가 `MACOS`뿐이면 `MACBOOK`, `CODING`→`DEVELOPER`, `PHOTO_DESIGN`→`PHOTO`, `VIDEO_EDIT`→`VIDEO`, `CAD_3D`→`CAD`로 바꾼다. `carry`와 `os`는 `set`으로 옮기고, 예전 `must`에 없는 제약 칸은 `WANT`로 옮긴다. 화면 주소는 303으로 새 주소로 이동하고 API는 이동 없이 답한다.
 - 도감 상세와 비교 화면도 같은 조건 주소를 받아 새 조건 주소로 링크를 만든다.
 
@@ -177,7 +177,7 @@ GPU 등급: 0 기본 내장(Intel Graphics, Intel Arc Graphics, Iris Xe, 세부 
 
 - `web-app/src/main/resources/going9/laptopgg/ai/needs-template.json`이 필드 22개, 카테고리 11개, 필드별 `label`과 선택지 `options`의 유일한 원본이다. 시작할 때 `NeedsTemplateCatalog`가 읽어 알 수 없는 필드, 범위를 벗어난 값, 잘못된 옵션을 검사하고 잘못이 있으면 기동을 실패한다.
 - AI에 보내는 필드 설명과 카테고리 목록에는 `label`과 `options`를 넣지 않는다. 화면의 칸 이름·선택지 문구는 이 파일에서 가져온다.
-- 화면에서 방문자에게는 `티어`, `등급` 같은 내부 용어를 쓰지 않는다. CPU는 「문서용 이상, 무난한 성능 이상, 빠른 성능 이상, 최상급」, 그래픽은 「좋은 내장 그래픽 이상, RTX 3050급 이상, RTX 4050·5050급 이상, RTX 5060급 이상, RTX 5070급 이상, RTX 5080급 이상」처럼 쓴다. AS가 3인 제조사를 나쁘게 말하는 문구도 넣지 않는다.
+- 화면에서 방문자에게는 `티어`, `등급` 같은 내부 용어를 쓰지 않는다. 조건 표시의 CPU는 「CPU 문서용 이상, CPU 무난한 성능 이상, CPU 빠른 성능 이상, CPU 최상급」, 그래픽은 「좋은 내장 그래픽 이상, RTX 3050급 이상, RTX 4050·5050급 이상, RTX 5060급 이상, RTX 5070급 이상, RTX 5080급 이상」처럼 쓴다. AS가 3인 제조사를 나쁘게 말하는 문구도 넣지 않는다.
 
 ### AI 호출
 
@@ -190,7 +190,7 @@ GPU 등급: 0 기본 내장(Intel Graphics, Intel Arc Graphics, Iris Xe, 세부 
 
 ### 화면 흐름
 
-- 홈은 예시 문장 버튼 없이 입력 칸 안내문과 카테고리 11개, 「직접 고를게요」를 보여 준다. 카테고리 시작 가격은 그 카테고리의 꼭 조건과 기본 운영체제에 맞는 추천 가능 제품의 가장 낮은 총비용을 만원 단위로 올린 값이며 10분 동안 저장한다. 맞는 제품이 없으면 가격 줄을 비운다. 홈과 결과 화면은 새 DB 조회를 더하지 않는다.
+- 홈은 예시 문장 버튼 없이 입력 칸 안내문과 카테고리 11개, 「직접 고를게요」를 보여 준다. 카테고리 시작 가격은 추천 엔진으로 그 카테고리의 기본 템플릿과 용도 판정을 포함한 후보를 뽑아 가장 낮은 총비용을 만원 단위로 올린 값이며 10분 동안 저장한다. 맞는 제품이 없으면 가격 줄을 비운다. 모든 카테고리에서 시작 가격을 예산으로 넣으면 엔진이 추천을 내는지 시험으로 확인한다. 홈과 결과 화면은 새 DB 조회를 더하지 않는다.
 - 카테고리를 누르면 예산 질문 카드로 간다. 질문 카드는 카테고리(없을 때)와 예산만 묻고, 예산 보기는 시작 가격을 10만원 단위로 올린 값부터 +30, +60, +100만원과 직접 입력이다. 카테고리와 예산이 모이면 `/recommends/result`로 이동한다.
 - 문장을 보내면 `POST /recommends/interpret`이 새 템플릿 방식으로 해석한다. 카테고리와 예산이 모두 있으면 결과로, 없으면 `/recommends/ask`로 간다.
 - `/recommends` 조건 고르기 화면은 카테고리·예산·들고 다니기·운영체제와 휴대·성능·화면·제조사 묶음이다. 자바스크립트 없이도 제출할 수 있고, 카테고리를 바꾸면 사용자가 바꾼 칸은 두고 나머지 칸을 새 카테고리 기본값으로 바꾼다. 주소로 들어온 값이 선택지에 없으면 선택지를 더한다.

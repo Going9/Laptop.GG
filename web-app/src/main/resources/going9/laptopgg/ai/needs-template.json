@@ -112,27 +112,27 @@
         {
           "value": "1",
           "label": "입문",
-          "condition": "입문"
+          "condition": "CPU 입문"
         },
         {
           "value": "2",
           "label": "문서용 이상",
-          "condition": "문서용 이상"
+          "condition": "CPU 문서용 이상"
         },
         {
           "value": "3",
           "label": "무난한 성능 이상",
-          "condition": "무난한 성능 이상"
+          "condition": "CPU 무난한 성능 이상"
         },
         {
           "value": "4",
           "label": "빠른 성능 이상",
-          "condition": "빠른 성능 이상"
+          "condition": "CPU 빠른 성능 이상"
         },
         {
           "value": "5",
           "label": "최상급",
-          "condition": "최상급"
+          "condition": "CPU 최상급"
         }
       ]
     },

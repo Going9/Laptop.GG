@@ -31,8 +31,43 @@ class NeedsQueryServiceTest {
                 "OFFICE", List.of(), 1_500_000,
                 List.of(new NeedsTemplateMerger.Change("ram", "MUST", 16L),
                         new NeedsTemplateMerger.Change("carry", "MUST", "SOMETIMES")));
-        assertThat(service.toQueryParams(sameAsCategory))
-                .containsOnlyKeys("category", "budget");
+        assertThat(service.toQueryParams(sameAsCategory).get("set"))
+                .containsExactly("ram:MUST:16", "carry:MUST:SOMETIMES");
+    }
+
+    @Test
+    void legacyCodingAndMinRamKeepsUserWantEvenWhenCategoryAlsoWants32() {
+        NeedsParseResult legacy = service.parse(Map.of(
+                "budget", List.of("2000000"),
+                "purpose", List.of("CODING"),
+                "minRam", List.of("32")), true);
+        assertThat(legacy.valid()).isTrue();
+        String url = ConditionUrls.withConditions("/recommends/result", service.toQueryParams(legacy.needs()));
+        assertThat(url).contains("category=DEVELOPER", "budget=2000000", "set=ram:WANT:32")
+                .doesNotContain("carry", "os=", "minRam=");
+    }
+
+    @Test
+    void formKeepsExistingSameAsCategoryFieldExplicitSet() {
+        var params = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        params.add("baseCategory", "DEVELOPER");
+        params.add("category", "DEVELOPER");
+        params.add("budget", "200");
+        params.add("existingSet", "ram:WANT:32");
+        params.add("must_carry", "SOMETIMES");
+        params.add("must_os", "WINDOWS_PREINSTALLED");
+        params.add("must_cpuTier", "2");
+        params.add("want_cpuTier", "3");
+        params.add("must_ram", "16");
+        params.add("want_ram", "32");
+        params.add("want_storage", "1024");
+        params.add("want_asTier", "2");
+        NeedsParseResult parsed = service.parseForm(params);
+        assertThat(parsed.valid()).isTrue();
+        assertThat(parsed.needs().changes())
+                .anyMatch(change -> change.field().equals("ram")
+                        && change.level().equals("WANT") && java.util.Objects.equals(change.value(), 32L));
+        assertThat(service.toQueryParams(parsed.needs()).get("set")).contains("ram:WANT:32");
     }
 
     @Test
@@ -75,7 +110,8 @@ class NeedsQueryServiceTest {
         Map<String, List<String>> params = service.toQueryParams(needs);
         assertThat(ConditionUrls.withConditions("/recommends/result", params))
                 .contains("category=STUDENT", "also=VIDEO", "budget=1200000")
-                .contains("set=weight:MUST:1.3", "set=ram:MUST:16", "set=storage:WANT:512")
-                .doesNotContain("purpose=", "carry=", "os=", "maxWeight=", "minRam=", "must=");
+                .contains("set=weight:MUST:1.3", "set=ram:MUST:16", "set=storage:WANT:512",
+                        "set=carry:MUST:DAILY", "set=os:MUST:WINDOWS_PREINSTALLED")
+                .doesNotContain("purpose=", "maxWeight=", "minRam=", "must=");
     }
 }
