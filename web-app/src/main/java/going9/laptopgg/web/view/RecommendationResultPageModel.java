@@ -1,13 +1,17 @@
 package going9.laptopgg.web.view;
 
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.advice.RecommendationNeeds;
 
 import java.util.List;
 
 public record RecommendationResultPageModel(
-        NeedsForm form,
+        RecommendationNeeds needs,
         String conditionLine,
         String editUrl,
+        List<ConditionChipView> topConditions,
+        List<ConditionChipView> baseConditions,
+        int baseConditionCount,
+        String unmatchedMessage,
         String trackingPurpose,
         Integer trackingBudgetWon,
         String trackingCarry,

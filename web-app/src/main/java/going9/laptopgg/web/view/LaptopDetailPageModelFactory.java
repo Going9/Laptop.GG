@@ -1,6 +1,7 @@
 package going9.laptopgg.web.view;
 
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.advice.NeedsQueryService;
+import going9.laptopgg.advice.RecommendationNeeds;
 import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDetailPageData;
 import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
@@ -16,13 +17,20 @@ import java.util.List;
 
 @Component
 public class LaptopDetailPageModelFactory {
+    private final NeedsQueryService queryService;
+
+    public LaptopDetailPageModelFactory(NeedsQueryService queryService) {
+        this.queryService = queryService;
+    }
+
     public LaptopDetailPageModel create(Long laptopId, LaptopDetailPageData data,
                                         List<CommentModels.CommentResult> comments) {
         return create(laptopId, data, comments, null);
     }
 
     public LaptopDetailPageModel create(Long laptopId, LaptopDetailPageData data,
-                                        List<CommentModels.CommentResult> comments, NeedsForm conditions) {
+                                        List<CommentModels.CommentResult> comments,
+                                        RecommendationNeeds conditions) {
         LaptopDetail detail = data.detail();
         List<PurposeFitView> fits = new ArrayList<>();
         List<PurposeFitView> recommended = new ArrayList<>();
@@ -77,8 +85,8 @@ public class LaptopDetailPageModelFactory {
                 List.copyOf(cautions),
                 purchasable,
                 unavailableReason,
-                conditions == null ? "/recommends" : ConditionUrls.withConditions("/recommends", conditions),
-                conditions == null ? null : ConditionUrls.withConditions("/recommends/result", conditions),
+                conditions == null ? "/recommends" : ConditionUrls.withConditions("/recommends", queryService.toQueryParams(conditions)),
+                conditions == null ? null : ConditionUrls.withConditions("/recommends/result", queryService.toQueryParams(conditions)),
                 LaptopDisplayTextPolicy.needsSeparateWindowsCost(detail.os()));
     }
 }

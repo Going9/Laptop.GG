@@ -1,6 +1,8 @@
 package going9.laptopgg.web;
 
 import going9.laptopgg.advice.AdviceService;
+import going9.laptopgg.advice.NeedsParseResult;
+import going9.laptopgg.advice.NeedsQueryService;
 import going9.laptopgg.catalog.InvalidCommandException;
 import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
 import going9.laptopgg.catalog.PublicCatalog;
@@ -11,6 +13,7 @@ import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.recommendation.RecommendationEngine;
 import going9.laptopgg.web.view.ComparePageModel;
+import going9.laptopgg.web.view.ConditionUrls;
 import going9.laptopgg.web.view.ComparePageModel.Standing;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Controller;
@@ -33,13 +36,15 @@ public class ComparePageController {
     private final PublicCatalog catalog;
     private final InsightRecorder insights;
     private final RecommendationEngine engine;
+    private final NeedsQueryService queryService;
 
     public ComparePageController(AdviceService advice, PublicCatalog catalog, InsightRecorder insights,
-                                 RecommendationEngine engine) {
+                                 RecommendationEngine engine, NeedsQueryService queryService) {
         this.advice = advice;
         this.catalog = catalog;
         this.insights = insights;
         this.engine = engine;
+        this.queryService = queryService;
     }
 
     @GetMapping("/compare")
@@ -52,8 +57,9 @@ public class ComparePageController {
             baseId = offers.get(0).id();
             List<Long> offerIds = offers.stream().map(LaptopOffer::id).toList();
             Map<Long, PublicCatalogCard> cards = catalog.cardsByIds(offerIds);
+            Map<String, List<String>> conditionQuery = conditionQuery(request);
             List<ComparePageModel.CompareProductView> products = offers.stream()
-                    .map(offer -> product(offer, cards.get(offer.id())))
+                    .map(offer -> product(offer, cards.get(offer.id()), conditionQuery))
                     .toList();
             Map<String, List<Standing>> standings = CompareRatings.evaluate(offers, engine);
             page = new ComparePageModel(products, rows(offers, standings), List.of());
@@ -72,7 +78,19 @@ public class ComparePageController {
         return "compare";
     }
 
-    private ComparePageModel.CompareProductView product(LaptopOffer offer, PublicCatalogCard card) {
+    private Map<String, List<String>> conditionQuery(HttpServletRequest request) {
+        if (!queryService.hasConditionParams(request)) {
+            return Map.of();
+        }
+        NeedsParseResult parsed = queryService.parse(request, true);
+        return parsed.valid() ? queryService.toQueryParams(parsed.needs()) : Map.of();
+    }
+
+    private ComparePageModel.CompareProductView product(
+            LaptopOffer offer, PublicCatalogCard card, Map<String, List<String>> conditionQuery) {
+        String detailUrl = conditionQuery.isEmpty()
+                ? "/laptops/" + offer.id()
+                : ConditionUrls.withConditions("/laptops/" + offer.id(), conditionQuery);
         return new ComparePageModel.CompareProductView(
                 offer.id(),
                 displayName(offer),
@@ -81,7 +99,7 @@ public class ComparePageController {
                 card == null ? null : card.imageUrl(),
                 LaptopDisplayTextPolicy.needsSeparateWindowsCost(offer.os()),
                 advice.eligible(offer) ? offer.affiliateUrl() : null,
-                "/laptops/" + offer.id());
+                detailUrl);
     }
 
     private static String displayName(LaptopOffer offer) {

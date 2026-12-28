@@ -17,7 +17,9 @@ test.beforeEach(async ({ context }) => {
 const publicScreens = [
   ['home', '/', 200],
   ['recommend-form', '/recommends', 200],
-  ['recommend-result', '/recommends/result?budget=150&purpose=DOCUMENT&carry=SOMETIMES&os=WINDOWS_PREINSTALLED', 200],
+  ['recommend-ask', '/recommends/ask?category=STUDENT', 200],
+  ['recommend-result', '/recommends/result?category=COMMUTER&budget=1500000&set=weight:MUST:1.3', 200],
+  ['recommend-empty', '/recommends/result?category=OFFICE&budget=100000', 200],
   ['catalog', '/laptops', 200],
   ['detail', '/laptops/29', 200],
   ['compare', '/compare?ids=4&ids=5', 200],

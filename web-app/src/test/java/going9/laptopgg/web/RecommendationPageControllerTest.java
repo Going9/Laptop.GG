@@ -1,8 +1,12 @@
 package going9.laptopgg.web;
 
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.advice.CategoryPriceService;
+import going9.laptopgg.advice.NeedsQueryService;
+import going9.laptopgg.advice.RecommendationNeeds;
+import going9.laptopgg.ai.NeedsTemplateCatalog;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
+import going9.laptopgg.web.view.RecommendationCardPageModel;
 import going9.laptopgg.web.view.RecommendationFormPageModel;
 import going9.laptopgg.web.view.RecommendationPageModelFactory;
 import going9.laptopgg.web.view.RecommendationResultPageModel;
@@ -10,139 +14,120 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.view.RedirectView;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class RecommendationPageControllerTest {
+    private final NeedsTemplateCatalog catalog = new NeedsTemplateCatalog();
+    private final NeedsQueryService queryService = new NeedsQueryService(catalog);
     private final RecommendationPageModelFactory factory = mock(RecommendationPageModelFactory.class);
     private final InsightRecorder insights = mock(InsightRecorder.class);
-    private final RecommendationPageController controller = new RecommendationPageController(factory, insights);
+    private final CategoryPriceService priceService = mock(CategoryPriceService.class);
+    private final UnmatchedCookieService cookies = new UnmatchedCookieService();
+    private final RecommendationPageController controller = new RecommendationPageController(
+            factory, insights, queryService, catalog, priceService, cookies);
 
     @Test
-    void recommendationFormKeepsExpectedModelAttributes() {
-        RecommendationFormPageModel formPage = new RecommendationFormPageModel(
-                List.of(), List.of(), List.of(), List.of(), List.of(100));
-        when(factory.formPage()).thenReturn(formPage);
-        ExtendedModelMap model = new ExtendedModelMap();
-        NeedsForm needsForm = new NeedsForm();
+    void questionCardAsksCategoryWhenMissingAndProvidesCatalogChoices() {
+        when(priceService.budgetPresets(any())).thenReturn(List.of());
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        ModelAndView mav = controller.showQuestionCard(request);
 
-        String viewName = controller.showRecommendationForm(model, needsForm, null, null);
-
-        assertThat(viewName).isEqualTo("recommendation-form");
-        assertThat(model.get("fab")).isNull();
-        assertThat(model.get("seo")).isNotNull();
-        assertThat(model.get("needsForm")).isSameAs(needsForm);
-        assertThat(model.get("formPage")).isSameAs(formPage);
-        assertThat(model.get("noindex")).isEqualTo(false);
-        assertThat(model.get("fromText")).isEqualTo(false);
-        assertThat(model.get("asked")).isEqualTo(List.of());
+        RecommendationCardPageModel card = (RecommendationCardPageModel) mav.getModel().get("card");
+        assertThat(card.question()).isEqualTo("CATEGORY");
+        assertThat(card.field()).isEqualTo("category");
+        assertThat(card.choices()).hasSize(11);
+        assertThat(mav.getModel().get("noindex")).isEqualTo(true);
     }
 
     @Test
-    void formFromTextShowsSummaryAskMarkersAndFirstFocusLink() {
-        when(factory.formPage()).thenReturn(new RecommendationFormPageModel(
-                List.of(), List.of(), List.of(), List.of(), List.of(100)));
-        NeedsForm form = new NeedsForm();
-        form.setBudget("");
-        form.setPurpose("DOCUMENT");
-        form.setCarry("");
-        ExtendedModelMap model = new ExtendedModelMap();
+    void questionCardAsksBudgetFromCategoryStartPriceAndRedirectsWhenBothPresent() {
+        when(priceService.budgetPresets("COMMUTER")).thenReturn(
+                List.of(1_100_000, 1_400_000, 1_700_000, 2_100_000));
+        MockHttpServletRequest askBudget = new MockHttpServletRequest();
+        askBudget.setParameter("category", "COMMUTER");
+        ModelAndView budget = controller.showQuestionCard(askBudget);
+        RecommendationCardPageModel card = (RecommendationCardPageModel) budget.getModel().get("card");
+        assertThat(card.question()).isEqualTo("BUDGET");
+        assertThat(card.choices()).extracting(RecommendationCardPageModel.Choice::label)
+                .containsExactly("110만원", "140만원", "170만원", "210만원");
+        assertThat(card.budgetInput()).isTrue();
 
-        controller.showRecommendationForm(model, form, "text", List.of("OS", "BUDGET", "CARRY"));
-
-        assertThat(model.get("fromText")).isEqualTo(true);
-        assertThat(model.get("asked")).isEqualTo(List.of("CARRY", "BUDGET", "OS"));
-        assertThat(model.get("firstAskAnchorId")).isEqualTo("field-carry");
-        assertThat(model.get("firstAskLabel")).isEqualTo("들고 다니는 빈도부터 알려 주세요");
-        assertThat(String.valueOf(model.get("interpretSummary"))).contains("문서·강의");
+        MockHttpServletRequest complete = new MockHttpServletRequest();
+        complete.setParameter("category", "COMMUTER");
+        complete.setParameter("budget", "1500000");
+        complete.setParameter("set", "weight:MUST:1.3");
+        ModelAndView redirect = controller.showQuestionCard(complete);
+        assertThat(redirect.getView()).isInstanceOf(RedirectView.class);
+        String location = ((RedirectView) redirect.getView()).getUrl();
+        assertThat(location).startsWith("/recommends/result?")
+                .contains("category=COMMUTER", "budget=1500000", "set=weight:MUST:1.3");
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void askedQuestionsAndSummaryFollowPurposeCarryBudgetOsOrder() {
-        when(factory.formPage()).thenReturn(new RecommendationFormPageModel(
-                List.of(), List.of(), List.of(), List.of(), List.of(100)));
-        NeedsForm form = new NeedsForm();
-        form.setBudget("120");
-        form.setPurpose("DOCUMENT");
-        form.setCarry("DAILY");
-        form.setOs(List.of("MACOS"));
-        ExtendedModelMap allAsked = new ExtendedModelMap();
-
-        controller.showRecommendationForm(allAsked, form, "text", List.of("OS", "BUDGET", "CARRY", "PURPOSE"));
-
-        assertThat(allAsked.get("asked")).isEqualTo(List.of("PURPOSE", "CARRY", "BUDGET", "OS"));
-        assertThat(allAsked.get("firstAskAnchorId")).isEqualTo("field-purpose");
-        assertThat(allAsked.get("firstAskLabel")).isEqualTo("주로 하는 일부터 알려 주세요");
-
-        ExtendedModelMap summary = new ExtendedModelMap();
-        controller.showRecommendationForm(summary, form, "text", List.of());
-        assertThat((List<String>) summary.get("interpretSummary"))
-                .containsExactly("문서·강의", "매일 휴대", "최대 120만원", "맥북도 괜찮아요");
+    void failedInterpretCardShowsNotice() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter("failed", "interpret");
+        ModelAndView mav = controller.showQuestionCard(request);
+        assertThat(mav.getModel().get("notice")).isEqualTo("문장을 읽지 못했어요. 쓰는 일을 골라 주세요.");
     }
 
     @Test
-    void resultPageUsesNoindexAndFactoryModel() {
-        NeedsForm needsForm = new NeedsForm();
-        RecommendationResultPageModel result = new RecommendationResultPageModel(
-                needsForm, "문서·강의 · 가끔 휴대 · 150만원 · 윈도우",
-                "/recommends?budget=150", "DOCUMENT", 1_500_000, "SOMETIMES", "WINDOWS_PREINSTALLED",
-                null, null, null, null, null, List.of(), List.of(), List.of(), null, List.of(), List.of(), List.of());
-        when(factory.resultPage(needsForm)).thenReturn(result);
-        ExtendedModelMap model = new ExtendedModelMap();
-
-        String viewName = controller.showRecommendationResult(model, needsForm, new MockHttpServletRequest());
-
-        assertThat(viewName).isEqualTo("recommendation-result");
-        assertThat(model.get("result")).isSameAs(result);
-        assertThat(model.get("needsForm")).isSameAs(needsForm);
-        assertThat(model.get("noindex")).isEqualTo(true);
-        verify(insights).record(eq(InsightEvent.RESULT_EMPTY), eq(""), isNull(), any());
+    void resultPageUsesNoindexFactoryModelAndClearsUnmatchedCookie() {
+        when(factory.resultPage(any(), anyList(), anyList())).thenReturn(new RecommendationResultPageModel(
+                RecommendationNeeds.empty(), null, "/recommends?category=COMMUTER", List.of(), List.of(), 0,
+                null, null, null, null, null, null, null, null, null, null, List.of(), List.of(),
+                List.of(), null, List.of(), List.of(), List.of()));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter("category", "COMMUTER");
+        request.setParameter("budget", "1500000");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        ModelAndView mav = controller.showRecommendationResult(request, response);
+        assertThat(mav.getViewName()).isEqualTo("recommendation-result");
+        assertThat(mav.getModel().get("noindex")).isEqualTo(true);
+        assertThat(mav.getModel().get("result")).isNotNull();
     }
 
     @Test
-    void resultPageRecordsGeneralUserAgentButNotBot() {
-        NeedsForm needsForm = new NeedsForm();
-        RecommendationResultPageModel result = new RecommendationResultPageModel(
-                needsForm, "문서·강의 · 가끔 휴대 · 150만원 · 윈도우",
-                "/recommends?budget=150", "DOCUMENT", 1_500_000, "SOMETIMES", "WINDOWS_PREINSTALLED",
-                null, null, null, null, null, List.of(), List.of(), List.of(), null, List.of(), List.of(), List.of());
-        when(factory.resultPage(needsForm)).thenReturn(result);
-        MockHttpServletRequest browser = new MockHttpServletRequest();
-        browser.addHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64)");
-        MockHttpServletRequest bot = new MockHttpServletRequest();
-        bot.addHeader("User-Agent", "Googlebot/2.1 (+http://www.google.com/bot.html)");
-
-        assertThat(controller.showRecommendationResult(new ExtendedModelMap(), needsForm, browser))
-                .isEqualTo("recommendation-result");
-        assertThat(controller.showRecommendationResult(new ExtendedModelMap(), needsForm, bot))
-                .isEqualTo("recommendation-result");
-
-        verify(insights, times(1)).record(eq(InsightEvent.RESULT_EMPTY), eq(""), isNull(), any());
+    void legacyResultUrlRedirects303ToNewConditionAddress() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter("budget", "950000");
+        request.setParameter("purpose", "DOCUMENT");
+        request.setParameter("carry", "HOME");
+        request.setParameter("os", "WINDOWS_PREINSTALLED");
+        ModelAndView mav = controller.showRecommendationResult(request, new MockHttpServletResponse());
+        assertThat(mav.getView()).isInstanceOf(RedirectView.class);
+        String location = ((RedirectView) mav.getView()).getUrl();
+        assertThat(location).startsWith("/recommends/result?")
+                .contains("category=OFFICE", "budget=950000")
+                .doesNotContain("purpose=", "carry=", "os=");
     }
 
     @Test
-    void legacyPostRedirectsWith303ToShareableResultUrl() {
+    void legacyPostRedirects303ToCanonicalResultUrl() {
         LinkedMultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("budget", "950000");
         params.add("useCase", "OFFICE_STUDY");
         params.add("screenSizes", "14");
-
         ResponseEntity<Void> response = controller.legacyRecommendationSubmit(params);
-
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SEE_OTHER);
-        assertThat(response.getHeaders().getLocation()).hasToString(
-                "/recommends/result?budget=950000&useCase=OFFICE_STUDY&screenSizes=14");
+        assertThat(response.getHeaders().getLocation().toString())
+                .startsWith("/recommends/result?")
+                .contains("category=OFFICE", "budget=950000", "set=screenMin:MUST:14", "set=screenMax:MUST:14")
+                .doesNotContain("useCase");
     }
 }

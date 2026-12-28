@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Laptop.GG · 나에게 맞는 노트북 추천')}"></head>
-<body class="stage">
+<body class="stage home-page">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 <main id="main-content" tabindex="-1">
     <section class="stage-band">
@@ -13,18 +13,13 @@
                     <p th:if="${interpretError != null}" class="form-error" role="alert" th:text="${interpretError}">할 말을 적어 주세요.</p>
                     <label class="sr-only" for="needs-text">원하는 노트북</label>
                     <textarea id="needs-text" name="text" maxlength="500" required
-                              placeholder="원하는 노트북을 적어 주세요"
+                              placeholder="예) 개발자예요. 램 32GB에 1.5kg 이하, 예산은 180만원이에요"
                               th:text="${interpretText}"></textarea>
                     <div class="composer-bar">
-                        <a class="button" href="/recommends">직접 고를게요</a>
+                        <span></span>
                         <button type="submit" class="button button-primary home-submit">노트북 추천 받기</button>
                     </div>
                 </form>
-                <div class="examples" aria-label="예시 문장" data-examples>
-                    <button type="button" class="pill" th:each="example : ${examplePrompts}"
-                            th:attr="data-example-text=${example.text}" aria-controls="needs-text" hidden
-                            th:text="${example.label}">100만원 대학생</button>
-                </div>
             </div>
 
             <p class="sr-only" role="status" aria-live="polite" data-interpret-status></p>
@@ -40,6 +35,39 @@
     </section>
 
     <div class="band">
+        <section class="cats" aria-labelledby="cat-t">
+            <h2 id="cat-t">쓰는 일로 바로 고르기</h2>
+            <ul>
+                <li th:each="category : ${categories}">
+                    <a class="cat" th:href="@{/recommends/ask(category=${category.id})}">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" th:switch="${category.id}">
+                            <th:block th:case="'STUDENT'"><path d="M3 9.5 12 5l9 4.5-9 4.500z"/><path d="M7 12v4.500c1.500 1.200 3.200 1.800 5 1.800s3.500-.6 5-1.800V12"/></th:block>
+                            <th:block th:case="'OFFICE'"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></th:block>
+                            <th:block th:case="'COMMUTER'"><rect x="4" y="8" width="16" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 13h16"/></th:block>
+                            <th:block th:case="'PARENTS'"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M10 20v-5h4v5"/></th:block>
+                            <th:block th:case="'DEVELOPER'"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.500 6l-3 12"/></th:block>
+                            <th:block th:case="'PHOTO'"><rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.200"/><path d="M8 7l1.500-2.500h5L16 7"/></th:block>
+                            <th:block th:case="'VIDEO'"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10.500 9.500 4 2.500-4 2.500z"/></th:block>
+                            <th:block th:case="'LIGHT_GAME'"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 10.500v3M6.500 12h3M15.500 11h.01M17.500 13h.01"/></th:block>
+                            <th:block th:case="'HEAVY_GAME'"><path d="M13 3 5 13.500h6L10 21l8-10.500h-6z"/></th:block>
+                            <th:block th:case="'CAD'"><path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/></th:block>
+                            <th:block th:case="'MACBOOK'"><rect x="5" y="5" width="14" height="10" rx="1.500"/><path d="M2.500 18.500h19"/></th:block>
+                        </svg>
+                        <span>
+                            <strong th:text="${category.name}">대학생 과제</strong>
+                            <small th:if="${category.startPriceLabel != null}" th:text="${category.startPriceLabel}">87만원부터</small>
+                        </span>
+                    </a>
+                </li>
+                <li>
+                    <a class="cat" href="/recommends">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h2M10 12h10M4 17h8M16 17h4"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg>
+                        <span><strong>직접 고를게요</strong><small>모든 조건</small></span>
+                    </a>
+                </li>
+            </ul>
+        </section>
+
         <section class="seen" aria-labelledby="home-check-title">
             <h2 id="home-check-title">이미 봐 둔 노트북이 있나요?</h2>
             <form method="get" action="/laptops" class="inline-form">

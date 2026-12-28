@@ -64,8 +64,9 @@ class AdminLaptopApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode json = mapper.readTree(response);
-        assertThat(json.at("/current/budgetWon").asInt()).isEqualTo(1_000_000);
-        assertThat(json.at("/currentMs").isIntegralNumber()).isTrue();
+        assertThat(json.has("current")).isFalse();
+        assertThat(json.has("currentMs")).isFalse();
+        assertThat(json.has("raw")).isTrue();
         assertThat(json.at("/template/fields").isObject()).isTrue();
         assertThat(json.at("/template/category").isNull()).isTrue();
         assertThat(json.at("/templateMs").isIntegralNumber()).isTrue();

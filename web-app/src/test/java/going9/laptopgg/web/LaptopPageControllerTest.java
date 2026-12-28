@@ -1,6 +1,7 @@
 package going9.laptopgg.web;
 
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.advice.NeedsQueryService;
+import going9.laptopgg.ai.NeedsTemplateCatalog;
 import going9.laptopgg.catalog.DisplayColor;
 import going9.laptopgg.catalog.LaptopDetail;
 import going9.laptopgg.catalog.LaptopDetailPageData;
@@ -27,8 +28,9 @@ class LaptopPageControllerTest {
     private final LaptopDetailService detailService = mock(LaptopDetailService.class);
     private final CommentService commentService = mock(CommentService.class);
     private final InsightRecorder insights = mock(InsightRecorder.class);
+    private final NeedsQueryService queryService = new NeedsQueryService(new NeedsTemplateCatalog());
     private final LaptopPageController controller = new LaptopPageController(
-            detailService, commentService, new LaptopDetailPageModelFactory(), insights);
+            detailService, commentService, new LaptopDetailPageModelFactory(queryService), insights, queryService);
 
     @Test
     void laptopDetailDelegatesToServicesAndKeepsModelAttributes() {
@@ -42,7 +44,7 @@ class LaptopPageControllerTest {
         ExtendedModelMap model = new ExtendedModelMap();
 
         String viewName = controller.showLaptopDetail(
-                10L, new NeedsForm(), model, new MockHttpServletRequest());
+                10L, model, new MockHttpServletRequest());
 
         assertThat(viewName).isEqualTo("laptop-detail");
         LaptopDetailPageModel page = (LaptopDetailPageModel) model.get("laptopPage");

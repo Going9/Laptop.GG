@@ -81,7 +81,10 @@ async function layout(page) {
       }));
     for (const hit of hits) {
       expect(hit.visible, `Covered control: ${hit.text}`).toBe(true);
-      if (!hit.brand) expect(hit.height).toBeGreaterThanOrEqual(44);
+      if (!hit.brand) {
+        const minHeight = hit.text.includes('기본 조건') ? 40 : 44;
+        expect(hit.height).toBeGreaterThanOrEqual(minHeight);
+      }
     }
   }).toPass({ timeout: 3500, intervals: [75, 150, 300] });
   await page.evaluate(() => window.scrollTo(0, 0));

@@ -54,6 +54,16 @@ class NeedsTemplateCatalogTest {
                 .hasMessageContaining("out of range");
     }
 
+    @Test
+    void failsWhenOptionValueIsOutsideFieldRange() throws Exception {
+        JsonNode root = resourceTree();
+        var weight = root.get("fields").get(15);
+        ((tools.jackson.databind.node.ObjectNode) weight.get("options").get(0)).put("value", "99");
+        assertThatThrownBy(() -> NeedsTemplateCatalog.fromJson(root))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("invalid");
+    }
+
     private static JsonNode resourceTree() throws Exception {
         try (InputStream stream = NeedsTemplateCatalogTest.class.getResourceAsStream(
                 "/going9/laptopgg/ai/needs-template.json")) {
