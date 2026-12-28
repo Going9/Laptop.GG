@@ -321,6 +321,75 @@ test('picker: license and charger are checkboxes and priority is three buttons i
   expect(errors).toEqual([]);
 });
 
+test('picker: 360px name sits above half-width selects and every option label fits', async ({ page }, info) => {
+  if (info.project.use.viewport.width !== 360) return;
+  const errors = guardConsole(page);
+  await page.goto('/recommends?category=DEVELOPER&budget=1500000');
+  await page.evaluate(async () => {
+    await document.fonts.load('13px "Pretendard Variable"', '문서용 이상');
+    await document.fonts.ready;
+  });
+  const geometry = await page.evaluate(() => {
+    const failures = [];
+    for (const th of document.querySelectorAll('.th')) {
+      const card = th.closest('.card');
+      const row = card.querySelector('.tr');
+      if (!row) continue;
+      const kids = [...row.children];
+      const name = kids[0].getBoundingClientRect();
+      const fields = kids.slice(1, 3).map(node => node.getBoundingClientRect());
+      const heads = [...th.querySelectorAll('b')].map(node => node.getBoundingClientRect());
+      if (fields.length !== 2 || heads.length !== 2) {
+        failures.push({ reason: 'missing columns', row: row.textContent.trim() });
+        continue;
+      }
+      if (name.bottom > fields[0].top + 1 || name.bottom > fields[1].top + 1) {
+        failures.push({ reason: 'name not above selects', row: row.textContent.trim(), name: name.toJSON(), fields: fields.map(r => r.toJSON()) });
+      }
+      if (Math.abs(fields[0].top - fields[1].top) > 1 || Math.abs(fields[0].width - fields[1].width) > 1) {
+        failures.push({ reason: 'selects not side by side half width', row: row.textContent.trim(), fields: fields.map(r => r.toJSON()) });
+      }
+      if (Math.abs(heads[0].left - fields[0].left) > 1 || Math.abs(heads[1].left - fields[1].left) > 1) {
+        failures.push({ reason: 'headers not aligned to selects', row: row.textContent.trim(), heads: heads.map(r => r.toJSON()), fields: fields.map(r => r.toJSON()) });
+      }
+    }
+    return failures;
+  });
+  expect(geometry).toEqual([]);
+
+  const fit = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const failures = [];
+    for (const select of document.querySelectorAll('[data-needs-form] select.sel')) {
+      for (const option of [...select.options]) {
+        select.value = option.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        const css = getComputedStyle(select);
+        const paddingRight = parseFloat(css.paddingRight);
+        const inner = select.clientWidth - parseFloat(css.paddingLeft) - paddingRight;
+        ctx.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+        const textWidth = Math.ceil(ctx.measureText(option.textContent).width);
+        if (paddingRight < 28) {
+          failures.push({ select: select.name, option: option.textContent, reason: 'right padding', paddingRight });
+        }
+        if (textWidth > inner) {
+          failures.push({ select: select.name, option: option.textContent, reason: 'clipped', textWidth, inner });
+        }
+      }
+    }
+    return failures;
+  });
+  expect(fit).toEqual([]);
+
+  await page.goto('/recommends/result?category=DEVELOPER&budget=1500000&set=cpuTier:MUST:3&set=gpuTier:MUST:3');
+  const top = page.locator('.result-top ul[aria-label="추천에 쓴 조건"]');
+  await expect(top).toContainText('CPU 무난한 성능 이상');
+  await expect(top).toContainText('RTX 4050·5050급 이상');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('legacy result address redirects 303 to canonical new condition address', async ({ page }) => {
   const response = await page.request.get(
     '/recommends/result?budget=950000&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED', { maxRedirects: 0 });

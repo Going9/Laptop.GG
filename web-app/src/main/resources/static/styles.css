@@ -1320,7 +1320,7 @@ legend { padding: 0; }
 .tr { padding: 6px 0; }
 .tr > span { font-size: 16px; font-weight: 600; }
 .tr small { display: none; }
-.sel { width: 100%; height: 44px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27%3E%3Cpath d=%27m4 6 4 4 4-4%27 fill=%27none%27 stroke=%27%238A94A0%27 stroke-width=%272%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 12px center !important; border: 1px solid var(--line); border-radius: 12px; background-color: var(--paper); padding: 0 12px; font: inherit; font-size: 15px; color: var(--sub); }
+.sel { width: 100%; height: 44px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27%3E%3Cpath d=%27m4 6 4 4 4-4%27 fill=%27none%27 stroke=%27%238A94A0%27 stroke-width=%272%27 stroke-linecap=%27round%27/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 12px center !important; border: 1px solid var(--line); border-radius: 12px; background-color: var(--paper); padding: 0 30px 0 12px; font: inherit; font-size: 15px; color: var(--sub); }
 .sel.on { background-color: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
 label + label .sel.on { background-color: var(--paper); border: 2px solid var(--ink); color: var(--ink); }
 .go { position: sticky; bottom: 0; padding: 12px 0 16px; background: linear-gradient(transparent, var(--wash) 30%); }
@@ -1329,12 +1329,12 @@ label + label .sel.on { background-color: var(--paper); border: 2px solid var(--
     .page-recommend-form .tpl { padding: 24px 16px; }
     .page-recommend-form .card { padding: 20px 16px; border-radius: 20px; }
     .page-recommend-form .two { grid-template-columns: 1fr; gap: 18px; }
-    .th, .tr { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-    .th h2 { white-space: nowrap; }
+    .th, .tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .th h2, .tr > span:first-child { grid-column: 1 / -1; white-space: nowrap; }
     .tr > span { font-size: 15px; }
-    .sel { padding: 0 8px; font-size: 14px; }
+    .sel { padding: 0 30px 0 8px; font-size: 13px; }
     .cats2 label { padding: 0 13px; }
-    .th b { padding-left: 8px; }
+    .th b { padding-left: 10px; }
 }
 
 /* Compact home category cards at very narrow widths */

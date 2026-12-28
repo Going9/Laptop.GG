@@ -64,7 +64,9 @@ public class TemplateNeedsAdapter {
                 continue;
             }
             if (value.must() != null) {
-                put(required, condition, value.must());
+                boolean brandWant = "USER_WANT".equals(value.source())
+                        && (condition == Condition.BRAND_INCLUDE || condition == Condition.BRAND_EXCLUDE);
+                put(brandWant ? preferred : required, condition, value.must());
             }
             if (value.want() != null) {
                 boolean userWant = "USER_WANT".equals(value.source()) || "USER_MUST".equals(value.source());

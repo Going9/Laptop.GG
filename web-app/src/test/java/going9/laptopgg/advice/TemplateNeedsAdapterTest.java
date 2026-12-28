@@ -6,6 +6,7 @@ import going9.laptopgg.recommendation.AsWeight;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.Carry;
 import going9.laptopgg.recommendation.Condition;
+import going9.laptopgg.recommendation.Manufacturer;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Priority;
 import going9.laptopgg.recommendation.Purpose;
@@ -57,6 +58,23 @@ class TemplateNeedsAdapterTest {
         assertThat(buyer.categoryPreferred().get(Condition.CPU_TIER)).isEqualTo(3L);
         assertThat(buyer.categoryPreferred().get(Condition.STORAGE)).isEqualTo(1024L);
         assertThat(buyer.asWeight()).isEqualTo(AsWeight.NORMAL);
+    }
+
+    @Test
+    void brandWantInPreferredInsteadOfRequired() {
+        RecommendationNeeds needs = new RecommendationNeeds(
+                "DEVELOPER", List.of(), 1_700_000,
+                List.of(
+                        new NeedsTemplateMerger.Change("brandInclude", "WANT", List.of("SAMSUNG", "LG")),
+                        new NeedsTemplateMerger.Change("brandExclude", "WANT", List.of("APPLE"))));
+        BuyerNeeds buyer = adapter.toBuyerNeeds(needs);
+
+        assertThat(buyer.required().get(Condition.BRAND_INCLUDE)).isNull();
+        assertThat(buyer.required().get(Condition.BRAND_EXCLUDE)).isNull();
+        assertThat(buyer.preferred().get(Condition.BRAND_INCLUDE))
+                .isEqualTo(List.of(Manufacturer.SAMSUNG, Manufacturer.LG));
+        assertThat(buyer.preferred().get(Condition.BRAND_EXCLUDE))
+                .isEqualTo(List.of(Manufacturer.APPLE));
     }
 
     @Test
