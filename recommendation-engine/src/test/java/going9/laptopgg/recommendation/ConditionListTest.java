@@ -186,7 +186,7 @@ class ConditionListTest {
                     .toList();
             assertThat(userWarnings).as(name + " user warning").hasSize(1);
             assertThat(userWarnings.get(0).text()).as(name + " warning text")
-                    .doesNotContain("티어", "등급");
+                    .doesNotContain("티어", "등급", "단계", "선호 기준");
 
             BuyerNeeds categoryNeeds = needs(Conditions.none(), Conditions.none(),
                     Conditions.of(item.condition(), item.desired()), AsWeight.LOW);
@@ -207,16 +207,16 @@ class ConditionListTest {
                 Conditions.of(Condition.WEIGHT, 1.2), Conditions.none(), AsWeight.LOW), heavy);
         double categoryWeightPenalty = base - score(needs(Conditions.none(), Conditions.none(),
                 Conditions.of(Condition.WEIGHT, 1.2), AsWeight.LOW), heavy);
-        assertThat(userWeightPenalty).isEqualTo(8.0 * missingWeight, offset(1e-9));
+        assertThat(userWeightPenalty).isEqualTo(14.0 * missingWeight, offset(1e-9));
         assertThat(categoryWeightPenalty).isEqualTo(2.0 * missingWeight, offset(1e-9));
-        assertThat(userWeightPenalty).isEqualTo(4.0 * categoryWeightPenalty, offset(1e-9));
+        assertThat(userWeightPenalty).isEqualTo(7.0 * categoryWeightPenalty, offset(1e-9));
 
         LaptopOffer asus = TestSupport.offer(2).manufacturer(Manufacturer.ASUS).build();
         double asusBase = score(baseNeeds, asus);
         double missingOneGrade = 0.6;
         assertThat(asusBase - score(needs(Conditions.none(), Conditions.none(),
                 Conditions.of(Condition.AS_TIER, 2), AsWeight.HIGH), asus))
-                .isEqualTo(8.0 * missingOneGrade, offset(1e-9));
+                .isEqualTo(16.0 * missingOneGrade, offset(1e-9));
         assertThat(asusBase - score(needs(Conditions.none(), Conditions.none(),
                 Conditions.of(Condition.AS_TIER, 2), AsWeight.NORMAL), asus))
                 .isEqualTo(3.0 * missingOneGrade, offset(1e-9));
@@ -225,7 +225,7 @@ class ConditionListTest {
                 .isEqualTo(0.0, offset(1e-9));
         assertThat(asusBase - score(needs(Conditions.none(),
                 Conditions.of(Condition.AS_TIER, 2), Conditions.none(), AsWeight.LOW), asus))
-                .isEqualTo(8.0 * missingOneGrade, offset(1e-9));
+                .isEqualTo(20.0 * missingOneGrade, offset(1e-9));
 
         assertThat(PreferenceScore.missing(Condition.RAM, 16, 12)).isEqualTo(0.5, offset(1e-9));
         assertThat(PreferenceScore.missing(Condition.RAM, 16, 4)).isEqualTo(1.0, offset(1e-9));
@@ -260,6 +260,27 @@ class ConditionListTest {
         assertThat(as.best().orElseThrow().cautions())
                 .extracting(Note::text)
                 .allMatch(text -> !text.contains("티어") && !text.contains("등급"));
+
+        Recommendation ram = engine.recommend(
+                needs(Conditions.none(), Conditions.of(Condition.RAM, 32), Conditions.none(), AsWeight.LOW),
+                List.of(TestSupport.offer(1).ram(16).build()), TestSupport.NOW);
+        assertThat(ram.best().orElseThrow().cautions())
+                .extracting(Note::text)
+                .contains("RAM이 16GB라 원하는 32GB보다 적어요.");
+
+        Recommendation cpu = engine.recommend(
+                needs(Conditions.none(), Conditions.of(Condition.CPU_TIER, 3), Conditions.none(), AsWeight.LOW),
+                List.of(TestSupport.offer(1).cpu("120U").build()), TestSupport.NOW);
+        assertThat(cpu.best().orElseThrow().cautions())
+                .extracting(Note::text)
+                .contains("CPU가 원하는 성능보다 느려요.");
+
+        Recommendation gpu = engine.recommend(
+                needs(Conditions.none(), Conditions.of(Condition.GPU_TIER, 3), Conditions.none(), AsWeight.LOW),
+                List.of(TestSupport.offer(1).gpu("RTX 3050").build()), TestSupport.NOW);
+        assertThat(gpu.best().orElseThrow().cautions())
+                .extracting(Note::text)
+                .contains("그래픽이 원하는 성능보다 낮아요.");
 
         Recommendation categoryOnly = engine.recommend(
                 needs(Conditions.none(), Conditions.none(),

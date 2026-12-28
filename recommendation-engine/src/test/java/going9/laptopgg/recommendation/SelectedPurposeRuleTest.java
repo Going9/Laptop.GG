@@ -49,19 +49,19 @@ class SelectedPurposeRuleTest {
         assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.excluded()).containsKey(Exclusion.PURPOSE_INSUFFICIENT);
         assertThat(recommendation.relaxations()).extracting(Relaxation::kind).containsExactly(
-                Relaxation.Kind.RAISE_BUDGET,
                 Relaxation.Kind.ALLOW_SELF_INSTALL,
-                Relaxation.Kind.SECONDARY_PURPOSE);
-        Relaxation raiseBudget = recommendation.relaxations().get(0);
-        assertThat(raiseBudget.exampleLaptopId()).isEqualTo(8617L);
-        assertThat(raiseBudget.exampleTotalCostWon()).isEqualTo(2_849_000L);
-        Relaxation selfInstall = recommendation.relaxations().get(1);
+                Relaxation.Kind.SECONDARY_PURPOSE,
+                Relaxation.Kind.RAISE_BUDGET);
+        Relaxation selfInstall = recommendation.relaxations().get(0);
         assertThat(selfInstall.exampleLaptopId()).isEqualTo(8367L);
         assertThat(selfInstall.exampleTotalCostWon()).isEqualTo(1_599_000L);
-        Relaxation dropSecondary = recommendation.relaxations().get(2);
+        Relaxation dropSecondary = recommendation.relaxations().get(1);
         assertThat(dropSecondary.value()).isEqualTo("HEAVY_GAME");
         assertThat(dropSecondary.exampleLaptopId()).isEqualTo(8082L);
         assertThat(dropSecondary.exampleTotalCostWon()).isEqualTo(1_619_000L);
+        Relaxation raiseBudget = recommendation.relaxations().get(2);
+        assertThat(raiseBudget.exampleLaptopId()).isEqualTo(8617L);
+        assertThat(raiseBudget.exampleTotalCostWon()).isEqualTo(2_849_000L);
     }
 
     @Test
@@ -162,9 +162,9 @@ class SelectedPurposeRuleTest {
 
         assertThat(recommendation.best()).isEmpty();
         assertThat(recommendation.relaxations()).extracting(Relaxation::kind).containsExactly(
-                Relaxation.Kind.RAISE_BUDGET,
                 Relaxation.Kind.ALLOW_SELF_INSTALL,
-                Relaxation.Kind.SECONDARY_PURPOSE);
+                Relaxation.Kind.SECONDARY_PURPOSE,
+                Relaxation.Kind.RAISE_BUDGET);
         assertThat(recommendation.relaxations()).hasSize(3);
     }
 

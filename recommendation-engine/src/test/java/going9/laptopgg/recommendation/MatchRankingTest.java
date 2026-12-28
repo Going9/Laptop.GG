@@ -97,7 +97,7 @@ class MatchRankingTest {
 
         assertThat(violatedScore).isLessThan(satisfiedScore);
         assertThat(satisfiedScore - violatedScore).isEqualTo(
-                8.0 * ((1.4 - 1.2) / (1.2 * 0.3)),
+                14.0 * ((1.4 - 1.2) / (1.2 * 0.3)),
                 org.assertj.core.data.Offset.offset(1e-9));
     }
 

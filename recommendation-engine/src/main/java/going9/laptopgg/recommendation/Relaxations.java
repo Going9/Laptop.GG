@@ -25,14 +25,14 @@ final class Relaxations {
         List<Relaxation> result = new ArrayList<>();
         List<LaptopOffer> safeOffers = offers == null ? List.of() : offers;
 
-        addBudget(needs, safeOffers, now, policy, result);
         addAllowedOs(needs, safeOffers, now, policy, result, OsChoice.WINDOWS_SELF_INSTALL,
                 Relaxation.Kind.ALLOW_SELF_INSTALL);
+        addDropSecondaryPurpose(needs, safeOffers, now, policy, result);
+        addBudget(needs, safeOffers, now, policy, result);
         addSelfInstallAndRaiseBudget(needs, safeOffers, now, policy, result);
+        addConditionRelaxations(needs, safeOffers, now, policy, result);
         addAllowedOs(needs, safeOffers, now, policy, result, OsChoice.MACOS,
                 Relaxation.Kind.ALLOW_MACOS);
-        addDropSecondaryPurpose(needs, safeOffers, now, policy, result);
-        addConditionRelaxations(needs, safeOffers, now, policy, result);
 
         return result.size() <= 3 ? List.copyOf(result) : List.copyOf(result.subList(0, 3));
     }

@@ -2,12 +2,12 @@ package going9.laptopgg.recommendation;
 
 /** Preference penalty weights and missing-degree scaling constants. */
 final class PreferenceScore {
-    static final double USER_WEIGHT = 8.0;
+    static final double USER_WEIGHT = 14.0;
     static final double CATEGORY_WEIGHT = 2.0;
-    static final double AS_TIER_HIGH_WEIGHT = 8.0;
+    static final double AS_TIER_HIGH_WEIGHT = 16.0;
     static final double AS_TIER_NORMAL_WEIGHT = 3.0;
     static final double AS_TIER_LOW_WEIGHT = 0.0;
-    static final double AS_TIER_USER_WEIGHT = 8.0;
+    static final double AS_TIER_USER_WEIGHT = 20.0;
 
     static final double MIN_DEFICIT_DENOMINATOR = 0.5;
     static final double MAX_DEFICIT_DENOMINATOR = 0.3;
