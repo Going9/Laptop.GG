@@ -33,6 +33,20 @@ class NeedsTemplateCatalogTest {
     }
 
     @Test
+    void categoryRamAndVideoGpuValuesFollowReviewAdjustments() {
+        NeedsTemplateCatalog catalog = new NeedsTemplateCatalog();
+        for (String id : List.of("STUDENT", "OFFICE", "COMMUTER", "PARENTS", "LIGHT_GAME")) {
+            NeedsTemplateCatalog.Category category = catalog.category(id);
+            assertThat(category.must()).as(id).doesNotContainKey("ram");
+            assertThat(category.want()).as(id).containsEntry("ram", 16L);
+        }
+        NeedsTemplateCatalog.Category video = catalog.category("VIDEO");
+        assertThat(video.must()).doesNotContainKey("gpuTier")
+                .containsEntry("cpuTier", 3L).containsEntry("ram", 16L);
+        assertThat(video.want()).containsEntry("gpuTier", 3L);
+    }
+
+    @Test
     void loadsQuoteWordsWithoutSendingThemToAi() {
         NeedsTemplateCatalog catalog = new NeedsTemplateCatalog();
         Map<String, List<String>> expected = Map.of(
@@ -51,8 +65,34 @@ class NeedsTemplateCatalogTest {
         }
         assertThat(catalog.promptSuffixJson())
                 .doesNotContain("quoteWords")
-                .doesNotContain("씨피유");
+                .doesNotContain("씨피유")
+                .doesNotContain("\"label\"")
+                .doesNotContain("\"options\"");
         assertThat(catalog.schemaJson()).doesNotContain("quoteWords");
+    }
+
+    @Test
+    void developerCategoryUsesRelaxedMustCpuAndWantsHigherCpu() {
+        NeedsTemplateCatalog.Category developer = new NeedsTemplateCatalog().category("DEVELOPER");
+        assertThat(developer.must()).containsEntry("cpuTier", 2L).containsEntry("ram", 16L);
+        assertThat(developer.want()).containsEntry("cpuTier", 3L).containsEntry("ram", 32L)
+                .containsEntry("storage", 1024L).containsEntry("asTier", 2L);
+    }
+
+    @Test
+    void failsAtStartupWhenTemplateFieldHasNoCondition() throws Exception {
+        JsonNode root = resourceTree();
+        var extra = MAPPER.createObjectNode();
+        extra.put("key", "mysteryCondition");
+        extra.put("type", "MIN");
+        extra.put("min", 1);
+        extra.put("max", 2);
+        extra.put("meaning", "테스트");
+        extra.put("guide", "테스트");
+        ((tools.jackson.databind.node.ArrayNode) root.get("fields")).add(extra);
+        assertThatThrownBy(() -> NeedsTemplateCatalog.fromJson(root))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Condition");
     }
 
     @Test
@@ -83,6 +123,16 @@ class NeedsTemplateCatalogTest {
         assertThatThrownBy(() -> NeedsTemplateCatalog.fromJson(root))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("out of range");
+    }
+
+    @Test
+    void failsWhenOptionValueIsOutsideFieldRange() throws Exception {
+        JsonNode root = resourceTree();
+        var weight = root.get("fields").get(15);
+        ((tools.jackson.databind.node.ObjectNode) weight.get("options").get(0)).put("value", "99");
+        assertThatThrownBy(() -> NeedsTemplateCatalog.fromJson(root))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("invalid");
     }
 
     private static JsonNode resourceTree() throws Exception {

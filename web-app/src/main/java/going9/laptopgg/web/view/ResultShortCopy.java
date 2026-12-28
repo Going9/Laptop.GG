@@ -1,5 +1,6 @@
 package going9.laptopgg.web.view;
 
+import going9.laptopgg.recommendation.Condition;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.Purpose;
@@ -101,13 +102,25 @@ final class ResultShortCopy {
             case "weight" -> "무게 " + base + " → " + other + "kg";
             case "battery" -> "배터리 " + base + " → " + other + "Wh";
             case "ram" -> "RAM " + base + " → " + other + "GB";
-            case "storage" -> "저장 " + base + " → " + other + "GB";
+            case "storage" -> "저장 " + storageLabel(base, false) + " → " + storageLabel(other, true);
             case "screenSize" -> "화면 " + base + " → " + other + "형";
             case "cpuTier" -> tierText("처리 속도", base, other, difference.direction(), "빨라요", "느려요", originalText);
             case "gpuTier" -> tierText("그래픽", base, other, difference.direction(), "높아요", "낮아요", originalText);
             case "os" -> osText(base, other, originalText);
             default -> originalText;
         };
+    }
+
+    private static String storageLabel(String raw, boolean withUnit) {
+        try {
+            int gb = Integer.parseInt(raw.trim());
+            if (gb >= 1024 && gb % 1024 == 0) {
+                return (gb / 1024) + "TB";
+            }
+            return withUnit ? gb + "GB" : gb + "";
+        } catch (NumberFormatException ex) {
+            return withUnit ? raw + "GB" : raw;
+        }
     }
 
     private static String tierText(String label, String base, String other,
@@ -186,11 +199,7 @@ final class ResultShortCopy {
             case RAISE_BUDGET -> "예산 올리기";
             case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET -> "직접 설치하고 예산 올리기";
             case ALLOW_MACOS -> "맥북도 보기";
-            case RAISE_WEIGHT -> relaxation.value() + "kg까지 보기";
-            case DROP_RAM_UPGRADE -> "RAM 추가 조건 빼기";
-            case LOWER_RAM -> "RAM " + relaxation.value() + "GB까지 보기";
-            case LOWER_STORAGE -> "저장 " + relaxation.value() + "GB까지 보기";
-            case WIDEN_SCREEN -> "화면 " + relaxation.value() + "형까지 보기";
+            case CONDITION -> conditionRelaxationLabel(relaxation);
             case HEAVIER -> "더 무거운 상품도 허용하기";
             case PREFERRED_CONDITION -> "선호 조건 " + relaxation.value() + " 양보하기";
         };
@@ -208,13 +217,42 @@ final class ResultShortCopy {
                 String label = purpose == null ? relaxation.value() : Labels.needsPurpose(purpose);
                 yield label + objectParticle(label) + " 빼면";
             }
-            case RAISE_WEIGHT -> "무게 " + relaxation.value() + "kg까지 보면";
-            case DROP_RAM_UPGRADE -> "RAM 추가 조건을 빼면";
-            case LOWER_RAM -> "RAM " + relaxation.value() + "GB까지 보면";
-            case LOWER_STORAGE -> "저장 공간 " + relaxation.value() + "GB까지 보면";
-            case WIDEN_SCREEN -> "화면 " + relaxation.value() + "형까지 보면";
+            case CONDITION -> conditionRelaxationBadge(relaxation);
             case HEAVIER -> "무게 기준을 넓히면";
             case PREFERRED_CONDITION -> "선호 조건을 양보하면";
+        };
+    }
+
+
+    private static String conditionRelaxationLabel(Relaxation relaxation) {
+        Condition condition = relaxation.condition();
+        String value = relaxation.value();
+        if (condition == null) {
+            return "조건 완화";
+        }
+        return switch (condition) {
+            case WEIGHT -> value + "kg까지 보기";
+            case RAM -> "RAM " + value + "GB까지 보기";
+            case STORAGE -> "저장 " + value + "GB까지 보기";
+            case SCREEN_MIN, SCREEN_MAX -> "화면 " + value + "형까지 보기";
+            case RAM_UPGRADE -> "RAM 추가 조건 빼기";
+            default -> condition.label() + " " + value + "까지 보기";
+        };
+    }
+
+    private static String conditionRelaxationBadge(Relaxation relaxation) {
+        Condition condition = relaxation.condition();
+        String value = relaxation.value();
+        if (condition == null) {
+            return "조건을 바꾸면";
+        }
+        return switch (condition) {
+            case WEIGHT -> "무게 " + value + "kg까지 보면";
+            case RAM -> "RAM " + value + "GB까지 보면";
+            case STORAGE -> "저장 공간 " + value + "GB까지 보면";
+            case SCREEN_MIN, SCREEN_MAX -> "화면 " + value + "형까지 보면";
+            case RAM_UPGRADE -> "RAM 추가 조건을 빼면";
+            default -> condition.label() + " " + value + "까지 보면";
         };
     }
 

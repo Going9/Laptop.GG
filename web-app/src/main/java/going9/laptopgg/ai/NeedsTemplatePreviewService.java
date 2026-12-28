@@ -22,54 +22,19 @@ public class NeedsTemplatePreviewService {
     }
 
     public NeedsTemplatePreviewResponse preview(String rawText) {
-        return preview(rawText, null, true);
+        return preview(rawText, null);
     }
 
-    public NeedsTemplatePreviewResponse preview(String rawText, String instructions, boolean includeCurrent) {
+    public NeedsTemplatePreviewResponse preview(String rawText, String instructions) {
         if (instructions != null && instructions.length() > INSTRUCTIONS_MAX_LENGTH) {
             throw new IllegalArgumentException("instructions는 8000자 이하로 입력해 주세요.");
         }
         String text = AiText.prepare(rawText);
-
-        InterpretedNeeds current = null;
-        long currentMs = 0;
-        if (includeCurrent) {
-            long currentStarted = System.nanoTime();
-            current = current(text);
-            currentMs = elapsedMs(currentStarted);
-        }
-
-        long templateStarted = System.nanoTime();
-        TemplateOutcome template = template(text, instructions);
-        long templateMs = elapsedMs(templateStarted);
-
+        long started = System.nanoTime();
+        TemplateOutcome outcome = template(text, instructions);
+        long elapsedMs = Math.max(0L, (System.nanoTime() - started) / 1_000_000L);
         return new NeedsTemplatePreviewResponse(
-                current,
-                currentMs,
-                template.result(),
-                templateMs,
-                template.raw(),
-                template.dropped(),
-                template.downgraded());
-    }
-
-    private InterpretedNeeds current(String text) {
-        InterpretedNeeds rules = NeedsRules.interpret(text);
-        if (text.isBlank()) {
-            return rules;
-        }
-        try {
-            Optional<AiNeedsDraft> draft = aiClient.callWithoutRateLimit(
-                    AiNeedsDraft.class,
-                    AiFeature.NEEDS,
-                    PREVIEW_CLIENT_KEY,
-                    NeedsInterpreter.SYSTEM_PROMPT,
-                    text,
-                    StrictJsonSchema.SCHEMA);
-            return draft.map(value -> AiNeedsMerger.merge(text, rules, value)).orElse(rules);
-        } catch (RuntimeException ex) {
-            return rules;
-        }
+                outcome.result(), elapsedMs, outcome.raw(), outcome.dropped(), outcome.downgraded());
     }
 
     private TemplateOutcome template(String text, String instructions) {
@@ -104,10 +69,6 @@ public class NeedsTemplatePreviewService {
         }
         return new NeedsTemplateResult(
                 Collections.unmodifiableMap(fields), null, List.of(), null, List.of(), null);
-    }
-
-    private static long elapsedMs(long startedNanos) {
-        return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
     }
 
     private record TemplateOutcome(

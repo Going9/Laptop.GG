@@ -14,7 +14,7 @@ class SelfInstallRelaxationTest {
     private static BuyerNeeds preinstalledOnly(int budget) {
         return new BuyerNeeds(budget, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
     }
 
     private static LaptopOffer offer(long id, int price, String os) {
@@ -88,7 +88,7 @@ class SelfInstallRelaxationTest {
     void omittedWhenSelfInstallAlreadyAllowed() {
         BuyerNeeds alreadySelf = new BuyerNeeds(1_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.WINDOWS_SELF_INSTALL), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         Recommendation recommendation = engine.recommend(
                 alreadySelf, List.of(offer(1, 1_200_000, "freedos")), TestSupport.NOW);
 
@@ -118,7 +118,7 @@ class SelfInstallRelaxationTest {
     void macOnlyBuyerNeverGetsWindowsSelfInstallSuggestion() {
         BuyerNeeds macOnly = new BuyerNeeds(1_800_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.MACOS), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer freedos = offer(1, 1_500_000, "freedos");
         LaptopOffer windows = offer(2, 1_600_000, "Windows 11 Home");
 

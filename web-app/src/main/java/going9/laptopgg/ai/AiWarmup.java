@@ -13,17 +13,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Profile("!test")
 class AiWarmup {
     static final String SENTENCE = "예산은 100만원이에요.";
-    private static final String SYSTEM_PROMPT = """
-            노트북 구매 요구사항을 정리하는 해석기다.
-            문장에 있는 값만 쓰고 나머지는 null 또는 빈 목록으로 둔다.
-            """;
     private static final Logger log = LoggerFactory.getLogger(AiWarmup.class);
 
     private final AiClient aiClient;
+    private final NeedsTemplateCatalog catalog;
     private final AtomicBoolean started = new AtomicBoolean();
 
-    AiWarmup(AiClient aiClient) {
+    AiWarmup(AiClient aiClient, NeedsTemplateCatalog catalog) {
         this.aiClient = aiClient;
+        this.catalog = catalog;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -36,14 +34,16 @@ class AiWarmup {
 
     void attempt() {
         try {
-            aiClient.call(
+            aiClient.callFor(
+                    NeedsTemplateDraft.class,
                     AiFeature.WARMUP,
                     "warmup",
-                    SYSTEM_PROMPT,
+                    NeedsTemplatePrompt.systemPrompt(catalog),
                     SENTENCE,
-                    StrictJsonSchema.SCHEMA,
+                    catalog.schemaJson(),
                     AiProperties.WARMUP_TIMEOUT,
-                    false);
+                    false,
+                    NeedsInterpreter.MAX_COMPLETION_TOKENS);
         } catch (RuntimeException ex) {
             log.warn("AI warmup failed: {}", ex.getClass().getSimpleName());
         }

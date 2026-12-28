@@ -1,5 +1,6 @@
 package going9.laptopgg.web.view;
 
+import going9.laptopgg.recommendation.Condition;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.Relaxation;
@@ -109,6 +110,9 @@ class ResultShortCopyTest {
         assertThat(ResultShortCopy.difference(difference("storage", "256", "512", Difference.Direction.BETTER,
                 "저장 공간이 256GB에서 512GB로 늘어요."), "저장 공간이 256GB에서 512GB로 늘어요."))
                 .isEqualTo("저장 256 → 512GB");
+        assertThat(ResultShortCopy.difference(difference("storage", "1024", "512", Difference.Direction.WORSE,
+                "저장 공간이 1024GB에서 512GB로 줄어요."), "저장 공간이 1024GB에서 512GB로 줄어요."))
+                .isEqualTo("저장 1TB → 512GB");
         assertThat(ResultShortCopy.difference(difference("cpuTier", "2", "3", Difference.Direction.BETTER,
                 "처리 속도가 한 단계 빨라요."), "처리 속도가 한 단계 빨라요."))
                 .isEqualTo("처리 속도 한 단계 빨라요");
@@ -185,15 +189,15 @@ class ResultShortCopyTest {
                 .isEqualTo("직접 설치하고 예산 올리기");
         assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.ALLOW_MACOS, "MACOS", 1_200_000)))
                 .isEqualTo("맥북도 보기");
-        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.RAISE_WEIGHT, "2.1", 840_000)))
+        assertThat(ResultShortCopy.relaxationLabel(conditionRelaxation(Condition.WEIGHT, "2.1", 840_000)))
                 .isEqualTo("2.1kg까지 보기");
-        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.DROP_RAM_UPGRADE, "false", 840_000)))
+        assertThat(ResultShortCopy.relaxationLabel(conditionRelaxation(Condition.RAM_UPGRADE, "false", 840_000)))
                 .isEqualTo("RAM 추가 조건 빼기");
-        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.LOWER_RAM, "16", 840_000)))
+        assertThat(ResultShortCopy.relaxationLabel(conditionRelaxation(Condition.RAM, "16", 840_000)))
                 .isEqualTo("RAM 16GB까지 보기");
-        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.LOWER_STORAGE, "256", 840_000)))
+        assertThat(ResultShortCopy.relaxationLabel(conditionRelaxation(Condition.STORAGE, "256", 840_000)))
                 .isEqualTo("저장 256GB까지 보기");
-        assertThat(ResultShortCopy.relaxationLabel(relaxation(Relaxation.Kind.WIDEN_SCREEN, "16", 840_000)))
+        assertThat(ResultShortCopy.relaxationLabel(conditionRelaxation(Condition.SCREEN_MIN, "16", 840_000)))
                 .isEqualTo("화면 16형까지 보기");
         Relaxation heavier = relaxation(Relaxation.Kind.HEAVIER, "HOME", 840_000);
         assertThat(ResultShortCopy.relaxationLabel(heavier)).isEqualTo("더 무거운 상품도 허용하기");
@@ -222,16 +226,16 @@ class ResultShortCopyTest {
                 relaxation(Relaxation.Kind.ALLOW_MACOS, "MACOS", 840_000)))
                 .isEqualTo("맥북도 괜찮다면");
         assertThat(ResultShortCopy.relaxationBadge(
-                relaxation(Relaxation.Kind.RAISE_WEIGHT, "1.4", 840_000)))
+                conditionRelaxation(Condition.WEIGHT, "1.4", 840_000)))
                 .isEqualTo("무게 1.4kg까지 보면");
         assertThat(ResultShortCopy.relaxationBadge(
-                relaxation(Relaxation.Kind.LOWER_RAM, "16", 840_000)))
+                conditionRelaxation(Condition.RAM, "16", 840_000)))
                 .isEqualTo("RAM 16GB까지 보면");
         assertThat(ResultShortCopy.relaxationBadge(
-                relaxation(Relaxation.Kind.LOWER_STORAGE, "256", 840_000)))
+                conditionRelaxation(Condition.STORAGE, "256", 840_000)))
                 .isEqualTo("저장 공간 256GB까지 보면");
         assertThat(ResultShortCopy.relaxationBadge(
-                relaxation(Relaxation.Kind.WIDEN_SCREEN, "16", 840_000)))
+                conditionRelaxation(Condition.SCREEN_MIN, "16", 840_000)))
                 .isEqualTo("화면 16형까지 보면");
     }
 
@@ -252,6 +256,10 @@ class ResultShortCopyTest {
 
     private static Relaxation relaxation(Relaxation.Kind kind, String value, long exampleTotalCostWon) {
         return new Relaxation(kind, value, 4L, exampleTotalCostWon);
+    }
+
+    private static Relaxation conditionRelaxation(Condition condition, String value, long exampleTotalCostWon) {
+        return new Relaxation(Relaxation.Kind.CONDITION, value, 4L, exampleTotalCostWon, condition);
     }
 
     private static Note note(String code, String text) {

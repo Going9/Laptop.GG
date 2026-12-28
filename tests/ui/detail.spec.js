@@ -208,7 +208,7 @@ test('detail: freedos shows separate windows cost note in top price and mobile p
 
 test('detail: valid recommendation conditions connect back to the result and recommendations', async ({ page }) => {
   const errors = guardConsole(page);
-  const query = 'budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&priority=PORTABILITY';
+  const query = 'category=STUDENT&also=LIGHT_GAME&budget=1200000&set=weight:MUST:1.3';
   await page.goto('/laptops/4?' + query);
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기', exact: true }))
     .toHaveAttribute('href', '/recommends/result?' + query);
@@ -236,7 +236,7 @@ test('detail: valid recommendation conditions connect back to the result and rec
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '내 조건으로 추천받기', exact: true }))
     .toHaveAttribute('href', '/recommends');
-  await page.goto('/laptops/4?budget=abc&purpose=DOCUMENT');
+  await page.goto('/laptops/4?category=NOPE&budget=abc');
   await expect(page.getByRole('link', { name: '추천 결과로 돌아가기' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '내 조건으로 추천받기', exact: true }))
     .toHaveAttribute('href', '/recommends');

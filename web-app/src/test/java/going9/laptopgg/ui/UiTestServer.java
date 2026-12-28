@@ -3,12 +3,9 @@ package going9.laptopgg.ui;
 import going9.laptopgg.LaptopGgApplication;
 import going9.laptopgg.ai.InterpretedNeeds;
 import going9.laptopgg.ai.NeedsInterpreter;
-import going9.laptopgg.ai.Source;
-import going9.laptopgg.recommendation.Carry;
+import going9.laptopgg.ai.NeedsTemplateCatalog;
+import going9.laptopgg.ai.NeedsTemplateMerger;
 import going9.laptopgg.recommendation.Manufacturer;
-import going9.laptopgg.recommendation.OsChoice;
-import going9.laptopgg.recommendation.Priority;
-import going9.laptopgg.recommendation.Purpose;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -22,7 +19,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Clock;
 import java.util.List;
-import java.util.Set;
 
 // Test classpath only: production jars contain neither fixtures nor this entry point.
 public final class UiTestServer {
@@ -50,7 +46,8 @@ public final class UiTestServer {
         @Bean
         @Primary
         public NeedsInterpreter uiNeedsInterpreter(@Qualifier("needsInterpreter") NeedsInterpreter real) {
-            return new NeedsInterpreter(null, Clock.systemUTC()) {
+            NeedsTemplateCatalog catalog = new NeedsTemplateCatalog();
+            return new NeedsInterpreter(null, catalog, Clock.systemUTC()) {
                 @Override
                 public InterpretedNeeds interpret(String text, String clientKey) {
                     InterpretedNeeds fake = fakeAiNeeds(text);
@@ -63,26 +60,18 @@ public final class UiTestServer {
             if (text == null || !text.contains("가짜AI:")) {
                 return null;
             }
-            List<Purpose> also = List.of(Purpose.VIDEO_EDIT, Purpose.LIGHT_GAME);
+            List<String> also = List.of("VIDEO", "LIGHT_GAME");
+            List<NeedsTemplateMerger.Change> changes = List.of(
+                    new NeedsTemplateMerger.Change("weight", "MUST", 1.3));
             if (text.contains("완료")) {
-                return new InterpretedNeeds(1_200_000, Purpose.DOCUMENT, also, Carry.DAILY,
-                        List.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
-                        null, null, null, null, null, null, Set.of(), List.of(), Source.AI);
+                return new InterpretedNeeds(true, "STUDENT", also, 1_200_000,
+                        changes, List.of("터치"));
             }
             if (text.contains("예산빼기")) {
-                return new InterpretedNeeds(null, Purpose.DOCUMENT, also, Carry.DAILY,
-                        List.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED,
-                        null, null, null, null, null, null, Set.of(), List.of(), Source.AI);
+                return new InterpretedNeeds(true, "STUDENT", also, null, changes, List.of());
             }
-            if (text.contains("둘빼기")) {
-                return new InterpretedNeeds(1_200_000, Purpose.DOCUMENT, also, null,
-                        List.of(), false, Priority.BALANCED,
-                        null, null, null, null, null, null, Set.of(), List.of(), Source.AI);
-            }
-            if (text.contains("넷빼기")) {
-                return new InterpretedNeeds(null, null, List.of(), null,
-                        List.of(), false, Priority.BALANCED,
-                        null, null, null, null, null, null, Set.of(), List.of(), Source.AI);
+            if (text.contains("실패")) {
+                return InterpretedNeeds.failed();
             }
             return null;
         }

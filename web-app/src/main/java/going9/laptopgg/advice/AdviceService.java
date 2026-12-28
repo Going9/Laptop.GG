@@ -33,14 +33,6 @@ public class AdviceService {
         this.clock = clock;
     }
 
-    public Recommendation recommend(NeedsForm form) {
-        return recommend(form.toBuyerNeeds());
-    }
-
-    public Recommendation recommend(NeedsForm form, List<LaptopOffer> offers) {
-        return recommend(form.toBuyerNeeds(), offers);
-    }
-
     public Recommendation recommend(BuyerNeeds needs) {
         return recommend(needs, catalog.engineOffers());
     }

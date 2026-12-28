@@ -1,17 +1,30 @@
 package going9.laptopgg.web.view;
 
 import going9.laptopgg.advice.AdviceService;
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.advice.NeedsQueryService;
+import going9.laptopgg.advice.RecommendationNeeds;
+import going9.laptopgg.advice.TemplateNeedsAdapter;
+import going9.laptopgg.ai.NeedsTemplateCatalog;
+import going9.laptopgg.ai.NeedsTemplateCatalog.Category;
+import going9.laptopgg.ai.NeedsTemplateCatalog.Field;
+import going9.laptopgg.ai.NeedsTemplateCatalog.FieldType;
+import going9.laptopgg.ai.NeedsTemplateCatalog.Option;
+import going9.laptopgg.ai.NeedsTemplateMerger;
+import going9.laptopgg.ai.NeedsTemplateNumbers;
+import going9.laptopgg.ai.NeedsTemplateResult;
+import going9.laptopgg.ai.NeedsTemplateResult.FieldValue;
 import going9.laptopgg.catalog.LaptopDisplayTextPolicy;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.recommendation.BenefitKind;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.Carry;
+import going9.laptopgg.recommendation.Condition;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Exclusion;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.LaptopOffer;
+import going9.laptopgg.recommendation.Manufacturer;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Pick;
@@ -20,62 +33,195 @@ import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.recommendation.Recommendation;
 import going9.laptopgg.recommendation.Relaxation;
 import org.springframework.stereotype.Component;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
 public class RecommendationPageModelFactory {
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> REDUNDANT_REASON_CODES =
             Set.of("PRIMARY_FIT_OK", "SECONDARY_FIT_OK", "OS_INCLUDED");
+    private static final List<String> CARRY_GROUP = List.of("weight", "battery", "usbC");
+    private static final List<String> PERFORMANCE_GROUP =
+            List.of("ram", "storage", "cpuTier", "gpuTier", "ramUpgrade");
+    private static final List<String> SCREEN_GROUP =
+            List.of("screenMin", "screenMax", "resolution", "brightness", "refreshRate", "color");
+    private static final List<String> MAKER_GROUP = List.of("asTier", "brandInclude", "brandExclude");
+
     private final AdviceService advice;
     private final PublicCatalog catalog;
+    private final NeedsTemplateCatalog templateCatalog;
+    private final NeedsQueryService queryService;
+    private final TemplateNeedsAdapter adapter;
 
-    public RecommendationPageModelFactory(AdviceService advice, PublicCatalog catalog) {
+    public RecommendationPageModelFactory(AdviceService advice, PublicCatalog catalog,
+                                          NeedsTemplateCatalog templateCatalog,
+                                          NeedsQueryService queryService,
+                                          TemplateNeedsAdapter adapter) {
         this.advice = advice;
         this.catalog = catalog;
+        this.templateCatalog = templateCatalog;
+        this.queryService = queryService;
+        this.adapter = adapter;
     }
 
-    public RecommendationFormPageModel formPage() {
-        List<RecommendationFormPageModel.Option> purposes = new ArrayList<>();
-        for (Purpose purpose : Purpose.values()) {
-            purposes.add(new RecommendationFormPageModel.Option(purpose.name(), Labels.needsPurpose(purpose)));
+    public RecommendationFormPageModel formPage(RecommendationNeeds needs) {
+        RecommendationNeeds effective = needs == null ? RecommendationNeeds.empty() : needs;
+        NeedsTemplateResult completed = effective.completedTemplate(templateCatalog);
+        List<RecommendationFormPageModel.Option> categories = templateCatalog.categories().stream()
+                .map(category -> new RecommendationFormPageModel.Option(category.id(), category.name()))
+                .toList();
+        RecommendationFormPageModel.FieldView carry = fieldView(
+                templateCatalog.field("carry"), completed.fields().get("carry"));
+        RecommendationFormPageModel.FieldView os = fieldView(
+                templateCatalog.field("os"), completed.fields().get("os"));
+        RecommendationFormPageModel.FieldView priority = fieldView(
+                templateCatalog.field("priority"), completed.fields().get("priority"));
+        RecommendationFormPageModel.FieldView license = fieldView(
+                templateCatalog.field("license"), completed.fields().get("license"));
+        RecommendationFormPageModel.FieldView charger = fieldView(
+                templateCatalog.field("charger"), completed.fields().get("charger"));
+        List<RecommendationFormPageModel.FieldGroup> groups = List.of(
+                new RecommendationFormPageModel.FieldGroup("휴대",
+                        groupFields(CARRY_GROUP, completed)),
+                new RecommendationFormPageModel.FieldGroup("성능",
+                        groupFields(PERFORMANCE_GROUP, completed)),
+                new RecommendationFormPageModel.FieldGroup("화면",
+                        groupFields(SCREEN_GROUP, completed)),
+                new RecommendationFormPageModel.FieldGroup("제조사",
+                        groupFields(MAKER_GROUP, completed)));
+        String templatesJson = categoryTemplatesJson(effective.also());
+        return new RecommendationFormPageModel(
+                categories, carry, os, priority, license, charger, groups, templatesJson);
+    }
+
+    private List<RecommendationFormPageModel.FieldView> groupFields(
+            List<String> keys, NeedsTemplateResult completed) {
+        List<RecommendationFormPageModel.FieldView> result = new ArrayList<>();
+        for (String key : keys) {
+            Field field = templateCatalog.field(key);
+            if (field != null) {
+                result.add(fieldView(field, completed.fields().get(key)));
+            }
         }
-        List<RecommendationFormPageModel.Option> carries = List.of(
-                new RecommendationFormPageModel.Option("DAILY", "매일 들고 다녀요"),
-                new RecommendationFormPageModel.Option("SOMETIMES", "가끔 들고 다녀요"),
-                new RecommendationFormPageModel.Option("HOME", "거의 집에서 써요"));
-        List<RecommendationFormPageModel.Option> osOptions = List.of(
-                new RecommendationFormPageModel.Option("WINDOWS_PREINSTALLED", "윈도우가 설치된 제품만"),
-                new RecommendationFormPageModel.Option("WINDOWS_SELF_INSTALL", "윈도우를 따로 사서 설치할게요"),
-                new RecommendationFormPageModel.Option("MACOS", "맥북도 괜찮아요"));
-        List<RecommendationFormPageModel.Option> priorities = List.of(
-                new RecommendationFormPageModel.Option("BALANCED", "균형"),
-                new RecommendationFormPageModel.Option("PERFORMANCE", "성능 우선"),
-                new RecommendationFormPageModel.Option("PORTABILITY", "휴대성 우선"));
-        return new RecommendationFormPageModel(purposes, carries, osOptions, priorities,
-                List.of(80, 100, 120, 150, 200, 300));
+        return List.copyOf(result);
     }
 
-    public RecommendationResultPageModel resultPage(NeedsForm form) {
-        NeedsForm effective = NeedsSanitizer.copyWithoutPrimary(form);
-        List<String> errors = effective.validate();
+    private RecommendationFormPageModel.FieldView fieldView(Field field, FieldValue value) {
+        List<RecommendationFormPageModel.Option> options = new ArrayList<>(field.options().stream()
+                .map(option -> new RecommendationFormPageModel.Option(option.value(), option.label()))
+                .toList());
+        boolean multi = field.type() == FieldType.ENUM_LIST;
+        boolean singleLevel = field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST;
+        List<String> selected = List.of();
+        if (multi) {
+            Object raw = value == null ? null : (value.must() != null ? value.must() : value.want());
+            if (raw instanceof List<?> list) {
+                selected = list.stream().map(String::valueOf).toList();
+            }
+            for (String item : selected) {
+                addMissingOption(options, field, item);
+            }
+        } else if (field.type() != FieldType.ENUM) {
+            if (value != null) {
+                if (value.must() != null) {
+                    addMissingOption(options, field, NeedsTemplateNumbers.format(value.must()));
+                }
+                if (value.want() != null) {
+                    addMissingOption(options, field, NeedsTemplateNumbers.format(value.want()));
+                }
+            }
+        }
+        return new RecommendationFormPageModel.FieldView(
+                field.key(),
+                field.label(),
+                field.type().name(),
+                multi,
+                singleLevel,
+                field.type() == FieldType.BOOLEAN,
+                "brandInclude".equals(field.key()) || "brandExclude".equals(field.key()),
+                List.copyOf(options),
+                value == null ? "" : NeedsTemplateNumbers.format(value.must()),
+                value == null ? "" : NeedsTemplateNumbers.format(value.want()),
+                selected,
+                "must_" + field.key(),
+                "want_" + field.key());
+    }
+
+    private static void addMissingOption(
+            List<RecommendationFormPageModel.Option> options, Field field, String value) {
+        for (RecommendationFormPageModel.Option option : options) {
+            if (option.value().equals(value)) {
+                return;
+            }
+        }
+        String label;
+        if (field.type() == FieldType.BOOLEAN) {
+            label = "true".equalsIgnoreCase(value) ? "필요해요" : "필요 없어요";
+        } else if (field.type() == FieldType.MIN || field.type() == FieldType.MAX) {
+            String unit = field.unit() == null ? "" : field.unit();
+            label = value + unit + ("MIN".equals(field.type().name()) ? " 이상" : " 이하");
+        } else {
+            label = field.label() + " " + value;
+        }
+        options.add(new RecommendationFormPageModel.Option(value, label));
+    }
+
+    private String categoryTemplatesJson(List<String> also) {
+        Map<String, Object> all = new LinkedHashMap<>();
+        for (Category category : templateCatalog.categories()) {
+            NeedsTemplateResult result = NeedsTemplateMerger.merge(
+                    templateCatalog, category.id(), also, List.of());
+            Map<String, Object> fields = new LinkedHashMap<>();
+            for (Field field : templateCatalog.fields()) {
+                FieldValue value = result.fields().get(field.key());
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("must", value == null ? null : value.must());
+                entry.put("want", value == null ? null : value.want());
+                fields.put(field.key(), entry);
+            }
+            all.put(category.id(), fields);
+        }
+        return MAPPER.writeValueAsString(all);
+    }
+
+    public RecommendationResultPageModel resultPage(
+            RecommendationNeeds input, List<String> inputErrors, List<String> unmatched) {
+        RecommendationNeeds effective = input == null ? RecommendationNeeds.empty() : input;
+        List<String> errors = inputErrors == null ? List.of() : List.copyOf(inputErrors);
         if (!errors.isEmpty()) {
-            return new RecommendationResultPageModel(form, null, formUrl(effective),
-                    null, null, null, null, null, null, null, null, null,
-                    List.of(), List.of(), List.of(), null, List.of(), List.of(), errors);
+            return new RecommendationResultPageModel(
+                    effective, null, formUrl(effective), List.of(), List.of(), 0,
+                    unmatchedMessage(unmatched), null, effective.budgetWon(), null, null,
+                    null, null, null, null, null, List.of(), List.of(), List.of(), null, List.of(),
+                    List.of(), errors);
         }
-        BuyerNeeds needs = effective.toBuyerNeeds();
+        BuyerNeeds needs;
+        try {
+            needs = adapter.toBuyerNeeds(effective);
+        } catch (RuntimeException ex) {
+            List<String> adapterErrors = ex instanceof going9.laptopgg.advice.NeedsValidationException validation
+                    ? validation.errors() : List.of("조건을 확인해 주세요.");
+            return new RecommendationResultPageModel(
+                    effective, null, formUrl(effective), List.of(), List.of(), 0,
+                    unmatchedMessage(unmatched), null, effective.budgetWon(), null, null,
+                    null, null, null, null, null, List.of(), List.of(), List.of(), null, List.of(),
+                    List.of(), adapterErrors);
+        }
         List<LaptopOffer> offers = advice.engineOffers();
         Recommendation recommendation = advice.recommend(needs, offers);
         Pick a = recommendation.best().orElse(null);
@@ -93,12 +239,12 @@ public class RecommendationPageModelFactory {
                     leftoverRelaxations.add(relaxation);
                     continue;
                 }
-                NeedsForm changed = applyRelaxation(effective.copy(), relaxation.kind(), relaxation.value());
+                RecommendationNeeds changed = applyRelaxation(effective, relaxation);
                 Pick adjustedA = null;
                 BuyerNeeds adjustedNeeds = null;
-                if (changed != null && changed.validate().isEmpty()) {
+                if (changed != null) {
                     try {
-                        adjustedNeeds = changed.toBuyerNeeds();
+                        adjustedNeeds = adapter.toBuyerNeeds(changed);
                         adjustedA = advice.recommend(adjustedNeeds, offers).best().orElse(null);
                     } catch (RuntimeException ex) {
                         adjustedA = null;
@@ -174,10 +320,15 @@ public class RecommendationPageModelFactory {
                 .sorted(Comparator.comparingInt(Enum::ordinal))
                 .map(Enum::name)
                 .collect(Collectors.joining(","));
+        ConditionViews conditionViews = conditionViews(effective);
         return new RecommendationResultPageModel(
-                form,
+                effective,
                 conditionLine(needs),
                 formUrl(effective),
+                conditionViews.top(),
+                conditionViews.base(),
+                conditionViews.base().size(),
+                unmatchedMessage(unmatched),
                 needs.primaryPurpose().name(),
                 needs.budgetWon(),
                 needs.carry().name(),
@@ -196,7 +347,175 @@ public class RecommendationPageModelFactory {
                 List.of());
     }
 
-    private record ProposalData(Relaxation relaxation, NeedsForm form, BuyerNeeds needs, Pick pick) {
+    private record ProposalData(Relaxation relaxation, RecommendationNeeds form, BuyerNeeds needs, Pick pick) {
+    }
+
+    private record ConditionViews(List<ConditionChipView> top, List<ConditionChipView> base) {
+    }
+
+    private record ConditionEntry(Field field, Object value, String level, boolean user, String editUrl) {
+    }
+
+    private ConditionViews conditionViews(RecommendationNeeds needs) {
+        NeedsTemplateResult completed = needs.completedTemplate(templateCatalog);
+        String editBase = formUrl(needs);
+        List<ConditionChipView> top = new ArrayList<>();
+        List<ConditionChipView> folded = new ArrayList<>();
+        Category category = needs.category() == null ? null : templateCatalog.category(needs.category());
+        if (category != null) {
+            top.add(new ConditionChipView("category", category.name(), null,
+                    editBase + "#field-category", null, true, false));
+        }
+        for (String alsoId : needs.also()) {
+            Category extra = templateCatalog.category(alsoId);
+            if (extra != null) {
+                top.add(new ConditionChipView("also-" + alsoId, extra.name(), null,
+                        editBase + "#field-category", null, true, false));
+            }
+        }
+        if (needs.budgetWon() != null) {
+            top.add(new ConditionChipView("budget", Labels.wonShort(needs.budgetWon()) + " 이하", null,
+                    editBase + "#field-budget", null, false, false));
+        }
+        Set<String> explicitFields = new LinkedHashSet<>();
+        Map<String, Set<String>> explicitLevels = new LinkedHashMap<>();
+        for (NeedsTemplateMerger.Change change : needs.changes()) {
+            if (change == null || change.field() == null || templateCatalog.field(change.field()) == null) {
+                continue;
+            }
+            explicitFields.add(change.field());
+            if (change.value() != null && !NeedsTemplateMerger.Change.OFF.equals(change.level())) {
+                explicitLevels.computeIfAbsent(change.field(), ignored -> new LinkedHashSet<>())
+                        .add(change.level());
+            }
+        }
+        List<ConditionEntry> entries = new ArrayList<>();
+        for (Field field : templateCatalog.fields()) {
+            FieldValue after = completed.fields().get(field.key());
+            if (after == null) {
+                continue;
+            }
+            String editUrl = editBase + "#field-" + field.key();
+            boolean explicit = explicitFields.contains(field.key());
+            if (field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST) {
+                Object value = after.must() != null ? after.must() : after.want();
+                if (value == null) {
+                    continue;
+                }
+                String level = after.must() != null
+                        ? NeedsTemplateMerger.Change.MUST : NeedsTemplateMerger.Change.WANT;
+                entries.add(new ConditionEntry(field, value, level, explicit, editUrl));
+                continue;
+            }
+            Set<String> touched = explicitLevels.getOrDefault(field.key(), Set.of());
+            if (after.must() != null) {
+                entries.add(new ConditionEntry(field, after.must(), NeedsTemplateMerger.Change.MUST,
+                        touched.contains(NeedsTemplateMerger.Change.MUST), editUrl));
+            }
+            if (after.want() != null) {
+                entries.add(new ConditionEntry(field, after.want(), NeedsTemplateMerger.Change.WANT,
+                        touched.contains(NeedsTemplateMerger.Change.WANT), editUrl));
+            }
+        }
+        Set<String> consumed = new HashSet<>();
+        for (int index = 0; index < entries.size(); index++) {
+            ConditionEntry entry = entries.get(index);
+            if ("screenMin".equals(entry.field().key()) || "screenMax".equals(entry.field().key())) {
+                ConditionEntry min = findEntry(entries, "screenMin", entry.level());
+                ConditionEntry max = findEntry(entries, "screenMax", entry.level());
+                String pairKey = entry.level();
+                if (min != null && max != null && !consumed.contains(pairKey)) {
+                    consumed.add(pairKey);
+                    boolean user = min.user() || max.user();
+                    String removeUrl = user
+                            ? resultUrl(needs.withChangesForField("screenMin", List.of())
+                            .withChangesForField("screenMax", List.of()))
+                            : null;
+                    String minText = NeedsTemplateNumbers.format(min.value());
+                    String maxText = NeedsTemplateNumbers.format(max.value());
+                    String range = minText.equals(maxText)
+                            ? "화면 " + minText + "형"
+                            : "화면 " + minText + "~" + maxText + "형";
+                    ConditionChipView chip = new ConditionChipView("screenRange", range,
+                            levelLabel(entry.level()), editBase + "#field-screenMin", removeUrl,
+                            false, !user);
+                    (user ? top : folded).add(chip);
+                    continue;
+                }
+                if (consumed.contains(pairKey)) {
+                    continue;
+                }
+            }
+            String removeUrl = entry.user()
+                    ? resultUrl(needs.withChangesForField(entry.field().key(), List.of()))
+                    : null;
+            ConditionChipView chip = chip(entry.field(), entry.value(), entry.level(),
+                    entry.editUrl(), removeUrl, !entry.user());
+            (entry.user() ? top : folded).add(chip);
+        }
+        return new ConditionViews(List.copyOf(top), List.copyOf(folded));
+    }
+
+    private static ConditionEntry findEntry(List<ConditionEntry> entries, String fieldKey, String level) {
+        for (ConditionEntry entry : entries) {
+            if (fieldKey.equals(entry.field().key()) && level.equals(entry.level())) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    private static String levelLabel(String level) {
+        return NeedsTemplateMerger.Change.MUST.equals(level) ? "꼭" : "되도록";
+    }
+
+    private ConditionChipView chip(
+            Field field, Object value, String level, String editUrl, String removeUrl, boolean base) {
+        String label;
+        if (field.type() == FieldType.ENUM_LIST && value instanceof List<?> list) {
+            List<String> parts = new ArrayList<>();
+            for (Object item : list) {
+                parts.add(optionCondition(field, item));
+            }
+            label = String.join(", ", parts);
+        } else {
+            label = optionCondition(field, value);
+        }
+        String levelLabel = null;
+        if (field.type() != FieldType.ENUM && field.type() != FieldType.ENUM_LIST) {
+            levelLabel = levelLabel(level);
+        }
+        return new ConditionChipView(field.key(), label, levelLabel, editUrl, removeUrl, false, base);
+    }
+
+    private String optionCondition(Field field, Object value) {
+        String formatted = NeedsTemplateNumbers.format(value);
+        Option option = field.option(formatted);
+        if (option != null) {
+            return option.condition();
+        }
+        if (field.type() == FieldType.BOOLEAN) {
+            boolean bool = Boolean.parseBoolean(formatted);
+            return field.label() + (bool ? "" : " 안 함");
+        }
+        String unit = field.unit() == null ? "" : field.unit();
+        if (field.type() == FieldType.MIN) {
+            return field.label() + " " + formatted + unit + " 이상";
+        }
+        if (field.type() == FieldType.MAX) {
+            return field.label() + " " + formatted + unit + " 이하";
+        }
+        return field.label() + " " + formatted + unit;
+    }
+
+    private static String unmatchedMessage(List<String> unmatched) {
+        if (unmatched == null || unmatched.isEmpty()) {
+            return null;
+        }
+        String joined = unmatched.stream()
+                .map(value -> "「" + value + "」")
+                .collect(Collectors.joining(", "));
+        return joined + "는 아직 반영하지 못했어요.";
     }
 
     private static String benefitLabel(BenefitKind benefit) {
@@ -205,6 +524,7 @@ public class RecommendationPageModelFactory {
         }
         return switch (benefit) {
             case CHEAPER -> "더 저렴한 선택";
+            case SERVICE -> "AS가 편한 선택";
             case LIGHTER -> "더 가벼운 선택";
             case FASTER -> "그래픽이 더 강한 선택";
             case RAM -> "RAM이 더 넉넉한 선택";
@@ -267,6 +587,7 @@ public class RecommendationPageModelFactory {
         }
         return switch (benefit) {
             case CHEAPER -> "가격을 아끼려면 B, 아니면 A가 맞아요.";
+            case SERVICE -> "AS가 편한 제품을 원하면 B, 아니면 A가 맞아요.";
             case LIGHTER -> weightAdvice(needs);
             case FASTER -> graphicsAdvice(needs);
             case RAM -> "넉넉한 RAM을 원하면 B, 아니면 A가 맞아요.";
@@ -309,7 +630,7 @@ public class RecommendationPageModelFactory {
     }
 
     private RecommendationPickView pickView(Pick pick, Map<Long, PublicCatalogCard> cards,
-                                            BuyerNeeds needs, NeedsForm detailConditions) {
+                                            BuyerNeeds needs, RecommendationNeeds detailConditions) {
         LaptopOffer offer = pick.offer();
         PublicCatalogCard card = cards.get(offer.id());
         List<PurposeFitView> fits = Arrays.stream(Purpose.values())
@@ -370,16 +691,16 @@ public class RecommendationPageModelFactory {
                 .anyMatch(purpose -> purpose == Purpose.PHOTO_DESIGN || purpose == Purpose.VIDEO_EDIT);
     }
 
-    private static String detailUrl(long id, NeedsForm conditions) {
+    private String detailUrl(long id, RecommendationNeeds conditions) {
         if (conditions == null) {
             return "/laptops/" + id;
         }
-        return ConditionUrls.withConditions("/laptops/" + id, conditions);
+        return ConditionUrls.withConditions("/laptops/" + id, queryService.toQueryParams(conditions));
     }
 
     private RelaxationSuggestionView relaxationView(
-            NeedsForm original, BuyerNeeds needs, Integer windowsLicenseWon, Relaxation relaxation) {
-        NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
+            RecommendationNeeds original, BuyerNeeds needs, Integer windowsLicenseWon, Relaxation relaxation) {
+        RecommendationNeeds changed = applyRelaxation(original, relaxation);
         String url = changed == null ? null : resultUrl(changed);
         return new RelaxationSuggestionView(
                 url,
@@ -388,8 +709,8 @@ public class RecommendationPageModelFactory {
     }
 
     private RecommendationResultPageModel.CheaperTradeoffView cheaperTradeoffView(
-            NeedsForm original, Relaxation relaxation, List<LaptopOffer> offers) {
-        NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
+            RecommendationNeeds original, Relaxation relaxation, List<LaptopOffer> offers) {
+        RecommendationNeeds changed = applyRelaxation(original, relaxation);
         String url = changed == null ? null : resultUrl(changed);
         String name = laptopName(relaxation.exampleLaptopId(), offers);
         String label = tradeoffSentence(relaxation, name, relaxation.exampleTotalCostWon());
@@ -427,68 +748,48 @@ public class RecommendationPageModelFactory {
 
     private static String preferredConditionPrefix(String field) {
         return switch (field == null ? "" : field) {
-            case "maxWeightKg" -> "무게 기준을 낮추면 ";
-            case "minRamGb" -> "RAM 기준을 낮추면 ";
-            case "ramUpgradeable" -> "RAM 증설 조건을 빼면 ";
-            case "minStorageGb" -> "저장 공간 기준을 낮추면 ";
-            case "minScreenInch", "maxScreenInch" -> "화면 크기 조건을 넓히면 ";
+            case "maxWeightKg", "weight" -> "무게 기준을 낮추면 ";
+            case "minRamGb", "ram" -> "RAM 기준을 낮추면 ";
+            case "ramUpgradeable", "ramUpgrade" -> "RAM 증설 조건을 빼면 ";
+            case "minStorageGb", "storage" -> "저장 공간 기준을 낮추면 ";
+            case "minScreenInch", "maxScreenInch", "screenMin", "screenMax" -> "화면 크기 조건을 넓히면 ";
             default -> "선호 조건을 양보하면 ";
         };
     }
 
-    private List<ConditionAdjustmentView> adjustments(NeedsForm form, Recommendation original,
+    private List<ConditionAdjustmentView> adjustments(RecommendationNeeds form, Recommendation original,
                                                       List<LaptopOffer> offers) {
         List<ConditionAdjustmentView> views = new ArrayList<>();
-        Integer budget = form.effectiveBudgetWon();
+        Integer budget = form.budgetWon();
         if (budget != null && budget > 100_000) {
-            NeedsForm changed = form.copy();
-            changed.setBudget(String.valueOf(budget - 100_000));
+            RecommendationNeeds changed = form.withBudget(budget - 100_000);
             ConditionAdjustmentView view = adjustment(
                     "lower-budget", "예산을 10만원 낮추면", changed, original, offers);
             if (view != null) views.add(view);
         }
-        Double requestedWeight = form.effectiveMaxWeightValue();
+        NeedsTemplateResult completed = form.completedTemplate(templateCatalog);
+        Double requestedWeight = maxWeight(completed.fields().get("weight"));
         Double weightBaseline = requestedWeight;
         if (weightBaseline == null) {
             Pick recommendedA = original.best().orElse(null);
             weightBaseline = recommendedA == null ? null : recommendedA.offer().weightKg();
         }
         if (weightBaseline != null) {
-            double next = Math.max(0.1, Math.round((weightBaseline - 0.2) * 100.0) / 100.0);
-            NeedsForm changed = form.copy();
-            changed.setMaxWeight(compact(next));
-            changed.setMaxWeightKg(null);
-            List<String> must = new ArrayList<>(changed.getMust());
-            if (!must.contains("weight")) must.add("weight");
-            changed.setMust(must);
+            double next = Math.max(0.8, Math.round((weightBaseline - 0.2) * 100.0) / 100.0);
+            RecommendationNeeds changed = setFieldChange(form, "weight", NeedsTemplateMerger.Change.MUST,
+                    roundWeight(next));
             ConditionAdjustmentView view = adjustment(
                     "lighter", "더 가벼운 제품을 찾으면", changed, original, offers);
             if (view != null) views.add(view);
         }
-        if (hasGamePurpose(form)) {
-            NeedsForm changed = form.copy();
-            Purpose primary = changed.effectivePurpose();
-            List<String> also = new ArrayList<>();
-            for (String value : changed.getAlso()) {
-                Purpose parsed = parsePurpose(value);
-                if (parsed != Purpose.LIGHT_GAME && parsed != Purpose.HEAVY_GAME) also.add(value);
-            }
-            changed.setAlso(also);
-            changed.setUseCase(null);
-            if (primary == Purpose.LIGHT_GAME || primary == Purpose.HEAVY_GAME) {
-                changed.setPurpose(Purpose.DOCUMENT.name());
-            } else if (primary != null) {
-                changed.setPurpose(primary.name());
-            }
+        if (hasGameCategory(form)) {
+            RecommendationNeeds changed = removeGames(form);
             ConditionAdjustmentView view = adjustment(
                     "remove-games", "게임을 하지 않으면", changed, original, offers);
             if (view != null) views.add(view);
         }
-        if (!form.effectiveOsChoices().contains(OsChoice.WINDOWS_SELF_INSTALL)) {
-            NeedsForm changed = form.copy();
-            List<String> os = new ArrayList<>(changed.getOs());
-            if (!os.contains("WINDOWS_SELF_INSTALL")) os.add("WINDOWS_SELF_INSTALL");
-            changed.setOs(os);
+        if (!currentOs(form).contains(OsChoice.WINDOWS_SELF_INSTALL.name())) {
+            RecommendationNeeds changed = addOs(form, "WINDOWS_SELF_INSTALL");
             ConditionAdjustmentView view = adjustment(
                     "windows-self-install", "윈도우를 직접 설치하면", changed, original, offers);
             if (view != null) views.add(view);
@@ -496,27 +797,54 @@ public class RecommendationPageModelFactory {
         return List.copyOf(views);
     }
 
-    private static boolean hasGamePurpose(NeedsForm form) {
-        Purpose primary = form.effectivePurpose();
-        if (primary == Purpose.LIGHT_GAME || primary == Purpose.HEAVY_GAME) {
-            return true;
+    private static Double maxWeight(FieldValue value) {
+        if (value == null) {
+            return null;
         }
-        for (String value : form.getAlso()) {
-            Purpose parsed = parsePurpose(value);
-            if (parsed == Purpose.LIGHT_GAME || parsed == Purpose.HEAVY_GAME) {
+        Object raw = value.must() != null ? value.must() : value.want();
+        return raw instanceof Number number ? number.doubleValue() : null;
+    }
+
+    private boolean hasGameCategory(RecommendationNeeds needs) {
+        if (needs.category() != null) {
+            Category category = templateCatalog.category(needs.category());
+            if (category != null && isGamePurpose(category.extras().get("purpose"))) {
+                return true;
+            }
+        }
+        for (String alsoId : needs.also()) {
+            Category category = templateCatalog.category(alsoId);
+            if (category != null && isGamePurpose(category.extras().get("purpose"))) {
                 return true;
             }
         }
         return false;
     }
 
-    private ConditionAdjustmentView adjustment(String key, String label, NeedsForm changed,
+    private static boolean isGamePurpose(Object purpose) {
+        return "LIGHT_GAME".equals(String.valueOf(purpose)) || "HEAVY_GAME".equals(String.valueOf(purpose));
+    }
+
+    private RecommendationNeeds removeGames(RecommendationNeeds needs) {
+        Category primary = needs.category() == null ? null : templateCatalog.category(needs.category());
+        List<String> also = new ArrayList<>();
+        for (String alsoId : needs.also()) {
+            Category category = templateCatalog.category(alsoId);
+            if (category != null && !isGamePurpose(category.extras().get("purpose"))) {
+                also.add(alsoId);
+            }
+        }
+        if (primary != null && isGamePurpose(primary.extras().get("purpose"))) {
+            return new RecommendationNeeds("OFFICE", also, needs.budgetWon(), needs.changes());
+        }
+        return needs.withAlso(also);
+    }
+
+    private ConditionAdjustmentView adjustment(String key, String label, RecommendationNeeds changed,
                                                Recommendation original, List<LaptopOffer> offers) {
         Recommendation adjusted = null;
         try {
-            if (changed.validate().isEmpty()) {
-                adjusted = advice.recommend(changed.toBuyerNeeds(), offers);
-            }
+            adjusted = advice.recommend(adapter.toBuyerNeeds(changed), offers);
         } catch (RuntimeException ex) {
             adjusted = null;
         }
@@ -545,91 +873,125 @@ public class RecommendationPageModelFactory {
         return left.offer().id() == right.offer().id() && left.totalCostWon() == right.totalCostWon();
     }
 
-    private NeedsForm applyRelaxation(NeedsForm changed, Relaxation.Kind kind, String value) {
-        switch (kind) {
-            case RAISE_BUDGET -> changed.setBudget(value);
+    private RecommendationNeeds applyRelaxation(RecommendationNeeds changed, Relaxation relaxation) {
+        String value = relaxation.value();
+        return switch (relaxation.kind()) {
+            case RAISE_BUDGET -> parseBudget(value) == null ? null : changed.withBudget(parseBudget(value));
             case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET -> {
-                addOs(changed, "WINDOWS_SELF_INSTALL");
-                changed.setBudget(value);
+                Integer budget = parseBudget(value);
+                yield budget == null ? null : addOs(changed, "WINDOWS_SELF_INSTALL").withBudget(budget);
             }
             case ALLOW_SELF_INSTALL -> addOs(changed, "WINDOWS_SELF_INSTALL");
             case ALLOW_MACOS -> addOs(changed, "MACOS");
-            case RAISE_WEIGHT -> {
-                changed.setMaxWeight(value);
-                changed.setMaxWeightKg(null);
-            }
-            case DROP_RAM_UPGRADE -> {
-                changed.setRamUpgrade("");
-                removeMust(changed, "ramUpgrade");
-            }
-            case LOWER_RAM -> changed.setMinRam(value);
-            case LOWER_STORAGE -> changed.setMinStorage(value);
-            case WIDEN_SCREEN -> {
-                Integer relaxed = parseIntOrNull(value);
-                if (relaxed == null) return null;
-                Integer currentMin = changed.effectiveMinScreen();
-                Integer currentMax = changed.effectiveMaxScreen();
-                Integer newMin = currentMin;
-                Integer newMax = currentMax;
-                if (currentMin != null && relaxed < currentMin) newMin = relaxed;
-                else if (currentMax != null && relaxed > currentMax) newMax = relaxed;
-                else if (currentMin != null) newMin = relaxed;
-                else newMax = relaxed;
-                changed.setScreenSizes(new ArrayList<>());
-                changed.setMinScreen(newMin == null ? null : String.valueOf(newMin));
-                changed.setMaxScreen(newMax == null ? null : String.valueOf(newMax));
-            }
-            case HEAVIER -> changed.setCarry("HOME");
-            case SECONDARY_PURPOSE -> {
-                Purpose remove = parsePurpose(value);
-                List<String> also = new ArrayList<>();
-                for (String item : changed.getAlso()) {
-                    if (parsePurpose(item) != remove) also.add(item);
-                }
-                changed.setAlso(also);
-            }
+            case CONDITION -> applyConditionRelaxation(changed, relaxation.condition(), value);
+            case HEAVIER -> setFieldChange(changed, "carry", NeedsTemplateMerger.Change.MUST, "HOME");
+            case SECONDARY_PURPOSE -> removeSecondaryPurpose(changed, value);
             case PREFERRED_CONDITION -> waivePreferred(changed, value);
+        };
+    }
+
+    private RecommendationNeeds applyConditionRelaxation(
+            RecommendationNeeds changed, Condition condition, String rawValue) {
+        if (condition == null) {
+            return null;
         }
-        if (!changed.validate().isEmpty()) return null;
-        return changed;
+        String fieldKey = condition.key();
+        Field field = templateCatalog.field(fieldKey);
+        if (field == null) {
+            return null;
+        }
+        if (rawValue == null || rawValue.isBlank()) {
+            return changed.withChangesForField(fieldKey,
+                    List.of(new NeedsTemplateMerger.Change(fieldKey, NeedsTemplateMerger.Change.OFF, null)));
+        }
+        Object parsed;
+        try {
+            if (field.type() == FieldType.ENUM_LIST) {
+                List<String> values = new ArrayList<>();
+                for (String piece : rawValue.split(",")) {
+                    String item = piece.trim();
+                    if (!item.isEmpty()) {
+                        Manufacturer.fromText(item).ifPresent(manufacturer -> values.add(manufacturer.name()));
+                    }
+                }
+                if (values.isEmpty()) {
+                    return changed.withChangesForField(fieldKey,
+                            List.of(new NeedsTemplateMerger.Change(
+                                    fieldKey, NeedsTemplateMerger.Change.OFF, null)));
+                }
+                parsed = List.copyOf(values);
+            } else {
+                parsed = templateCatalog.parseValue(fieldKey, rawValue);
+            }
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+        return setFieldChange(changed, fieldKey, NeedsTemplateMerger.Change.MUST, parsed);
     }
 
-    private static void waivePreferred(NeedsForm form, String value) {
-        switch (value == null ? "" : value) {
-            case "maxWeightKg" -> {
-                form.setMaxWeight(null);
-                form.setMaxWeightKg(null);
-            }
-            case "minRamGb" -> form.setMinRam(null);
-            case "ramUpgradeable" -> form.setRamUpgrade(null);
-            case "minStorageGb" -> form.setMinStorage(null);
-            case "minScreenInch" -> {
-                Integer max = form.effectiveMaxScreen();
-                form.setScreenSizes(new ArrayList<>());
-                form.setMinScreen(null);
-                form.setMaxScreen(max == null ? null : String.valueOf(max));
-            }
-            case "maxScreenInch" -> {
-                Integer min = form.effectiveMinScreen();
-                form.setScreenSizes(new ArrayList<>());
-                form.setMinScreen(min == null ? null : String.valueOf(min));
-                form.setMaxScreen(null);
-            }
-            default -> {
+    private RecommendationNeeds setFieldChange(
+            RecommendationNeeds needs, String fieldKey, String level, Object value) {
+        return needs.withChangesForField(fieldKey,
+                List.of(new NeedsTemplateMerger.Change(fieldKey, level, value)));
+    }
+
+    private RecommendationNeeds removeSecondaryPurpose(RecommendationNeeds needs, String value) {
+        Purpose target = parsePurpose(value);
+        List<String> also = new ArrayList<>();
+        for (String alsoId : needs.also()) {
+            Category category = templateCatalog.category(alsoId);
+            Purpose purpose = category == null ? null : parsePurpose(String.valueOf(category.extras().get("purpose")));
+            if (purpose != target && !alsoId.equals(value)) {
+                also.add(alsoId);
             }
         }
+        return needs.withAlso(also);
     }
 
-    private static void addOs(NeedsForm form, String value) {
-        List<String> os = new ArrayList<>(form.getOs());
-        if (!os.contains(value)) os.add(value);
-        form.setOs(os);
+    private RecommendationNeeds waivePreferred(RecommendationNeeds needs, String value) {
+        String raw = value == null ? "" : value;
+        String fieldKey = switch (raw) {
+            case "maxWeightKg" -> "weight";
+            case "minRamGb" -> "ram";
+            case "ramUpgradeable" -> "ramUpgrade";
+            case "minStorageGb" -> "storage";
+            case "minScreenInch" -> "screenMin";
+            case "maxScreenInch" -> "screenMax";
+            default -> templateCatalog.field(raw) != null && Condition.fromKey(raw).isPresent() ? raw : null;
+        };
+        if (fieldKey == null) {
+            return needs;
+        }
+        List<NeedsTemplateMerger.Change> changes = new ArrayList<>(needs.changes());
+        changes.removeIf(change -> fieldKey.equals(change.field())
+                && NeedsTemplateMerger.Change.WANT.equals(change.level()));
+        changes.add(new NeedsTemplateMerger.Change(fieldKey, NeedsTemplateMerger.Change.WANT, null));
+        return needs.withChanges(changes);
     }
 
-    private static void removeMust(NeedsForm form, String value) {
-        List<String> must = new ArrayList<>(form.getMust());
-        must.remove(value);
-        form.setMust(must);
+    private RecommendationNeeds addOs(RecommendationNeeds needs, String value) {
+        List<String> values = new ArrayList<>(currentOs(needs));
+        if (!values.contains(value)) {
+            values.add(value);
+        }
+        return setFieldChange(needs, "os", NeedsTemplateMerger.Change.MUST, List.copyOf(values));
+    }
+
+    private List<String> currentOs(RecommendationNeeds needs) {
+        FieldValue value = needs.completedTemplate(templateCatalog).fields().get("os");
+        Object raw = value == null ? null : (value.must() != null ? value.must() : value.want());
+        if (raw instanceof List<?> list) {
+            return list.stream().map(String::valueOf).toList();
+        }
+        return List.of();
+    }
+
+    private static Integer asInteger(FieldValue value) {
+        if (value == null) {
+            return null;
+        }
+        Object raw = value.must() != null ? value.must() : value.want();
+        return raw instanceof Number number ? (int) Math.floor(number.doubleValue()) : null;
     }
 
     private static Purpose parsePurpose(String value) {
@@ -641,31 +1003,35 @@ public class RecommendationPageModelFactory {
         }
     }
 
-    public String resultUrl(NeedsForm form) {
-        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-        form.toQueryParams().forEach((key, values) -> params.put(key, new ArrayList<>(values)));
-        return UriComponentsBuilder.fromPath("/recommends/result")
-                .queryParams(params)
-                .build()
-                .encode()
-                .toUriString();
+    private static Integer parseBudget(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(raw.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
-    public String formUrl(NeedsForm form) {
-        NeedsForm effective = NeedsSanitizer.copyWithoutPrimary(form);
-        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-        effective.toQueryParams().forEach((key, values) -> params.put(key, new ArrayList<>(values)));
+    private static Object roundWeight(double value) {
+        double rounded = Math.round(value * 100.0) / 100.0;
+        return rounded == Math.rint(rounded) ? (Object) Long.valueOf((long) rounded) : (Object) rounded;
+    }
+
+    public String resultUrl(RecommendationNeeds needs) {
+        Map<String, List<String>> params = queryService.toQueryParams(needs);
+        return ConditionUrls.withConditions("/recommends/result", params);
+    }
+
+    public String formUrl(RecommendationNeeds needs) {
+        Map<String, List<String>> params = queryService.toQueryParams(needs);
         if (params.isEmpty()) return "/recommends";
-        return UriComponentsBuilder.fromPath("/recommends")
-                .queryParams(params)
-                .build()
-                .encode()
-                .toUriString();
+        return ConditionUrls.withConditions("/recommends", params);
     }
 
-    public String relaxationResultUrl(NeedsForm original, Relaxation relaxation) {
-        NeedsForm effective = NeedsSanitizer.copyWithoutPrimary(original);
-        NeedsForm changed = applyRelaxation(effective, relaxation.kind(), relaxation.value());
+    public String relaxationResultUrl(RecommendationNeeds original, Relaxation relaxation) {
+        RecommendationNeeds changed = applyRelaxation(original, relaxation);
         return changed == null ? null : resultUrl(changed);
     }
 

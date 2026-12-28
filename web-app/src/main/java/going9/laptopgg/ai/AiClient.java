@@ -49,30 +49,30 @@ public class AiClient implements AutoCloseable {
         this.endpoint = endpoint;
     }
 
-    public Optional<AiNeedsDraft> call(
+    <T> Optional<T> call(
+            Class<T> responseType,
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema,
+            int maxCompletionTokens
+    ) {
+        return callFor(
+                responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                properties.effectiveTimeout(), true, maxCompletionTokens);
+    }
+
+    <T> Optional<T> call(
+            Class<T> responseType,
             AiFeature feature,
             String clientKey,
             String systemPrompt,
             String userMessage,
             String jsonSchema
     ) {
-        return callFor(
-                AiNeedsDraft.class, feature, clientKey, systemPrompt, userMessage, jsonSchema,
-                properties.effectiveTimeout(), true, properties.effectiveMaxCompletionTokens());
-    }
-
-    Optional<AiNeedsDraft> call(
-            AiFeature feature,
-            String clientKey,
-            String systemPrompt,
-            String userMessage,
-            String jsonSchema,
-            Duration timeout,
-            boolean applyRateLimit
-    ) {
-        return callFor(
-                AiNeedsDraft.class, feature, clientKey, systemPrompt, userMessage, jsonSchema,
-                timeout, applyRateLimit, properties.effectiveMaxCompletionTokens());
+        return call(responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                properties.effectiveMaxCompletionTokens());
     }
 
     <T> Optional<T> callWithoutRateLimit(
@@ -119,7 +119,7 @@ public class AiClient implements AutoCloseable {
             Optional<T> result = feature == AiFeature.NEEDS_TEMPLATE
                     ? callHedged(responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
                             applyRateLimit, maxCompletionTokens, summary)
-                    : callInternal(
+                    : callSingle(
                             responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
                             timeout, applyRateLimit, maxCompletionTokens, summary);
             summary.success = result.isPresent();
@@ -369,7 +369,7 @@ public class AiClient implements AutoCloseable {
         return properties.isEnabled() && apiKey != null && !apiKey.isBlank();
     }
 
-    private <T> Optional<T> callInternal(
+    private <T> Optional<T> callSingle(
             Class<T> responseType,
             AiFeature feature,
             String clientKey,
@@ -387,14 +387,14 @@ public class AiClient implements AutoCloseable {
         if (apiKey == null || apiKey.isBlank()) {
             return Optional.empty();
         }
-
-        AiUsageTracker.Reservation reservation;
+        String requestBody;
         try {
-            reservation = usageTracker.reserve(feature, properties.effectiveModel());
+            requestBody = requestBody(systemPrompt, userMessage, jsonSchema, maxCompletionTokens);
         } catch (RuntimeException ex) {
             log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
             return Optional.empty();
         }
+        AiUsageTracker.Reservation reservation = reserve(feature);
         if (reservation == null) {
             return Optional.empty();
         }
@@ -402,76 +402,26 @@ public class AiClient implements AutoCloseable {
             usageTracker.release(reservation);
             return Optional.empty();
         }
-
-        HttpResponse<String> response;
-        CompletableFuture<HttpResponse<String>> future = null;
+        Attempt<T> attempt = launch(reservation, requestBody);
+        if (attempt == null) {
+            return Optional.empty();
+        }
         try {
-            HttpRequest request = HttpRequest.newBuilder(endpoint)
-                    .header("Authorization", "Bearer " + apiKey)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(
-                            requestBody(systemPrompt, userMessage, jsonSchema, maxCompletionTokens),
-                            StandardCharsets.UTF_8))
-                    .build();
-            future = httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            response = future.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+            HttpResult result = attempt.signal.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+            AttemptOutcome<T> outcome = processAttempt(attempt, result, responseType);
+            summary.outputTokens = outcome.outputTokens();
+            return outcome.success() ? Optional.of(outcome.value()) : Optional.empty();
         } catch (TimeoutException ex) {
-            cancel(future);
-            usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
+            cancelAll(List.of(attempt), responseType, ex.getClass().getSimpleName());
             return Optional.empty();
         } catch (InterruptedException ex) {
-            cancel(future);
+            cancelAll(List.of(attempt), responseType, ex.getClass().getSimpleName());
             Thread.currentThread().interrupt();
-            usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
             return Optional.empty();
-        } catch (ExecutionException ex) {
-            Throwable cause = ex.getCause() == null ? ex : ex.getCause();
-            usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", cause.getClass().getSimpleName());
+        } catch (ExecutionException | CancellationException ex) {
+            Throwable cause = ex instanceof ExecutionException && ex.getCause() != null ? ex.getCause() : ex;
+            cancelAll(List.of(attempt), responseType, cause.getClass().getSimpleName());
             return Optional.empty();
-        } catch (RuntimeException ex) {
-            cancel(future);
-            usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
-            return Optional.empty();
-        }
-
-        if (response.statusCode() != 200) {
-            usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: HTTP {}", response.statusCode());
-            return Optional.empty();
-        }
-
-        JsonNode root;
-        try {
-            root = MAPPER.readTree(response.body());
-            if (root == null) {
-                throw new IllegalStateException("empty response body");
-            }
-        } catch (RuntimeException ex) {
-            usageTracker.complete(reservation, false, null);
-            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
-            return Optional.empty();
-        }
-
-        AiUsageTracker.Usage usage = usageOf(root);
-        summary.outputTokens = usage == null ? 0 : usage.outputTokens();
-        try {
-            T parsed = parseDraft(root, responseType);
-            usageTracker.complete(reservation, true, usage);
-            return Optional.of(parsed);
-        } catch (RuntimeException ex) {
-            usageTracker.complete(reservation, false, usage);
-            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
-            return Optional.empty();
-        }
-    }
-
-    private static void cancel(CompletableFuture<?> future) {
-        if (future != null) {
-            future.cancel(true);
         }
     }
 

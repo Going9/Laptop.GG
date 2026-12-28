@@ -30,7 +30,7 @@ class RankingAndCostBoundaryTest {
 
         BuyerNeeds licensed = new BuyerNeeds(1_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.of(OsChoice.WINDOWS_SELF_INSTALL), true, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         Pick licensedPick = withLicenseCost.recommend(licensed, List.of(freedos), TestSupport.NOW)
                 .best().orElseThrow();
         assertThat(licensedPick.totalCostWon()).isEqualTo(950_000L);
@@ -38,7 +38,7 @@ class RankingAndCostBoundaryTest {
 
         BuyerNeeds unlicensed = new BuyerNeeds(1_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.of(OsChoice.WINDOWS_SELF_INSTALL), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         Pick unknownPick = engine.recommend(unlicensed, List.of(freedos), TestSupport.NOW)
                 .best().orElseThrow();
         assertThat(unknownPick.totalCostWon()).isEqualTo(950_000L);
@@ -48,7 +48,7 @@ class RankingAndCostBoundaryTest {
 
         BuyerNeeds windowsNeeded = new BuyerNeeds(1_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer windows = TestSupport.offer(1).price(1_000_000).os("Windows 11 Home").build();
         Pick windowsPick = withLicenseCost.recommend(windowsNeeded, List.of(windows), TestSupport.NOW)
                 .best().orElseThrow();

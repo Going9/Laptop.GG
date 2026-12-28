@@ -19,7 +19,6 @@
         else button.removeAttribute("aria-disabled");
     };
 
-    // Question cards: mark the chosen answer busy immediately and block double presses.
     const askForms = [...document.querySelectorAll("[data-ask-form]")];
     if (askForms.length > 0) {
         let askBusy = false;
@@ -72,8 +71,6 @@
         const waitingLayer = document.querySelector("[data-waiting]");
         const homeTitle = document.querySelector("[data-home-title]");
         const waitingSentence = document.querySelector("[data-waiting-sentence]");
-        const examplesWrap = document.querySelector("[data-examples]");
-        const exampleButtons = [...document.querySelectorAll("[data-example-text]")];
         const submit = interpretForm.querySelector(".home-submit");
         const status = interpretForm.ownerDocument.querySelector("[data-interpret-status]");
         const idleTitle = homeTitle ? homeTitle.textContent : "";
@@ -104,17 +101,6 @@
                 // History state can be unavailable in restricted browser modes.
             }
         };
-        const syncExamples = () => {
-            const hasText = Boolean(textarea && textarea.value.trim() !== "");
-            const hidden = hasText || submitting;
-            if (examplesWrap) {
-                examplesWrap.classList.toggle("examples-hidden", hidden);
-                examplesWrap.setAttribute("aria-hidden", String(hidden));
-                examplesWrap.inert = hidden;
-                if (hidden) examplesWrap.setAttribute("inert", "");
-                else examplesWrap.removeAttribute("inert");
-            }
-        };
 
         const recover = () => {
             if (recoveryTimer !== null) {
@@ -141,7 +127,6 @@
             if (submit) submit.removeAttribute("aria-disabled");
             if (status) status.textContent = "";
             pendingSentence = null;
-            syncExamples();
             if (wasSubmitting && textarea) textarea.focus({ preventScroll: true });
         };
 
@@ -160,7 +145,6 @@
                 waitingLayer.removeAttribute("inert");
                 waitingLayer.inert = false;
             }
-            syncExamples();
             interpretForm.setAttribute("aria-busy", "true");
             if (submit) submit.setAttribute("aria-disabled", "true");
             if (status) status.textContent = "AI가 문장을 읽고 있어요";
@@ -170,25 +154,8 @@
         };
 
         restoreSentence();
-        exampleButtons.forEach((button) => {
-            button.hidden = false;
-            button.addEventListener("click", () => {
-                if (!textarea || submitting) return;
-                textarea.value = button.dataset.exampleText || "";
-                textarea.dispatchEvent(new Event("input", { bubbles: true }));
-                persistSentence();
-                if (typeof interpretForm.requestSubmit === "function") {
-                    interpretForm.requestSubmit();
-                } else if (interpretForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))) {
-                    interpretForm.submit();
-                }
-            });
-        });
         if (textarea) {
-            textarea.addEventListener("input", () => {
-                persistSentence();
-                syncExamples();
-            });
+            textarea.addEventListener("input", persistSentence);
         }
         interpretForm.addEventListener("submit", (event) => {
             if (submitting) {
@@ -203,74 +170,93 @@
         });
         window.addEventListener("pageshow", () => {
             if (submitting || (stage && stage.classList.contains("is-waiting"))) recover();
-            else syncExamples();
             restoreSentence();
-            syncExamples();
         });
-        syncExamples();
-    }
-
-    const budgetInput = document.getElementById("budget");
-    const budgetPresets = [...document.querySelectorAll("[data-budget-preset]")];
-    if (budgetInput && budgetPresets.length > 0) {
-        const syncPresetState = () => {
-            const current = budgetInput.value.trim();
-            budgetPresets.forEach((button) => {
-                const active = current !== "" && Number(current) === Number(button.dataset.budgetPreset);
-                button.setAttribute("aria-pressed", String(active));
-            });
-        };
-        budgetPresets.forEach((button) => {
-            button.hidden = false;
-            button.addEventListener("click", () => {
-                budgetInput.value = button.dataset.budgetPreset || "";
-                budgetInput.dispatchEvent(new Event("input", { bubbles: true }));
-                budgetInput.focus();
-            });
-        });
-        budgetInput.addEventListener("input", syncPresetState);
-        syncPresetState();
-    }
-
-    const MAX_ALSO = 3;
-    const alsoInputs = [...document.querySelectorAll('input[name="also"]')];
-    const alsoLabels = [...document.querySelectorAll("[data-also-label]")];
-    const purposeInputs = [...document.querySelectorAll('input[name="purpose"]')];
-
-    const syncAlsoLimit = () => {
-        if (alsoInputs.length === 0) return;
-        const checked = alsoInputs.filter((input) => input.checked && !input.closest("[hidden]")).length;
-        alsoInputs.forEach((input) => {
-            input.disabled = !input.checked && checked >= MAX_ALSO;
-        });
-    };
-
-    const syncPrimaryPurpose = () => {
-        const selected = purposeInputs.find((input) => input.checked)?.value;
-        alsoLabels.forEach((label) => {
-            const input = label.querySelector('input[name="also"]');
-            const primary = Boolean(input && selected && input.value === selected);
-            label.hidden = primary;
-            if (primary && input && input.checked) {
-                input.checked = false;
-            }
-        });
-        syncAlsoLimit();
-    };
-
-    if (alsoInputs.length > 0) {
-        alsoInputs.forEach((input) => input.addEventListener("change", syncAlsoLimit));
-        purposeInputs.forEach((input) => input.addEventListener("change", syncPrimaryPurpose));
-        syncPrimaryPurpose();
     }
 
     const needsForm = document.querySelector("[data-needs-form]");
     if (needsForm) {
-        const osField = document.getElementById("field-os");
-        const osInputs = [...needsForm.querySelectorAll('input[name="os"]')];
-        const osError = document.getElementById("os-error");
         const submitButton = needsForm.querySelector("[data-submit-button]");
         const formStatus = needsForm.querySelector("[data-needs-status]");
+        const baseCategoryInput = needsForm.querySelector('input[name="baseCategory"]');
+        let categoryTemplates = {};
+        try {
+            categoryTemplates = JSON.parse(needsForm.dataset.categoryTemplates || "{}");
+        } catch {
+            categoryTemplates = {};
+        }
+        const dirtyFields = new Set(
+            (needsForm.dataset.changedFields || "").split(",").map((value) => value.trim()).filter(Boolean));
+        const keyFromInput = (input) => {
+            if (input.dataset.fieldKey) return input.dataset.fieldKey;
+            const name = input.name || "";
+            if (name.startsWith("must_")) return name.slice(5);
+            if (name.startsWith("want_")) return name.slice(5);
+            return null;
+        };
+        const formatValue = (value) => {
+            if (value === null || value === undefined) return "";
+            if (Array.isArray(value)) return value.map(String);
+            if (typeof value === "number" && Number.isInteger(value)) return String(value);
+            return String(value);
+        };
+        const syncLabels = () => {
+            needsForm.querySelectorAll(".cats2 label, .seg label").forEach((label) => {
+                const input = label.querySelector("input");
+                if (input) label.classList.toggle("on", input.checked);
+            });
+            needsForm.querySelectorAll(".sel").forEach((select) => {
+                select.classList.toggle("on", select.value !== "");
+            });
+        };
+        const markDirty = (input) => {
+            const key = keyFromInput(input);
+            if (key) dirtyFields.add(key);
+            syncLabels();
+        };
+        const applyCategoryTemplate = (categoryId) => {
+            const fields = categoryTemplates[categoryId];
+            if (!fields) return;
+            needsForm.querySelectorAll("select[data-field-key]").forEach((select) => {
+                const key = select.dataset.fieldKey;
+                if (dirtyFields.has(key)) return;
+                const entry = fields[key] || {};
+                const raw = select.dataset.level === "MUST" ? entry.must : entry.want;
+                const formatted = formatValue(raw);
+                select.value = Array.isArray(formatted) ? "" : formatted;
+            });
+            const carry = fields.carry || {};
+            const carryValue = formatValue(carry.must !== null && carry.must !== undefined ? carry.must : carry.want);
+            needsForm.querySelectorAll('input[name="must_carry"]').forEach((input) => {
+                if (!dirtyFields.has("carry")) input.checked = input.value === carryValue;
+            });
+            const os = fields.os || {};
+            const osValues = Array.isArray(os.must) ? os.must : (Array.isArray(os.want) ? os.want : []);
+            needsForm.querySelectorAll('input[type="checkbox"][name^="must_"]').forEach((input) => {
+                const key = keyFromInput(input);
+                if (!key || dirtyFields.has(key)) return;
+                const entry = fields[key] || {};
+                const values = Array.isArray(entry.must) ? entry.must : (Array.isArray(entry.want) ? entry.want : []);
+                input.checked = values.map(String).includes(input.value);
+            });
+            syncLabels();
+        };
+        needsForm.querySelectorAll("select.sel").forEach((select) => {
+            select.addEventListener("change", () => markDirty(select));
+        });
+        needsForm.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach((input) => {
+            if (input.name === "category") return;
+            input.addEventListener("change", () => markDirty(input));
+        });
+        needsForm.querySelectorAll('input[name="category"]').forEach((radio) => {
+            radio.addEventListener("change", () => {
+                if (!radio.checked) return;
+                if (baseCategoryInput) baseCategoryInput.value = radio.value;
+                applyCategoryTemplate(radio.value);
+            });
+        });
+        syncLabels();
+
         let submitting = false;
         let recoveryTimer = null;
         const recover = () => {
@@ -283,39 +269,11 @@
             setButtonLoading(submitButton, false, "");
             if (formStatus) formStatus.textContent = "";
         };
-        const showOsError = () => {
-            if (osError) {
-                osError.hidden = false;
-                osError.textContent = "운영체제를 하나 이상 골라 주세요.";
-            }
-            if (osField) {
-                osField.setAttribute("aria-invalid", "true");
-                osField.focus();
-            }
-        };
-        const clearOsError = () => {
-            if (osError) {
-                osError.textContent = "";
-                osError.hidden = true;
-            }
-            if (osField) osField.removeAttribute("aria-invalid");
-        };
-        if (osInputs.length > 0) {
-            osInputs.forEach((input) => input.addEventListener("change", () => {
-                if (osInputs.some((item) => item.checked)) clearOsError();
-            }));
-        }
         needsForm.addEventListener("submit", (event) => {
             if (submitting) {
                 event.preventDefault();
                 return;
             }
-            if (osInputs.length > 0 && !osInputs.some((item) => item.checked)) {
-                event.preventDefault();
-                showOsError();
-                return;
-            }
-            clearOsError();
             submitting = true;
             needsForm.setAttribute("aria-busy", "true");
             setButtonLoading(submitButton, true, "노트북을 찾고 있어요");

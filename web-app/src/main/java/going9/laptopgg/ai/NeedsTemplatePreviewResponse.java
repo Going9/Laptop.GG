@@ -5,8 +5,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public record NeedsTemplatePreviewResponse(
-        @Nullable InterpretedNeeds current,
-        long currentMs,
         NeedsTemplateResult template,
         long templateMs,
         @Nullable NeedsTemplateDraft raw,

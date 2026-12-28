@@ -1,6 +1,8 @@
 package going9.laptopgg.web;
 
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.advice.NeedsQueryService;
+import going9.laptopgg.advice.RecommendationNeeds;
+import going9.laptopgg.ai.NeedsTemplateCatalog;
 import going9.laptopgg.catalog.CatalogInput;
 import going9.laptopgg.catalog.CatalogLaptop;
 import going9.laptopgg.catalog.CatalogService;
@@ -48,6 +50,9 @@ class QueryCountIntegrationTest {
     private RecommendationPageModelFactory pageModelFactory;
 
     @Autowired
+    private NeedsQueryService queryService;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -70,19 +75,35 @@ class QueryCountIntegrationTest {
         create("A 추천 노트북", 700_000, 16, 512, 1.2);
         create("B 추천 노트북", 900_000, 32, 512, 1.4);
 
-        NeedsForm form = new NeedsForm();
-        form.setBudget("1500000");
-        form.setPurpose("DOCUMENT");
-        form.setCarry("HOME");
+        RecommendationNeeds needs = new RecommendationNeeds(
+                "OFFICE", java.util.List.of(), 1_500_000,
+                java.util.List.of(new going9.laptopgg.ai.NeedsTemplateMerger.Change(
+                        "carry", "MUST", "HOME")));
         Statistics stats = statistics();
         stats.clear();
 
-        var result = pageModelFactory.resultPage(form);
+        var result = pageModelFactory.resultPage(needs, java.util.List.of(), java.util.List.of());
 
         assertThat(result.errors()).isEmpty();
         assertThat(result.a()).isNotNull();
         assertThat(result.adjustments()).extracting(item -> item.key()).containsExactly("lighter");
         assertThat(stats.getPrepareStatementCount()).isEqualTo(2L);
+    }
+
+    @Test
+    void homeLoadsPublishedCatalogInOneQueryForRecentItemsAndCategoryStartPrices() throws Exception {
+        create("A 홈 노트북", 700_000, 16, 512, 1.2);
+        create("B 홈 노트북", 900_000, 32, 512, 1.4);
+        Statistics stats = statistics();
+        stats.clear();
+
+        MvcResult home = mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertThat(home.getResponse().getContentAsString())
+                .contains("쓰는 일로 바로 고르기", "대학생 과제", "만원부터");
+        assertThat(stats.getPrepareStatementCount()).isEqualTo(1L);
     }
 
     @Test

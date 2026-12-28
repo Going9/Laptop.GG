@@ -14,7 +14,7 @@ class VideoEditImpactTest {
     void videoEditAsSecondaryRanksGpuTierTwoAndWaivingItExplainsTheCheaperOption() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.VIDEO_EDIT),
                 Carry.HOME, Set.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer videoPossible = TestSupport.offer(1).price(1_000_000).cpu("125U").gpu("RTX3050")
                 .ram(16).storage(512).weight(1.5).os("Windows 11 Home").build();
         LaptopOffer videoInsufficient = TestSupport.offer(2).price(800_000).cpu("125U")
@@ -40,7 +40,7 @@ class VideoEditImpactTest {
     void gpuTierOneVideoEditSecondaryIsExcludedAndOfferedAsDropSuggestion() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.VIDEO_EDIT),
                 Carry.HOME, Set.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer offer = TestSupport.offer(1).price(900_000).cpu("125U").gpu("Radeon 840M")
                 .ram(16).storage(512).weight(1.5).os("Windows 11 Home").build();
 

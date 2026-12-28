@@ -13,8 +13,10 @@ public record BuyerNeeds(
         boolean hasWindowsLicense,
         Priority priority,
         boolean carryCharger,
-        Constraints required,
-        Constraints preferred
+        Conditions required,
+        Conditions preferred,
+        Conditions categoryPreferred,
+        AsWeight asWeight
 ) {
     public BuyerNeeds {
         if (budgetWon < 1) {
@@ -56,7 +58,30 @@ public record BuyerNeeds(
         secondary.remove(primaryPurpose);
         secondaryPurposes = Set.copyOf(secondary);
         allowedOs = Set.copyOf(allowed);
-        required = Objects.requireNonNullElse(required, Constraints.none());
-        preferred = Objects.requireNonNullElse(preferred, Constraints.none());
+        required = Objects.requireNonNullElse(required, Conditions.none());
+        preferred = Objects.requireNonNullElse(preferred, Conditions.none());
+        categoryPreferred = Objects.requireNonNullElse(categoryPreferred, Conditions.none());
+        asWeight = Objects.requireNonNullElse(asWeight, AsWeight.LOW);
+    }
+
+    public BuyerNeeds(
+            int budgetWon,
+            Purpose primaryPurpose,
+            Set<Purpose> secondaryPurposes,
+            Carry carry,
+            Set<OsChoice> allowedOs,
+            boolean hasWindowsLicense,
+            Priority priority,
+            boolean carryCharger,
+            Conditions required,
+            Conditions preferred
+    ) {
+        this(budgetWon, primaryPurpose, secondaryPurposes, carry, allowedOs, hasWindowsLicense,
+                priority, carryCharger, required, preferred, Conditions.none(), AsWeight.LOW);
+    }
+
+    /** Alias for the user's preferred conditions. */
+    public Conditions userPreferred() {
+        return preferred;
     }
 }

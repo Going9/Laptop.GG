@@ -55,8 +55,15 @@ public class PublicCatalog {
         if (limit <= 0 || engine == null || policy == null || clock == null) {
             return List.of();
         }
+        return affordableEligible(publishedForDirectory(), limit);
+    }
+
+    public List<PublicCatalogCard> affordableEligible(List<PublishedLaptop> rows, int limit) {
+        if (limit <= 0 || engine == null || policy == null || clock == null || rows == null) {
+            return List.of();
+        }
         Instant now = clock.instant();
-        return publishedForDirectory().stream()
+        return rows.stream()
                 .filter(row -> row.card().getVisiblePrice() != null)
                 .filter(row -> PurchaseEligibility.eligible(row.offer(), engine, policy, now))
                 .sorted(Comparator

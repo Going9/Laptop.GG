@@ -1,39 +1,1162 @@
 {
   "fields": [
-    {"key": "carry", "type": "ENUM", "values": ["DAILY", "SOMETIMES", "HOME"], "meaning": "들고 다니는 빈도", "guide": "DAILY는 매일 통학·출퇴근, SOMETIMES는 가끔 외출·출장, HOME은 거의 집이나 책상"},
-    {"key": "os", "type": "ENUM_LIST", "values": ["WINDOWS_PREINSTALLED", "WINDOWS_SELF_INSTALL", "MACOS"], "meaning": "운영체제", "guide": "윈도우라고만 하면 WINDOWS_PREINSTALLED. 프리도스가 괜찮거나 윈도우를 직접 설치하겠다는 뜻이 분명할 때만 WINDOWS_SELF_INSTALL도 함께. 맥북은 MACOS"},
-    {"key": "license", "type": "BOOLEAN", "meaning": "윈도우 라이선스를 이미 가지고 있음", "guide": "제품키나 라이선스가 있다고 말했을 때만 true", "quoteWords": ["라이선스", "라이센스", "정품", "제품키", "시디키", "키있"]},
-    {"key": "priority", "type": "ENUM", "values": ["PERFORMANCE", "PORTABILITY"], "meaning": "특히 중요하게 보는 것", "guide": "제일 중요하다고 분명히 말했을 때만 넣는다. 성능이 제일 중요하면 PERFORMANCE, 가볍고 들고 다니기 편한 것이 제일 중요하면 PORTABILITY", "quoteWords": ["성능", "빠른", "빠르", "빨라", "사양", "가벼", "가볍", "휴대", "무게", "이동"]},
-    {"key": "cpuTier", "type": "MIN", "min": 1, "max": 5, "meaning": "CPU 등급", "guide": "1 입문, 2 문서용 기본, 3 무난, 4 빠름, 5 최상. 무거운 작업이나 여러 작업을 함께 한다고 하면 4", "quoteWords": ["cpu", "씨피유", "프로세서", "성능", "빠른", "빨라", "빠르", "고사양", "최상"]},
-    {"key": "gpuTier", "type": "MIN", "min": 0, "max": 6, "meaning": "그래픽 등급", "guide": "0 기본 내장, 1 좋은 내장, 2 RTX 3050·2050급, 3 RTX 4050·5050급, 4 RTX 4060·4070·5060급, 5 RTX 5070급, 6 RTX 5070 Ti·5080·5090급. 그래픽카드 이름을 말하면 그 등급", "quoteWords": ["그래픽", "외장", "gpu", "rtx", "gtx", "지포스", "라데온"]},
-    {"key": "ram", "type": "MIN", "min": 4, "max": 256, "unit": "GB", "quoteNumber": true, "meaning": "최소 RAM", "guide": "문서 16, 개발과 편집은 32면 넉넉하다. 가상 머신·도커 여러 개·큰 사진이나 영상은 32"},
-    {"key": "ramUpgrade", "type": "BOOLEAN", "meaning": "나중에 RAM을 추가할 수 있음", "guide": "나중에 RAM을 추가하거나 교체하고 싶다고 말했을 때만 true", "quoteWords": ["램", "메모리", "ram", "증설", "업그레이드"]},
-    {"key": "storage", "type": "MIN", "min": 128, "max": 8192, "unit": "GB", "quoteNumber": true, "meaning": "최소 저장 공간", "guide": "1TB는 1024. 문서 512, 사진·영상·게임이 많으면 1024"},
-    {"key": "screenMin", "type": "MIN", "min": 10, "max": 18, "unit": "형", "quoteNumber": true, "meaning": "최소 화면 크기", "guide": "14인치라고만 하면 screenMin과 screenMax를 모두 14. 16인치 이상이면 screenMin만 16. 글씨가 크게 보여야 하면 16"},
-    {"key": "screenMax", "type": "MAX", "min": 10, "max": 18, "unit": "형", "quoteNumber": true, "meaning": "최대 화면 크기", "guide": "15인치 이하면 screenMax만 15"},
-    {"key": "resolution", "type": "MIN", "min": 1920, "max": 3840, "unit": "가로 화소", "meaning": "최소 해상도", "guide": "FHD 1920, QHD 2560, 3K 2880, 4K 3840"},
-    {"key": "brightness", "type": "MIN", "min": 200, "max": 1500, "unit": "니트", "meaning": "최소 화면 밝기", "guide": "실내는 300, 창가나 밖에서 자주 쓰면 400"},
-    {"key": "refreshRate", "type": "MIN", "min": 60, "max": 360, "unit": "Hz", "meaning": "최소 주사율", "guide": "부드러운 화면을 원하면 120, 총 게임은 144"},
-    {"key": "color", "type": "MIN", "min": 60, "max": 100, "unit": "sRGB %", "meaning": "색 표현", "guide": "사진·영상·디자인처럼 색이 중요하면 95"},
-    {"key": "weight", "type": "MAX", "min": 0.8, "max": 4, "unit": "kg", "quoteNumber": true, "meaning": "최대 무게", "guide": "매일 들고 다니면 1.4가 편하다. 1kg 초반은 1.3, 중반은 1.6. 아주 가벼운 것을 원하면 1.2"},
-    {"key": "battery", "type": "MIN", "min": 40, "max": 100, "unit": "Wh", "meaning": "최소 배터리 용량", "guide": "보통 55, 오래가야 하면 65, 콘센트 없이 하루 종일 쓰면 75"},
-    {"key": "usbC", "type": "BOOLEAN", "meaning": "USB-C 충전", "guide": "휴대폰 충전기나 보조 배터리로 충전하고 싶다고 하면 true", "quoteWords": ["충전", "c타입", "씨타입", "usb", "pd", "보조배터리"]},
-    {"key": "charger", "type": "BOOLEAN", "meaning": "충전기도 함께 들고 다님", "guide": "그렇게 말했을 때만 true", "quoteWords": ["충전기", "어댑터", "아답터"]},
-    {"key": "brandInclude", "type": "ENUM_LIST", "values": ["SAMSUNG", "LG", "HP", "DELL", "APPLE", "MICROSOFT", "RAZER", "MSI", "ASUS", "LENOVO", "ACER", "GIGABYTE"], "meaning": "원하는 제조사", "guide": "그램은 LG, 갤럭시북은 SAMSUNG, 씽크패드는 LENOVO, 서피스는 MICROSOFT, 맥북은 APPLE"},
-    {"key": "brandExclude", "type": "ENUM_LIST", "values": ["SAMSUNG", "LG", "HP", "DELL", "APPLE", "MICROSOFT", "RAZER", "MSI", "ASUS", "LENOVO", "ACER", "GIGABYTE"], "meaning": "싫은 제조사", "guide": "빼 달라고 한 제조사"},
-    {"key": "asTier", "type": "MAX", "min": 1, "max": 3, "meaning": "AS가 편한 정도", "guide": "1 삼성·LG, 2 HP·델·애플·마이크로소프트까지, 3 모두. AS가 중요하다고 하면 2, 국내 대기업 수준의 AS를 원하면 1", "quoteWords": ["as", "a/s", "서비스", "수리", "고장", "대기업"]}
+    {
+      "key": "carry",
+      "type": "ENUM",
+      "values": [
+        "DAILY",
+        "SOMETIMES",
+        "HOME"
+      ],
+      "meaning": "들고 다니는 빈도",
+      "guide": "DAILY는 매일 통학·출퇴근, SOMETIMES는 가끔 외출·출장, HOME은 거의 집이나 책상",
+      "label": "들고 다니기",
+      "options": [
+        {
+          "value": "DAILY",
+          "label": "매일",
+          "condition": "매일 휴대"
+        },
+        {
+          "value": "SOMETIMES",
+          "label": "가끔",
+          "condition": "가끔 휴대"
+        },
+        {
+          "value": "HOME",
+          "label": "거의 집",
+          "condition": "거의 집에서"
+        }
+      ]
+    },
+    {
+      "key": "os",
+      "type": "ENUM_LIST",
+      "values": [
+        "WINDOWS_PREINSTALLED",
+        "WINDOWS_SELF_INSTALL",
+        "MACOS"
+      ],
+      "meaning": "운영체제",
+      "guide": "윈도우라고만 하면 WINDOWS_PREINSTALLED. 프리도스가 괜찮거나 윈도우를 직접 설치하겠다는 뜻이 분명할 때만 WINDOWS_SELF_INSTALL도 함께. 맥북은 MACOS",
+      "label": "운영체제",
+      "options": [
+        {
+          "value": "WINDOWS_PREINSTALLED",
+          "label": "윈도우 포함",
+          "condition": "윈도우 포함"
+        },
+        {
+          "value": "WINDOWS_SELF_INSTALL",
+          "label": "윈도우 직접 설치",
+          "condition": "윈도우 직접 설치"
+        },
+        {
+          "value": "MACOS",
+          "label": "맥",
+          "condition": "맥"
+        }
+      ]
+    },
+    {
+      "key": "license",
+      "type": "BOOLEAN",
+      "meaning": "윈도우 라이선스를 이미 가지고 있음",
+      "guide": "제품키나 라이선스가 있다고 말했을 때만 true",
+      "label": "윈도우 라이선스",
+      "options": [
+        {
+          "value": "true",
+          "label": "라이선스 있어요",
+          "condition": "윈도우 라이선스 있음"
+        },
+        {
+          "value": "false",
+          "label": "라이선스 없어요",
+          "condition": "윈도우 라이선스 없음"
+        }
+      ],
+      "quoteWords": [
+        "라이선스",
+        "라이센스",
+        "정품",
+        "제품키",
+        "시디키",
+        "키있"
+      ]
+    },
+    {
+      "key": "priority",
+      "type": "ENUM",
+      "values": [
+        "PERFORMANCE",
+        "PORTABILITY"
+      ],
+      "meaning": "특히 중요하게 보는 것",
+      "guide": "제일 중요하다고 분명히 말했을 때만 넣는다. 성능이 제일 중요하면 PERFORMANCE, 가볍고 들고 다니기 편한 것이 제일 중요하면 PORTABILITY",
+      "label": "우선순위",
+      "options": [
+        {
+          "value": "PERFORMANCE",
+          "label": "성능 먼저",
+          "condition": "성능 먼저"
+        },
+        {
+          "value": "PORTABILITY",
+          "label": "가벼움 먼저",
+          "condition": "가벼움 먼저"
+        }
+      ],
+      "quoteWords": [
+        "성능",
+        "빠른",
+        "빠르",
+        "빨라",
+        "사양",
+        "가벼",
+        "가볍",
+        "휴대",
+        "무게",
+        "이동"
+      ]
+    },
+    {
+      "key": "cpuTier",
+      "type": "MIN",
+      "min": 1,
+      "max": 5,
+      "meaning": "CPU 등급",
+      "guide": "1 입문, 2 문서용 기본, 3 무난, 4 빠름, 5 최상. 무거운 작업이나 여러 작업을 함께 한다고 하면 4",
+      "label": "CPU",
+      "options": [
+        {
+          "value": "1",
+          "label": "입문",
+          "condition": "CPU 입문"
+        },
+        {
+          "value": "2",
+          "label": "문서용 이상",
+          "condition": "CPU 문서용 이상"
+        },
+        {
+          "value": "3",
+          "label": "무난 이상",
+          "condition": "CPU 무난한 성능 이상"
+        },
+        {
+          "value": "4",
+          "label": "빠름 이상",
+          "condition": "CPU 빠른 성능 이상"
+        },
+        {
+          "value": "5",
+          "label": "최상급",
+          "condition": "CPU 최상급"
+        }
+      ],
+      "quoteWords": [
+        "cpu",
+        "씨피유",
+        "프로세서",
+        "성능",
+        "빠른",
+        "빨라",
+        "빠르",
+        "고사양",
+        "최상"
+      ]
+    },
+    {
+      "key": "gpuTier",
+      "type": "MIN",
+      "min": 0,
+      "max": 6,
+      "meaning": "그래픽 등급",
+      "guide": "0 기본 내장, 1 좋은 내장, 2 RTX 3050·2050급, 3 RTX 4050·5050급, 4 RTX 4060·4070·5060급, 5 RTX 5070급, 6 RTX 5070 Ti·5080·5090급. 그래픽카드 이름을 말하면 그 등급",
+      "label": "그래픽",
+      "options": [
+        {
+          "value": "0",
+          "label": "기본 내장 그래픽",
+          "condition": "기본 내장 그래픽"
+        },
+        {
+          "value": "1",
+          "label": "좋은 내장 이상",
+          "condition": "좋은 내장 그래픽 이상"
+        },
+        {
+          "value": "2",
+          "label": "RTX 3050급 이상",
+          "condition": "RTX 3050급 이상"
+        },
+        {
+          "value": "3",
+          "label": "RTX 4050급 이상",
+          "condition": "RTX 4050·5050급 이상"
+        },
+        {
+          "value": "4",
+          "label": "RTX 5060급 이상",
+          "condition": "RTX 5060급 이상"
+        },
+        {
+          "value": "5",
+          "label": "RTX 5070급 이상",
+          "condition": "RTX 5070급 이상"
+        },
+        {
+          "value": "6",
+          "label": "RTX 5080급 이상",
+          "condition": "RTX 5080급 이상"
+        }
+      ],
+      "quoteWords": [
+        "그래픽",
+        "외장",
+        "gpu",
+        "rtx",
+        "gtx",
+        "지포스",
+        "라데온"
+      ]
+    },
+    {
+      "key": "ram",
+      "type": "MIN",
+      "min": 4,
+      "max": 256,
+      "unit": "GB",
+      "quoteNumber": true,
+      "meaning": "최소 RAM",
+      "guide": "문서 16, 개발과 편집은 32면 넉넉하다. 가상 머신·도커 여러 개·큰 사진이나 영상은 32",
+      "label": "RAM",
+      "options": [
+        {
+          "value": "8",
+          "label": "8GB 이상",
+          "condition": "RAM 8GB 이상"
+        },
+        {
+          "value": "16",
+          "label": "16GB 이상",
+          "condition": "RAM 16GB 이상"
+        },
+        {
+          "value": "24",
+          "label": "24GB 이상",
+          "condition": "RAM 24GB 이상"
+        },
+        {
+          "value": "32",
+          "label": "32GB 이상",
+          "condition": "RAM 32GB 이상"
+        },
+        {
+          "value": "64",
+          "label": "64GB 이상",
+          "condition": "RAM 64GB 이상"
+        },
+        {
+          "value": "128",
+          "label": "128GB 이상",
+          "condition": "RAM 128GB 이상"
+        }
+      ]
+    },
+    {
+      "key": "ramUpgrade",
+      "type": "BOOLEAN",
+      "meaning": "나중에 RAM을 추가할 수 있음",
+      "guide": "나중에 RAM을 추가하거나 교체하고 싶다고 말했을 때만 true",
+      "label": "RAM 추가",
+      "options": [
+        {
+          "value": "true",
+          "label": "추가할 수 있어요",
+          "condition": "RAM 추가 가능"
+        },
+        {
+          "value": "false",
+          "label": "추가할 수 없어요",
+          "condition": "RAM 추가 불가"
+        }
+      ],
+      "quoteWords": [
+        "램",
+        "메모리",
+        "ram",
+        "증설",
+        "업그레이드"
+      ]
+    },
+    {
+      "key": "storage",
+      "type": "MIN",
+      "min": 128,
+      "max": 8192,
+      "unit": "GB",
+      "quoteNumber": true,
+      "meaning": "최소 저장 공간",
+      "guide": "1TB는 1024. 문서 512, 사진·영상·게임이 많으면 1024",
+      "label": "저장 공간",
+      "options": [
+        {
+          "value": "128",
+          "label": "128GB 이상",
+          "condition": "저장 공간 128GB 이상"
+        },
+        {
+          "value": "256",
+          "label": "256GB 이상",
+          "condition": "저장 공간 256GB 이상"
+        },
+        {
+          "value": "512",
+          "label": "512GB 이상",
+          "condition": "저장 공간 512GB 이상"
+        },
+        {
+          "value": "1024",
+          "label": "1TB 이상",
+          "condition": "저장 공간 1TB 이상"
+        },
+        {
+          "value": "2048",
+          "label": "2TB 이상",
+          "condition": "저장 공간 2TB 이상"
+        },
+        {
+          "value": "4096",
+          "label": "4TB 이상",
+          "condition": "저장 공간 4TB 이상"
+        }
+      ]
+    },
+    {
+      "key": "screenMin",
+      "type": "MIN",
+      "min": 10,
+      "max": 18,
+      "unit": "형",
+      "quoteNumber": true,
+      "meaning": "최소 화면 크기",
+      "guide": "14인치라고만 하면 screenMin과 screenMax를 모두 14. 16인치 이상이면 screenMin만 16. 글씨가 크게 보여야 하면 16",
+      "label": "최소 크기",
+      "options": [
+        {
+          "value": "13",
+          "label": "13형 이상",
+          "condition": "화면 13형 이상"
+        },
+        {
+          "value": "14",
+          "label": "14형 이상",
+          "condition": "화면 14형 이상"
+        },
+        {
+          "value": "15",
+          "label": "15형 이상",
+          "condition": "화면 15형 이상"
+        },
+        {
+          "value": "16",
+          "label": "16형 이상",
+          "condition": "화면 16형 이상"
+        },
+        {
+          "value": "17",
+          "label": "17형 이상",
+          "condition": "화면 17형 이상"
+        },
+        {
+          "value": "18",
+          "label": "18형 이상",
+          "condition": "화면 18형 이상"
+        }
+      ]
+    },
+    {
+      "key": "screenMax",
+      "type": "MAX",
+      "min": 10,
+      "max": 18,
+      "unit": "형",
+      "quoteNumber": true,
+      "meaning": "최대 화면 크기",
+      "guide": "15인치 이하면 screenMax만 15",
+      "label": "최대 크기",
+      "options": [
+        {
+          "value": "13",
+          "label": "13형 이하",
+          "condition": "화면 13형 이하"
+        },
+        {
+          "value": "14",
+          "label": "14형 이하",
+          "condition": "화면 14형 이하"
+        },
+        {
+          "value": "15",
+          "label": "15형 이하",
+          "condition": "화면 15형 이하"
+        },
+        {
+          "value": "16",
+          "label": "16형 이하",
+          "condition": "화면 16형 이하"
+        },
+        {
+          "value": "17",
+          "label": "17형 이하",
+          "condition": "화면 17형 이하"
+        },
+        {
+          "value": "18",
+          "label": "18형 이하",
+          "condition": "화면 18형 이하"
+        }
+      ]
+    },
+    {
+      "key": "resolution",
+      "type": "MIN",
+      "min": 1920,
+      "max": 3840,
+      "unit": "가로 화소",
+      "meaning": "최소 해상도",
+      "guide": "FHD 1920, QHD 2560, 3K 2880, 4K 3840",
+      "label": "해상도",
+      "options": [
+        {
+          "value": "1920",
+          "label": "FHD 이상",
+          "condition": "해상도 FHD 이상"
+        },
+        {
+          "value": "2560",
+          "label": "QHD 이상",
+          "condition": "해상도 QHD 이상"
+        },
+        {
+          "value": "2880",
+          "label": "3K 이상",
+          "condition": "해상도 3K 이상"
+        },
+        {
+          "value": "3200",
+          "label": "3.2K 이상",
+          "condition": "해상도 3.2K 이상"
+        },
+        {
+          "value": "3840",
+          "label": "4K 이상",
+          "condition": "해상도 4K 이상"
+        }
+      ]
+    },
+    {
+      "key": "brightness",
+      "type": "MIN",
+      "min": 200,
+      "max": 1500,
+      "unit": "니트",
+      "meaning": "최소 화면 밝기",
+      "guide": "실내는 300, 창가나 밖에서 자주 쓰면 400",
+      "label": "밝기",
+      "options": [
+        {
+          "value": "250",
+          "label": "250니트 이상",
+          "condition": "밝기 250니트 이상"
+        },
+        {
+          "value": "300",
+          "label": "300니트 이상",
+          "condition": "밝기 300니트 이상"
+        },
+        {
+          "value": "350",
+          "label": "350니트 이상",
+          "condition": "밝기 350니트 이상"
+        },
+        {
+          "value": "400",
+          "label": "400니트 이상",
+          "condition": "밝기 400니트 이상"
+        },
+        {
+          "value": "500",
+          "label": "500니트 이상",
+          "condition": "밝기 500니트 이상"
+        },
+        {
+          "value": "600",
+          "label": "600니트 이상",
+          "condition": "밝기 600니트 이상"
+        }
+      ]
+    },
+    {
+      "key": "refreshRate",
+      "type": "MIN",
+      "min": 60,
+      "max": 360,
+      "unit": "Hz",
+      "meaning": "최소 주사율",
+      "guide": "부드러운 화면을 원하면 120, 총 게임은 144",
+      "label": "주사율",
+      "options": [
+        {
+          "value": "60",
+          "label": "60Hz 이상",
+          "condition": "주사율 60Hz 이상"
+        },
+        {
+          "value": "90",
+          "label": "90Hz 이상",
+          "condition": "주사율 90Hz 이상"
+        },
+        {
+          "value": "120",
+          "label": "120Hz 이상",
+          "condition": "주사율 120Hz 이상"
+        },
+        {
+          "value": "144",
+          "label": "144Hz 이상",
+          "condition": "주사율 144Hz 이상"
+        },
+        {
+          "value": "165",
+          "label": "165Hz 이상",
+          "condition": "주사율 165Hz 이상"
+        },
+        {
+          "value": "240",
+          "label": "240Hz 이상",
+          "condition": "주사율 240Hz 이상"
+        }
+      ]
+    },
+    {
+      "key": "color",
+      "type": "MIN",
+      "min": 60,
+      "max": 100,
+      "unit": "sRGB %",
+      "meaning": "색 표현",
+      "guide": "사진·영상·디자인처럼 색이 중요하면 95",
+      "label": "색 표현",
+      "options": [
+        {
+          "value": "70",
+          "label": "sRGB 70% 이상",
+          "condition": "색 표현 sRGB 70% 이상"
+        },
+        {
+          "value": "80",
+          "label": "sRGB 80% 이상",
+          "condition": "색 표현 sRGB 80% 이상"
+        },
+        {
+          "value": "90",
+          "label": "sRGB 90% 이상",
+          "condition": "색 표현 sRGB 90% 이상"
+        },
+        {
+          "value": "95",
+          "label": "sRGB 95% 이상",
+          "condition": "색 표현 sRGB 95% 이상"
+        },
+        {
+          "value": "98",
+          "label": "sRGB 98% 이상",
+          "condition": "색 표현 sRGB 98% 이상"
+        },
+        {
+          "value": "100",
+          "label": "sRGB 100% 이상",
+          "condition": "색 표현 sRGB 100% 이상"
+        }
+      ]
+    },
+    {
+      "key": "weight",
+      "type": "MAX",
+      "min": 0.8,
+      "max": 4,
+      "unit": "kg",
+      "quoteNumber": true,
+      "meaning": "최대 무게",
+      "guide": "매일 들고 다니면 1.4가 편하다. 1kg 초반은 1.3, 중반은 1.6. 아주 가벼운 것을 원하면 1.2",
+      "label": "무게",
+      "options": [
+        {
+          "value": "1.0",
+          "label": "1.0kg 이하",
+          "condition": "1.0kg 이하"
+        },
+        {
+          "value": "1.2",
+          "label": "1.2kg 이하",
+          "condition": "1.2kg 이하"
+        },
+        {
+          "value": "1.3",
+          "label": "1.3kg 이하",
+          "condition": "1.3kg 이하"
+        },
+        {
+          "value": "1.4",
+          "label": "1.4kg 이하",
+          "condition": "1.4kg 이하"
+        },
+        {
+          "value": "1.6",
+          "label": "1.6kg 이하",
+          "condition": "1.6kg 이하"
+        },
+        {
+          "value": "1.8",
+          "label": "1.8kg 이하",
+          "condition": "1.8kg 이하"
+        },
+        {
+          "value": "2.0",
+          "label": "2.0kg 이하",
+          "condition": "2.0kg 이하"
+        }
+      ]
+    },
+    {
+      "key": "battery",
+      "type": "MIN",
+      "min": 40,
+      "max": 100,
+      "unit": "Wh",
+      "meaning": "최소 배터리 용량",
+      "guide": "보통 55, 오래가야 하면 65, 콘센트 없이 하루 종일 쓰면 75",
+      "label": "배터리",
+      "options": [
+        {
+          "value": "45",
+          "label": "45Wh 이상",
+          "condition": "배터리 45Wh 이상"
+        },
+        {
+          "value": "55",
+          "label": "55Wh 이상",
+          "condition": "배터리 55Wh 이상"
+        },
+        {
+          "value": "65",
+          "label": "65Wh 이상",
+          "condition": "배터리 65Wh 이상"
+        },
+        {
+          "value": "75",
+          "label": "75Wh 이상",
+          "condition": "배터리 75Wh 이상"
+        },
+        {
+          "value": "90",
+          "label": "90Wh 이상",
+          "condition": "배터리 90Wh 이상"
+        },
+        {
+          "value": "100",
+          "label": "100Wh 이상",
+          "condition": "배터리 100Wh 이상"
+        }
+      ]
+    },
+    {
+      "key": "usbC",
+      "type": "BOOLEAN",
+      "meaning": "USB-C 충전",
+      "guide": "휴대폰 충전기나 보조 배터리로 충전하고 싶다고 하면 true",
+      "label": "USB-C 충전",
+      "options": [
+        {
+          "value": "true",
+          "label": "필요해요",
+          "condition": "USB-C 충전"
+        },
+        {
+          "value": "false",
+          "label": "필요 없어요",
+          "condition": "USB-C 충전 필요 없음"
+        }
+      ],
+      "quoteWords": [
+        "충전",
+        "c타입",
+        "씨타입",
+        "usb",
+        "pd",
+        "보조배터리"
+      ]
+    },
+    {
+      "key": "charger",
+      "type": "BOOLEAN",
+      "meaning": "충전기도 함께 들고 다님",
+      "guide": "그렇게 말했을 때만 true",
+      "label": "충전기 휴대",
+      "options": [
+        {
+          "value": "true",
+          "label": "같이 들고 다녀요",
+          "condition": "충전기 함께 휴대"
+        },
+        {
+          "value": "false",
+          "label": "안 들고 다녀요",
+          "condition": "충전기 안 챙김"
+        }
+      ],
+      "quoteWords": [
+        "충전기",
+        "어댑터",
+        "아답터"
+      ]
+    },
+    {
+      "key": "brandInclude",
+      "type": "ENUM_LIST",
+      "values": [
+        "SAMSUNG",
+        "LG",
+        "HP",
+        "DELL",
+        "APPLE",
+        "MICROSOFT",
+        "RAZER",
+        "MSI",
+        "ASUS",
+        "LENOVO",
+        "ACER",
+        "GIGABYTE"
+      ],
+      "meaning": "원하는 제조사",
+      "guide": "그램은 LG, 갤럭시북은 SAMSUNG, 씽크패드는 LENOVO, 서피스는 MICROSOFT, 맥북은 APPLE",
+      "label": "원하는 제조사",
+      "options": [
+        {
+          "value": "SAMSUNG",
+          "label": "삼성전자",
+          "condition": "삼성전자"
+        },
+        {
+          "value": "LG",
+          "label": "LG전자",
+          "condition": "LG전자"
+        },
+        {
+          "value": "HP",
+          "label": "HP",
+          "condition": "HP"
+        },
+        {
+          "value": "DELL",
+          "label": "델",
+          "condition": "델"
+        },
+        {
+          "value": "APPLE",
+          "label": "애플",
+          "condition": "애플"
+        },
+        {
+          "value": "MICROSOFT",
+          "label": "마이크로소프트",
+          "condition": "마이크로소프트"
+        },
+        {
+          "value": "RAZER",
+          "label": "레이저",
+          "condition": "레이저"
+        },
+        {
+          "value": "MSI",
+          "label": "MSI",
+          "condition": "MSI"
+        },
+        {
+          "value": "ASUS",
+          "label": "에이수스",
+          "condition": "에이수스"
+        },
+        {
+          "value": "LENOVO",
+          "label": "레노버",
+          "condition": "레노버"
+        },
+        {
+          "value": "ACER",
+          "label": "에이서",
+          "condition": "에이서"
+        },
+        {
+          "value": "GIGABYTE",
+          "label": "기가바이트",
+          "condition": "기가바이트"
+        }
+      ]
+    },
+    {
+      "key": "brandExclude",
+      "type": "ENUM_LIST",
+      "values": [
+        "SAMSUNG",
+        "LG",
+        "HP",
+        "DELL",
+        "APPLE",
+        "MICROSOFT",
+        "RAZER",
+        "MSI",
+        "ASUS",
+        "LENOVO",
+        "ACER",
+        "GIGABYTE"
+      ],
+      "meaning": "싫은 제조사",
+      "guide": "빼 달라고 한 제조사",
+      "label": "빼고 싶은 제조사",
+      "options": [
+        {
+          "value": "SAMSUNG",
+          "label": "삼성전자",
+          "condition": "삼성전자 제외"
+        },
+        {
+          "value": "LG",
+          "label": "LG전자",
+          "condition": "LG전자 제외"
+        },
+        {
+          "value": "HP",
+          "label": "HP",
+          "condition": "HP 제외"
+        },
+        {
+          "value": "DELL",
+          "label": "델",
+          "condition": "델 제외"
+        },
+        {
+          "value": "APPLE",
+          "label": "애플",
+          "condition": "애플 제외"
+        },
+        {
+          "value": "MICROSOFT",
+          "label": "마이크로소프트",
+          "condition": "마이크로소프트 제외"
+        },
+        {
+          "value": "RAZER",
+          "label": "레이저",
+          "condition": "레이저 제외"
+        },
+        {
+          "value": "MSI",
+          "label": "MSI",
+          "condition": "MSI 제외"
+        },
+        {
+          "value": "ASUS",
+          "label": "에이수스",
+          "condition": "에이수스 제외"
+        },
+        {
+          "value": "LENOVO",
+          "label": "레노버",
+          "condition": "레노버 제외"
+        },
+        {
+          "value": "ACER",
+          "label": "에이서",
+          "condition": "에이서 제외"
+        },
+        {
+          "value": "GIGABYTE",
+          "label": "기가바이트",
+          "condition": "기가바이트 제외"
+        }
+      ]
+    },
+    {
+      "key": "asTier",
+      "type": "MAX",
+      "min": 1,
+      "max": 3,
+      "meaning": "AS가 편한 정도",
+      "guide": "1 삼성·LG, 2 HP·델·애플·마이크로소프트까지, 3 모두. AS가 중요하다고 하면 2, 국내 대기업 수준의 AS를 원하면 1",
+      "label": "AS",
+      "options": [
+        {
+          "value": "1",
+          "label": "삼성·LG만",
+          "condition": "AS 가장 편한 제조사"
+        },
+        {
+          "value": "2",
+          "label": "AS 편한 곳만",
+          "condition": "AS 편한 제조사"
+        },
+        {
+          "value": "3",
+          "label": "어디든 괜찮아요",
+          "condition": "제조사 제한 없음"
+        }
+      ],
+      "quoteWords": [
+        "as",
+        "a/s",
+        "서비스",
+        "수리",
+        "고장",
+        "대기업"
+      ]
+    }
   ],
   "categories": [
-    {"id": "STUDENT", "name": "대학생 과제", "purpose": "DOCUMENT", "when": "대학생이나 고등학생이 과제, 필기, 인강, 문서 작업에 씀", "carry": "DAILY", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 2, "ram": 16}, "want": {"weight": 1.6, "storage": 512, "battery": 55, "usbC": true, "asTier": 2}, "asWeight": "HIGH"},
-    {"id": "OFFICE", "name": "직장인 사무", "purpose": "DOCUMENT", "when": "사무실이나 집에서 문서, 엑셀, 화상회의, 인터넷, 영상 보기", "carry": "SOMETIMES", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 2, "ram": 16}, "want": {"screenMin": 15, "storage": 512, "brightness": 300, "asTier": 2}, "asWeight": "HIGH"},
-    {"id": "COMMUTER", "name": "이동 많은 직장인", "purpose": "DOCUMENT", "when": "매일 들고 출퇴근하거나 출장, 카페 작업이 잦고 문서와 회의가 중심", "carry": "DAILY", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 2, "ram": 16, "weight": 1.4}, "want": {"weight": 1.2, "battery": 65, "usbC": true, "asTier": 2}, "asWeight": "HIGH"},
-    {"id": "PARENTS", "name": "부모님", "purpose": "DOCUMENT", "when": "부모님이나 컴퓨터에 익숙하지 않은 가족이 집에서 인터넷, 영상, 문서에 씀", "carry": "HOME", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 2, "ram": 16, "screenMin": 15}, "want": {"screenMin": 16, "brightness": 300, "asTier": 2}, "asWeight": "HIGH"},
-    {"id": "DEVELOPER", "name": "개발", "purpose": "CODING", "when": "코딩, 웹·앱·서버 개발, 데이터 분석, 컴퓨터공학 전공", "carry": "SOMETIMES", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 3, "ram": 16}, "want": {"ram": 32, "storage": 1024, "asTier": 2}, "asWeight": "NORMAL"},
-    {"id": "PHOTO", "name": "사진·디자인", "purpose": "PHOTO_DESIGN", "when": "사진 보정, 포토샵, 일러스트, 그림, 웹툰, UI 디자인", "carry": "SOMETIMES", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 3, "ram": 16, "color": 95}, "want": {"ram": 32, "resolution": 2560, "storage": 1024, "brightness": 400, "asTier": 2}, "asWeight": "NORMAL"},
-    {"id": "VIDEO", "name": "영상 편집", "purpose": "VIDEO_EDIT", "when": "프리미어, 다빈치 리졸브, 애프터이펙트, 유튜브·쇼츠 편집", "carry": "SOMETIMES", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 3, "gpuTier": 2, "ram": 16}, "want": {"gpuTier": 3, "ram": 32, "storage": 1024, "color": 95}, "asWeight": "LOW"},
-    {"id": "LIGHT_GAME", "name": "가벼운 게임", "purpose": "LIGHT_GAME", "when": "롤, 발로란트, 메이플, 오버워치, 피파, 서든, 마인크래프트(마크)처럼 가벼운 게임", "carry": "SOMETIMES", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 2, "gpuTier": 1, "ram": 16}, "want": {"cpuTier": 3, "refreshRate": 120, "asTier": 2}, "asWeight": "NORMAL"},
-    {"id": "HEAVY_GAME", "name": "고사양 게임", "purpose": "HEAVY_GAME", "when": "배그, 로스트아크, 디아블로4, 검은사막, 스팀 대작처럼 무거운 게임", "carry": "HOME", "os": ["WINDOWS_PREINSTALLED"], "must": {"gpuTier": 3, "ram": 16}, "want": {"gpuTier": 4, "refreshRate": 144, "ram": 32, "storage": 1024}, "asWeight": "LOW"},
-    {"id": "CAD", "name": "캐드·3D", "purpose": "CAD_3D", "when": "오토캐드, 솔리드웍스, 스케치업, 라이노, 블렌더, 건축·기계·인테리어 전공", "carry": "SOMETIMES", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 3, "gpuTier": 3, "ram": 16}, "want": {"gpuTier": 4, "ram": 32, "screenMin": 16}, "asWeight": "LOW"},
-    {"id": "MACBOOK", "name": "맥북", "purpose": "DOCUMENT", "when": "맥북을 원하고 하는 일은 문서나 일상 용도. 맥북으로 개발·사진·영상 편집을 한다면 그 카테고리를 고르고 os를 MACOS로 바꿈", "carry": "DAILY", "os": ["MACOS"], "must": {"ram": 16}, "want": {"ram": 24, "weight": 1.4}, "asWeight": "LOW"}
+    {
+      "id": "STUDENT",
+      "name": "대학생 과제",
+      "purpose": "DOCUMENT",
+      "when": "대학생이나 고등학생이 과제, 필기, 인강, 문서 작업에 씀",
+      "carry": "DAILY",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 2
+      },
+      "want": {
+        "ram": 16,
+        "weight": 1.6,
+        "storage": 512,
+        "battery": 55,
+        "usbC": true,
+        "asTier": 2
+      },
+      "asWeight": "HIGH"
+    },
+    {
+      "id": "OFFICE",
+      "name": "직장인 사무",
+      "purpose": "DOCUMENT",
+      "when": "사무실이나 집에서 문서, 엑셀, 화상회의, 인터넷, 영상 보기",
+      "carry": "SOMETIMES",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 2
+      },
+      "want": {
+        "ram": 16,
+        "screenMin": 15,
+        "storage": 512,
+        "brightness": 300,
+        "asTier": 2
+      },
+      "asWeight": "HIGH"
+    },
+    {
+      "id": "COMMUTER",
+      "name": "이동 많은 직장인",
+      "purpose": "DOCUMENT",
+      "when": "매일 들고 출퇴근하거나 출장, 카페 작업이 잦고 문서와 회의가 중심",
+      "carry": "DAILY",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 2,
+        "weight": 1.4
+      },
+      "want": {
+        "ram": 16,
+        "weight": 1.2,
+        "battery": 65,
+        "usbC": true,
+        "asTier": 2
+      },
+      "asWeight": "HIGH"
+    },
+    {
+      "id": "PARENTS",
+      "name": "부모님",
+      "purpose": "DOCUMENT",
+      "when": "부모님이나 컴퓨터에 익숙하지 않은 가족이 집에서 인터넷, 영상, 문서에 씀",
+      "carry": "HOME",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 2,
+        "screenMin": 15
+      },
+      "want": {
+        "ram": 16,
+        "screenMin": 16,
+        "brightness": 300,
+        "asTier": 2
+      },
+      "asWeight": "HIGH"
+    },
+    {
+      "id": "DEVELOPER",
+      "name": "개발",
+      "purpose": "CODING",
+      "when": "코딩, 웹·앱·서버 개발, 데이터 분석, 컴퓨터공학 전공",
+      "carry": "SOMETIMES",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 2,
+        "ram": 16
+      },
+      "want": {
+        "cpuTier": 3,
+        "ram": 32,
+        "storage": 1024,
+        "asTier": 2
+      },
+      "asWeight": "NORMAL"
+    },
+    {
+      "id": "PHOTO",
+      "name": "사진·디자인",
+      "purpose": "PHOTO_DESIGN",
+      "when": "사진 보정, 포토샵, 일러스트, 그림, 웹툰, UI 디자인",
+      "carry": "SOMETIMES",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 3,
+        "ram": 16,
+        "color": 95
+      },
+      "want": {
+        "ram": 32,
+        "resolution": 2560,
+        "storage": 1024,
+        "brightness": 400,
+        "asTier": 2
+      },
+      "asWeight": "NORMAL"
+    },
+    {
+      "id": "VIDEO",
+      "name": "영상 편집",
+      "purpose": "VIDEO_EDIT",
+      "when": "프리미어, 다빈치 리졸브, 애프터이펙트, 유튜브·쇼츠 편집",
+      "carry": "SOMETIMES",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 3,
+        "ram": 16
+      },
+      "want": {
+        "gpuTier": 3,
+        "ram": 32,
+        "storage": 1024,
+        "color": 95
+      },
+      "asWeight": "LOW"
+    },
+    {
+      "id": "LIGHT_GAME",
+      "name": "가벼운 게임",
+      "purpose": "LIGHT_GAME",
+      "when": "롤, 발로란트, 메이플, 오버워치, 피파, 서든, 마인크래프트(마크)처럼 가벼운 게임",
+      "carry": "SOMETIMES",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 2,
+        "gpuTier": 1
+      },
+      "want": {
+        "ram": 16,
+        "cpuTier": 3,
+        "refreshRate": 120,
+        "asTier": 2
+      },
+      "asWeight": "NORMAL"
+    },
+    {
+      "id": "HEAVY_GAME",
+      "name": "고사양 게임",
+      "purpose": "HEAVY_GAME",
+      "when": "배그, 로스트아크, 디아블로4, 검은사막, 스팀 대작처럼 무거운 게임",
+      "carry": "HOME",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "gpuTier": 3,
+        "ram": 16
+      },
+      "want": {
+        "gpuTier": 4,
+        "refreshRate": 144,
+        "ram": 32,
+        "storage": 1024
+      },
+      "asWeight": "LOW"
+    },
+    {
+      "id": "CAD",
+      "name": "캐드·3D",
+      "purpose": "CAD_3D",
+      "when": "오토캐드, 솔리드웍스, 스케치업, 라이노, 블렌더, 건축·기계·인테리어 전공",
+      "carry": "SOMETIMES",
+      "os": [
+        "WINDOWS_PREINSTALLED"
+      ],
+      "must": {
+        "cpuTier": 3,
+        "gpuTier": 3,
+        "ram": 16
+      },
+      "want": {
+        "gpuTier": 4,
+        "ram": 32,
+        "screenMin": 16
+      },
+      "asWeight": "LOW"
+    },
+    {
+      "id": "MACBOOK",
+      "name": "맥북",
+      "purpose": "DOCUMENT",
+      "when": "맥북을 원하고 하는 일은 문서나 일상 용도. 맥북으로 개발·사진·영상 편집을 한다면 그 카테고리를 고르고 os를 MACOS로 바꿈",
+      "carry": "DAILY",
+      "os": [
+        "MACOS"
+      ],
+      "must": {
+        "ram": 16
+      },
+      "want": {
+        "ram": 24,
+        "weight": 1.4
+      },
+      "asWeight": "LOW"
+    }
   ]
 }

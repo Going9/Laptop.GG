@@ -199,6 +199,7 @@ final class AiTestSupport {
         final AiUsageTracker tracker;
         final AiUsageReport report;
         final AiClient client;
+        final NeedsTemplateCatalog catalog = new NeedsTemplateCatalog();
         final NeedsInterpreter needs;
 
         private Fixture(Function<RecordedRequest, FakeResponse> responder, boolean enabled, String apiKey) {
@@ -228,7 +229,7 @@ final class AiTestSupport {
             tracker = new AiUsageTracker(store, props, clock);
             report = new AiUsageReport(store, props, clock);
             client = new AiClient(props, limiter, tracker, apiKey, URI.create(model.endpoint()));
-            needs = new NeedsInterpreter(client, clock);
+            needs = new NeedsInterpreter(client, catalog, clock);
         }
 
         static Fixture fake(Function<RecordedRequest, FakeResponse> responder) {
@@ -298,6 +299,21 @@ final class AiTestSupport {
                 + ",\"prompt_tokens_details\":{\"cached_tokens\":" + cachedTokens + "}}"
                 + "}";
         return FakeResponse.ok(response);
+    }
+
+    static String emptyDraftJson() {
+        return MAPPER.writeValueAsString(new NeedsTemplateDraft(
+                null, List.of(), null, List.of(), List.of()));
+    }
+
+    static String draftJson(String category, Integer budgetWon, String budgetQuote,
+                            NeedsTemplateDraft.ChangeDraft... changes) {
+        return MAPPER.writeValueAsString(new NeedsTemplateDraft(
+                category,
+                List.of(),
+                budgetWon == null ? null : new NeedsTemplateDraft.BudgetDraft(budgetWon, budgetQuote),
+                List.of(changes),
+                List.of()));
     }
 
     static String needsJson(

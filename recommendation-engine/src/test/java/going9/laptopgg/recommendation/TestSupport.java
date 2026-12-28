@@ -20,6 +20,18 @@ final class TestSupport {
     static OfferBuilder offer(long id) {
         return new OfferBuilder(id);
     }
+    static Conditions conditions(Double maxWeight, Integer minRam, Boolean ramUpgrade,
+                                  Integer minStorage, Integer minScreen, Integer maxScreen) {
+        Conditions.Builder builder = Conditions.builder();
+        if (maxWeight != null) builder.put(Condition.WEIGHT, maxWeight);
+        if (minRam != null) builder.put(Condition.RAM, minRam);
+        if (ramUpgrade != null) builder.put(Condition.RAM_UPGRADE, ramUpgrade);
+        if (minStorage != null) builder.put(Condition.STORAGE, minStorage);
+        if (minScreen != null) builder.put(Condition.SCREEN_MIN, minScreen);
+        if (maxScreen != null) builder.put(Condition.SCREEN_MAX, maxScreen);
+        return builder.build();
+    }
+
 
     static BuyerNeeds needs(int budget, Purpose purpose) {
         return new BuyerNeeds(
@@ -31,8 +43,8 @@ final class TestSupport {
                 false,
                 Priority.BALANCED,
                 false,
-                Constraints.none(),
-                Constraints.none());
+                Conditions.none(),
+                Conditions.none());
     }
 
     static BuyerNeeds needs(int budget, Purpose purpose, Carry carry) {
@@ -128,6 +140,8 @@ final class TestSupport {
         private String colorGamut = "sRGB 100%";
         private String resolution;
         private Integer refreshRateHz;
+        private Manufacturer manufacturer;
+        private Boolean usbCPd = true;
 
         private OfferBuilder(long id) {
             this.id = id;
@@ -162,13 +176,17 @@ final class TestSupport {
         OfferBuilder gamut(String value) { this.colorGamut = value; return this; }
         OfferBuilder resolution(String value) { this.resolution = value; return this; }
         OfferBuilder refreshRate(Integer value) { this.refreshRateHz = value; return this; }
+        OfferBuilder manufacturer(Manufacturer value) { this.manufacturer = value; return this; }
+        OfferBuilder usbC(Boolean value) { this.usbCPd = value; return this; }
+        OfferBuilder usbCPd(Boolean value) { this.usbCPd = value; return this; }
 
         LaptopOffer build() {
             return new LaptopOffer(id, name, modelFamily, priceWon, priceCheckedAt,
                     affiliateUrl, sourceProductUrl, active, offerStatus, cpuManufacturer, cpu, gpu,
                     tgpWatt, os, screenInch, brightnessNit, ramGb, ramUpgradeable, storageGb,
                     storageSlots, weightKg, batteryWh, colorGamut, resolution, refreshRateHz,
-                    Manufacturer.fromProductName(name).orElse(null));
+                    manufacturer != null ? manufacturer : Manufacturer.fromProductName(name).orElse(null),
+                    usbCPd);
         }
     }
 }

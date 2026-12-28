@@ -31,7 +31,8 @@ final class TradeoffRelaxations {
                 continue;
             }
             // Snapdragon preference cannot be expressed as a web condition, so never propose waiving it.
-            if (item.type() == Preferences.Type.SNAPDRAGON) {
+            if (item.type() == Preferences.Type.SNAPDRAGON
+                    || item.type() == Preferences.Type.CATEGORY_PREFERRED) {
                 continue;
             }
             BuyerNeeds modified = waive(needs, item);
@@ -68,8 +69,7 @@ final class TradeoffRelaxations {
                 }
                 case PREFERRED -> {
                     kind = Relaxation.Kind.PREFERRED_CONDITION;
-                    value = item.key().startsWith("preferred:")
-                            ? item.key().substring("preferred:".length()) : item.key();
+                    value = item.condition() == null ? item.key() : item.condition().key();
                 }
                 default -> throw new IllegalStateException("Unhandled preference type");
             }
@@ -90,36 +90,24 @@ final class TradeoffRelaxations {
         return switch (item.type()) {
             case CARRY_WEIGHT -> needs.carry() == Carry.HOME ? null
                     : Relaxations.copy(needs, needs.budgetWon(), Carry.HOME, needs.allowedOs(),
-                    needs.required(), needs.preferred(), needs.secondaryPurposes());
+                    needs.required(), needs.preferred(), needs.categoryPreferred(),
+                    needs.secondaryPurposes());
             case SECONDARY -> {
                 Purpose purpose = Purpose.valueOf(item.target());
                 Set<Purpose> secondary = new LinkedHashSet<>(needs.secondaryPurposes());
                 secondary.remove(purpose);
                 yield Relaxations.copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
-                        needs.required(), needs.preferred(), secondary);
+                        needs.required(), needs.preferred(), needs.categoryPreferred(), secondary);
             }
             case PREFERRED -> {
-                Constraints p = needs.preferred();
-                String field = item.key().substring("preferred:".length());
-                Constraints changed = switch (field) {
-                    case "maxWeightKg" -> new Constraints(null, p.minRamGb(), p.ramUpgradeable(),
-                            p.minStorageGb(), p.minScreenInch(), p.maxScreenInch());
-                    case "minRamGb" -> new Constraints(p.maxWeightKg(), null, p.ramUpgradeable(),
-                            p.minStorageGb(), p.minScreenInch(), p.maxScreenInch());
-                    case "ramUpgradeable" -> new Constraints(p.maxWeightKg(), p.minRamGb(), null,
-                            p.minStorageGb(), p.minScreenInch(), p.maxScreenInch());
-                    case "minStorageGb" -> new Constraints(p.maxWeightKg(), p.minRamGb(),
-                            p.ramUpgradeable(), null, p.minScreenInch(), p.maxScreenInch());
-                    case "minScreenInch" -> new Constraints(p.maxWeightKg(), p.minRamGb(),
-                            p.ramUpgradeable(), p.minStorageGb(), null, p.maxScreenInch());
-                    case "maxScreenInch" -> new Constraints(p.maxWeightKg(), p.minRamGb(),
-                            p.ramUpgradeable(), p.minStorageGb(), p.minScreenInch(), null);
-                    default -> null;
-                };
-                yield changed == null ? null
-                        : Relaxations.copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
-                        needs.required(), changed, needs.secondaryPurposes());
+                if (item.condition() == null) {
+                    yield null;
+                }
+                Conditions changed = needs.preferred().without(item.condition());
+                yield Relaxations.copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
+                        needs.required(), changed, needs.categoryPreferred(), needs.secondaryPurposes());
             }
+            case CATEGORY_PREFERRED -> needs;
             case SNAPDRAGON -> needs;
         };
     }

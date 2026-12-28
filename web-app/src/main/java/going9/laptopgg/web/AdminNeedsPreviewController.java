@@ -26,8 +26,7 @@ public class AdminNeedsPreviewController {
         if (request == null || request.text() == null || request.text().strip().isEmpty()) {
             throw new IllegalArgumentException("text를 입력해 주세요.");
         }
-        return previewService.preview(request.text(), request.instructions(),
-                request.includeCurrent() == null || request.includeCurrent());
+        return previewService.preview(request.text(), request.instructions());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -36,6 +35,6 @@ public class AdminNeedsPreviewController {
         return Map.of("message", ex.getMessage());
     }
 
-    public record PreviewRequest(String text, String instructions, Boolean includeCurrent) {
+    public record PreviewRequest(String text, String instructions) {
     }
 }

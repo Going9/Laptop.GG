@@ -1,5 +1,6 @@
 package going9.laptopgg.ai;
 
+import going9.laptopgg.recommendation.Condition;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -13,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Component
@@ -21,6 +23,7 @@ public class NeedsTemplateCatalog {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> CATEGORY_METADATA_KEYS = Set.of("id", "name", "when", "must", "want");
     private static final Set<String> CATEGORY_EXTRA_KEYS = Set.of("purpose", "asWeight");
+    private static final Set<String> NON_CONDITION_FIELDS = Set.of("carry", "os", "license", "priority", "charger");
 
     private final List<Field> fields;
     private final Map<String, Field> fieldsByKey;
@@ -42,6 +45,7 @@ public class NeedsTemplateCatalog {
             throw new IllegalArgumentException("needs-template.json must be a JSON object");
         }
         this.fields = parseFields(root.get("fields"));
+        validateConditionKeys(fields);
         this.fieldsByKey = indexFields(fields);
         this.categories = parseCategories(root.get("categories"), fieldsByKey);
         this.categoriesById = indexCategories(categories);
@@ -77,6 +81,52 @@ public class NeedsTemplateCatalog {
 
     public Category category(String id) {
         return categoriesById.get(id);
+    }
+
+    public Object parseValue(String fieldKey, String raw) {
+        Field field = fieldsByKey.get(fieldKey);
+        if (field == null) {
+            throw new IllegalArgumentException("INVALID_VALUE");
+        }
+        return parseValue(field, raw);
+    }
+
+    private static Object parseValue(Field field, String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("INVALID_VALUE");
+        }
+        return switch (field.type()) {
+            case MIN, MAX -> {
+                List<Double> numbers = NeedsTemplateNumbers.parse(raw);
+                if (numbers.size() != 1) {
+                    throw new IllegalArgumentException("INVALID_VALUE");
+                }
+                double value = numbers.get(0);
+                if ("형".equals(field.unit())) {
+                    value = Math.floor(value);
+                }
+                if (value < field.min() || value > field.max()) {
+                    throw new IllegalArgumentException("OUT_OF_RANGE");
+                }
+                yield value == Math.rint(value)
+                        ? (Object) Long.valueOf((long) value)
+                        : (Object) Double.valueOf(value);
+            }
+            case ENUM, ENUM_LIST -> {
+                String value = raw.trim();
+                if (!field.values().contains(value)) {
+                    throw new IllegalArgumentException("INVALID_VALUE");
+                }
+                yield value;
+            }
+            case BOOLEAN -> {
+                String value = raw.trim().toLowerCase(java.util.Locale.ROOT);
+                if (!"true".equals(value) && !"false".equals(value)) {
+                    throw new IllegalArgumentException("INVALID_VALUE");
+                }
+                yield Boolean.valueOf(value);
+            }
+        };
     }
 
     public String schemaJson() {
@@ -166,6 +216,10 @@ public class NeedsTemplateCatalog {
             }
             String meaning = requiredText(item, "meaning", "fields[" + i + "]");
             String guide = requiredText(item, "guide", "fields[" + i + "]");
+            String label = optionalText(item.get("label"));
+            if (label == null) {
+                label = meaning;
+            }
             List<String> values = List.of();
             Double min = null;
             Double max = null;
@@ -200,9 +254,57 @@ public class NeedsTemplateCatalog {
                 case BOOLEAN -> {
                 }
             }
-            result.add(new Field(key, type, values, min, max, unit, quoteNumber, meaning, guide, quoteWords));
+            Field field = new Field(key, type, values, min, max, unit, quoteNumber, meaning, guide, label,
+                    List.of(), quoteWords);
+            List<Option> options = parseOptions(item.get("options"), field, "fields[" + i + "]");
+            result.add(new Field(key, type, values, min, max, unit, quoteNumber, meaning, guide, label,
+                    options, quoteWords));
         }
         return List.copyOf(result);
+    }
+
+    private static List<Option> parseOptions(JsonNode node, Field field, String context) {
+        if (node == null) {
+            return List.of();
+        }
+        if (!node.isArray()) {
+            throw new IllegalArgumentException(context + ".options must be an array");
+        }
+        if (node.isEmpty()) {
+            return List.of();
+        }
+        List<Option> result = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        int index = 0;
+        for (JsonNode item : node) {
+            if (!item.isObject()) {
+                throw new IllegalArgumentException(context + ".options[" + index + "] must be an object");
+            }
+            String value = requiredText(item, "value", context + ".options[" + index + "]");
+            String label = requiredText(item, "label", context + ".options[" + index + "]");
+            JsonNode conditionNode = item.get("condition");
+            String condition = conditionNode != null && conditionNode.isString() && !conditionNode.asString().isBlank()
+                    ? conditionNode.asString() : label;
+            if (!seen.add(value)) {
+                throw new IllegalArgumentException(context + " has duplicate option value: " + value);
+            }
+            try {
+                parseValue(field, value);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException(context + ".options[" + index + "] is invalid: " + value, ex);
+            }
+            result.add(new Option(value, label, condition));
+            index++;
+        }
+        return List.copyOf(result);
+    }
+
+    private static void validateConditionKeys(List<Field> fields) {
+        for (Field field : fields) {
+            if (!NON_CONDITION_FIELDS.contains(field.key()) && Condition.fromKey(field.key()).isEmpty()) {
+                throw new IllegalArgumentException("field " + field.key() + " has no matching Condition");
+            }
+        }
     }
 
     private static List<String> parseQuoteWords(JsonNode node, String key) {
@@ -387,6 +489,13 @@ public class NeedsTemplateCatalog {
         return node != null && node.isString() ? node.asString() : null;
     }
 
+    private static String optionalText(JsonNode node) {
+        if (node == null || !node.isString() || node.asString().isBlank()) {
+            return null;
+        }
+        return node.asString();
+    }
+
     private static double requiredNumber(JsonNode node, String field, String context) {
         JsonNode value = node.get(field);
         if (value == null || !value.isNumber()) {
@@ -417,8 +526,20 @@ public class NeedsTemplateCatalog {
             boolean quoteNumber,
             String meaning,
             String guide,
+            String label,
+            List<Option> options,
             List<String> quoteWords
     ) {
+        public Option option(String value) {
+            String expected = String.valueOf(value);
+            for (Option option : options) {
+                if (Objects.equals(option.value(), expected)) {
+                    return option;
+                }
+            }
+            return null;
+        }
+
         public Map<String, Object> toJson() {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("key", key);
@@ -442,6 +563,9 @@ public class NeedsTemplateCatalog {
             result.put("guide", guide);
             return result;
         }
+    }
+
+    public record Option(String value, String label, String condition) {
     }
 
     public record Category(

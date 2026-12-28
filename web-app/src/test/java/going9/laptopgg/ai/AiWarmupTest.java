@@ -27,10 +27,10 @@ class AiWarmupTest {
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
             }
-            return AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson(), 80, 0L, 12);
+            return AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson(), 80, 0L, 12);
         })) {
             ListAppender<ILoggingEvent> appender = captureAiClientLogs();
-            AiWarmup warmup = new AiWarmup(fixture.client);
+            AiWarmup warmup = new AiWarmup(fixture.client, fixture.catalog);
             try {
                 warmup.onApplicationReady();
                 assertThat(called.await(1, TimeUnit.SECONDS)).isTrue();
@@ -51,7 +51,8 @@ class AiWarmupTest {
             assertThat(messages.get(1).get("content").asString()).isEqualTo(AiWarmup.SENTENCE);
             assertThat(request.json().get("store").asBoolean()).isFalse();
             assertThat(request.json().get("response_format").get("json_schema").get("schema"))
-                    .isEqualTo(AiTestSupport.MAPPER.readTree(StrictJsonSchema.SCHEMA));
+                    .isEqualTo(AiTestSupport.MAPPER.readTree(fixture.catalog.schemaJson()));
+            assertThat(request.json().get("max_completion_tokens").asInt()).isEqualTo(800);
             assertThat(AiProperties.WARMUP_TIMEOUT).isEqualTo(Duration.ofSeconds(20));
 
             List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
@@ -70,12 +71,38 @@ class AiWarmupTest {
                     .contains("feature=warmup")
                     .containsPattern("durationMs=\\d+")
                     .contains("outputTokens=12")
-                    .contains("success=true");
+                    .contains("success=true")
+                    .contains("hedged=false");
 
             for (int i = 0; i < 30; i++) {
                 assertThat(fixture.limiter.tryAcquire("visitor-" + i)).as("slot " + i).isTrue();
             }
             assertThat(fixture.limiter.tryAcquire("visitor-30")).isFalse();
+        }
+    }
+
+    @Test
+    void warmupDoesNotHedgeSlowResponse() {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
+                AiTestSupport.FakeResponse.delayed(
+                        AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson(), 50, 0L, 9).body(),
+                        Duration.ZERO, Duration.ofMillis(2_300)))) {
+            ListAppender<ILoggingEvent> appender = captureAiClientLogs();
+            try {
+                new AiWarmup(fixture.client, fixture.catalog).attempt();
+            } finally {
+                detachAiClientLogs(appender);
+            }
+
+            assertThat(fixture.model.calls()).isEqualTo(1);
+            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).calls()).isEqualTo(1);
+            assertThat(rows.get(0).failures()).isZero();
+            assertThat(summaryLines(appender)).hasSize(1);
+            assertThat(summaryLines(appender).get(0))
+                    .contains("feature=warmup", "hedged=false", "success=true");
         }
     }
 
@@ -86,7 +113,7 @@ class AiWarmupTest {
         })) {
             ListAppender<ILoggingEvent> appender = captureAiClientLogs();
             try {
-                new AiWarmup(disabled.client).onApplicationReady();
+                new AiWarmup(disabled.client, disabled.catalog).onApplicationReady();
                 Thread.sleep(50);
             } finally {
                 detachAiClientLogs(appender);
@@ -102,7 +129,7 @@ class AiWarmupTest {
         })) {
             ListAppender<ILoggingEvent> appender = captureAiClientLogs();
             try {
-                new AiWarmup(keyless.client).onApplicationReady();
+                new AiWarmup(keyless.client, keyless.catalog).onApplicationReady();
                 Thread.sleep(50);
             } finally {
                 detachAiClientLogs(appender);
@@ -121,7 +148,7 @@ class AiWarmupTest {
         })) {
             ListAppender<ILoggingEvent> appender = captureAiClientLogs();
             try {
-                assertThatCode(() -> new AiWarmup(fixture.client).attempt()).doesNotThrowAnyException();
+                assertThatCode(() -> new AiWarmup(fixture.client, fixture.catalog).attempt()).doesNotThrowAnyException();
             } finally {
                 detachAiClientLogs(appender);
             }
@@ -149,11 +176,11 @@ class AiWarmupTest {
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
             }
-            return AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson(), 50, 0L, 9);
+            return AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson(), 50, 0L, 9);
         })) {
             fixture.props.setTimeout(Duration.ofMillis(40));
 
-            new AiWarmup(fixture.client).attempt();
+            new AiWarmup(fixture.client, fixture.catalog).attempt();
 
             assertThat(fixture.model.calls()).isEqualTo(1);
             List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(

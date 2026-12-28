@@ -64,8 +64,9 @@ class AdminLaptopApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode json = mapper.readTree(response);
-        assertThat(json.at("/current/budgetWon").asInt()).isEqualTo(1_000_000);
-        assertThat(json.at("/currentMs").isIntegralNumber()).isTrue();
+        assertThat(json.has("current")).isFalse();
+        assertThat(json.has("currentMs")).isFalse();
+        assertThat(json.has("raw")).isTrue();
         assertThat(json.at("/template/fields").isObject()).isTrue();
         assertThat(json.at("/template/category").isNull()).isTrue();
         assertThat(json.at("/templateMs").isIntegralNumber()).isTrue();
@@ -77,17 +78,11 @@ class AdminLaptopApiIntegrationTest {
                         .content("{\"text\":\"예산 100만원 문서 작업\",\"instructions\":\"시험 지시문\"}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(mapper.readTree(customResponse).at("/current/budgetWon").asInt()).isEqualTo(1_000_000);
-
-        String noCurrentResponse = mvc.perform(post(url).header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"text\":\"예산 100만원 문서 작업\",\"includeCurrent\":false}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        JsonNode noCurrent = mapper.readTree(noCurrentResponse);
-        assertThat(noCurrent.at("/current").isNull()).isTrue();
-        assertThat(noCurrent.at("/currentMs").asLong()).isZero();
-        assertThat(noCurrent.at("/template/fields").isObject()).isTrue();
+        JsonNode custom = mapper.readTree(customResponse);
+        assertThat(custom.has("current")).isFalse();
+        assertThat(custom.has("currentMs")).isFalse();
+        assertThat(custom.has("raw")).isTrue();
+        assertThat(custom.at("/template/fields").isObject()).isTrue();
 
         String tooLong = "{\"text\":\"" + "가".repeat(501) + "\"}";
         mvc.perform(post(url).header("Authorization", "Bearer " + token)

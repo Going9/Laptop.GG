@@ -1,6 +1,6 @@
 package going9.laptopgg.web.view;
 
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.advice.ConditionKeys;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -11,16 +11,9 @@ import java.util.Set;
 
 /** Builds internal links from the canonical condition query serialization. */
 public final class ConditionUrls {
-    public static final Set<String> ALL_CONDITION_KEYS = Set.of(
-            "budget", "purpose", "also", "carry", "os", "license", "priority", "charger",
-            "maxWeight", "minRam", "ramUpgrade", "minStorage", "minScreen", "maxScreen", "must",
-            "useCase", "maxWeightKg", "screenSizes");
+    public static final Set<String> ALL_CONDITION_KEYS = ConditionKeys.ALL;
 
     private ConditionUrls() {
-    }
-
-    public static String withConditions(String path, NeedsForm form) {
-        return withConditions(path, form.toQueryParams());
     }
 
     public static String withConditions(String path, Map<String, List<String>> params) {
@@ -41,5 +34,4 @@ public final class ConditionUrls {
                 .encode()
                 .toUriString();
     }
-
 }

@@ -16,7 +16,7 @@ class ReviewFixTest {
     private static BuyerNeeds documentNeeds(Carry carry) {
         return new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), carry,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
     }
 
     private Pick onlyPick(BuyerNeeds needs, LaptopOffer offer) {
