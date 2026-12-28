@@ -1373,6 +1373,10 @@ label + label .sel.on { background-color: var(--paper); border: 2px solid var(--
 .thread-del summary { list-style: none; }
 .thread-del summary::-webkit-details-marker { display: none; }
 .thread-del form { margin-top: 8px; }
+details.thread-del { justify-self: stretch; }
+details.thread-del > summary { display: flex; width: fit-content; margin-left: auto; }
+details.thread-del .button { background: var(--paper); }
+details.thread-del .button:hover { background: #E6EAEE; }
 .board-list b, .thread h1, .admin-thread h1, .reply-picks b { overflow-wrap: anywhere; }
 .thread > *, .admin-thread > * { min-width: 0; }
 

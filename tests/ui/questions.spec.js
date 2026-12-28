@@ -79,6 +79,8 @@ test('questions: saved flow, submit locking, confirmations and six review screen
   await page.getByLabel('글 비밀번호', { exact: true }).fill(secret + 'wrong');
   await page.getByRole('button', { name: '답글 남기기' }).click();
   await expect(page.getByRole('alert')).toHaveText('글 비밀번호가 맞지 않아요.');
+  await expect(page.locator('.thread > .form-error')).toHaveCount(1);
+  await expect(page.locator('.thread-del .form-error')).toHaveCount(0);
   await expect(page.getByLabel('답글 본문')).toHaveValue('추가 질문이에요.');
   await expect(page.getByLabel('글 비밀번호', { exact: true })).toHaveValue('');
   await page.getByLabel('글 비밀번호', { exact: true }).fill(secret);
@@ -122,6 +124,13 @@ test('questions: saved flow, submit locking, confirmations and six review screen
   const summary = page.locator('.thread-del summary');
   await expect(summary).toHaveClass('button button-small');
   expect(await summary.evaluate(node => getComputedStyle(node).listStyleType)).toBe('none');
+  await page.mouse.move(0, 0);
+  await expect(summary).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await summary.hover();
+  await expect(summary).toHaveCSS('background-color', 'rgb(230, 234, 238)');
+  const replyCard = await page.locator('.thread > section.card').boundingBox();
+  const closedSummary = await summary.boundingBox();
+  expect(Math.abs(closedSummary.x + closedSummary.width - replyCard.x - replyCard.width)).toBeLessThanOrEqual(1);
   await summary.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('details.thread-del')).toHaveJSProperty('open', true);
@@ -143,6 +152,28 @@ test('questions: saved flow, submit locking, confirmations and six review screen
   await page.getByLabel('삭제할 글 비밀번호').fill(secret + 'wrong');
   await submitOnce(page, page.locator('.thread-del form'), '지우는 중이에요');
   await expect(page.getByRole('alert')).toHaveText('글 비밀번호가 맞지 않아요.');
+  await expect(page.locator('.thread > .form-error')).toHaveCount(0);
+  await expect(page.locator('details.thread-del')).toHaveJSProperty('open', true);
+  const deletion = page.locator('details.thread-del');
+  await expect(deletion.getByRole('alert')).toHaveText('글 비밀번호가 맞지 않아요.');
+  await expect(deletion.getByRole('button', { name: '지우기', exact: true })).toBeVisible();
+  await expect(page.getByLabel('삭제할 글 비밀번호')).toHaveValue('');
+  await page.mouse.move(0, 0);
+  await expect(deletion.locator('button')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const openSummary = await deletion.locator('summary').boundingBox();
+  const inputBox = await deletion.locator('input[type=password]').boundingBox();
+  const submitBox = await deletion.locator('button').boundingBox();
+  const errorBox = await deletion.getByRole('alert').boundingBox();
+  const replyBox = await page.locator('.thread > section.card').boundingBox();
+  expect(Math.abs(openSummary.x + openSummary.width - replyBox.x - replyBox.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(submitBox.x + submitBox.width - replyBox.x - replyBox.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(inputBox.y - submitBox.y)).toBeLessThanOrEqual(1);
+  expect(inputBox.x + inputBox.width).toBeLessThan(submitBox.x);
+  expect(errorBox.y + errorBox.height).toBeLessThan(inputBox.y);
+  await layout(page);
+  await page.screenshot({
+    path: path.resolve('output/ui/questions-delete/error-' + info.project.name + '.png'), fullPage: true,
+  });
   await page.getByLabel('삭제할 글 비밀번호').fill(secret);
   await page.locator('.thread-del button').click();
   await expect(page).toHaveURL('/questions');
