@@ -156,15 +156,15 @@ class NeedsTemplatePreviewTest {
 
     @Test
     void mergesAlsoCategoriesWithHarderThresholdsAndPrimaryValues() {
-        String text = "대학생이고 게임도 해요";
+        String text = "개발하고 게임도 하고 가끔 출장도 가요";
         NeedsTemplateDraft draft = new NeedsTemplateDraft(
-                "STUDENT", List.of("HEAVY_GAME", "COMMUTER"), null, List.of(), List.of());
+                "DEVELOPER", List.of("HEAVY_GAME", "COMMUTER"), null, List.of(), List.of());
         NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.template().also()).containsExactly("HEAVY_GAME", "COMMUTER");
-        assertThat(field(response, "carry").must()).isEqualTo("DAILY");
+        assertThat(field(response, "carry").must()).isEqualTo("SOMETIMES");
         assertThat(field(response, "os").must()).isEqualTo(List.of("WINDOWS_PREINSTALLED"));
-        assertThat(response.template().asWeight()).isEqualTo("HIGH");
+        assertThat(response.template().asWeight()).isEqualTo("NORMAL");
         assertThat(number(field(response, "cpuTier").must())).isEqualTo(2.0);
         assertThat(number(field(response, "ram").must())).isEqualTo(16.0);
         assertThat(number(field(response, "gpuTier").must())).isEqualTo(3.0);
@@ -176,6 +176,18 @@ class NeedsTemplatePreviewTest {
         assertThat(number(field(response, "refreshRate").want())).isEqualTo(144.0);
         assertThat(number(field(response, "ram").want())).isEqualTo(32.0);
         assertThat(field(response, "gpuTier").source()).isEqualTo("CATEGORY");
+    }
+
+    @Test
+    void dropsAlsoCategoryWithSamePurposeAsPrimaryCategory() {
+        String text = "이동 많은 직장인이고 사무실에서도 일해요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "COMMUTER", List.of("OFFICE", "LIGHT_GAME"), null, List.of(), List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
+
+        assertThat(response.template().also()).containsExactly("LIGHT_GAME");
+        assertThat(field(response, "screenMin").must()).isNull();
+        assertThat(field(response, "screenMin").want()).isNull();
     }
 
     @Test
@@ -337,10 +349,10 @@ class NeedsTemplatePreviewTest {
 
         String text = "대학생 게임 코딩 사진 영상 이동 하나 둘둘 셋셋 넷넷 다섯 여섯";
         NeedsTemplateDraft draft = new NeedsTemplateDraft(
-                "STUDENT", List.of("OFFICE", "COMMUTER", "DEVELOPER", "HEAVY_GAME"), null,
+                "STUDENT", List.of("OFFICE", "LIGHT_GAME", "HEAVY_GAME", "DEVELOPER"), null,
                 List.of(), List.of("하나", "둘둘", "셋셋", "넷넷", "다섯", "여섯"));
         NeedsTemplatePreviewResponse response = preview(text, draft);
-        assertThat(response.template().also()).containsExactly("OFFICE", "COMMUTER", "DEVELOPER");
+        assertThat(response.template().also()).containsExactly("LIGHT_GAME", "HEAVY_GAME", "DEVELOPER");
         assertThat(response.template().unmatched()).hasSize(5);
     }
 
@@ -618,7 +630,7 @@ class NeedsTemplatePreviewTest {
     }
 
     @Test
-    void keepsCategoryMustAndWantWhenEchoedMustQuoteHasNoNumber() {
+    void dropsCategoryMustEchoWithoutNumberButKeepsCategoryWantAsUserValue() {
         String text = "대학생이고 램은 좋아요";
         NeedsTemplateDraft draft = new NeedsTemplateDraft(
                 "STUDENT", List.of(), null,
@@ -629,13 +641,15 @@ class NeedsTemplatePreviewTest {
         NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
-        assertThat(response.downgraded()).isEmpty();
+        assertThat(response.downgraded())
+                .extracting(NeedsTemplatePreviewResponse.Downgraded::field)
+                .containsExactly("ram");
         assertThat(number(field(response, "cpuTier").must())).isEqualTo(2.0);
         assertThat(field(response, "cpuTier").want()).isNull();
         assertThat(field(response, "cpuTier").source()).isEqualTo("CATEGORY");
         assertThat(field(response, "ram").must()).isNull();
         assertThat(number(field(response, "ram").want())).isEqualTo(16.0);
-        assertThat(field(response, "ram").source()).isEqualTo("CATEGORY");
+        assertThat(field(response, "ram").source()).isEqualTo("USER_WANT");
     }
 
     @Test
@@ -795,39 +809,100 @@ class NeedsTemplatePreviewTest {
     }
 
     @Test
-    void validationChangesKeepNumberedCategoryEchoAndDropUnnumberedEcho() {
-        String unnumbered = "대학생이고 램은 좋아요";
-        NeedsTemplateValidator.Validation droppedEcho = NeedsTemplateValidator.validate(
-                unnumbered,
-                new NeedsTemplateDraft("STUDENT", List.of(), null,
-                        List.of(new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", "램은 좋아요")),
-                        List.of()),
-                CATALOG);
-        assertThat(droppedEcho.changes()).noneMatch(change -> "ram".equals(change.field()));
-        assertThat(droppedEcho.result().fields().get("ram").source()).isEqualTo("CATEGORY");
+    void categoryWantEqualMustAndWantBothRemainAsUserValues() {
+        String text = "대학생이고 램은 16GB예요";
+        for (String level : List.of("MUST", "WANT")) {
+            NeedsTemplateValidator.Validation validation = NeedsTemplateValidator.validate(
+                    text,
+                    new NeedsTemplateDraft("STUDENT", List.of(), null,
+                            List.of(new NeedsTemplateDraft.ChangeDraft("ram", "16", level, "램은 16GB예요")),
+                            List.of()),
+                    CATALOG);
+            assertThat(validation.changes()).as(level).anySatisfy(change -> {
+                assertThat(change.field()).isEqualTo("ram");
+                assertThat(change.level()).isEqualTo(level);
+                assertThat(change.value()).isEqualTo(16L);
+            });
+            assertThat(validation.result().fields().get("ram").source()).as(level)
+                    .isEqualTo("MUST".equals(level) ? "USER_MUST" : "USER_WANT");
+        }
+    }
 
-        NeedsTemplateValidator.Validation wantEcho = NeedsTemplateValidator.validate(
-                "대학생이고 램은 좋아요",
-                new NeedsTemplateDraft("STUDENT", List.of(), null,
-                        List.of(new NeedsTemplateDraft.ChangeDraft("ram", "16", "WANT", "램은 좋아요")),
-                        List.of()),
-                CATALOG);
-        assertThat(wantEcho.changes()).noneMatch(change -> "ram".equals(change.field()));
-        assertThat(wantEcho.result().fields().get("ram").source()).isEqualTo("CATEGORY");
+    @Test
+    void categoryMustEchoWithoutNumberDoesNotRemainButOtherMustValuesDo() {
+        String text = "대학생이고 문서용이고 램은 좋아요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("cpuTier", "2", "MUST", "대학생"),
+                        new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", "램은 좋아요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
-        String numbered = "대학생이고 램은 16GB예요";
-        NeedsTemplateValidator.Validation numberedEcho = NeedsTemplateValidator.validate(
-                numbered,
-                new NeedsTemplateDraft("STUDENT", List.of(), null,
-                        List.of(new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", "램은 16GB예요")),
-                        List.of()),
-                CATALOG);
-        assertThat(numberedEcho.changes()).anySatisfy(change -> {
-            assertThat(change.field()).isEqualTo("ram");
-            assertThat(change.level()).isEqualTo("MUST");
-            assertThat(change.value()).isEqualTo(16L);
-        });
-        assertThat(numberedEcho.result().fields().get("ram").source()).isEqualTo("USER_MUST");
+        assertThat(response.dropped()).isEmpty();
+        assertThat(field(response, "cpuTier").source()).isEqualTo("CATEGORY");
+        assertThat(response.raw().changes()).hasSize(2);
+        assertThat(field(response, "ram").must()).isNull();
+        assertThat(number(field(response, "ram").want())).isEqualTo(16.0);
+        assertThat(field(response, "ram").source()).isEqualTo("USER_WANT");
+    }
+
+    @Test
+    void quoteNumberUsesSentenceOnlyWhenNumberHasUnit() {
+        String withUnit = "코딩용 32GB";
+        NeedsTemplateDraft withUnitDraft = new NeedsTemplateDraft(
+                "DEVELOPER", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("ram", "32", "MUST", "코딩용")),
+                List.of());
+        NeedsTemplatePreviewResponse kept = preview(withUnit, withUnitDraft);
+        assertThat(kept.dropped()).isEmpty();
+        assertThat(kept.downgraded()).isEmpty();
+        assertThat(number(field(kept, "ram").must())).isEqualTo(32.0);
+        assertThat(field(kept, "ram").source()).isEqualTo("USER_MUST");
+
+        String unitless = "코딩용 32";
+        NeedsTemplateDraft unitlessDraft = new NeedsTemplateDraft(
+                "DEVELOPER", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("ram", "32", "MUST", "코딩용")),
+                List.of());
+        NeedsTemplatePreviewResponse downgraded = preview(unitless, unitlessDraft);
+        assertThat(downgraded.dropped()).isEmpty();
+        assertThat(downgraded.downgraded())
+                .extracting(NeedsTemplatePreviewResponse.Downgraded::field,
+                        NeedsTemplatePreviewResponse.Downgraded::reason)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("ram", "QUOTE_NUMBER_MISSING"));
+        assertThat(number(field(downgraded, "ram").must())).isEqualTo(16.0);
+        assertThat(number(field(downgraded, "ram").want())).isEqualTo(32.0);
+        assertThat(field(downgraded, "ram").source()).isEqualTo("USER_WANT");
+    }
+
+    @Test
+    void dropsWantWhenItIsNotStricterThanMustForSameField() {
+        record Case(String text, String mustValue, String mustQuote, String wantValue, String wantQuote) {
+        }
+        List<Case> cases = List.of(
+                new Case("램은 16GB 꼭, 16GB면 더 좋고", "16", "16GB 꼭", "16", "16GB면 더 좋고"),
+                new Case("램은 32GB 꼭, 16GB면 더 좋고", "32", "32GB 꼭", "16", "16GB면 더 좋고"));
+        for (Case item : cases) {
+            NeedsTemplateValidator.Validation validation = NeedsTemplateValidator.validate(
+                    item.text(),
+                    new NeedsTemplateDraft(null, List.of(), null,
+                            List.of(new NeedsTemplateDraft.ChangeDraft("ram", item.mustValue(), "MUST", item.mustQuote()),
+                                    new NeedsTemplateDraft.ChangeDraft("ram", item.wantValue(), "WANT", item.wantQuote())),
+                            List.of()),
+                    CATALOG);
+            assertThat(validation.changes()).filteredOn(change -> "ram".equals(change.field()))
+                    .extracting(NeedsTemplateMerger.Change::level)
+                    .containsExactly("MUST");
+            assertThat(validation.result().fields().get("ram").must()).isNotNull();
+            assertThat(validation.result().fields().get("ram").want()).isNull();
+        }
+        NeedsTemplateResult merged = NeedsTemplateMerger.merge(
+                CATALOG, null, List.of(),
+                List.of(new NeedsTemplateMerger.Change("ram", "MUST", 16L),
+                        new NeedsTemplateMerger.Change("ram", "WANT", 16L)));
+        assertThat(merged.fields().get("ram").must()).isEqualTo(16L);
+        assertThat(merged.fields().get("ram").want()).isNull();
     }
 
     private static NeedsTemplatePreviewResponse preview(String text, NeedsTemplateDraft draft) {

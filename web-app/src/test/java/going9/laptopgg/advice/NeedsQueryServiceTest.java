@@ -71,6 +71,19 @@ class NeedsQueryServiceTest {
     }
 
     @Test
+    void removesAlsoCategoryWithSamePurposeAsPrimaryCategory() {
+        NeedsParseResult parsed = service.parse(Map.of(
+                "category", List.of("COMMUTER"),
+                "also", List.of("OFFICE", "LIGHT_GAME"),
+                "budget", List.of("1500000")), true);
+        assertThat(parsed.valid()).isTrue();
+        assertThat(parsed.needs().also()).containsExactly("LIGHT_GAME");
+        var template = parsed.needs().completedTemplate(catalog);
+        assertThat(template.fields().get("screenMin").must()).isNull();
+        assertThat(template.fields().get("screenMin").want()).isNull();
+    }
+
+    @Test
     void parsesOffAndLevelOffAndRejectsWrongValues() {
         NeedsParseResult parsed = service.parse(Map.of(
                 "category", List.of("COMMUTER"),

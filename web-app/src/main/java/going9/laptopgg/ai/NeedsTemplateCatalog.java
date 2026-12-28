@@ -577,6 +577,11 @@ public class NeedsTemplateCatalog {
             Map<String, Object> want,
             Map<String, Object> extras
     ) {
+        public String purpose() {
+            Object value = extras.get("purpose");
+            return value == null ? null : String.valueOf(value);
+        }
+
         public Map<String, Object> toJson() {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("id", id);
