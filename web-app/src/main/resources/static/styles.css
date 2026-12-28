@@ -521,6 +521,7 @@ legend { padding: 0; }
 .tiles div { padding: 14px 8px; border-radius: 16px; background: var(--wash); text-align: center; }
 .tiles dt { color: var(--sub); font-size: 13px; line-height: 1.4; }
 .tiles dd { font-size: 19px; font-weight: 800; line-height: 1.4; letter-spacing: -.02em; white-space: nowrap; }
+.tiles .tile-note { margin-top: 2px; color: var(--good); font-size: 13px; font-weight: 700; }
 .rows { margin-top: 14px; }
 .rows div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 4px 0; }
 .rows dt { color: var(--sub); }
@@ -699,6 +700,7 @@ legend { padding: 0; }
     .tiles { gap: 6px; }
     .tiles div { padding: 12px 2px; border-radius: 14px; }
     .tiles dd { font-size: 15px; }
+    .tiles .tile-note { font-size: 12px; }
     .tiles dt { font-size: 12px; }
     .rows div { grid-template-columns: 68px minmax(0, 1fr); }
     .delta { padding: 16px 16px 20px; }

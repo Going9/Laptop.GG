@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.net.URI;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -317,6 +318,54 @@ class RecommendationIntegrationTest {
         assertThat(result.getResponse().getHeader("Set-Cookie"))
                 .contains("needs_unmatched=", "Max-Age=0", "Path=/recommends");
         assertThat(result.getResponse().getContentAsString()).doesNotContain("needs_unmatched");
+    }
+
+    @Test
+    void resultCardShowsRamExpandableLabelOnlyWhenUpgradeableAndAdjustsRamLowCaution() throws Exception {
+        jdbc.update("update laptop set ram_size = 8, is_ram_replaceable = true where id = ?", aId);
+        jdbc.update("update laptop set ram_size = 8, is_ram_replaceable = false where id = ?", bId);
+
+        MvcResult result = mvc.perform(get("/recommends/result")
+                        .param("category", "OFFICE")
+                        .param("budget", "1500000"))
+                .andExpect(status().isOk())
+                .andReturn();
+        RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
+                .getModel().get("result");
+        assertThat(List.of(page.a().id(), page.b().id())).containsExactlyInAnyOrder(aId, bId);
+        String html = result.getResponse().getContentAsString();
+        assertThat(cardHtml(html, cardFor(page, aId)))
+                .contains("확장 가능", "RAM 8GB가 부족하면 늘릴 수 있어요.");
+        assertThat(cardHtml(html, cardFor(page, bId)))
+                .doesNotContain("확장 가능")
+                .contains("RAM 8GB는 부족할 수 있어요.");
+
+        jdbc.update("update laptop set is_ram_replaceable = null where id = ?", bId);
+        result = mvc.perform(get("/recommends/result")
+                        .param("category", "OFFICE")
+                        .param("budget", "1500000"))
+                .andExpect(status().isOk())
+                .andReturn();
+        page = (RecommendationResultPageModel) result.getModelAndView().getModel().get("result");
+        html = result.getResponse().getContentAsString();
+        assertThat(page.a().ramUpgradeable() || page.b().ramUpgradeable()).isTrue();
+        assertThat(cardHtml(html, cardFor(page, aId)))
+                .contains("확장 가능", "RAM 8GB가 부족하면 늘릴 수 있어요.");
+        assertThat(cardHtml(html, cardFor(page, bId)))
+                .doesNotContain("확장 가능")
+                .contains("RAM 8GB는 부족할 수 있어요.");
+    }
+
+    private static String cardFor(RecommendationResultPageModel page, long laptopId) {
+        return page.a().id() == laptopId ? "pick-a" : "pick-b";
+    }
+
+    private static String cardHtml(String html, String cardId) {
+        int start = html.indexOf("id=\"" + cardId + "\"");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        int end = html.indexOf("</article>", start);
+        assertThat(end).isGreaterThan(start);
+        return html.substring(start, end);
     }
 
     private long insertLaptop(String name, int price, String cpu, String gpu, int ram, int storage,

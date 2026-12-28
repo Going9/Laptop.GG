@@ -663,14 +663,16 @@ public class RecommendationPageModelFactory {
                         .toList(),
                 pick.cautions().stream()
                         .filter(caution -> showCaution(caution, needs))
-                        .map(caution -> new NoteView(caution.code(),
-                                ResultShortCopy.caution(caution, offer.ramGb(), offer.storageGb(), hasWindowsLicense)))
+                        .map(caution -> new NoteView(caution.code(), ResultShortCopy.caution(
+                                caution, offer.ramGb(), Boolean.TRUE.equals(offer.ramUpgradeable()),
+                                offer.storageGb(), hasWindowsLicense)))
                         .toList(),
                 affiliateUrl,
                 card == null ? null : card.imageUrl(),
                 cpu,
                 offer.gpu(),
                 offer.ramGb(),
+                Boolean.TRUE.equals(offer.ramUpgradeable()),
                 offer.storageGb(),
                 offer.screenInch(),
                 offer.weightKg(),
