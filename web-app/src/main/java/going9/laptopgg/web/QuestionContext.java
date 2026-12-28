@@ -1,9 +1,12 @@
 package going9.laptopgg.web;
 
+import going9.laptopgg.advice.AdviceService;
 import going9.laptopgg.advice.NeedsQueryService;
 import going9.laptopgg.advice.RecommendationNeeds;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
+import going9.laptopgg.question.QuestionProducts;
+import going9.laptopgg.web.view.ConditionChipView;
 import going9.laptopgg.web.view.ConditionUrls;
 import going9.laptopgg.web.view.RecommendationPageModelFactory;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +17,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -21,11 +25,25 @@ public class QuestionContext {
     private final PublicCatalog catalog;
     private final NeedsQueryService query;
     private final RecommendationPageModelFactory factory;
+    private final AdviceService advice;
 
-    public QuestionContext(PublicCatalog catalog, NeedsQueryService query, RecommendationPageModelFactory factory) {
+    public QuestionContext(PublicCatalog catalog, NeedsQueryService query, RecommendationPageModelFactory factory,
+                           AdviceService advice) {
         this.catalog = catalog;
         this.query = query;
         this.factory = factory;
+        this.advice = advice;
+    }
+
+    public java.util.Map<Long, String> purchaseUrls(List<QuestionProducts.Reply> replies) {
+        var ids = replies.stream().flatMap(reply -> reply.products().stream()).map(PublicCatalogCard::id).distinct().toList();
+        java.util.Map<Long, String> urls = new java.util.HashMap<>();
+        for (var offer : catalog.publishedOffersByIds(ids)) {
+            if (advice.eligible(offer)) {
+                urls.put(offer.id(), offer.affiliateUrl());
+            }
+        }
+        return urls;
     }
 
     public record Attachment(List<PublicCatalogCard> products, String laptopIds, String resultQuery,
@@ -60,14 +78,14 @@ public class QuestionContext {
         List<Long> ids = raw == null || raw.length() > 2000 ? List.of() : Arrays.stream(raw.split(","))
                 .filter(value -> value.matches("[1-9][0-9]{0,18}"))
                 .map(value -> { try { return Long.valueOf(value); } catch (NumberFormatException ex) { return null; } })
-                .filter(java.util.Objects::nonNull).distinct().toList();
+                .filter(Objects::nonNull).distinct().toList();
         var cards = catalog.cardsByIds(ids);
-        var products = ids.stream().map(cards::get).filter(java.util.Objects::nonNull).limit(2).toList();
+        var products = ids.stream().map(cards::get).filter(Objects::nonNull).limit(2).toList();
         String laptopIds = products.isEmpty() ? null : products.stream().map(card -> card.id().toString()).collect(Collectors.joining(","));
         var params = query.toQueryParams(needs);
         String url = ConditionUrls.withConditions("/recommends/result", params);
         String resultQuery = params.isEmpty() || url.length() - url.indexOf('?') - 1 > 2000 ? null : url.substring(url.indexOf('?') + 1);
-        var chips = resultQuery == null ? List.<going9.laptopgg.web.view.ConditionChipView>of() : factory.conditionChips(needs);
+        var chips = resultQuery == null ? List.<ConditionChipView>of() : factory.conditionChips(needs);
         String line = chips.stream().map(chip -> chip.label()).collect(Collectors.joining(" · "));
         String prefix = chips.stream().filter(chip -> chip.field().equals("category") || chip.field().equals("budget"))
                 .map(chip -> chip.baseLabel()).collect(Collectors.joining(" "));

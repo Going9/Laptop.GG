@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class QuestionService {
@@ -85,7 +86,7 @@ public class QuestionService {
     public List<Summary> recent(List<Long> ids) {
         return ids.stream().map(id -> questions.findById(id).map(q -> new Summary(q.getId(), q.getTitle(),
                 q.getCreatedAt(), 0, replies(q.getId()).stream().anyMatch(QuestionReply::isCurator))).orElse(null))
-                .filter(java.util.Objects::nonNull).limit(2).toList();
+                .filter(Objects::nonNull).limit(2).toList();
     }
 
     public void reply(long id, String content, String password) {

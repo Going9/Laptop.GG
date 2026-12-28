@@ -4,7 +4,8 @@ const path = require('node:path');
 
 test.use({ trace: 'off' });
 
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context }, info) => {
+  await context.setExtraHTTPHeaders({ 'X-Forwarded-For': info.project.name.startsWith('webkit') ? '127.0.0.42' : '127.0.0.41' });
   await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
 });
 

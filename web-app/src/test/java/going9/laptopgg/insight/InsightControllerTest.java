@@ -40,6 +40,14 @@ class InsightControllerTest {
     }
 
     @Test
+    void questionPurchaseSlotIsAcceptedAndStored() throws Exception {
+        mvc.perform(request("{\"event\":\"BUY_CLICK\",\"slot\":\"question\",\"laptopId\":42}", MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.sql("select slot from insight_daily where event = 'BUY_CLICK'").query(String.class).single())
+                .isEqualTo("question");
+    }
+
+    @Test
     void acceptsJsonAndTextPlainBodiesAndAggregatesIntoDailyBuckets() throws Exception {
         String json = """
                 {"event":"BUY_CLICK","slot":"A","laptopId":42,"purpose":"DOCUMENT",

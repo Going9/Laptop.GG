@@ -4,6 +4,7 @@ const path = require('node:path');
 
 test.use({ trace: 'off' });
 test('curator: attachments, saved conditions, purchase eligibility and recent questions', async ({ page, browser }, info) => {
+  await page.context().setExtraHTTPHeaders({ 'X-Forwarded-For': info.project.name.startsWith('webkit') ? '127.0.0.44' : '127.0.0.43' });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const shot = async name => {
     await layout(page);
@@ -43,6 +44,8 @@ test('curator: attachments, saved conditions, purchase eligibility and recent qu
   await manage.getByLabel('큐레이터 답글').fill('제품을 확인했어요. /laptops/4 /laptops/5 /laptops/27');
   await manage.locator('.reply-form button').click();
   await expect(manage.locator('.reply-who')).toHaveCount(1);
+  await layout(manage);
+  await manage.screenshot({ path: path.resolve(`output/ui/curator-review/admin-${info.project.name}.png`), fullPage: true });
   await page.goto(thread);
   await expect(page.locator('.buys li')).toHaveCount(3);
   const buys = page.locator('[data-track-slot=question]');
@@ -50,13 +53,18 @@ test('curator: attachments, saved conditions, purchase eligibility and recent qu
   await expect(page.locator('.thread .affiliate-note')).toHaveCount(1);
   expect(await page.locator('.thread .affiliate-note').evaluate(node => !!(node.compareDocumentPosition(document.querySelector('[data-track-slot=question]')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await expect(buys.first()).toHaveAttribute('rel', 'nofollow sponsored noopener');
-  let event;
-  await page.route('**/api/events', async route => { event = route.request().postDataJSON(); await route.fulfill({ status: 204 }); });
+  await page.evaluate(() => {
+    const send = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, body) => {
+      body.text().then(value => { window.buyEvent = JSON.parse(value); });
+      return send(url, body);
+    };
+  });
   const popup = page.waitForEvent('popup');
   await buys.first().click();
   await (await popup).close();
-  await expect.poll(() => event?.slot).toBe('question');
-  expect(event.event).toBe('BUY_CLICK');
+  await expect.poll(() => page.evaluate(() => window.buyEvent?.slot)).toBe('question');
+  expect(await page.evaluate(() => window.buyEvent.event)).toBe('BUY_CLICK');
   await shot('thread');
   const home = await page.goto('/');
   expect(home.headers()['cache-control']).toContain('no-store');

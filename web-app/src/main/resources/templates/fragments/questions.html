@@ -1,12 +1,19 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
-<form th:fragment="compose(buttonLabel)" class="composer board-form" method="post" th:action="@{/questions}" data-submit-label="올리는 중이에요">
+<form th:fragment="compose(buttonLabel)" class="composer board-form" method="post" th:action="@{/questions}" data-submit-label="올리는 중이에요"
+      th:attr="data-question-new=${attachment != null ? true : null}">
     <p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+    <th:block th:if="${attachment != null}">
+        <div th:replace="~{fragments/questions :: attachment}"></div>
+        <input type="hidden" name="attachedForm" value="true">
+        <input type="hidden" name="laptops" th:value="${attachment.laptopIds}">
+        <input type="hidden" name="resultQuery" th:value="${attachment.resultQuery}">
+    </th:block>
     <input class="board-title" type="text" name="title" aria-label="제목" placeholder="제목"
            maxlength="80" required th:value="${title}">
-    <textarea name="content" aria-label="본문" maxlength="2000" required th:text="${content}"
-              placeholder="예) 대학 신입생이에요. 매일 들고 다니고 예산은 100만 원이에요. 어떤 노트북이 좋을까요?"></textarea>
+    <textarea name="content" aria-label="본문" maxlength="2000" th:required="${attachment == null or !attachment.present()}" th:text="${content}"
+              th:placeholder="${attachment != null ? '예) 오래 쓸 수 있는 쪽이 궁금해요' : '예) 대학 신입생이에요. 매일 들고 다니고 예산은 100만 원이에요. 어떤 노트북이 좋을까요?'}"></textarea>
     <div class="composer-bar">
         <input class="board-pass" name="passWord" type="password" aria-label="비밀번호" placeholder="비밀번호"
                minlength="4" maxlength="72" autocomplete="new-password" required>
@@ -68,7 +75,7 @@
     </a>
 </div>
 
-<section th:fragment="curate(products, detail)" class="curate">
+<section th:fragment="curate(products, detail)" class="curate" th:classappend="${#lists.isEmpty(products) ? 'curate-search' : ''}">
     <div class="curate-who" th:if="${!#lists.isEmpty(products)}">
         <th:block th:each="product : ${products}">
             <th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.name})}"></th:block>

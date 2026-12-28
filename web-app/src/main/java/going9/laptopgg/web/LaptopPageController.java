@@ -11,6 +11,7 @@ import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.web.CatalogSeo;
+import going9.laptopgg.web.view.ConditionUrls;
 import going9.laptopgg.web.view.LaptopDetailPageModel;
 import going9.laptopgg.web.view.LaptopDetailPageModelFactory;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,6 +20,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 
 @PageController
@@ -46,9 +48,9 @@ public class LaptopPageController {
         RecommendationNeeds validatedConditions = validatedConditions(request);
         LaptopDetailPageModel page = modelFactory.create(laptopId, data, comments, validatedConditions);
         model.addAttribute("laptopPage", page);
-        var questionParams = new java.util.LinkedHashMap<>(queryService.toQueryParams(validatedConditions));
+        var questionParams = new LinkedHashMap<>(queryService.toQueryParams(validatedConditions));
         questionParams.put("laptops", List.of(String.valueOf(laptopId)));
-        model.addAttribute("questionUrl", going9.laptopgg.web.view.ConditionUrls.withConditions("/questions/new", questionParams));
+        model.addAttribute("questionUrl", ConditionUrls.withConditions("/questions/new", questionParams));
         model.addAttribute("seo", CatalogSeo.product(page.laptopDetail()));
         if (!InsightHttp.isBot(request)) {
             try {

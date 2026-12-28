@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Clock;
 
@@ -63,9 +64,9 @@ public class QuestionPageController {
         model.addAttribute("attachment", context.stored(question.getLaptopIds(), question.getResultQuery()));
         model.addAttribute("ownWaiting", !answered && mine.read(request).contains(id));
         var publicReplies = products.publicReplies(replies);
-        model.addAttribute("purchaseUrls", products.purchaseUrls(publicReplies));
+        model.addAttribute("purchaseUrls", context.purchaseUrls(publicReplies));
         model.addAttribute("question", question);
-        model.addAttribute("replies", products.publicReplies(replies));
+        model.addAttribute("replies", publicReplies);
         model.addAttribute("answered", answered);
         model.addAttribute("noindex", !answered);
         model.addAttribute("seo", new CatalogSeo(question.getTitle() + " | LaptopGG",
@@ -77,7 +78,7 @@ public class QuestionPageController {
     @PostMapping("/questions")
     public String create(@RequestParam(defaultValue = "") String title, @RequestParam(defaultValue = "") String content,
                          @RequestParam(defaultValue = "") String passWord, HttpServletRequest request,
-                         HttpServletResponse response, Model model, org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+                         HttpServletResponse response, Model model, RedirectAttributes flash) {
         model.addAttribute("title", title);
         model.addAttribute("content", content);
         try {

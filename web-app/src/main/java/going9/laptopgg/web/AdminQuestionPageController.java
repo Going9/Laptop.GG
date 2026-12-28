@@ -1,6 +1,7 @@
 package going9.laptopgg.web;
 
 import going9.laptopgg.catalog.InvalidCommandException;
+import going9.laptopgg.question.QuestionProducts;
 import going9.laptopgg.question.QuestionService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.ui.Model;
@@ -11,14 +12,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+
 @PageController
 @RequestMapping("/admin/questions")
 public class AdminQuestionPageController {
     private final QuestionService questions;
     private final QuestionContext context;
-    private final going9.laptopgg.question.QuestionProducts products;
+    private final QuestionProducts products;
 
-    public AdminQuestionPageController(QuestionService questions, QuestionContext context, going9.laptopgg.question.QuestionProducts products) {
+    public AdminQuestionPageController(QuestionService questions, QuestionContext context, QuestionProducts products) {
         this.questions = questions;
         this.context = context;
         this.products = products;
@@ -40,7 +42,9 @@ public class AdminQuestionPageController {
         var question = questions.get(id);
         model.addAttribute("question", question);
         model.addAttribute("attachment", context.stored(question.getLaptopIds(), question.getResultQuery()));
-        model.addAttribute("replies", questions.replies(id));
+        var replies = products.publicReplies(questions.replies(id));
+        model.addAttribute("replies", replies);
+        model.addAttribute("purchaseUrls", context.purchaseUrls(replies));
         return "admin/question-thread";
     }
 

@@ -7,21 +7,7 @@
     <section class="stage-band board-stage">
         <div class="stage-in">
             <h1 th:text="${#lists.isEmpty(attachment.products) ? '큐레이터가 직접 찾아 드려요' : '큐레이터가 직접 확인해 드려요'}"></h1>
-            <form class="composer board-form" method="post" th:action="@{/questions}" data-submit-label="올리는 중이에요" data-question-new>
-                <p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-                <div th:replace="~{fragments/questions :: attachment}"></div>
-                <input type="hidden" name="attachedForm" value="true">
-                <input type="hidden" name="laptops" th:value="${attachment.laptopIds}">
-                <input type="hidden" name="resultQuery" th:value="${attachment.resultQuery}">
-                <input class="board-title" type="text" name="title" aria-label="제목" maxlength="80" required th:value="${title}">
-                <textarea name="content" aria-label="본문" maxlength="2000" th:required="${!attachment.present()}" th:text="${content}"
-                          placeholder="예) 오래 쓸 수 있는 쪽이 궁금해요"></textarea>
-                <div class="composer-bar">
-                    <input class="board-pass" name="passWord" type="password" aria-label="비밀번호" placeholder="비밀번호"
-                           minlength="4" maxlength="72" autocomplete="new-password" required>
-                    <button class="button button-primary" type="submit" th:text="${#lists.isEmpty(attachment.products) ? '찾아 달라고 하기' : '확인받기'}"></button>
-                </div>
-            </form>
+            <th:block th:replace="~{fragments/questions :: compose(${#lists.isEmpty(attachment.products) ? '찾아 달라고 하기' : '확인받기'})}"></th:block>
             <p class="board-public">글과 답글은 누구나 볼 수 있어요.</p>
         </div>
     </section>
