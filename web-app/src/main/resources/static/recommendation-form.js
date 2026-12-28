@@ -66,6 +66,16 @@
     const textarea = document.getElementById("needs-text");
     const interpretForm = document.querySelector(".interpret-form");
     if (interpretForm) {
+        const curatorText = document.querySelector('.home-curator textarea[name="content"]');
+        document.querySelectorAll('input[name="home-way"]').forEach((radio) => {
+            radio.addEventListener("change", () => {
+                const target = radio.value === "ai" ? textarea : curatorText;
+                const source = radio.value === "ai" ? curatorText : textarea;
+                if (target && source && !target.value && source.value.length <= target.maxLength) {
+                    target.value = source.value;
+                }
+            });
+        });
         const stage = document.querySelector("[data-home-stage]");
         const inputLayer = document.querySelector("[data-home-input]");
         const waitingLayer = document.querySelector("[data-waiting]");
@@ -166,6 +176,11 @@
             submitting = true;
             const sentence = textarea.value;
             persistSentence();
+            try {
+                sessionStorage.setItem("laptopgg.needs-text", sentence);
+            } catch {
+                // Restricted storage must not block submission.
+            }
             showWaiting(sentence);
         });
         window.addEventListener("pageshow", () => {
