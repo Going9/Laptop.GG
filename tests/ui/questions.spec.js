@@ -59,11 +59,12 @@ async function adminAlignment(page, content) {
   expect(Math.abs(nav.x - body.x)).toBeLessThanOrEqual(1);
 }
 
-test('questions: saved flow, submit locking, confirmations and six review screens', async ({ page, browser }, info) => {
+test('questions: home saved flow, submit locking, confirmations and six review screens', async ({ page, browser }, info) => {
   const secret = require('node:crypto').randomBytes(24).toString('hex');
   const title = '합성 문의 ' + info.project.name;
   const shot = name => path.resolve('output/ui/questions-review/' + name + '-' + info.project.name + '.png');
-  await page.goto('/questions');
+  await page.goto('/');
+  await page.locator('[for=home-curator]').click();
   await page.getByLabel('제목', { exact: true }).fill(title);
   await page.getByLabel('본문', { exact: true }).fill('수업과 문서 작업에 사용할 노트북을 찾고 있어요.\n' + '긴내용'.repeat(45));
   await page.getByLabel('비밀번호', { exact: true }).fill(secret);
@@ -71,7 +72,12 @@ test('questions: saved flow, submit locking, confirmations and six review screen
   await expect(page).toHaveURL(/\/questions\/\d+$/);
   const thread = new URL(page.url()).pathname;
   await expect(page.locator('h1')).toHaveText(title);
+  await page.reload();
+  await expect(page.locator('h1')).toHaveText(title);
   await page.goBack();
+  await expect(page.locator('.board-form button')).toBeEnabled();
+  await expect(page.locator('.board-form button')).toHaveText('큐레이터에게 물어보기');
+  await page.goto('/questions');
   await expect(page.locator('.board-form button')).toBeEnabled();
   await expect(page.locator('.board-form button')).toHaveText('문의 남기기');
   await page.goto(thread);

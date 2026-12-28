@@ -55,21 +55,6 @@ test('home ways: mouse, keyboard, copy boundaries and review screens', async ({ 
   await expect(sentence).toHaveValue('가'.repeat(500));
 });
 
-test('home ways: curator posts to the real local database and opens thread', async ({ page }, info) => {
-  await page.goto('/');
-  await page.locator('[for=home-curator]').click();
-  const title = '홈 게시 검증 ' + info.project.name;
-  await page.getByLabel('제목', { exact: true }).fill(title);
-  await page.getByLabel('본문', { exact: true }).fill('수업과 문서 작업에 사용할 노트북이 필요해요.');
-  await page.getByLabel('비밀번호', { exact: true }).fill(require('node:crypto').randomBytes(24).toString('hex'));
-  await page.getByRole('button', { name: '큐레이터에게 물어보기' }).click();
-  await expect(page).toHaveURL(/\/questions\/\d+$/);
-  await expect(page.locator('h1')).toHaveText(title);
-  await expect(page.locator('.thread-text').first()).toHaveText('수업과 문서 작업에 사용할 노트북이 필요해요.');
-  await page.reload();
-  await expect(page.locator('h1')).toHaveText(title);
-});
-
 test('home ways: session storage records submission and storage failure still submits', async ({ page }) => {
   await page.goto('/');
   await page.locator('#needs-text').fill('가짜AI:예산빼기');
