@@ -2,9 +2,12 @@ package going9.laptopgg.web;
 
 import going9.laptopgg.ai.AiCallLimiter;
 import going9.laptopgg.catalog.InvalidCommandException;
+import going9.laptopgg.catalog.PublicCatalog;
+import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.config.PasswordHasher;
 import going9.laptopgg.question.QuestionReply;
 import going9.laptopgg.question.QuestionService;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +26,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -30,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -67,21 +72,27 @@ class QuestionIntegrationTest {
     Clock clock;
 
     @MockitoBean
-    going9.laptopgg.catalog.PublicCatalog catalog;
+    PublicCatalog catalog;
 
     @Test
     void attachedQuestionsNormalizeAndPreserveContextWithoutGrantingAuthority() throws Exception {
-        var first = new going9.laptopgg.catalog.PublicCatalogCard(4L, "공개 제품", null, 900000, null, 16, 512, clock.instant());
-        var second = new going9.laptopgg.catalog.PublicCatalogCard(5L, "다른 제품", null, 950000, null, 16, 512, clock.instant());
-        when(catalog.cardsByIds(org.mockito.ArgumentMatchers.anyCollection())).thenReturn(java.util.Map.of(4L, first, 5L, second));
+        var first = new PublicCatalogCard(4L, "공개 제품", null, 900000, null, 16, 512, clock.instant());
+        var second = new PublicCatalogCard(5L, "다른 제품", null, 950000, null, 16, 512, clock.instant());
+        when(catalog.cardsByIds(anyCollection())).thenReturn(Map.of(4L, first, 5L, second));
         perform(get("/questions/new")).andExpect(redirectedUrl("/questions"));
         perform(get("/questions/new?laptops=bad,1,9223372036854775808")).andExpect(redirectedUrl("/questions"));
         for (String ids : List.of("", "4", "5,4,5,1")) {
             var form = perform(get("/questions/new").param("laptops", ids).param("category", "OFFICE").param("budget", "150만원"))
                     .andExpect(status().isOk()).andReturn().getModelAndView();
+            assertThat(form.getModel()).doesNotContainKey("myQuestions");
             var attachment = (QuestionContext.Attachment) form.getModel().get("attachment");
             assertThat(attachment.products()).hasSize(ids.isEmpty() ? 0 : ids.equals("4") ? 1 : 2);
-            if (ids.startsWith("5")) assertThat(attachment.laptopIds()).isEqualTo("5,4");
+            assertThat(attachment.conditionLine()).isEqualTo("직장인 사무 · 150만원 이하");
+            assertThat(attachment.defaultTitle()).doesNotContain("이하");
+            if (ids.equals("5,4,5,1")) {
+                assertThat(attachment.laptopIds()).isEqualTo("5,4");
+                assertThat(attachment.defaultTitle()).isEqualTo("직장인 사무 150만원, 둘 중 뭐가 나을까요?");
+            }
             String location = perform(post("/questions").param("title", "확인").param("content", "")
                             .param("passWord", password).param("laptops", ids).param("resultQuery", "category=OFFICE&budget=150만원")
                             .param("attachedForm", "true"))
@@ -89,8 +100,12 @@ class QuestionIntegrationTest {
             long id = Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
             assertThat(service.get(id).getContent()).isEmpty();
             assertThat(service.get(id).getResultQuery()).isEqualTo("category=OFFICE&budget=1500000");
-            perform(get(location)).andExpect(content().string(containsString("/recommends/result?category=OFFICE&amp;budget=1500000")));
-            perform(post(location + "/delete").cookie(new jakarta.servlet.http.Cookie("my_questions", String.valueOf(id)))
+            perform(get(location)).andExpect(content().string(containsString("/recommends/result?category=OFFICE&amp;budget=1500000")))
+                    .andExpect(content().string(containsString("class=\"button button-small\"")))
+                    .andExpect(content().string(not(containsString("class=\"thread-text\"></p>"))));
+            var thread = perform(get(location)).andReturn().getModelAndView();
+            assertThat(thread.getModel()).doesNotContainKey("myQuestions");
+            perform(post(location + "/delete").cookie(new Cookie("my_questions", String.valueOf(id)))
                     .param("passWord", "wrong")).andExpect(status().isForbidden());
             address = UUID.randomUUID().toString();
         }
@@ -222,6 +237,17 @@ class QuestionIntegrationTest {
         assertThat(service.list(2, false).rows()).hasSize(1);
         assertThat(service.list(1, false).pages()).isEqualTo(2);
         perform(get("/questions?page=2")).andExpect(status().isOk());
+    }
+
+    @Test
+    void recentQuestionsKeepCookieOrderAndLimitTwo() throws Exception {
+        long first = service.create("첫째", "내용", password);
+        long second = service.create("둘째", "내용", password);
+        long third = service.create("셋째", "내용", password);
+        service.curatorReply(second, "답변");
+        var recent = service.recent(List.of(third, second, first));
+        assertThat(recent).extracting(QuestionService.Summary::id).containsExactly(third, second);
+        assertThat(recent).extracting(QuestionService.Summary::answered).containsExactly(false, true);
     }
 
     @Test

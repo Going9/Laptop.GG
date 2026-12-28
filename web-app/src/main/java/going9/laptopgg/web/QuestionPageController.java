@@ -35,7 +35,9 @@ public class QuestionPageController {
     }
 
     @GetMapping("/questions")
-    public String list(@RequestParam(defaultValue = "1") int page, Model model) {
+    public String list(@RequestParam(defaultValue = "1") int page, Model model,
+                       HttpServletRequest request, HttpServletResponse response) {
+        mine.show(request, response, model);
         model.addAttribute("listing", questions.list(page, false));
         model.addAttribute("seo", new CatalogSeo("직접 문의 | LaptopGG",
                 "전문 큐레이터에게 직접 물어보세요", CatalogSeo.SITE_ORIGIN + "/questions"));
@@ -45,14 +47,18 @@ public class QuestionPageController {
     @GetMapping("/questions/new")
     public String newQuestion(HttpServletRequest request, Model model) {
         var attachment = context.fromRequest(request);
-        if (!attachment.present()) return "redirect:/questions";
+        if (!attachment.present()) {
+            return "redirect:/questions";
+        }
         return newForm(attachment, model);
     }
 
     private String newForm(QuestionContext.Attachment attachment, Model model) {
         model.addAttribute("attachment", attachment);
         model.addAttribute("noindex", true);
-        if (!model.containsAttribute("title")) model.addAttribute("title", attachment.defaultTitle());
+        if (!model.containsAttribute("title")) {
+            model.addAttribute("title", attachment.defaultTitle());
+        }
         return "question-new";
     }
 
@@ -69,8 +75,11 @@ public class QuestionPageController {
         model.addAttribute("replies", publicReplies);
         model.addAttribute("answered", answered);
         model.addAttribute("noindex", !answered);
-        model.addAttribute("seo", new CatalogSeo(question.getTitle() + " | LaptopGG",
-                question.getContent().substring(0, Math.min(175, question.getContent().length())),
+        String content = question.getContent();
+        String description = answered || content.isEmpty()
+                ? question.getTitle()
+                : content.substring(0, Math.min(175, content.length()));
+        model.addAttribute("seo", new CatalogSeo(question.getTitle() + " | LaptopGG", description,
                 CatalogSeo.SITE_ORIGIN + "/questions/" + id));
         return "question-thread";
     }
@@ -93,7 +102,7 @@ public class QuestionPageController {
             if (request.getParameter("attachedForm") != null) {
                 return newForm(context.stored(request.getParameter("laptops"), request.getParameter("resultQuery")), model);
             }
-            return list(1, model);
+            return list(1, model, request, response);
         }
     }
 

@@ -1403,6 +1403,7 @@ details.thread-del .button:hover { background: #E6EAEE; }
 .curate-who img+img { margin-left: 8px; }
 .curate h2 { font-size: 22px; font-weight: 800; letter-spacing: -.03em; line-height: 1.35; }
 .curate p { color: var(--sub); font-size: 15px; }
+.stack > .curate { margin-top: 0; }
 
 /* 문의 쓰기에 붙는 것 */
 .attach { display: grid; gap: 10px; padding: 14px; margin-top: 12px; min-width: 0; border-radius: 16px; background: var(--wash); }
@@ -1411,7 +1412,10 @@ details.thread-del .button:hover { background: #E6EAEE; }
 .attach img { width: 64px; height: 50px; object-fit: contain; }
 .attach li a { display: block; font-size: 14px; line-height: 1.35; }
 .attach li span { font-size: 14px; font-weight: 700; }
-.attach p { color: var(--sub); font-size: 14px; }
+.attach p { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--sub); font-size: 14px; }
+.attach .button { background: var(--paper); }
+.attach .button:hover { background: #E6EAEE; }
+.board-form .attach { margin-top: 0; }
 
 /* 답글 속 구매 카드 */
 .buys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
@@ -1423,22 +1427,25 @@ details.thread-del .button:hover { background: #E6EAEE; }
 .buys small { color: var(--sub); font-size: 13px; margin-left: 6px; font-weight: 400; }
 .buys .buy { margin-top: 4px; }
 .buys .buy .button { min-height: 50px; font-size: 16px; }
-.buys .buy .button: not(.button-primary) { background: var(--paper); }
+.buys .buy .button:not(.button-primary) { background: var(--paper); }
 
-.mine { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 16px; background: var(--paper); font-size: 15px; }
+.mine { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px 16px; border-radius: 16px; background: var(--paper); font-size: 15px; }
+.mine > span:first-child { flex: none; }
 .mine b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.mine .board-state { grid-column: auto; }
-.my-questions { display: grid; gap: 8px; margin: 16px auto; max-width: 1120px; padding: 0 20px; }
+.mine .board-state { grid-column: auto; flex: none; }
+.my-questions { display: grid; gap: 8px; width: min(100%, 720px); margin: 16px auto 0; }
+main > .my-questions { width: min(100%, 760px); padding: 0 20px; }
+main > .my-questions .mine { background: var(--wash); }
 .attach ul, .buys { list-style: none; padding: 0; }
 .attach li, .buys li { min-width: 0; overflow-wrap: anywhere; }
 .attach a { font-weight: 700; }
 .attach span { display: block; }
 
-@media(max-width: 599px) { .curate, .curate-search { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 20px; margin-top: 16px; }
-.curate .button { width: 100%; }
-.curate h2 { font-size: 20px; }
-.attach ul, .buys { grid-template-columns: minmax(0, 1fr); }
-.attach { padding: 10px; }
-.mine { flex-wrap: wrap; }
-.buys .buy { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 599px) {
+    main > .my-questions { padding: 0 16px; }
+    .curate, .curate-search { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 20px; margin-top: 16px; }
+    .curate .button { width: 100%; }
+    .curate h2 { font-size: 20px; }
+    .attach ul, .buys { grid-template-columns: minmax(0, 1fr); }
+    .attach { padding: 10px; }
 }

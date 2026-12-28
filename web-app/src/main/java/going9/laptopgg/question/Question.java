@@ -34,8 +34,13 @@ public class Question {
     @Column(name = "result_query", length = 2000)
     private String resultQuery;
 
-    public String getLaptopIds() { return laptopIds; }
-    public String getResultQuery() { return resultQuery; }
+    public String getLaptopIds() {
+        return laptopIds;
+    }
+
+    public String getResultQuery() {
+        return resultQuery;
+    }
 
     public void attach(String laptopIds, String resultQuery) {
         this.laptopIds = laptopIds;

@@ -14,6 +14,7 @@ import going9.laptopgg.web.view.HomeRecentItem;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,11 +42,12 @@ public class HomePageController {
     private final CategoryPriceService categoryPriceService;
     private final NeedsQueryService queryService;
     private final UnmatchedCookieService unmatchedCookieService;
+    private final MyQuestions mine;
 
     public HomePageController(PublicCatalog catalog, NeedsInterpreter interpreter,
                               InsightRecorder insights, NeedsTemplateCatalog templateCatalog,
                               CategoryPriceService categoryPriceService, NeedsQueryService queryService,
-                              UnmatchedCookieService unmatchedCookieService) {
+                              UnmatchedCookieService unmatchedCookieService, MyQuestions mine) {
         this.catalog = catalog;
         this.interpreter = interpreter;
         this.insights = insights;
@@ -53,10 +55,12 @@ public class HomePageController {
         this.categoryPriceService = categoryPriceService;
         this.queryService = queryService;
         this.unmatchedCookieService = unmatchedCookieService;
+        this.mine = mine;
     }
 
     @GetMapping("/")
-    public String home(Model model) {
+    public String home(Model model, HttpServletRequest request, HttpServletResponse response) {
+        mine.show(request, response, model);
         model.addAllAttributes(homeModel("", null));
         return "home";
     }
@@ -72,10 +76,10 @@ public class HomePageController {
         }
         String raw = text == null ? "" : text;
         if (raw.strip().isEmpty()) {
-            return badRequestHome(raw, "어떤 노트북이 필요한지 적어 주세요.");
+            return badRequestHome(raw, "어떤 노트북이 필요한지 적어 주세요.", request, response);
         }
         if (raw.length() > 500) {
-            return badRequestHome(raw, "500자까지 적을 수 있어요.");
+            return badRequestHome(raw, "500자까지 적을 수 있어요.", request, response);
         }
         InterpretedNeeds interpreted;
         try {
@@ -122,8 +126,12 @@ public class HomePageController {
         return model;
     }
 
-    private ModelAndView badRequestHome(String text, String message) {
-        ModelAndView mav = new ModelAndView("home", homeModel(text, message));
+    private ModelAndView badRequestHome(String text, String message,
+                                        HttpServletRequest request, HttpServletResponse response) {
+        ExtendedModelMap model = new ExtendedModelMap();
+        model.addAllAttributes(homeModel(text, message));
+        mine.show(request, response, model);
+        ModelAndView mav = new ModelAndView("home", model);
         mav.setStatus(HttpStatus.BAD_REQUEST);
         return mav;
     }

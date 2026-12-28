@@ -6,6 +6,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,7 +43,7 @@ class PostgresFlywayMigrationTest {
             }
             statement.executeUpdate("update question set laptop_ids='5,4',result_query='category=OFFICE&budget=1500000'");
             assertThatThrownBy(() -> statement.executeUpdate("update question set laptop_ids='" + "1".repeat(65) + "'"))
-                    .isInstanceOf(java.sql.SQLException.class);
+                    .isInstanceOf(SQLException.class);
         }
     }
 
@@ -77,15 +78,15 @@ class PostgresFlywayMigrationTest {
                         reply.setString(2, "다".repeat(2000));
                         reply.executeUpdate();
                         reply.setString(2, "다".repeat(2001));
-                        assertThatThrownBy(reply::executeUpdate).isInstanceOf(java.sql.SQLException.class);
+                        assertThatThrownBy(reply::executeUpdate).isInstanceOf(SQLException.class);
                     }
                     statement.executeUpdate("delete from question where id=" + id);
                 }
                 insert.setString(1, "가".repeat(81));
-                assertThatThrownBy(insert::executeQuery).isInstanceOf(java.sql.SQLException.class);
+                assertThatThrownBy(insert::executeQuery).isInstanceOf(SQLException.class);
                 insert.setString(1, "제목");
                 insert.setString(2, "나".repeat(2001));
-                assertThatThrownBy(insert::executeQuery).isInstanceOf(java.sql.SQLException.class);
+                assertThatThrownBy(insert::executeQuery).isInstanceOf(SQLException.class);
             }
             try (var rows = statement.executeQuery("select count(*) from question_reply")) {
                 assertThat(rows.next()).isTrue();

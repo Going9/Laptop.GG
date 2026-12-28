@@ -1,13 +1,15 @@
 package going9.laptopgg.web;
 
 import going9.laptopgg.question.QuestionService;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.ui.ExtendedModelMap;
-import jakarta.servlet.http.Cookie;
+
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class MyQuestionsTest {
     @Test
@@ -18,7 +20,7 @@ class MyQuestionsTest {
         var response = new MockHttpServletResponse();
         mine.show(request, response, new ExtendedModelMap());
         verifyNoInteractions(service);
-        assertThat(response.getHeader("Cache-Control")).contains("private", "no-store");
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("private, no-cache");
         for (String value : new String[]{"", "bad", "1--2", "0", "-1", "9223372036854775808", "1-2-3-4-5-6"}) {
             assertThat(MyQuestions.parse(value)).isEmpty();
         }

@@ -357,8 +357,7 @@ public class RecommendationPageModelFactory {
     }
 
     public List<ConditionChipView> conditionChips(RecommendationNeeds needs) {
-        var views = conditionViews(needs);
-        return java.util.stream.Stream.concat(views.top().stream(), views.base().stream()).toList();
+        return conditionViews(needs).top();
     }
 
     private ConditionViews conditionViews(RecommendationNeeds needs) {

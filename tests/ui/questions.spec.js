@@ -123,9 +123,10 @@ test('questions: home saved flow, submit locking, confirmations and six review s
   await manage.screenshot({ path: shot('admin-list'), fullPage: true });
 
   await page.goto(thread);
-  await expect(page.locator('.reply-picks .buy a:not(.button-primary)')).toHaveCount(2);
-  await expect(page.locator('.reply-picks .buy a:not(.button-primary)').nth(0)).toHaveAttribute('href', '/laptops/5');
-  await expect(page.locator('.reply-picks .buy a:not(.button-primary)').nth(1)).toHaveAttribute('href', '/laptops/4');
+  await expect(page.locator('.buys .buy a:not(.button-primary)')).toHaveCount(2);
+  await expect(page.locator('.buys .buy a:not(.button-primary)').nth(0)).toHaveAttribute('href', '/laptops/5');
+  await expect(page.locator('.buys .buy a:not(.button-primary)').nth(1)).toHaveAttribute('href', '/laptops/4');
+  await expect(page.locator('.buys .buy a:not(.button-primary)').nth(0)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.locator('.reply-curator .thread-text')).toHaveText('문서 작업에 맞는 제품이에요.');
   await layout(page);
   const summary = page.locator('.thread-del summary');

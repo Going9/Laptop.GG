@@ -36,10 +36,11 @@ class HomePageControllerTest {
     private final CategoryPriceService priceService = mock(CategoryPriceService.class);
     private final NeedsQueryService queryService = new NeedsQueryService(templateCatalog);
     private final UnmatchedCookieService cookies = new UnmatchedCookieService();
+    private final MyQuestions mine = mock(MyQuestions.class);
 
     private HomePageController controller() {
         return new HomePageController(catalog, interpreter, insights, templateCatalog,
-                priceService, queryService, cookies);
+                priceService, queryService, cookies, mine);
     }
 
     @Test
@@ -48,9 +49,12 @@ class HomePageControllerTest {
         when(catalog.affordableEligible(List.of(), 4)).thenReturn(List.of());
         when(priceService.pricesUsingOffers(List.of())).thenReturn(Map.of("STUDENT", 870_000));
         ExtendedModelMap model = new ExtendedModelMap();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
 
-        controller().home(model);
+        controller().home(model, request, response);
 
+        verify(mine).show(request, response, model);
         assertThat(model.containsKey("aiEnabled")).isFalse();
         assertThat(model.containsKey("examplePrompts")).isFalse();
         @SuppressWarnings("unchecked")
@@ -60,6 +64,17 @@ class HomePageControllerTest {
         assertThat(categories.get(0).id()).isEqualTo("STUDENT");
         assertThat(categories.get(0).getStartPriceLabel()).isEqualTo("87만원부터");
         verify(catalog).publishedForDirectory();
+    }
+
+    @Test
+    void invalidInterpretRerendersHomeWithRecentQuestions() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        ModelAndView mav = controller().interpret("   ", request, response);
+
+        assertThat(mav.getViewName()).isEqualTo("home");
+        assertThat(mav.getStatus()).isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
+        verify(mine).show(eq(request), eq(response), any());
     }
 
     @Test

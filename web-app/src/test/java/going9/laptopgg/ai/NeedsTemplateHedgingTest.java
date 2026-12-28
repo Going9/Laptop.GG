@@ -8,6 +8,7 @@ import going9.laptopgg.advice.NeedsQueryService;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.web.HomePageController;
+import going9.laptopgg.web.MyQuestions;
 import going9.laptopgg.web.UnmatchedCookieService;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -96,7 +97,8 @@ class NeedsTemplateHedgingTest {
                     fixture.catalog,
                     mock(CategoryPriceService.class),
                     new NeedsQueryService(fixture.catalog),
-                    new UnmatchedCookieService());
+                    new UnmatchedCookieService(),
+                    mock(MyQuestions.class));
             long started = System.nanoTime();
             ModelAndView mav = controller.interpret(
                     INPUT, new MockHttpServletRequest(), new MockHttpServletResponse());

@@ -170,7 +170,9 @@ public class RecommendationPageController {
         var questionParams = new LinkedHashMap<>(queryService.toQueryParams(parsed.needs()));
         var ids = Stream.of(result.a(), result.b()).filter(Objects::nonNull)
                 .map(pick -> String.valueOf(pick.id())).collect(Collectors.joining(","));
-        if (!ids.isEmpty()) questionParams.put("laptops", List.of(ids));
+        if (!ids.isEmpty()) {
+            questionParams.put("laptops", List.of(ids));
+        }
         model.put("questionUrl", ConditionUrls.withConditions("/questions/new", questionParams));
         return new ModelAndView("recommendation-result", model);
     }

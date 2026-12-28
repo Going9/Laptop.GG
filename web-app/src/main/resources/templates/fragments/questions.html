@@ -5,7 +5,7 @@
       th:attr="data-question-new=${attachment != null ? true : null}">
     <p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
     <th:block th:if="${attachment != null}">
-        <div th:replace="~{fragments/questions :: attachment}"></div>
+        <div th:replace="~{fragments/questions :: attachment(false)}"></div>
         <input type="hidden" name="attachedForm" value="true">
         <input type="hidden" name="laptops" th:value="${attachment.laptopIds}">
         <input type="hidden" name="resultQuery" th:value="${attachment.resultQuery}">
@@ -52,11 +52,11 @@
               th:text="${answered ? '답변 완료' : '답변 대기'}"></span>
     </div>
     <h1 th:text="${question.title}"></h1>
-    <p class="thread-text" th:text="${question.content}"></p>
-    <div th:replace="~{fragments/questions :: attachment}"></div>
+    <p class="thread-text" th:if="${!#strings.isEmpty(question.content)}" th:text="${question.content}"></p>
+    <div th:replace="~{fragments/questions :: attachment(true)}"></div>
 </article>
 
-<div th:fragment="attachment" class="attach" th:if="${attachment != null and attachment.present()}">
+<div th:fragment="attachment(showResult)" class="attach" th:if="${attachment != null and attachment.present()}">
     <ul th:if="${!#lists.isEmpty(attachment.products)}">
         <li th:each="product : ${attachment.products}">
             <th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.displayName})}"></th:block>
@@ -65,7 +65,7 @@
         </li>
     </ul>
     <p th:if="${attachment.resultQuery != null}"><span th:text="${attachment.conditionLine}"></span>
-        <a class="text-link" th:href="${attachment.resultUrl()}">추천 결과 보기</a></p>
+        <a th:if="${showResult}" class="button button-small" th:href="${attachment.resultUrl()}">추천 결과 보기</a></p>
 </div>
 
 <div th:fragment="mine" class="my-questions" th:if="${myQuestions != null and !#lists.isEmpty(myQuestions)}">
@@ -86,7 +86,7 @@
     <a class="button button-primary" th:href="${questionUrl}" th:text="${#lists.isEmpty(products) ? '큐레이터에게 찾아 달라고 하기' : '큐레이터에게 확인받기'}"></a>
 </section>
 
-<ul th:fragment="buys" class="buys reply-picks" th:classappend="${#lists.size(reply.products) == 1 ? 'one' : ''}" th:if="${!#lists.isEmpty(reply.products)}">
+<ul th:fragment="buys" class="buys" th:classappend="${#lists.size(reply.products) == 1 ? 'one' : ''}" th:if="${!#lists.isEmpty(reply.products)}">
     <li th:each="product : ${reply.products}">
         <th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.displayName})}"></th:block>
         <b th:text="${product.displayName}"></b>
