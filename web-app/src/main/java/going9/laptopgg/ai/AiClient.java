@@ -11,11 +11,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -24,6 +27,8 @@ public class AiClient implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(AiClient.class);
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final URI DEFAULT_ENDPOINT = URI.create("https://api.openai.com/v1/chat/completions");
+    private static final Duration HEDGE_DELAY = Duration.ofSeconds(2);
+    private static final Duration HEDGE_TOTAL_TIMEOUT = Duration.ofSeconds(6);
 
     private final AiProperties properties;
     private final AiCallLimiter limiter;
@@ -111,15 +116,252 @@ public class AiClient implements AutoCloseable {
         long startedNanos = System.nanoTime();
         CallSummary summary = new CallSummary();
         try {
-            Optional<T> result = callInternal(
-                    responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
-                    timeout, applyRateLimit, maxCompletionTokens, summary);
+            Optional<T> result = feature == AiFeature.NEEDS_TEMPLATE
+                    ? callHedged(responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                            applyRateLimit, maxCompletionTokens, summary)
+                    : callInternal(
+                            responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                            timeout, applyRateLimit, maxCompletionTokens, summary);
             summary.success = result.isPresent();
             return result;
         } finally {
             long elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000L;
-            log.info("AI call: feature={} durationMs={} outputTokens={} success={}",
-                    feature.key(), elapsedMs, summary.outputTokens, summary.success);
+            log.info("AI call: feature={} durationMs={} outputTokens={} success={} hedged={}",
+                    feature.key(), elapsedMs, summary.outputTokens, summary.success, summary.hedged);
+        }
+    }
+
+    private <T> Optional<T> callHedged(
+            Class<T> responseType,
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema,
+            boolean applyRateLimit,
+            int maxCompletionTokens,
+            CallSummary summary
+    ) {
+        if (!properties.isEnabled()) {
+            return Optional.empty();
+        }
+        if (apiKey == null || apiKey.isBlank()) {
+            return Optional.empty();
+        }
+        String requestBody;
+        try {
+            requestBody = requestBody(systemPrompt, userMessage, jsonSchema, maxCompletionTokens);
+        } catch (RuntimeException ex) {
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
+            return Optional.empty();
+        }
+        long deadline = System.nanoTime() + HEDGE_TOTAL_TIMEOUT.toNanos();
+        AiUsageTracker.Reservation firstReservation = reserve(feature);
+        if (firstReservation == null) {
+            return Optional.empty();
+        }
+        if (applyRateLimit && !limiter.tryAcquire(clientKey)) {
+            usageTracker.release(firstReservation);
+            return Optional.empty();
+        }
+        Attempt<T> first = launch(firstReservation, requestBody);
+        if (first == null) {
+            return Optional.empty();
+        }
+        List<Attempt<T>> attempts = new ArrayList<>(2);
+        attempts.add(first);
+        long hedgeAt = System.nanoTime() + HEDGE_DELAY.toNanos();
+        boolean hedgeLaunched = false;
+
+        while (true) {
+            for (Attempt<T> attempt : attempts) {
+                if (attempt.processed || !attempt.signal.isDone()) {
+                    continue;
+                }
+                AttemptOutcome<T> outcome = processAttempt(attempt, attempt.signal.join(), responseType);
+                summary.outputTokens = outcome.outputTokens();
+                if (outcome.success()) {
+                    cancelOthers(attempts, attempt, responseType);
+                    return Optional.of(outcome.value());
+                }
+            }
+
+            if (!hedgeLaunched) {
+                if (first.processed) {
+                    if (!first.outcome.retryable()) {
+                        return Optional.empty();
+                    }
+                    Attempt<T> second = launchNext(feature, requestBody);
+                    hedgeLaunched = true;
+                    if (second == null) {
+                        return Optional.empty();
+                    }
+                    attempts.add(second);
+                    summary.hedged = true;
+                } else if (System.nanoTime() >= hedgeAt) {
+                    Attempt<T> second = launchNext(feature, requestBody);
+                    hedgeLaunched = true;
+                    if (second != null) {
+                        attempts.add(second);
+                        summary.hedged = true;
+                    }
+                }
+            }
+
+            List<Attempt<T>> active = new ArrayList<>();
+            for (Attempt<T> attempt : attempts) {
+                if (!attempt.processed) {
+                    active.add(attempt);
+                }
+            }
+            if (active.isEmpty()) {
+                return Optional.empty();
+            }
+            long now = System.nanoTime();
+            if (now >= deadline) {
+                cancelAll(attempts, responseType, "TimeoutException");
+                return Optional.empty();
+            }
+            long waitUntil = hedgeLaunched ? deadline : Math.min(deadline, hedgeAt);
+            if (waitForSignal(active, waitUntil)) {
+                cancelAll(attempts, responseType, "InterruptedException");
+                Thread.currentThread().interrupt();
+                return Optional.empty();
+            }
+        }
+    }
+
+    private AiUsageTracker.Reservation reserve(AiFeature feature) {
+        try {
+            return usageTracker.reserve(feature, properties.effectiveModel());
+        } catch (RuntimeException ex) {
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    private <T> Attempt<T> launchNext(AiFeature feature, String requestBody) {
+        AiUsageTracker.Reservation reservation = reserve(feature);
+        return reservation == null ? null : launch(reservation, requestBody);
+    }
+
+    private <T> Attempt<T> launch(AiUsageTracker.Reservation reservation, String requestBody) {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(endpoint)
+                    .header("Authorization", "Bearer " + apiKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8))
+                    .build();
+            CompletableFuture<HttpResponse<String>> future =
+                    httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return new Attempt<>(reservation, future, future.handle(
+                    (response, error) -> new HttpResult(response, error)));
+        } catch (RuntimeException ex) {
+            usageTracker.complete(reservation, false, null);
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    private <T> AttemptOutcome<T> processAttempt(
+            Attempt<T> attempt, HttpResult result, Class<T> responseType) {
+        if (attempt.processed) {
+            return attempt.outcome;
+        }
+        attempt.processed = true;
+        if (result.error() != null) {
+            Throwable cause = result.error() instanceof CompletionException && result.error().getCause() != null
+                    ? result.error().getCause() : result.error();
+            usageTracker.complete(attempt.reservation, false, null);
+            log.warn("AI call fallback: {}", cause.getClass().getSimpleName());
+            attempt.outcome = AttemptOutcome.failure(!(cause instanceof CancellationException));
+            return attempt.outcome;
+        }
+        HttpResponse<String> response = result.response();
+        if (response.statusCode() != 200) {
+            usageTracker.complete(attempt.reservation, false, null);
+            log.warn("AI call fallback: HTTP {}", response.statusCode());
+            int status = response.statusCode();
+            boolean retryable = status < 400 || status >= 500 || status == 429;
+            attempt.outcome = AttemptOutcome.failure(retryable);
+            return attempt.outcome;
+        }
+        JsonNode root;
+        try {
+            root = MAPPER.readTree(response.body());
+            if (root == null) {
+                throw new IllegalStateException("empty response body");
+            }
+        } catch (RuntimeException ex) {
+            usageTracker.complete(attempt.reservation, false, null);
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
+            attempt.outcome = AttemptOutcome.failure(false);
+            return attempt.outcome;
+        }
+        AiUsageTracker.Usage usage = usageOf(root);
+        try {
+            T parsed = parseDraft(root, responseType);
+            usageTracker.complete(attempt.reservation, true, usage);
+            attempt.outcome = new AttemptOutcome<>(true, parsed, false,
+                    usage == null ? 0 : usage.outputTokens());
+        } catch (RuntimeException ex) {
+            usageTracker.complete(attempt.reservation, false, usage);
+            log.warn("AI call fallback: {}", ex.getClass().getSimpleName());
+            attempt.outcome = new AttemptOutcome<>(false, null, false,
+                    usage == null ? 0 : usage.outputTokens());
+        }
+        return attempt.outcome;
+    }
+
+    private <T> void cancelOthers(List<Attempt<T>> attempts, Attempt<T> winner, Class<T> responseType) {
+        for (Attempt<T> attempt : attempts) {
+            if (attempt == winner || attempt.processed) {
+                continue;
+            }
+            if (attempt.future.cancel(true)) {
+                attempt.processed = true;
+                usageTracker.complete(attempt.reservation, false, null);
+                log.warn("AI call fallback: CancellationException");
+                attempt.outcome = AttemptOutcome.failure(false);
+            } else {
+                processAttempt(attempt, attempt.signal.join(), responseType);
+            }
+        }
+    }
+
+    private <T> void cancelAll(List<Attempt<T>> attempts, Class<T> responseType, String reason) {
+        for (Attempt<T> attempt : attempts) {
+            if (attempt.processed) {
+                continue;
+            }
+            if (attempt.future.cancel(true)) {
+                attempt.processed = true;
+                usageTracker.complete(attempt.reservation, false, null);
+                log.warn("AI call fallback: {}", reason);
+                attempt.outcome = AttemptOutcome.failure(false);
+            } else {
+                processAttempt(attempt, attempt.signal.join(), responseType);
+            }
+        }
+    }
+
+    private static boolean waitForSignal(List<? extends Attempt<?>> active, long waitUntilNanos) {
+        long remaining = waitUntilNanos - System.nanoTime();
+        if (remaining <= 0) {
+            return false;
+        }
+        CompletableFuture<?>[] signals = active.stream()
+                .map(attempt -> attempt.signal)
+                .toArray(CompletableFuture[]::new);
+        try {
+            CompletableFuture.anyOf(signals).get(remaining, TimeUnit.NANOSECONDS);
+            return false;
+        } catch (TimeoutException ex) {
+            return false;
+        } catch (InterruptedException ex) {
+            return true;
+        } catch (ExecutionException ex) {
+            return false;
         }
     }
 
@@ -316,5 +558,33 @@ public class AiClient implements AutoCloseable {
     private static final class CallSummary {
         long outputTokens;
         boolean success;
+        boolean hedged;
+    }
+
+    private record HttpResult(HttpResponse<String> response, Throwable error) {
+    }
+
+    private record AttemptOutcome<T>(boolean success, T value, boolean retryable, long outputTokens) {
+        static <T> AttemptOutcome<T> failure(boolean retryable) {
+            return new AttemptOutcome<>(false, null, retryable, 0);
+        }
+    }
+
+    private static final class Attempt<T> {
+        final AiUsageTracker.Reservation reservation;
+        final CompletableFuture<HttpResponse<String>> future;
+        final CompletableFuture<HttpResult> signal;
+        boolean processed;
+        AttemptOutcome<T> outcome;
+
+        Attempt(
+                AiUsageTracker.Reservation reservation,
+                CompletableFuture<HttpResponse<String>> future,
+                CompletableFuture<HttpResult> signal
+        ) {
+            this.reservation = reservation;
+            this.future = future;
+            this.signal = signal;
+        }
     }
 }

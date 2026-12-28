@@ -269,7 +269,7 @@
       "key": "ramUpgrade",
       "type": "BOOLEAN",
       "meaning": "나중에 RAM을 추가할 수 있음",
-      "guide": "추가나 교체를 원한다고 말했을 때만 true",
+      "guide": "나중에 RAM을 추가하거나 교체하고 싶다고 말했을 때만 true",
       "label": "RAM 추가",
       "options": [
         {
@@ -1081,7 +1081,7 @@
       "id": "LIGHT_GAME",
       "name": "가벼운 게임",
       "purpose": "LIGHT_GAME",
-      "when": "롤, 발로란트, 메이플, 오버워치, 피파, 서든, 마인크래프트처럼 가벼운 게임",
+      "when": "롤, 발로란트, 메이플, 오버워치, 피파, 서든, 마인크래프트(마크)처럼 가벼운 게임",
       "carry": "SOMETIMES",
       "os": [
         "WINDOWS_PREINSTALLED"

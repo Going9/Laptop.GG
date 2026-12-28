@@ -71,12 +71,38 @@ class AiWarmupTest {
                     .contains("feature=warmup")
                     .containsPattern("durationMs=\\d+")
                     .contains("outputTokens=12")
-                    .contains("success=true");
+                    .contains("success=true")
+                    .contains("hedged=false");
 
             for (int i = 0; i < 30; i++) {
                 assertThat(fixture.limiter.tryAcquire("visitor-" + i)).as("slot " + i).isTrue();
             }
             assertThat(fixture.limiter.tryAcquire("visitor-30")).isFalse();
+        }
+    }
+
+    @Test
+    void warmupDoesNotHedgeSlowResponse() {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
+                AiTestSupport.FakeResponse.delayed(
+                        AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson(), 50, 0L, 9).body(),
+                        Duration.ZERO, Duration.ofMillis(2_300)))) {
+            ListAppender<ILoggingEvent> appender = captureAiClientLogs();
+            try {
+                new AiWarmup(fixture.client, fixture.catalog).attempt();
+            } finally {
+                detachAiClientLogs(appender);
+            }
+
+            assertThat(fixture.model.calls()).isEqualTo(1);
+            List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
+                    AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
+            assertThat(rows).hasSize(1);
+            assertThat(rows.get(0).calls()).isEqualTo(1);
+            assertThat(rows.get(0).failures()).isZero();
+            assertThat(summaryLines(appender)).hasSize(1);
+            assertThat(summaryLines(appender).get(0))
+                    .contains("feature=warmup", "hedged=false", "success=true");
         }
     }
 

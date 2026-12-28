@@ -10,13 +10,17 @@ import java.util.regex.Pattern;
 
 public final class NeedsTemplateNumbers {
     private static final Pattern NUMBER_WITH_UNIT = Pattern.compile(
-            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(테라바이트|테라|만원|만|인치|형|니트|[A-Za-z%]+)?",
+            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(테라바이트|테라|만원|만|인치|형|니트|그램|[A-Za-z%]+)?",
             Pattern.CASE_INSENSITIVE);
 
     private NeedsTemplateNumbers() {
     }
 
     public static List<Double> parse(String text) {
+        return parse(text, false);
+    }
+
+    public static List<Double> parse(String text, boolean kilograms) {
         List<Double> result = new ArrayList<>();
         if (text == null) {
             return result;
@@ -34,6 +38,8 @@ public final class NeedsTemplateNumbers {
                 value *= 1024.0;
             } else if ("만원".equals(unit) || "만".equals(unit)) {
                 value *= 10_000.0;
+            } else if (kilograms && ("g".equals(unit) || "그램".equals(unit))) {
+                value /= 1000.0;
             }
             if (Double.isFinite(value)) {
                 result.add(value);

@@ -108,7 +108,7 @@ final class NeedsTemplateValidator {
             dropped.add(new Dropped("budget", draft.value(), draft.quote(), quoteError));
             return null;
         }
-        if (!containsNumber(draft.quote(), draft.value().doubleValue(), false)) {
+        if (!containsNumber(draft.quote(), draft.value().doubleValue(), false, false)) {
             downgraded.add(new Downgraded("budget", draft.value(), draft.quote(), "QUOTE_NUMBER_MISSING"));
         }
         return draft.value();
@@ -137,7 +137,8 @@ final class NeedsTemplateValidator {
                     dropped.add(new Dropped(field.key(), change.value(), change.quote(), "INVALID_LEVEL"));
                     continue;
                 }
-                String quoteError = quoteError(change.quote(), normalizedSentence);
+                String quoteError = quoteError(change.quote(), normalizedSentence,
+                        BRAND_FIELDS.contains(field.key()) ? 1 : 2);
                 if (quoteError != null) {
                     dropped.add(new Dropped(field.key(), change.value(), change.quote(), quoteError));
                     continue;
@@ -347,11 +348,15 @@ final class NeedsTemplateValidator {
     }
 
     private static String quoteError(String quote, String normalizedSentence) {
+        return quoteError(quote, normalizedSentence, 2);
+    }
+
+    private static String quoteError(String quote, String normalizedSentence, int minLength) {
         if (quote == null || quote.isBlank()) {
             return "QUOTE_MISSING";
         }
         String normalizedQuote = normalizeForQuote(quote);
-        if (normalizedQuote.length() < 2) {
+        if (normalizedQuote.length() < minLength) {
             return "QUOTE_TOO_SHORT";
         }
         if (!normalizedSentence.contains(normalizedQuote)) {
@@ -372,14 +377,15 @@ final class NeedsTemplateValidator {
     }
 
     private static boolean quoteMatchesNumber(Field field, String quote, double value) {
-        if (containsNumber(quote, value, SCREEN_UNIT.equals(field.unit()))) {
+        boolean kilograms = WEIGHT_UNIT.equals(field.unit());
+        if (containsNumber(quote, value, SCREEN_UNIT.equals(field.unit()), kilograms)) {
             return true;
         }
-        if (!WEIGHT_UNIT.equals(field.unit())
+        if (!kilograms
                 || !WEIGHT_RANGE_WORD.matcher(Normalizer.normalize(quote, Normalizer.Form.NFKC)).find()) {
             return false;
         }
-        for (double number : NeedsTemplateNumbers.parse(quote)) {
+        for (double number : NeedsTemplateNumbers.parse(quote, kilograms)) {
             if (value >= number && value < number + 1.0) {
                 return true;
             }
@@ -387,8 +393,9 @@ final class NeedsTemplateValidator {
         return false;
     }
 
-    private static boolean containsNumber(String quote, double value, boolean floorQuoteNumbers) {
-        for (double number : NeedsTemplateNumbers.parse(quote)) {
+    private static boolean containsNumber(
+            String quote, double value, boolean floorQuoteNumbers, boolean kilograms) {
+        for (double number : NeedsTemplateNumbers.parse(quote, kilograms)) {
             double candidate = floorQuoteNumbers ? Math.floor(number) : number;
             if (Math.abs(candidate - value) <= 1e-9) {
                 return true;

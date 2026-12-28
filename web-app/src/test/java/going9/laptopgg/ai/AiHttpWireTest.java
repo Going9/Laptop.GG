@@ -71,7 +71,7 @@ class AiHttpWireTest {
     }
 
     @Test
-    void non200ResponseFailsWithoutRetryAndLogsOnlyStatus() {
+    void retryableStatusIsHedgedOnceAndLogsOnlyStatus() {
         String input = "예산 120만원 아주비밀문장";
         String responseBody = "Too Many Requests secret-response-body test-key " + input;
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
@@ -85,19 +85,19 @@ class AiHttpWireTest {
             }
 
             assertThat(result.succeeded()).isFalse();
-            assertThat(fixture.model.calls()).isEqualTo(1);
+            assertThat(fixture.model.calls()).isEqualTo(2);
             String logged = logs.list.stream()
                     .map(ILoggingEvent::getFormattedMessage)
                     .collect(Collectors.joining("\n"));
-            assertThat(logged).contains("HTTP 429")
+            assertThat(logged).contains("HTTP 429", "hedged=true")
                     .doesNotContain(input, "test-key", "secret-response-body");
             assertThat(logs.list).allMatch(event -> event.getThrowableProxy() == null);
 
             AiUsageStore.UsageRow row = fixture.store.usageByFeatureBetween(
                     AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock)).get(0);
-            assertThat(row.calls()).isEqualTo(1);
-            assertThat(row.failures()).isEqualTo(1);
-            assertThat(row.costMicroUsd()).isEqualTo(fixture.tracker.estimateMaxCostMicros());
+            assertThat(row.calls()).isEqualTo(2);
+            assertThat(row.failures()).isEqualTo(2);
+            assertThat(row.costMicroUsd()).isEqualTo(fixture.tracker.estimateMaxCostMicros() * 2);
         }
     }
 
@@ -139,7 +139,7 @@ class AiHttpWireTest {
     }
 
     @Test
-    void timeoutCoversSlowResponseBodyAndFailsWithoutRetry() {
+    void slowResponseBodyIsHedgedAndUsesFirstSuccessfulAnswer() {
         String input = "예산 120만원 비밀문장";
         String slowBody = AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson(), 100, 20L, 50).body();
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
@@ -155,20 +155,21 @@ class AiHttpWireTest {
             }
             Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
 
-            assertThat(elapsed).isLessThan(Duration.ofMillis(2_500));
-            assertThat(result.succeeded()).isFalse();
-            assertThat(fixture.model.calls()).isEqualTo(1);
+            assertThat(elapsed).isLessThan(Duration.ofMillis(5_000));
+            assertThat(result.succeeded()).isTrue();
+            assertThat(fixture.model.calls()).isEqualTo(2);
             String logged = logs.list.stream()
                     .map(ILoggingEvent::getFormattedMessage)
                     .collect(Collectors.joining("\n"));
-            assertThat(logged).contains("TimeoutException")
-                    .doesNotContain(input, "test-key", "budgetWon");
+            assertThat(logged).doesNotContain(input, "test-key", "budgetWon");
             assertThat(logs.list).allMatch(event -> event.getThrowableProxy() == null);
             AiUsageStore.UsageRow row = fixture.store.usageByFeatureBetween(
                     AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock)).get(0);
-            assertThat(row.calls()).isEqualTo(1);
+            assertThat(row.calls()).isEqualTo(2);
             assertThat(row.failures()).isEqualTo(1);
-            assertThat(row.costMicroUsd()).isEqualTo(fixture.tracker.estimateMaxCostMicros());
+            assertThat(row.outputTokens()).isEqualTo(50);
+            assertThat(row.costMicroUsd()).isEqualTo(
+                    fixture.tracker.estimateMaxCostMicros() + fixture.tracker.costMicros(100, 20, 50));
         }
     }
 
