@@ -524,7 +524,7 @@ class NeedsTemplatePreviewTest {
     }
 
     @Test
-    void guessesTierMustWithoutQuoteWordOnlyWhenStricterThanCategory() {
+    void guessesTierMustWithoutQuoteWordOnlyWhenStricterOrNoCategoryBaseline() {
         NeedsTemplateDraft stricter = new NeedsTemplateDraft(
                 "STUDENT", List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("cpuTier", "4", "MUST", "공부해요")),
@@ -543,13 +543,11 @@ class NeedsTemplatePreviewTest {
                 "STUDENT", List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("gpuTier", "3", "MUST", "공부해요")),
                 List.of());
-        NeedsTemplatePreviewResponse droppedGpu = preview("공부해요", noBaseline);
-        assertThat(droppedGpu.dropped())
-                .extracting(NeedsTemplatePreviewResponse.Dropped::field,
-                        NeedsTemplatePreviewResponse.Dropped::reason)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("gpuTier", "QUOTE_WORD_MISSING"));
-        assertThat(field(droppedGpu, "gpuTier").must()).isNull();
-        assertThat(field(droppedGpu, "gpuTier").want()).isNull();
+        NeedsTemplatePreviewResponse keptGpu = preview("공부해요", noBaseline);
+        assertThat(keptGpu.dropped()).isEmpty();
+        assertThat(field(keptGpu, "gpuTier").must()).isNull();
+        assertThat(number(field(keptGpu, "gpuTier").want())).isEqualTo(3.0);
+        assertThat(field(keptGpu, "gpuTier").source()).isEqualTo("CATEGORY");
 
         NeedsTemplateDraft equalToCategoryWant = new NeedsTemplateDraft(
                 "STUDENT", List.of(), null,
@@ -975,10 +973,10 @@ class NeedsTemplatePreviewTest {
                 "OFFICE", List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("battery", "65", "WANT", "출퇴근이 힘들어요")),
                 List.of()));
-        assertThat(noCategoryBaseline.dropped())
-                .extracting(NeedsTemplatePreviewResponse.Dropped::field)
-                .containsExactly("battery");
-        assertThat(field(noCategoryBaseline, "battery").want()).isNull();
+        assertThat(noCategoryBaseline.dropped()).isEmpty();
+        assertThat(field(noCategoryBaseline, "battery").must()).isNull();
+        assertThat(number(field(noCategoryBaseline, "battery").want())).isEqualTo(65.0);
+        assertThat(field(noCategoryBaseline, "battery").source()).isEqualTo("CATEGORY");
     }
 
     @Test
@@ -1047,6 +1045,237 @@ class NeedsTemplatePreviewTest {
         assertThat(range.dropped()).isEmpty();
         assertThat(number(field(range, "screenMin").must())).isEqualTo(13.0);
         assertThat(number(field(range, "screenMax").must())).isEqualTo(15.0);
+    }
+
+    @Test
+    void screenRangeWordsKeepBothBounds() {
+        record Case(String text, String minValue, String maxValue, long expectedMin, long expectedMax) {
+        }
+        List<Case> cases = List.of(
+                new Case("15인치에서 16인치 사이", "15", "16", 15L, 16L),
+                new Case("13.4~14.5인치 사이로", "13.4", "14.5", 13L, 14L));
+        for (Case item : cases) {
+            NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                    null, List.of(), null,
+                    List.of(
+                            new NeedsTemplateDraft.ChangeDraft("screenMin", item.minValue(), "MUST", item.text()),
+                            new NeedsTemplateDraft.ChangeDraft("screenMax", item.maxValue(), "MUST", item.text())),
+                    List.of());
+            NeedsTemplatePreviewResponse response = preview(item.text(), draft);
+
+            assertThat(response.dropped()).as(item.text()).isEmpty();
+            assertThat(response.downgraded()).as(item.text()).isEmpty();
+            assertThat(field(response, "screenMin").must()).as(item.text()).isEqualTo(item.expectedMin());
+            assertThat(field(response, "screenMax").must()).as(item.text()).isEqualTo(item.expectedMax());
+            assertThat(field(response, "screenMin").source()).as(item.text()).isEqualTo("USER_MUST");
+            assertThat(field(response, "screenMax").source()).as(item.text()).isEqualTo("USER_MUST");
+        }
+    }
+
+    @Test
+    void quoteNumbersWithoutUnitsAndQuoteNumberUnitsCountAsEvidence() {
+        NeedsTemplatePreviewResponse both = preview("16/512 모델이면 돼요", new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", "16/512 모델이면 돼요"),
+                        new NeedsTemplateDraft.ChangeDraft("storage", "512", "MUST", "16/512 모델이면 돼요")),
+                List.of()));
+        assertThat(both.dropped()).isEmpty();
+        assertThat(both.downgraded()).isEmpty();
+        assertThat(number(field(both, "ram").must())).isEqualTo(16.0);
+        assertThat(field(both, "ram").source()).isEqualTo("USER_MUST");
+        assertThat(number(field(both, "storage").must())).isEqualTo(512.0);
+        assertThat(field(both, "storage").source()).isEqualTo("USER_MUST");
+
+        NeedsTemplatePreviewResponse quoteUnit = preview("32GB면 충분해요", new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("ram", "32", "MUST", "32GB면 충분해요")),
+                List.of()));
+        assertThat(quoteUnit.dropped()).isEmpty();
+        assertThat(quoteUnit.downgraded()).isEmpty();
+        assertThat(number(field(quoteUnit, "ram").must())).isEqualTo(32.0);
+        assertThat(field(quoteUnit, "ram").source()).isEqualTo("USER_MUST");
+    }
+
+    @Test
+    void sentenceNumberWithUnitMustMatchTheFieldValue() {
+        String text = "직장인인데 SSD 1TB요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "OFFICE", List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("storage", "1024", "MUST", "SSD 1TB요"),
+                        new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", "직장인인데")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
+
+        assertThat(number(field(response, "storage").must())).isEqualTo(1024.0);
+        assertThat(field(response, "storage").source()).isEqualTo("USER_MUST");
+        assertThat(response.dropped())
+                .extracting(NeedsTemplatePreviewResponse.Dropped::field)
+                .containsExactly("ram");
+        assertThat(field(response, "ram").must()).isNull();
+        assertThat(number(field(response, "ram").want())).isEqualTo(16.0);
+        assertThat(field(response, "ram").source()).isEqualTo("CATEGORY");
+    }
+
+    @Test
+    void gpuTierSentenceChipGradeMustMatchAiValue() {
+        String text = "배그용 rtx5060급 이상에 144hz 이상 필수임";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "HEAVY_GAME", List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("gpuTier", "4", "MUST", "배그용"),
+                        new NeedsTemplateDraft.ChangeDraft("refreshRate", "144", "MUST", "144hz 이상")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(field(response, "gpuTier").must()).isEqualTo(4L);
+        assertThat(field(response, "gpuTier").source()).isEqualTo("USER_MUST");
+        assertThat(number(field(response, "refreshRate").must())).isEqualTo(144.0);
+        assertThat(field(response, "refreshRate").source()).isEqualTo("USER_MUST");
+
+        NeedsTemplatePreviewResponse wrongTier = preview(text, new NeedsTemplateDraft(
+                "HEAVY_GAME", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("gpuTier", "2", "MUST", "배그용")),
+                List.of()));
+        assertThat(wrongTier.dropped())
+                .extracting(NeedsTemplatePreviewResponse.Dropped::field)
+                .containsExactly("gpuTier");
+    }
+
+    @Test
+    void addedQuoteWordsKeepConditions() {
+        NeedsTemplatePreviewResponse installed = preview("윈도우는 직접 설치할 수 있어요", new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft(
+                        "os", "WINDOWS_SELF_INSTALL", "MUST", "직접 설치할 수 있어요")),
+                List.of()));
+        assertThat(installed.dropped()).isEmpty();
+        assertThat((List<String>) field(installed, "os").must())
+                .containsExactlyInAnyOrder("WINDOWS_SELF_INSTALL", "WINDOWS_PREINSTALLED");
+
+        NeedsTemplatePreviewResponse installedShort = preview("윈도우는 직접 깔 수 있어요", new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft(
+                        "os", "WINDOWS_SELF_INSTALL", "MUST", "직접 깔 수 있어요")),
+                List.of()));
+        assertThat(installedShort.dropped()).isEmpty();
+        assertThat((List<String>) field(installedShort, "os").must())
+                .containsExactlyInAnyOrder("WINDOWS_SELF_INSTALL", "WINDOWS_PREINSTALLED");
+
+        NeedsTemplatePreviewResponse tera = preview("저장 공간은 적어도 한 테라요", new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("storage", "1024", "WANT", "적어도 한 테라요")),
+                List.of()));
+        assertThat(tera.dropped()).isEmpty();
+        assertThat(number(field(tera, "storage").want())).isEqualTo(1024.0);
+        assertThat(field(tera, "storage").source()).isEqualTo("USER_WANT");
+
+        NeedsTemplatePreviewResponse tb = preview("용량은 tb면 충분해요", new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("storage", "1024", "WANT", "tb면 충분해요")),
+                List.of()));
+        assertThat(tb.dropped()).isEmpty();
+        assertThat(number(field(tb, "storage").want())).isEqualTo(1024.0);
+        assertThat(field(tb, "storage").source()).isEqualTo("USER_WANT");
+
+        for (String quote : List.of("무거운 건 싫어요", "묵직한 건 싫어요")) {
+            NeedsTemplatePreviewResponse weight = preview(quote, new NeedsTemplateDraft(
+                    null, List.of(), null,
+                    List.of(new NeedsTemplateDraft.ChangeDraft("weight", "1.2", "WANT", quote)),
+                    List.of()));
+            assertThat(weight.dropped()).as(quote).isEmpty();
+            assertThat(number(field(weight, "weight").want())).as(quote).isEqualTo(1.2);
+            assertThat(field(weight, "weight").source()).as(quote).isEqualTo("USER_WANT");
+        }
+    }
+
+    @Test
+    void baselineLessGuessesStayAsGuess() {
+        String brightnessQuote = "창가 자리에서 일하는 날이 많아요";
+        NeedsTemplatePreviewResponse brightness = preview(brightnessQuote, new NeedsTemplateDraft(
+                "DEVELOPER", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("brightness", "400", "MUST", brightnessQuote)),
+                List.of()));
+        assertThat(brightness.dropped()).isEmpty();
+        assertThat(brightness.downgraded())
+                .extracting(NeedsTemplatePreviewResponse.Downgraded::field)
+                .containsExactly("brightness");
+        assertThat(field(brightness, "brightness").must()).isNull();
+        assertThat(number(field(brightness, "brightness").want())).isEqualTo(400.0);
+        assertThat(field(brightness, "brightness").source()).isEqualTo("CATEGORY");
+
+        String screenQuote = "작은 글씨는 잘 못 보세요";
+        NeedsTemplatePreviewResponse screen = preview(screenQuote, new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("screenMin", "16", "MUST", screenQuote)),
+                List.of()));
+        assertThat(screen.dropped()).isEmpty();
+        assertThat(field(screen, "screenMin").must()).isNull();
+        assertThat(number(field(screen, "screenMin").want())).isEqualTo(16.0);
+        assertThat(field(screen, "screenMin").source()).isEqualTo("CATEGORY");
+
+        String storageQuote = "게임을 여러 개 깔아 두는 편";
+        NeedsTemplatePreviewResponse storage = preview(storageQuote, new NeedsTemplateDraft(
+                "LIGHT_GAME", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("storage", "1024", "MUST", storageQuote)),
+                List.of()));
+        assertThat(storage.dropped()).isEmpty();
+        assertThat(field(storage, "storage").must()).isNull();
+        assertThat(number(field(storage, "storage").want())).isEqualTo(1024.0);
+        assertThat(field(storage, "storage").source()).isEqualTo("CATEGORY");
+    }
+
+    @Test
+    void dropsAllGuessesWhenSameQuoteSupportsThreeOrMoreFields() {
+        String officeQuote = "직장인인데";
+        NeedsTemplateDraft officeDraft = new NeedsTemplateDraft(
+                "OFFICE", List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("os", "WINDOWS_PREINSTALLED", "MUST", officeQuote),
+                        new NeedsTemplateDraft.ChangeDraft("cpuTier", "3", "MUST", officeQuote),
+                        new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", officeQuote),
+                        new NeedsTemplateDraft.ChangeDraft("storage", "512", "MUST", officeQuote),
+                        new NeedsTemplateDraft.ChangeDraft("battery", "65", "MUST", officeQuote),
+                        new NeedsTemplateDraft.ChangeDraft("screenMin", "15", "MUST", officeQuote)),
+                List.of());
+        NeedsTemplatePreviewResponse office = preview(officeQuote, officeDraft);
+        assertThat(office.dropped())
+                .extracting(NeedsTemplatePreviewResponse.Dropped::field)
+                .containsExactly("os", "cpuTier", "ram", "storage", "battery", "screenMin");
+        assertThat(office.template().fields().get("battery").want()).isNull();
+        assertThat(office.template().fields().get("cpuTier").must()).isEqualTo(2L);
+        assertThat(office.template().fields().get("ram").source()).isEqualTo("CATEGORY");
+        assertThat(office.template().fields().get("ram").want()).isEqualTo(16L);
+
+        String minecraftQuote = "마크에서 건축만 해요";
+        NeedsTemplateDraft minecraftDraft = new NeedsTemplateDraft(
+                "LIGHT_GAME", List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("cpuTier", "3", "MUST", minecraftQuote),
+                        new NeedsTemplateDraft.ChangeDraft("gpuTier", "2", "MUST", minecraftQuote),
+                        new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", minecraftQuote),
+                        new NeedsTemplateDraft.ChangeDraft("storage", "512", "MUST", minecraftQuote),
+                        new NeedsTemplateDraft.ChangeDraft("battery", "60", "MUST", minecraftQuote)),
+                List.of());
+        NeedsTemplatePreviewResponse minecraft = preview(minecraftQuote, minecraftDraft);
+        assertThat(minecraft.dropped())
+                .extracting(NeedsTemplatePreviewResponse.Dropped::field)
+                .containsExactly("cpuTier", "gpuTier", "ram", "storage", "battery");
+        assertThat(minecraft.template().fields().get("battery").want()).isNull();
+
+        String twoQuote = "창가 자리에서 일하는 날이 많아요";
+        NeedsTemplatePreviewResponse two = preview(twoQuote, new NeedsTemplateDraft(
+                "DEVELOPER", List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("brightness", "400", "MUST", twoQuote),
+                        new NeedsTemplateDraft.ChangeDraft("screenMin", "16", "MUST", twoQuote)),
+                List.of()));
+        assertThat(two.dropped()).isEmpty();
+        assertThat(number(field(two, "brightness").want())).isEqualTo(400.0);
+        assertThat(number(field(two, "screenMin").want())).isEqualTo(16.0);
     }
 
     @Test

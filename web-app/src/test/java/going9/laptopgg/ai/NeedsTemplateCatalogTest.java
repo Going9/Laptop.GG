@@ -58,16 +58,16 @@ class NeedsTemplateCatalogTest {
                 Map.entry("license", List.of("라이선스", "라이센스", "정품", "제품키", "시디키", "키있")),
                 Map.entry("asTier", List.of("as", "a/s", "서비스", "수리", "고장", "대기업")),
                 Map.entry("priority", List.of("성능", "빠른", "빠르", "빨라", "사양", "가벼", "가볍", "휴대", "무게", "이동")),
-                Map.entry("os", List.of("윈도", "맥", "os", "운영체제", "프리도스", "리눅스")),
+                Map.entry("os", List.of("윈도", "맥", "os", "운영체제", "프리도스", "리눅스", "설치", "깔")),
                 Map.entry("ram", List.of("램", "메모리", "ram")),
-                Map.entry("storage", List.of("저장", "ssd", "용량", "하드")),
+                Map.entry("storage", List.of("저장", "ssd", "용량", "하드", "테라", "tb")),
                 Map.entry("screenMin", List.of("화면", "인치", "형")),
                 Map.entry("screenMax", List.of("화면", "인치", "형")),
                 Map.entry("resolution", List.of("해상도", "qhd", "uhd", "fhd", "4k", "3k", "2k")),
                 Map.entry("brightness", List.of("밝기", "밝은", "니트", "nit")),
                 Map.entry("refreshRate", List.of("주사율", "hz", "헤르츠", "부드러")),
                 Map.entry("color", List.of("색", "srgb", "p3")),
-                Map.entry("weight", List.of("무게", "kg", "키로", "킬로", "그램", "가벼", "가볍")),
+                Map.entry("weight", List.of("무게", "kg", "키로", "킬로", "그램", "가벼", "가볍", "무거", "묵직")),
                 Map.entry("battery", List.of("배터리", "wh")));
         for (Map.Entry<String, List<String>> entry : expected.entrySet()) {
             assertThat(catalog.field(entry.getKey()).quoteWords())

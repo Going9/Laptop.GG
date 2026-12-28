@@ -32,7 +32,8 @@ final class NeedsTemplateValidator {
             Set.of("ramUpgrade", "usbC", "charger", "license", "priority", OS_FIELD);
     private static final List<String> AS_TIER_ONE_WORDS = List.of("국내", "대기업", "삼성", "엘지", "lg");
     private static final List<String> SCREEN_LOWER_WORDS = List.of("이상", "최소", "부터", "넘는");
-    private static final List<String> SCREEN_UPPER_WORDS = List.of("이하", "까지", "최대", "사이", "~", "에서");
+    private static final List<String> SCREEN_UPPER_WORDS = List.of("이하", "까지", "최대");
+    private static final List<String> SCREEN_RANGE_WORDS = List.of("사이", "~", "에서");
 
     private NeedsTemplateValidator() {
     }
@@ -127,7 +128,7 @@ final class NeedsTemplateValidator {
             List<Downgraded> downgraded,
             NeedsTemplateCatalog catalog,
             NeedsTemplateResult base) {
-        List<ValidChange> valid = new ArrayList<>();
+        List<PendingChange> pending = new ArrayList<>();
         if (raw != null) {
             for (NeedsTemplateDraft.ChangeDraft change : raw) {
                 if (change == null) {
@@ -182,31 +183,92 @@ final class NeedsTemplateValidator {
                 }
                 boolean hasWord = hasQuoteWord(field, change.quote())
                         || ("asTier".equals(field.key()) && allowsAsTierOne(change.quote()));
-                boolean hasNumberUnit = hasFieldNumberWithUnit(field, change.quote(), normalizedSentence);
-                boolean guessed = !field.quoteWords().isEmpty()
-                        && !(GPU_TIER_FIELD.equals(field.key()) && chipTier != null)
-                        && !hasWord && !hasNumberUnit;
-                if (guessed) {
-                    if (DROP_ON_GUESS_FIELDS.contains(field.key())
-                            || !isGuessStricterThanCategory(field, value, base.fields().get(field.key()))) {
-                        dropped.add(new Dropped(field.key(), change.value(), change.quote(), QUOTE_WORD_MISSING));
-                        continue;
-                    }
-                    if ("MUST".equals(level)) {
-                        downgraded.add(new Downgraded(field.key(), value, change.quote(), QUOTE_WORD_MISSING));
-                    }
-                    level = NeedsTemplateMerger.Change.GUESS;
-                } else if (field.quoteNumber() && value instanceof Number number
-                        && !quoteMatchesNumber(field, change.quote(), normalizedSentence, number.doubleValue())) {
-                    downgraded.add(new Downgraded(field.key(), value, change.quote(), "QUOTE_NUMBER_MISSING"));
-                    if ("MUST".equals(level)) {
-                        level = "WANT";
-                    }
-                }
-                valid.add(new ValidChange(field, value, level, change.quote()));
+                Integer sentenceChipTier = GPU_TIER_FIELD.equals(field.key())
+                        ? Chips.gpuTier(null, normalizedSentence, normalizedSentence)
+                        : null;
+                boolean guessed = isGuess(field, value, change.quote(), normalizedSentence,
+                        hasWord, chipTier, sentenceChipTier);
+                pending.add(new PendingChange(field, value, change.value(), level, change.quote(), guessed));
             }
         }
+        Map<String, Set<String>> guessedFieldsByQuote = new LinkedHashMap<>();
+        for (PendingChange change : pending) {
+            if (!change.guessed()) {
+                continue;
+            }
+            guessedFieldsByQuote
+                    .computeIfAbsent(normalizeForQuote(change.quote()), ignored -> new LinkedHashSet<>())
+                    .add(change.field().key());
+        }
+        List<ValidChange> valid = new ArrayList<>();
+        for (PendingChange change : pending) {
+            Field field = change.field();
+            Object value = change.value();
+            String level = change.level();
+            String quote = change.quote();
+            if (change.guessed()) {
+                boolean tooManyGuesses = guessedFieldsByQuote
+                        .getOrDefault(normalizeForQuote(quote), Set.of()).size() >= 3;
+                if (tooManyGuesses
+                        || DROP_ON_GUESS_FIELDS.contains(field.key())
+                        || !isGuessStricterThanCategory(field, value, base.fields().get(field.key()))) {
+                    dropped.add(new Dropped(field.key(), change.rawValue(), quote, QUOTE_WORD_MISSING));
+                    continue;
+                }
+                if ("MUST".equals(level)) {
+                    downgraded.add(new Downgraded(field.key(), value, quote, QUOTE_WORD_MISSING));
+                }
+                level = NeedsTemplateMerger.Change.GUESS;
+            } else if (field.quoteNumber() && value instanceof Number number
+                    && !quoteMatchesNumber(field, quote, normalizedSentence, number.doubleValue())) {
+                downgraded.add(new Downgraded(field.key(), value, quote, "QUOTE_NUMBER_MISSING"));
+                if ("MUST".equals(level)) {
+                    level = "WANT";
+                }
+            }
+            valid.add(new ValidChange(field, value, level, quote));
+        }
         return mergeChanges(valid, catalog, base);
+    }
+
+    private static boolean isGuess(
+            Field field,
+            Object value,
+            String quote,
+            String sentence,
+            boolean hasWord,
+            Integer quoteChipTier,
+            Integer sentenceChipTier) {
+        if (field.quoteWords().isEmpty()) {
+            return false;
+        }
+        if (GPU_TIER_FIELD.equals(field.key()) && quoteChipTier != null) {
+            return false;
+        }
+        if (hasWord) {
+            return false;
+        }
+        if (value instanceof Number number) {
+            boolean kilograms = WEIGHT_UNIT.equals(field.unit());
+            boolean floorNumbers = SCREEN_UNIT.equals(field.unit());
+            if (containsNumber(quote, number.doubleValue(), floorNumbers, kilograms)) {
+                return false;
+            }
+            if (field.unit() != null && !field.unit().isBlank()) {
+                if (NeedsTemplateNumbers.hasNumberWithUnit(quote, field.unit(), kilograms)) {
+                    return false;
+                }
+                if (NeedsTemplateNumbers.containsNumberWithUnit(
+                        sentence, number.doubleValue(), field.unit(), kilograms)) {
+                    return false;
+                }
+            }
+            if (GPU_TIER_FIELD.equals(field.key()) && sentenceChipTier != null
+                    && Math.abs(sentenceChipTier.doubleValue() - number.doubleValue()) <= 1e-9) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<NeedsTemplateMerger.Change> mergeChanges(
@@ -331,12 +393,18 @@ final class NeedsTemplateValidator {
     }
 
     private static boolean isScreenDirectionMismatch(Field field, String quote) {
+        if (!"screenMin".equals(field.key()) && !"screenMax".equals(field.key())) {
+            return false;
+        }
+        if (containsAny(quote, SCREEN_RANGE_WORDS)) {
+            return false;
+        }
         boolean lower = containsAny(quote, SCREEN_LOWER_WORDS);
         boolean upper = containsAny(quote, SCREEN_UPPER_WORDS);
-        if ("screenMax".equals(field.key()) && lower && !upper) {
-            return true;
+        if ("screenMax".equals(field.key())) {
+            return lower && !upper;
         }
-        return "screenMin".equals(field.key()) && upper && !lower;
+        return upper && !lower;
     }
 
     private static boolean containsAny(String quote, List<String> words) {
@@ -349,30 +417,17 @@ final class NeedsTemplateValidator {
         return false;
     }
 
-    private static boolean hasFieldNumberWithUnit(Field field, String quote, String sentence) {
-        if (field.unit() == null || field.unit().isBlank()) {
-            return false;
-        }
-        boolean kilograms = WEIGHT_UNIT.equals(field.unit());
-        return NeedsTemplateNumbers.hasNumberWithUnit(quote, field.unit(), kilograms)
-                || NeedsTemplateNumbers.hasNumberWithUnit(sentence, field.unit(), kilograms);
-    }
-
     private static boolean isGuessStricterThanCategory(
             Field field, Object value, NeedsTemplateResult.FieldValue base) {
         if (base == null) {
-            return false;
+            return true;
         }
-        boolean hasBaseline = false;
         for (Object baseline : new Object[]{base.must(), base.want()}) {
-            if (baseline != null) {
-                hasBaseline = true;
-                if (!NeedsTemplateMerger.isStricter(field, value, baseline)) {
-                    return false;
-                }
+            if (baseline != null && !NeedsTemplateMerger.isStricter(field, value, baseline)) {
+                return false;
             }
         }
-        return hasBaseline;
+        return true;
     }
 
     private static boolean hasQuoteWord(Field field, String quote) {
@@ -547,6 +602,10 @@ final class NeedsTemplateValidator {
     }
 
     private record ValidChange(Field field, Object value, String level, String quote) {
+    }
+
+    private record PendingChange(
+            Field field, Object value, Object rawValue, String level, String quote, boolean guessed) {
     }
 
     private static final class InvalidValueException extends Exception {
