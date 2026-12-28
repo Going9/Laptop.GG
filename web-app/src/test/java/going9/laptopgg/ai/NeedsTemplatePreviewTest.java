@@ -330,6 +330,87 @@ class NeedsTemplatePreviewTest {
         assertThat(response.template().unmatched()).hasSize(5);
     }
 
+    @Test
+    void usesChipTableTierWhenQuoteNamesGraphicsCard() {
+        String text = "RTX 4050급 이상이면 좋겠어요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("gpuTier", "4", "MUST", "RTX 4050급 이상")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(field(response, "gpuTier").must()).isEqualTo(3L);
+        assertThat(field(response, "gpuTier").want()).isNull();
+        assertThat(field(response, "gpuTier").source()).isEqualTo("USER_MUST");
+        assertThat(response.raw().changes().get(0).value()).isEqualTo("4");
+    }
+
+    @Test
+    void floorsScreenSizeValuesToWholeNumbers() {
+        String text = "13.3인치 이상 15.6인치 이하";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("screenMin", "13.3", "MUST", "13.3인치"),
+                        new NeedsTemplateDraft.ChangeDraft("screenMax", "15.6", "MUST", "15.6인치")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(field(response, "screenMin").must()).isEqualTo(13L);
+        assertThat(field(response, "screenMin").want()).isNull();
+        assertThat(field(response, "screenMin").source()).isEqualTo("USER_MUST");
+        assertThat(field(response, "screenMax").must()).isEqualTo(15L);
+        assertThat(field(response, "screenMax").want()).isNull();
+        assertThat(field(response, "screenMax").source()).isEqualTo("USER_MUST");
+    }
+
+    @Test
+    void acceptsWeightWithinQuotedRangeWordBand() {
+        Map<String, Double> cases = Map.of(
+                "1kg 초반이어야 해요", 1.3,
+                "1kg 중반이어야 해요", 1.6,
+                "1kg 후반이어야 해요", 1.8,
+                "1kg대면 좋아요", 1.3);
+        for (Map.Entry<String, Double> entry : cases.entrySet()) {
+            String quote = entry.getKey();
+            double value = entry.getValue();
+            NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                    null, List.of(), null,
+                    List.of(new NeedsTemplateDraft.ChangeDraft(
+                            "weight", String.valueOf(value), "MUST", quote)),
+                    List.of());
+            NeedsTemplatePreviewResponse response = preview(quote, draft);
+
+            assertThat(response.dropped()).isEmpty();
+            assertThat(response.downgraded()).isEmpty();
+            assertThat(number(field(response, "weight").must())).isEqualTo(value);
+            assertThat(field(response, "weight").want()).isNull();
+            assertThat(field(response, "weight").source()).isEqualTo("USER_MUST");
+        }
+    }
+
+    @Test
+    void addsPreinstalledWindowsWhenSelfInstallRequested() {
+        String text = "윈도우는 직접 설치할 수 있어요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft(
+                        "os", "WINDOWS_SELF_INSTALL", "MUST", "윈도우는 직접 설치할 수 있어요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat((List<String>) field(response, "os").must())
+                .containsExactlyInAnyOrder("WINDOWS_SELF_INSTALL", "WINDOWS_PREINSTALLED");
+        assertThat(field(response, "os").want()).isNull();
+        assertThat(field(response, "os").source()).isEqualTo("USER_MUST");
+    }
+
     private static NeedsTemplatePreviewResponse preview(String text, NeedsTemplateDraft draft) {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> respond(request, draft))) {
             NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client, CATALOG);

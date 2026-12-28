@@ -22,6 +22,8 @@ class NeedsTemplateCatalogTest {
                 .contains("ram", "weight", "carry", "os");
         assertThat(catalog.categories()).extracting(NeedsTemplateCatalog.Category::id)
                 .contains("STUDENT", "DEVELOPER", "MACBOOK");
+        assertThat(catalog.field("priority").guide())
+                .startsWith("제일 중요하다고 분명히 말했을 때만 넣는다. ");
     }
 
     @Test
