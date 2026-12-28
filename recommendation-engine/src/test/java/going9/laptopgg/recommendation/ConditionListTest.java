@@ -216,7 +216,7 @@ class ConditionListTest {
         double missingOneGrade = 0.6;
         assertThat(asusBase - score(needs(Conditions.none(), Conditions.none(),
                 Conditions.of(Condition.AS_TIER, 2), AsWeight.HIGH), asus))
-                .isEqualTo(16.0 * missingOneGrade, offset(1e-9));
+                .isEqualTo(13.0 * missingOneGrade, offset(1e-9));
         assertThat(asusBase - score(needs(Conditions.none(), Conditions.none(),
                 Conditions.of(Condition.AS_TIER, 2), AsWeight.NORMAL), asus))
                 .isEqualTo(3.0 * missingOneGrade, offset(1e-9));
@@ -359,19 +359,60 @@ class ConditionListTest {
     }
 
     @Test
+    void highAsWeightPrefersServiceCandidateOverCheaperWhileNormalKeepsCheaperFirst() {
+        BuyerNeeds high = needs(Conditions.none(), Conditions.none(), Conditions.none(), AsWeight.HIGH);
+        BuyerNeeds normal = needs(Conditions.none(), Conditions.none(), Conditions.none(), AsWeight.NORMAL);
+        Candidate a = candidate(
+                TestSupport.offer(1).manufacturer(Manufacturer.ASUS).build(),
+                1_000_000, 80.0, Fit.SUFFICIENT);
+        Candidate service = candidate(
+                TestSupport.offer(2).manufacturer(Manufacturer.APPLE).build(),
+                1_100_000, 75.0, Fit.SUFFICIENT);
+        Candidate cheap = candidate(
+                TestSupport.offer(3).manufacturer(Manufacturer.LENOVO).build(),
+                800_000, 75.0, Fit.SUFFICIENT);
+        Candidate serviceAtTwelve = candidate(
+                TestSupport.offer(4).manufacturer(Manufacturer.SAMSUNG).build(),
+                1_100_000, 68.0, Fit.SUFFICIENT);
+        Candidate serviceOverTwelve = candidate(
+                TestSupport.offer(5).manufacturer(Manufacturer.LG).build(),
+                1_100_000, 67.9, Fit.SUFFICIENT);
+
+        Evaluator.Alternative highPick = Evaluator.findAlternative(
+                high, a, List.of(a, service, cheap)).orElseThrow();
+        assertThat(highPick.kind()).isEqualTo(BenefitKind.SERVICE);
+        assertThat(highPick.candidate().offer().id()).isEqualTo(2L);
+
+        Evaluator.Alternative normalPick = Evaluator.findAlternative(
+                normal, a, List.of(a, service, cheap)).orElseThrow();
+        assertThat(normalPick.kind()).isEqualTo(BenefitKind.CHEAPER);
+        assertThat(normalPick.candidate().offer().id()).isEqualTo(3L);
+
+        assertThat(Evaluator.findAlternative(high, a, List.of(a, serviceAtTwelve, cheap))
+                .orElseThrow().kind()).isEqualTo(BenefitKind.SERVICE);
+        assertThat(Evaluator.findAlternative(high, a, List.of(a, serviceOverTwelve, cheap))
+                .orElseThrow().kind()).isEqualTo(BenefitKind.CHEAPER);
+    }
+
+    @Test
     void serviceBoundaryAndCheaperOrderFollowTheDocumentedRules() {
         BuyerNeeds high = needs(Conditions.none(), Conditions.none(), Conditions.none(), AsWeight.HIGH);
+        BuyerNeeds normal = needs(Conditions.none(), Conditions.none(), Conditions.none(), AsWeight.NORMAL);
         BuyerNeeds low = needs(Conditions.none(), Conditions.none(), Conditions.none(), AsWeight.LOW);
         LaptopOffer grade3 = TestSupport.offer(1).manufacturer(Manufacturer.ASUS).build();
         LaptopOffer grade2 = TestSupport.offer(2).manufacturer(Manufacturer.APPLE).build();
         Candidate a = candidate(grade3, 1_000_000, 80.0, Fit.SUFFICIENT);
         Candidate bAtTen = candidate(grade2, 1_000_000, 70.0, Fit.SUFFICIENT);
-        Candidate bOverTen = candidate(grade2, 1_000_000, 69.9, Fit.SUFFICIENT);
+        Candidate bAtTwelve = candidate(grade2, 1_000_000, 68.0, Fit.SUFFICIENT);
+        Candidate bOverTwelve = candidate(grade2, 1_000_000, 67.9, Fit.SUFFICIENT);
         Candidate cheap = candidate(TestSupport.offer(3).manufacturer(Manufacturer.DELL).build(),
                 800_000, 66.0, Fit.SUFFICIENT);
 
         assertThat(Evaluator.alternativeKind(high, a, bAtTen)).isEqualTo(BenefitKind.SERVICE);
-        assertThat(Evaluator.alternativeKind(high, a, bOverTen)).isNull();
+        assertThat(Evaluator.alternativeKind(high, a, bAtTwelve)).isEqualTo(BenefitKind.SERVICE);
+        assertThat(Evaluator.alternativeKind(high, a, bOverTwelve)).isNull();
+        assertThat(Evaluator.alternativeKind(normal, a, bAtTen)).isEqualTo(BenefitKind.SERVICE);
+        assertThat(Evaluator.alternativeKind(normal, a, bAtTwelve)).isNull();
         assertThat(Evaluator.alternativeKind(low, a, bAtTen)).isNull();
         assertThat(Evaluator.alternativeKind(high, a, cheap)).isEqualTo(BenefitKind.CHEAPER);
     }

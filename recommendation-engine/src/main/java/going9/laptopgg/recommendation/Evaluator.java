@@ -25,6 +25,7 @@ final class Evaluator {
     private static final double OTHER_SCORE_GAP = 7;
     private static final double CHEAPER_SAVING_WEIGHT = 25;
     private static final double SERVICE_SCORE_GAP = 10;
+    private static final double HIGH_SERVICE_SCORE_GAP = 12;
     private static final int SERVICE_A_AS_GRADE = 3;
     private static final int SERVICE_MAX_B_AS_GRADE = 2;
 
@@ -186,7 +187,10 @@ final class Evaluator {
         Candidate best = null;
         BenefitKind bestKind = null;
         double bestObjective = Double.NEGATIVE_INFINITY;
-        for (int pass = 0; pass < 2 && best == null; pass++) {
+        boolean prioritizeService = needs.asWeight() == AsWeight.HIGH
+                && asGrade(a.offer()) != null && asGrade(a.offer()) == SERVICE_A_AS_GRADE;
+        int passes = prioritizeService ? 3 : 2;
+        for (int pass = 0; pass < passes && best == null; pass++) {
             for (Candidate candidate : ranked) {
                 if (candidate == a) {
                     continue;
@@ -200,12 +204,25 @@ final class Evaluator {
                 if (candidate.profile().snapdragon() && !a.profile().snapdragon()) {
                     continue;
                 }
+                if (prioritizeService && pass == 0) {
+                    if (!isHighServiceCandidate(a, candidate)) {
+                        continue;
+                    }
+                    double objective = candidate.matchScore().score();
+                    if (objective > bestObjective) {
+                        bestObjective = objective;
+                        best = candidate;
+                        bestKind = BenefitKind.SERVICE;
+                    }
+                    continue;
+                }
+                int kindPass = prioritizeService ? pass - 1 : pass;
                 BenefitKind kind = alternativeKind(needs, a, candidate);
-                if (kind == null || (pass == 0) != (kind == BenefitKind.CHEAPER)) {
+                if (kind == null || (kindPass == 0) != (kind == BenefitKind.CHEAPER)) {
                     continue;
                 }
                 double objective = candidate.matchScore().score()
-                        + (pass == 0 ? CHEAPER_SAVING_WEIGHT
+                        + (kindPass == 0 ? CHEAPER_SAVING_WEIGHT
                         * (1 - (double) candidate.totalCostWon() / a.totalCostWon()) : 0);
                 if (objective > bestObjective) {
                     bestObjective = objective;
@@ -217,15 +234,26 @@ final class Evaluator {
         return best == null ? Optional.empty() : Optional.of(new Alternative(best, bestKind));
     }
 
+    private static boolean isHighServiceCandidate(Candidate a, Candidate b) {
+        Integer aGrade = asGrade(a.offer());
+        Integer bGrade = asGrade(b.offer());
+        return aGrade != null && aGrade == SERVICE_A_AS_GRADE
+                && bGrade != null && bGrade <= SERVICE_MAX_B_AS_GRADE
+                && b.matchScore().score() >= a.matchScore().score() - HIGH_SERVICE_SCORE_GAP;
+    }
+
     static BenefitKind alternativeKind(BuyerNeeds needs, Candidate a, Candidate b) {
         double aCost = a.totalCostWon();
         double bCost = b.totalCostWon();
         double aScore = a.matchScore().score();
         double bScore = b.matchScore().score();
+        if (needs.asWeight() == AsWeight.HIGH && isHighServiceCandidate(a, b)) {
+            return BenefitKind.SERVICE;
+        }
         if (bCost <= aCost * CHEAPER_RATIO && bScore >= aScore - CHEAPER_SCORE_GAP) {
             return BenefitKind.CHEAPER;
         }
-        if ((needs.asWeight() == AsWeight.HIGH || needs.asWeight() == AsWeight.NORMAL)
+        if (needs.asWeight() == AsWeight.NORMAL
                 && asGrade(a.offer()) != null && asGrade(a.offer()) == SERVICE_A_AS_GRADE
                 && asGrade(b.offer()) != null && asGrade(b.offer()) <= SERVICE_MAX_B_AS_GRADE
                 && Math.abs(aScore - bScore) <= SERVICE_SCORE_GAP) {

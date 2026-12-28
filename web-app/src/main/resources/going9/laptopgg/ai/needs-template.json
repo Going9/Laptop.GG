@@ -936,10 +936,10 @@
         "WINDOWS_PREINSTALLED"
       ],
       "must": {
-        "cpuTier": 2,
-        "ram": 16
+        "cpuTier": 2
       },
       "want": {
+        "ram": 16,
         "weight": 1.6,
         "storage": 512,
         "battery": 55,
@@ -958,10 +958,10 @@
         "WINDOWS_PREINSTALLED"
       ],
       "must": {
-        "cpuTier": 2,
-        "ram": 16
+        "cpuTier": 2
       },
       "want": {
+        "ram": 16,
         "screenMin": 15,
         "storage": 512,
         "brightness": 300,
@@ -980,10 +980,10 @@
       ],
       "must": {
         "cpuTier": 2,
-        "ram": 16,
         "weight": 1.4
       },
       "want": {
+        "ram": 16,
         "weight": 1.2,
         "battery": 65,
         "usbC": true,
@@ -1002,10 +1002,10 @@
       ],
       "must": {
         "cpuTier": 2,
-        "ram": 16,
         "screenMin": 15
       },
       "want": {
+        "ram": 16,
         "screenMin": 16,
         "brightness": 300,
         "asTier": 2
@@ -1067,7 +1067,6 @@
       ],
       "must": {
         "cpuTier": 3,
-        "gpuTier": 2,
         "ram": 16
       },
       "want": {
@@ -1089,10 +1088,10 @@
       ],
       "must": {
         "cpuTier": 2,
-        "gpuTier": 1,
-        "ram": 16
+        "gpuTier": 1
       },
       "want": {
+        "ram": 16,
         "cpuTier": 3,
         "refreshRate": 120,
         "asTier": 2

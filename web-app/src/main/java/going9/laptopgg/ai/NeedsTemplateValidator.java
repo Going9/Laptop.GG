@@ -162,7 +162,7 @@ final class NeedsTemplateValidator {
                     continue;
                 }
                 if (!isSingleValue(field)
-                        && isCategoryMustEcho(value, level, change.quote(), base.fields().get(field.key()))) {
+                        && isCategoryNumberEcho(value, change.quote(), base.fields().get(field.key()))) {
                     continue;
                 }
                 if (!field.quoteWords().isEmpty()
@@ -287,13 +287,14 @@ final class NeedsTemplateValidator {
         return false;
     }
 
-    private static boolean isCategoryMustEcho(
-            Object value, String level, String quote, NeedsTemplateResult.FieldValue base) {
-        if (!"MUST".equals(level) || base == null || base.must() == null
-                || !base.must().equals(value)) {
+    private static boolean isCategoryNumberEcho(
+            Object value, String quote, NeedsTemplateResult.FieldValue base) {
+        if (!(value instanceof Number) || base == null) {
             return false;
         }
-        return NeedsTemplateNumbers.parse(quote).isEmpty();
+        boolean matches = java.util.Objects.equals(base.must(), value)
+                || java.util.Objects.equals(base.want(), value);
+        return matches && NeedsTemplateNumbers.parse(quote).isEmpty();
     }
 
     private static boolean hasQuoteWord(Field field, String quote) {

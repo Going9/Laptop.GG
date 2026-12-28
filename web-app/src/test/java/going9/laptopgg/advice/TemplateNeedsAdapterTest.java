@@ -35,8 +35,9 @@ class TemplateNeedsAdapterTest {
         assertThat(buyer.asWeight()).isEqualTo(AsWeight.HIGH);
         assertThat(buyer.required().get(Condition.CPU_TIER)).isEqualTo(3L);
         assertThat(buyer.required().get(Condition.RAM)).isEqualTo(16L);
-        assertThat(buyer.required().get(Condition.GPU_TIER)).isEqualTo(2L);
+        assertThat(buyer.required().get(Condition.GPU_TIER)).isNull();
         assertThat(buyer.preferred().isEmpty()).isTrue();
+        assertThat(buyer.categoryPreferred().get(Condition.GPU_TIER)).isEqualTo(3L);
         assertThat(buyer.categoryPreferred().get(Condition.WEIGHT)).isEqualTo(1.6);
         assertThat(buyer.categoryPreferred().get(Condition.STORAGE)).isEqualTo(1024L);
         assertThat(buyer.categoryPreferred().get(Condition.USB_C)).isEqualTo(true);

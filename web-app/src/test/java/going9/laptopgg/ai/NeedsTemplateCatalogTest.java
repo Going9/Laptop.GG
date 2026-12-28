@@ -29,6 +29,20 @@ class NeedsTemplateCatalogTest {
     }
 
     @Test
+    void categoryRamAndVideoGpuValuesFollowReviewAdjustments() {
+        NeedsTemplateCatalog catalog = new NeedsTemplateCatalog();
+        for (String id : List.of("STUDENT", "OFFICE", "COMMUTER", "PARENTS", "LIGHT_GAME")) {
+            NeedsTemplateCatalog.Category category = catalog.category(id);
+            assertThat(category.must()).as(id).doesNotContainKey("ram");
+            assertThat(category.want()).as(id).containsEntry("ram", 16L);
+        }
+        NeedsTemplateCatalog.Category video = catalog.category("VIDEO");
+        assertThat(video.must()).doesNotContainKey("gpuTier")
+                .containsEntry("cpuTier", 3L).containsEntry("ram", 16L);
+        assertThat(video.want()).containsEntry("gpuTier", 3L);
+    }
+
+    @Test
     void loadsQuoteWordsWithoutSendingThemToAi() {
         NeedsTemplateCatalog catalog = new NeedsTemplateCatalog();
         Map<String, List<String>> expected = Map.of(

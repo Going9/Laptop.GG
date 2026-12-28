@@ -42,7 +42,9 @@ class NeedsTemplatePreviewTest {
         assertThat(os.must()).isEqualTo(List.of("WINDOWS_PREINSTALLED"));
         assertThat(os.source()).isEqualTo("CATEGORY");
         assertThat(number(field(response, "cpuTier").must())).isEqualTo(2.0);
-        assertThat(number(field(response, "ram").must())).isEqualTo(16.0);
+        assertThat(field(response, "ram").must()).isNull();
+        assertThat(number(field(response, "ram").want())).isEqualTo(16.0);
+        assertThat(field(response, "ram").source()).isEqualTo("CATEGORY");
         assertThat(number(field(response, "weight").must())).isEqualTo(1.2);
         assertThat(field(response, "weight").want()).isNull();
         assertThat(field(response, "weight").source()).isEqualTo("USER_MUST");
@@ -614,7 +616,7 @@ class NeedsTemplatePreviewTest {
     }
 
     @Test
-    void keepsCategoryMustWhenEchoedMustQuoteHasNoNumber() {
+    void keepsCategoryMustAndWantWhenEchoedMustQuoteHasNoNumber() {
         String text = "대학생이고 램은 좋아요";
         NeedsTemplateDraft draft = new NeedsTemplateDraft(
                 "STUDENT", List.of(), null,
@@ -629,8 +631,8 @@ class NeedsTemplatePreviewTest {
         assertThat(number(field(response, "cpuTier").must())).isEqualTo(2.0);
         assertThat(field(response, "cpuTier").want()).isNull();
         assertThat(field(response, "cpuTier").source()).isEqualTo("CATEGORY");
-        assertThat(number(field(response, "ram").must())).isEqualTo(16.0);
-        assertThat(field(response, "ram").want()).isNull();
+        assertThat(field(response, "ram").must()).isNull();
+        assertThat(number(field(response, "ram").want())).isEqualTo(16.0);
         assertThat(field(response, "ram").source()).isEqualTo("CATEGORY");
     }
 
@@ -759,6 +761,15 @@ class NeedsTemplatePreviewTest {
                 CATALOG);
         assertThat(droppedEcho.changes()).noneMatch(change -> "ram".equals(change.field()));
         assertThat(droppedEcho.result().fields().get("ram").source()).isEqualTo("CATEGORY");
+
+        NeedsTemplateValidator.Validation wantEcho = NeedsTemplateValidator.validate(
+                "대학생이고 램은 좋아요",
+                new NeedsTemplateDraft("STUDENT", List.of(), null,
+                        List.of(new NeedsTemplateDraft.ChangeDraft("ram", "16", "WANT", "램은 좋아요")),
+                        List.of()),
+                CATALOG);
+        assertThat(wantEcho.changes()).noneMatch(change -> "ram".equals(change.field()));
+        assertThat(wantEcho.result().fields().get("ram").source()).isEqualTo("CATEGORY");
 
         String numbered = "대학생이고 램은 16GB예요";
         NeedsTemplateValidator.Validation numberedEcho = NeedsTemplateValidator.validate(
