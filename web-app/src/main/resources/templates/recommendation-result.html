@@ -19,7 +19,26 @@
             <section class="result-top">
                 <h1 class="result-title">추천 결과</h1>
                 <a class="button button-small condition-edit" th:href="${result.editUrl}">조건 바꾸기</a>
-                <p class="condition-line conds" th:text="${result.conditionLine}">코딩, 사진·디자인 · 170만원 · 가끔 휴대 · 윈도우</p>
+                <div class="condition-line">
+                    <ul class="conds2" aria-label="추천에 쓴 조건">
+                        <li class="cond" th:classappend="${chip.category ? 'cond-cat' : ''}" th:each="chip : ${result.topConditions}">
+                            <a th:href="${chip.editUrl}"><th:block th:text="${chip.baseLabel}">이동 많은 직장인</th:block><th:block th:if="${chip.levelLabel != null}"> <b th:text="${chip.levelLabel}">꼭</b></th:block></a>
+                            <a class="cond-x" th:if="${chip.removeUrl != null}" th:href="${chip.removeUrl}"
+                               th:attr="aria-label=${chip.label + ' 빼기'}">
+                                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m3.500 3.500 7 7M10.500 3.500l-7 7" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>
+                            </a>
+                        </li>
+                    </ul>
+                    <details class="base" th:if="${result.baseConditionCount > 0}">
+                        <summary><span>기본 조건 <span th:text="${result.baseConditionCount}">5</span>개</span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+                    </details>
+                    <ul class="conds2 base-list" aria-label="기본 조건" th:if="${result.baseConditionCount > 0}">
+                        <li class="cond cond-base" th:each="chip : ${result.baseConditions}">
+                            <a th:href="${chip.editUrl}"><th:block th:text="${chip.baseLabel}">RAM 16GB 이상</th:block><th:block th:if="${chip.levelLabel != null}"> <b th:text="${chip.levelLabel}">꼭</b></th:block></a>
+                        </li>
+                    </ul>
+                </div>
+                <p class="miss" th:if="${result.unmatchedMessage != null}" th:text="${result.unmatchedMessage}">「터치」는 아직 반영하지 못했어요.</p>
                 <p class="top-note ad" th:if="${result.showsAffiliateNote()}">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
             </section>
 

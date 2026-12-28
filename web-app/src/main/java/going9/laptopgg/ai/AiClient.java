@@ -44,30 +44,30 @@ public class AiClient implements AutoCloseable {
         this.endpoint = endpoint;
     }
 
-    public Optional<AiNeedsDraft> call(
+    <T> Optional<T> call(
+            Class<T> responseType,
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema,
+            int maxCompletionTokens
+    ) {
+        return callFor(
+                responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                properties.effectiveTimeout(), true, maxCompletionTokens);
+    }
+
+    <T> Optional<T> call(
+            Class<T> responseType,
             AiFeature feature,
             String clientKey,
             String systemPrompt,
             String userMessage,
             String jsonSchema
     ) {
-        return callFor(
-                AiNeedsDraft.class, feature, clientKey, systemPrompt, userMessage, jsonSchema,
-                properties.effectiveTimeout(), true, properties.effectiveMaxCompletionTokens());
-    }
-
-    Optional<AiNeedsDraft> call(
-            AiFeature feature,
-            String clientKey,
-            String systemPrompt,
-            String userMessage,
-            String jsonSchema,
-            Duration timeout,
-            boolean applyRateLimit
-    ) {
-        return callFor(
-                AiNeedsDraft.class, feature, clientKey, systemPrompt, userMessage, jsonSchema,
-                timeout, applyRateLimit, properties.effectiveMaxCompletionTokens());
+        return call(responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                properties.effectiveMaxCompletionTokens());
     }
 
     <T> Optional<T> callWithoutRateLimit(

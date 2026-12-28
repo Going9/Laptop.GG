@@ -110,6 +110,9 @@ class ResultShortCopyTest {
         assertThat(ResultShortCopy.difference(difference("storage", "256", "512", Difference.Direction.BETTER,
                 "저장 공간이 256GB에서 512GB로 늘어요."), "저장 공간이 256GB에서 512GB로 늘어요."))
                 .isEqualTo("저장 256 → 512GB");
+        assertThat(ResultShortCopy.difference(difference("storage", "1024", "512", Difference.Direction.WORSE,
+                "저장 공간이 1024GB에서 512GB로 줄어요."), "저장 공간이 1024GB에서 512GB로 줄어요."))
+                .isEqualTo("저장 1TB → 512GB");
         assertThat(ResultShortCopy.difference(difference("cpuTier", "2", "3", Difference.Direction.BETTER,
                 "처리 속도가 한 단계 빨라요."), "처리 속도가 한 단계 빨라요."))
                 .isEqualTo("처리 속도 한 단계 빨라요");

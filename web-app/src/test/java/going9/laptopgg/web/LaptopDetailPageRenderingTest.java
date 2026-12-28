@@ -289,21 +289,10 @@ class LaptopDetailPageRenderingTest {
         when(commentService.listByLaptop(10L)).thenReturn(List.of());
 
         MvcResult result = mockMvc.perform(get("/laptops/10")
-                        .param("budget", "120")
-                        .param("purpose", "DOCUMENT")
+                        .param("category", "COMMUTER")
                         .param("also", "LIGHT_GAME")
-                        .param("carry", "DAILY")
-                        .param("os", "WINDOWS_PREINSTALLED", "MACOS")
-                        .param("priority", "PORTABILITY")
-                        .param("license", "true")
-                        .param("charger", "true")
-                        .param("maxWeight", "1.5")
-                        .param("minRam", "16")
-                        .param("ramUpgrade", "true")
-                        .param("minStorage", "512")
-                        .param("minScreen", "14")
-                        .param("maxScreen", "16")
-                        .param("must", "weight", "ram"))
+                        .param("budget", "1500000")
+                        .param("set", "weight:MUST:1.3"))
                 .andExpect(status().isOk())
                 .andReturn();
         String html = result.getResponse().getContentAsString().replace("&amp;", "&");
@@ -311,8 +300,8 @@ class LaptopDetailPageRenderingTest {
         assertThat(html).contains(
                 "<link rel=\"canonical\" href=\"https://laptopgg.com/laptops/10\">",
                 "추천 결과로 돌아가기",
-                "href=\"/recommends/result?budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&os=MACOS&license=true&priority=PORTABILITY&charger=true&maxWeight=1.5&minRam=16&ramUpgrade=true&minStorage=512&minScreen=14&maxScreen=16&must=weight&must=ram\"",
-                "href=\"/recommends?budget=120&purpose=DOCUMENT&also=LIGHT_GAME&carry=DAILY&os=WINDOWS_PREINSTALLED&os=MACOS&license=true&priority=PORTABILITY&charger=true&maxWeight=1.5&minRam=16&ramUpgrade=true&minStorage=512&minScreen=14&maxScreen=16&must=weight&must=ram\"");
+                "href=\"/recommends/result?category=COMMUTER&also=LIGHT_GAME&budget=1500000&set=weight:MUST:1.3\"",
+                "href=\"/recommends?category=COMMUTER&also=LIGHT_GAME&budget=1500000&set=weight:MUST:1.3\"");
     }
 
     @Test

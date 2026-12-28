@@ -39,14 +39,13 @@ class AiLimitsConcurrencyCacheTest {
     @Test
     void sameInputIsCachedForOneHourAndNormalizationHitsCache() {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
-                AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
+                AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson()))) {
             String input = "예산 120만원 대학생";
             InterpretedNeeds first = fixture.needs.interpret(input, "client");
             InterpretedNeeds second = fixture.needs.interpret("  " + input + "  ", "client");
 
-            assertThat(first.source()).isEqualTo(Source.AI);
-            assertThat(second.source()).isEqualTo(Source.AI);
-            assertThat(second.budgetWon()).isEqualTo(1_200_000);
+            assertThat(first.succeeded()).isTrue();
+            assertThat(second.succeeded()).isTrue();
             assertThat(fixture.model.calls()).isEqualTo(1);
 
             fixture.needs.interpret("예산 130만원 대학생", "client");
@@ -83,14 +82,14 @@ class AiLimitsConcurrencyCacheTest {
     @Test
     void interpreterStopsAfterTenCallsPerClientKey() {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
-                AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
+                AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson()))) {
             for (int i = 0; i < 10; i++) {
-                assertThat(fixture.needs.interpret("예산 120만원 대학생 " + i, "client").source())
-                        .isEqualTo(Source.AI);
+                assertThat(fixture.needs.interpret("예산 120만원 대학생 " + i, "client").succeeded())
+                        .isTrue();
             }
             InterpretedNeeds eleventh = fixture.needs.interpret("예산 120만원 대학생 11", "client");
 
-            assertThat(eleventh.source()).isEqualTo(Source.RULES);
+            assertThat(eleventh.succeeded()).isFalse();
             assertThat(fixture.model.calls()).isEqualTo(10);
             List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
                     AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
@@ -102,13 +101,12 @@ class AiLimitsConcurrencyCacheTest {
     @Test
     void dailyLimitExceededSkipsModelCall() {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
-                AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
+                AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson()))) {
             fixture.props.setDailyLimitUsd(0.0002);
 
             InterpretedNeeds result = fixture.needs.interpret("예산 120만원 대학생", "client");
 
-            assertThat(result.source()).isEqualTo(Source.RULES);
-            assertThat(result.budgetWon()).isEqualTo(1_200_000);
+            assertThat(result.succeeded()).isFalse();
             assertThat(fixture.model.calls()).isZero();
             assertThat(fixture.store.usageByFeatureBetween(
                     AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock))).isEmpty();
@@ -118,20 +116,20 @@ class AiLimitsConcurrencyCacheTest {
     @Test
     void seededDailyAndMonthlyUsageBlocksCalls() {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
-                AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
-            fixture.store.addUsage(AiText.seoulToday(fixture.clock), "needs", "gpt-6-luna",
+                AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson()))) {
+            fixture.store.addUsage(AiText.seoulToday(fixture.clock), "needs_template", "gpt-6-luna",
                     1, 0, 0, 0, 0, fixture.props.dailyLimitMicros());
 
             InterpretedNeeds dailyBlocked = fixture.needs.interpret("예산 120만원", "client");
-            assertThat(dailyBlocked.source()).isEqualTo(Source.RULES);
+            assertThat(dailyBlocked.succeeded()).isFalse();
             assertThat(fixture.model.calls()).isZero();
 
             try (AiTestSupport.Fixture monthly = AiTestSupport.Fixture.fake(request ->
-                    AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
+                    AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson()))) {
                 monthly.store.addUsage(AiText.seoulToday(monthly.clock).withDayOfMonth(1),
-                        "needs", "gpt-6-luna", 1, 0, 0, 0, 0, monthly.props.monthlyLimitMicros());
+                        "needs_template", "gpt-6-luna", 1, 0, 0, 0, 0, monthly.props.monthlyLimitMicros());
                 InterpretedNeeds monthlyBlocked = monthly.needs.interpret("예산 120만원", "client");
-                assertThat(monthlyBlocked.source()).isEqualTo(Source.RULES);
+                assertThat(monthlyBlocked.succeeded()).isFalse();
                 assertThat(monthly.model.calls()).isZero();
             }
         }
@@ -148,7 +146,7 @@ class AiLimitsConcurrencyCacheTest {
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
             }
-            return AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson());
+            return AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson());
         })) {
             fixture.props.setDailyLimitUsd(0.0005);
             ExecutorService pool = Executors.newFixedThreadPool(4);
@@ -161,7 +159,7 @@ class AiLimitsConcurrencyCacheTest {
                     futures.add(pool.submit((Callable<InterpretedNeeds>) () -> {
                         start.await(1, TimeUnit.SECONDS);
                         InterpretedNeeds result = fixture.needs.interpret("예산 120만원 롤 " + index, "client-" + index);
-                        if (result.source() == Source.RULES) {
+                        if (!result.succeeded()) {
                             rejected.countDown();
                         }
                         return result;
@@ -176,7 +174,7 @@ class AiLimitsConcurrencyCacheTest {
                 int ruleCount = 0;
                 for (Future<InterpretedNeeds> future : futures) {
                     InterpretedNeeds result = future.get(1, TimeUnit.SECONDS);
-                    if (result.source() == Source.AI) {
+                    if (result.succeeded()) {
                         aiCount++;
                     } else {
                         ruleCount++;
@@ -199,10 +197,10 @@ class AiLimitsConcurrencyCacheTest {
     @Test
     void usageReportSummarizesAsiaSeoulTodayAndMonthWithLimits() {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
-                AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson(), 100, 20, 50))) {
+                AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson(), 100, 20, 50))) {
             fixture.clock.setInstant(Instant.parse("2026-12-25T16:30:00Z"));
             fixture.needs.interpret("예산 120만원 대학생", "client");
-            fixture.store.addUsage(java.time.LocalDate.of(2026, 12, 5), "needs", "gpt-6-luna",
+            fixture.store.addUsage(java.time.LocalDate.of(2026, 12, 5), "needs_template", "gpt-6-luna",
                     2, 1, 200, 0, 100, 5_000);
             fixture.store.addUsage(java.time.LocalDate.of(2026, 11, 30), "product", "gpt-6-luna",
                     9, 0, 900, 0, 900, 9_000);
@@ -214,7 +212,7 @@ class AiLimitsConcurrencyCacheTest {
             assertThat(summary.monthEnd()).isEqualTo(java.time.LocalDate.of(2026, 12, 31));
             assertThat(summary.todayByFeature()).hasSize(1);
             AiUsageStore.UsageRow today = summary.todayByFeature().get(0);
-            assertThat(today.feature()).isEqualTo("needs");
+            assertThat(today.feature()).isEqualTo("needs_template");
             assertThat(today.calls()).isEqualTo(1);
             assertThat(today.failures()).isZero();
             assertThat(today.inputTokens()).isEqualTo(100);
@@ -239,13 +237,13 @@ class AiLimitsConcurrencyCacheTest {
     @Test
     void productAndNeedsHaveSeparateFeatureRows() {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
-                AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson()))) {
+                AiTestSupport.chatResponse(AiTestSupport.emptyDraftJson()))) {
             fixture.needs.interpret("예산 120만원 대학생", "client-a");
             fixture.store.addUsage(AiText.seoulToday(fixture.clock), "product", "gpt-6-luna",
                     1, 0, 10, 0, 5, 2);
             AiUsageReport.Summary summary = fixture.report.summary();
             assertThat(summary.todayByFeature()).extracting(AiUsageStore.UsageRow::feature)
-                    .containsExactly("needs", "product");
+                    .containsExactly("needs_template", "product");
         }
     }
 

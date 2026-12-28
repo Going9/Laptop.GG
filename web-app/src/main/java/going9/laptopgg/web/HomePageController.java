@@ -1,18 +1,18 @@
 package going9.laptopgg.web;
 
+import going9.laptopgg.advice.CategoryPriceService;
+import going9.laptopgg.advice.NeedsQueryService;
+import going9.laptopgg.advice.RecommendationNeeds;
 import going9.laptopgg.ai.InterpretedNeeds;
 import going9.laptopgg.ai.NeedsInterpreter;
-import going9.laptopgg.ai.Question;
-import going9.laptopgg.ai.Source;
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.ai.NeedsTemplateCatalog;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.insight.Conditions;
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
-import going9.laptopgg.recommendation.OsChoice;
-import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.web.view.HomeRecentItem;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,33 +22,37 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.math.BigDecimal;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
 @PageController
 public class HomePageController {
-    private static final List<ExamplePrompt> EXAMPLE_PROMPTS = List.of(
-            new ExamplePrompt("100만원 대학생",
-                    "대학생이고 매일 통학해요. 문서 작업과 가끔 롤을 해요. 예산은 100만원이에요."),
-            new ExamplePrompt("170만원 코딩",
-                    "재택근무를 주로 하고 가끔 출장을 가요. 코딩을 해요. 예산은 170만원이에요."),
-            new ExamplePrompt("150만원 사진",
-                    "사진 보정을 자주 해요. 가끔 들고 다녀요. 예산은 150만원이에요."));
-
-    public record ExamplePrompt(String label, String text) {
+    public record HomeCategoryItem(String id, String name, Integer startPrice) {
+        public String getStartPriceLabel() {
+            return startPrice == null ? null : (startPrice / 10_000) + "만원부터";
+        }
     }
 
     private final PublicCatalog catalog;
     private final NeedsInterpreter interpreter;
     private final InsightRecorder insights;
+    private final NeedsTemplateCatalog templateCatalog;
+    private final CategoryPriceService categoryPriceService;
+    private final NeedsQueryService queryService;
+    private final UnmatchedCookieService unmatchedCookieService;
 
-    public HomePageController(PublicCatalog catalog, NeedsInterpreter interpreter, InsightRecorder insights) {
+    public HomePageController(PublicCatalog catalog, NeedsInterpreter interpreter,
+                              InsightRecorder insights, NeedsTemplateCatalog templateCatalog,
+                              CategoryPriceService categoryPriceService, NeedsQueryService queryService,
+                              UnmatchedCookieService unmatchedCookieService) {
         this.catalog = catalog;
         this.interpreter = interpreter;
         this.insights = insights;
+        this.templateCatalog = templateCatalog;
+        this.categoryPriceService = categoryPriceService;
+        this.queryService = queryService;
+        this.unmatchedCookieService = unmatchedCookieService;
     }
 
     @GetMapping("/")
@@ -60,7 +64,8 @@ public class HomePageController {
     @PostMapping("/recommends/interpret")
     public ModelAndView interpret(
             @RequestParam(name = "text", required = false) String text,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            HttpServletResponse response) {
         String fetchSite = request.getHeader("Sec-Fetch-Site");
         if (fetchSite != null && "cross-site".equalsIgnoreCase(fetchSite.trim())) {
             return forbidden();
@@ -76,30 +81,40 @@ public class HomePageController {
         try {
             interpreted = interpreter.interpret(raw, ClientKeys.of(request));
         } catch (RuntimeException ex) {
-            return badRequestHome(raw, "조건을 정리하지 못했어요. 다시 시도해 주세요.");
+            interpreted = InterpretedNeeds.failed();
         }
         if (!InsightHttp.isBot(request)) {
             recordInterpret(interpreted);
         }
-        if (interpreted.source() == Source.AI) {
-            boolean complete = interpreted.primaryPurpose() != null
-                    && interpreted.budgetWon() != null
-                    && interpreted.carry() != null
-                    && interpreted.allowedOs() != null && !interpreted.allowedOs().isEmpty();
-            return redirectToPath(complete ? "/recommends/result" : "/recommends/ask", interpreted);
+        if (!interpreted.succeeded()) {
+            return redirect(UriComponentsBuilder.fromPath("/recommends/ask").queryParam("failed", "interpret"));
         }
-        return redirectToForm(interpreted);
+        unmatchedCookieService.write(response, interpreted.unmatched());
+        RecommendationNeeds needs = new RecommendationNeeds(
+                interpreted.category(), interpreted.also(), interpreted.budgetWon(), interpreted.changes());
+        String path = interpreted.complete() ? "/recommends/result" : "/recommends/ask";
+        UriComponentsBuilder builder = UriComponentsBuilder.fromPath(path);
+        queryService.toQueryParams(needs).forEach((key, values) ->
+                values.forEach(value -> builder.queryParam(key, value)));
+        return redirect(builder);
     }
 
     private Map<String, Object> homeModel(String interpretText, String interpretError) {
-        List<HomeRecentItem> recent = catalog.affordableEligible(4).stream()
+        List<PublicCatalog.PublishedLaptop> rows = catalog.publishedForDirectory();
+        List<HomeRecentItem> recent = catalog.affordableEligible(rows, 4).stream()
                 .map(HomeRecentItem::from)
+                .toList();
+        Map<String, Integer> prices = categoryPriceService.pricesUsingOffers(
+                rows.stream().map(PublicCatalog.PublishedLaptop::offer).toList());
+        List<HomeCategoryItem> categories = templateCatalog.categories().stream()
+                .map(category -> new HomeCategoryItem(
+                        category.id(), category.name(), prices.get(category.id())))
                 .toList();
         Map<String, Object> model = new LinkedHashMap<>();
         model.put("recent", recent);
+        model.put("categories", categories);
         model.put("interpretText", interpretText == null ? "" : interpretText);
         model.put("interpretError", interpretError);
-        model.put("examplePrompts", EXAMPLE_PROMPTS);
         model.put("seo", new CatalogSeo(
                 "Laptop.GG · 나에게 맞는 노트북 추천",
                 "하는 일과 예산을 적으면 맞는 노트북과 감수할 점을 알려 드려요.",
@@ -125,73 +140,41 @@ public class HomePageController {
 
     private void recordInterpret(InterpretedNeeds interpreted) {
         try {
-            InsightEvent event = interpreted.source() == Source.AI
-                    ? InsightEvent.INTERPRET_AI : InsightEvent.INTERPRET_RULES;
-            Conditions conditions = new Conditions(
-                    interpreted.primaryPurpose(),
-                    interpreted.budgetWon(),
-                    interpreted.carry(),
-                    new LinkedHashSet<>(interpreted.allowedOs()));
-            insights.record(event, "", null, conditions);
+            if (!interpreted.succeeded()) {
+                insights.record(InsightEvent.INTERPRET_AI, "", null, Conditions.none());
+                return;
+            }
+            NeedsTemplateCatalog.Category category = interpreted.category() == null
+                    ? null : templateCatalog.category(interpreted.category());
+            Conditions conditions = Conditions.none();
+            if (category != null) {
+                try {
+                    going9.laptopgg.recommendation.Purpose purpose =
+                            going9.laptopgg.recommendation.Purpose.valueOf(
+                                    String.valueOf(category.extras().get("purpose")));
+                    var template = new RecommendationNeeds(interpreted.category(), interpreted.also(),
+                            interpreted.budgetWon(), interpreted.changes()).completedTemplate(templateCatalog);
+                    Object carryValue = template.fields().get("carry") == null
+                            ? null : template.fields().get("carry").must();
+                    Object osValue = template.fields().get("os") == null
+                            ? null : template.fields().get("os").must();
+                    going9.laptopgg.recommendation.Carry carry = carryValue == null ? null
+                            : going9.laptopgg.recommendation.Carry.valueOf(String.valueOf(carryValue));
+                    java.util.Set<going9.laptopgg.recommendation.OsChoice> os = new java.util.LinkedHashSet<>();
+                    if (osValue instanceof List<?> list) {
+                        for (Object item : list) {
+                            os.add(going9.laptopgg.recommendation.OsChoice.valueOf(String.valueOf(item)));
+                        }
+                    }
+                    conditions = new Conditions(purpose, interpreted.budgetWon(), carry, os);
+                } catch (RuntimeException ignored) {
+                    conditions = Conditions.none();
+                }
+            }
+            insights.record(InsightEvent.INTERPRET_AI, "", null, conditions);
         } catch (RuntimeException ignored) {
             // Analytics must never block the form handoff.
         }
-    }
-
-    private ModelAndView redirectToForm(InterpretedNeeds interpreted) {
-        UriComponentsBuilder builder = conditionBuilder("/recommends", interpreted);
-        builder.queryParam("from", "text");
-        for (Question question : interpreted.questions()) {
-            builder.queryParam("ask", question.name());
-        }
-        return redirect(builder);
-    }
-
-    private ModelAndView redirectToPath(String path, InterpretedNeeds interpreted) {
-        return redirect(conditionBuilder(path, interpreted));
-    }
-
-    private UriComponentsBuilder conditionBuilder(String path, InterpretedNeeds interpreted) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromPath(path);
-        builder.queryParam("budget", interpreted.budgetWon() == null ? "" : String.valueOf(interpreted.budgetWon()));
-        builder.queryParam("purpose", interpreted.primaryPurpose() == null ? "" : interpreted.primaryPurpose().name());
-        for (Purpose purpose : interpreted.secondaryPurposes()) {
-            builder.queryParam("also", purpose.name());
-        }
-        builder.queryParam("carry", interpreted.carry() == null ? "" : interpreted.carry().name());
-        for (OsChoice os : interpreted.allowedOs()) {
-            builder.queryParam("os", os.name());
-        }
-        if (Boolean.TRUE.equals(interpreted.hasWindowsLicense())) {
-            builder.queryParam("license", "true");
-        }
-        if (interpreted.priority() != null) {
-            builder.queryParam("priority", interpreted.priority().name());
-        }
-        if (interpreted.maxWeightKg() != null) {
-            builder.queryParam("maxWeight", compact(interpreted.maxWeightKg()));
-        }
-        if (interpreted.minRamGb() != null) {
-            builder.queryParam("minRam", interpreted.minRamGb());
-        }
-        if (interpreted.ramUpgradeable() != null) {
-            builder.queryParam("ramUpgrade", interpreted.ramUpgradeable());
-        }
-        if (interpreted.minStorageGb() != null) {
-            builder.queryParam("minStorage", interpreted.minStorageGb());
-        }
-        if (interpreted.minScreenInch() != null) {
-            builder.queryParam("minScreen", interpreted.minScreenInch());
-        }
-        if (interpreted.maxScreenInch() != null) {
-            builder.queryParam("maxScreen", interpreted.maxScreenInch());
-        }
-        for (String must : NeedsForm.MUST_VALUES) {
-            if (interpreted.must().contains(must)) {
-                builder.queryParam("must", must);
-            }
-        }
-        return builder;
     }
 
     private static ModelAndView redirect(UriComponentsBuilder builder) {
@@ -202,9 +185,5 @@ public class HomePageController {
         redirect.setExpandUriTemplateVariables(false);
         redirect.setPropagateQueryParams(false);
         return new ModelAndView(redirect);
-    }
-
-    private static String compact(double value) {
-        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 }

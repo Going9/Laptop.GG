@@ -45,6 +45,27 @@ public final class RecommendationEngine {
                 alternativeBenefit);
     }
 
+    /** Lowest total cost among all candidates that pass non-budget exclusions for these needs. */
+    public Optional<Long> lowestRecommendedCostWon(BuyerNeeds needs, List<LaptopOffer> offers, Instant now) {
+        Objects.requireNonNull(needs, "needs");
+        Objects.requireNonNull(now, "now");
+        BuyerNeeds unlimited = new BuyerNeeds(
+                Integer.MAX_VALUE,
+                needs.primaryPurpose(),
+                needs.secondaryPurposes(),
+                needs.carry(),
+                needs.allowedOs(),
+                needs.hasWindowsLicense(),
+                needs.priority(),
+                needs.carryCharger(),
+                needs.required(),
+                needs.preferred(),
+                needs.categoryPreferred(),
+                needs.asWeight());
+        Evaluator.Outcome outcome = Evaluator.evaluate(unlimited, offers, now, policy);
+        return outcome.candidates().stream().map(Candidate::totalCostWon).min(Long::compareTo);
+    }
+
     public Assessment assess(LaptopOffer offer) {
         Objects.requireNonNull(offer, "offer");
         return Assessor.profile(offer).assessment();

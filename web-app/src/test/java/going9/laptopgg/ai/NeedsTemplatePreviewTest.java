@@ -22,7 +22,7 @@ class NeedsTemplatePreviewTest {
                 new NeedsTemplateDraft.BudgetDraft(1_500_000, "예산 150만원"),
                 List.of(new NeedsTemplateDraft.ChangeDraft("weight", "1.2", "MUST", "무게는 1.2kg이면 좋겠어요")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.template().category()).isEqualTo("STUDENT");
         assertThat(response.template().also()).isEmpty();
@@ -63,7 +63,7 @@ class NeedsTemplatePreviewTest {
                 "DEVELOPER", List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("priority", "PERFORMANCE", "MUST", "성능이 최고예요")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(field(response, "priority").must()).isNull();
         assertThat(field(response, "priority").source()).isNull();
@@ -82,7 +82,7 @@ class NeedsTemplatePreviewTest {
                 "STUDENT", List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("priority", "PORTABILITY", "MUST", "가볍게PORTABLE로쓰고싶어요")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
         assertThat(field(response, "priority").must()).isEqualTo("PORTABILITY");
@@ -97,7 +97,7 @@ class NeedsTemplatePreviewTest {
                 "STUDENT", List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("weight", "1.3", "MUST", "가벼우면 좋겠어요")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
         assertThat(response.downgraded())
@@ -118,7 +118,7 @@ class NeedsTemplatePreviewTest {
                 new NeedsTemplateDraft.BudgetDraft(1_500_000, "예산 150만원"),
                 List.of(new NeedsTemplateDraft.ChangeDraft("storage", "1024", "MUST", "저장 공간 1TB")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
         assertThat(response.downgraded()).isEmpty();
@@ -137,7 +137,7 @@ class NeedsTemplatePreviewTest {
                         new NeedsTemplateDraft.ChangeDraft("weight", "9", "MUST", "무게 9kg"),
                         new NeedsTemplateDraft.ChangeDraft("priority", "FAST", "MUST", "우선순위 FAST")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped())
                 .extracting(NeedsTemplatePreviewResponse.Dropped::field,
@@ -157,7 +157,7 @@ class NeedsTemplatePreviewTest {
         String text = "대학생이고 게임도 해요";
         NeedsTemplateDraft draft = new NeedsTemplateDraft(
                 "STUDENT", List.of("HEAVY_GAME", "COMMUTER"), null, List.of(), List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.template().also()).containsExactly("HEAVY_GAME", "COMMUTER");
         assertThat(field(response, "carry").must()).isEqualTo("DAILY");
@@ -183,7 +183,7 @@ class NeedsTemplatePreviewTest {
                 "COMMUTER", List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("weight", "1.3", "MUST", "무게는 1.3kg까지 괜찮아요")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
         assertThat(response.downgraded()).isEmpty();
@@ -199,7 +199,7 @@ class NeedsTemplatePreviewTest {
                 null, List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("priority", "PORTABILITY", "MUST", "가벼운 편이 좋아요")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.template().category()).isNull();
         assertThat(response.template().also()).isEmpty();
@@ -214,31 +214,20 @@ class NeedsTemplatePreviewTest {
 
     @Test
     void previewKeepsCurrentRequestBodyAndSendsTemplateSchemaFromCatalog() throws Exception {
-        String currentJson = AiTestSupport.needsJson(
-                1_200_000, "DOCUMENT", "[\"LIGHT_GAME\"]", "DAILY", null, null,
-                null, null, null);
         NeedsTemplateDraft templateDraft = new NeedsTemplateDraft(
                 "STUDENT", List.of(),
                 new NeedsTemplateDraft.BudgetDraft(1_200_000, "예산 120만원"),
                 List.of(), List.of());
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
-                respond(request, templateDraft, currentJson))) {
+                respond(request, templateDraft))) {
             for (int i = 0; i < 10; i++) {
                 assertThat(fixture.limiter.tryAcquire("admin-preview")).isTrue();
             }
             NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client, CATALOG);
             NeedsTemplatePreviewResponse first = service.preview("예산 120만원 대학생 롤");
 
-            assertThat(fixture.model.calls()).isEqualTo(2);
-            String expectedBody;
-            try (var stream = getClass().getResourceAsStream("/ai/request-body.json")) {
-                assertThat(stream).isNotNull();
-                expectedBody = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-            }
-            assertThat(MAPPER.readTree(fixture.model.requests().get(0).body()))
-                    .isEqualTo(MAPPER.readTree(expectedBody));
-
-            JsonNode templateRequest = MAPPER.readTree(fixture.model.requests().get(1).body());
+            assertThat(fixture.model.calls()).isEqualTo(1);
+            JsonNode templateRequest = MAPPER.readTree(fixture.model.requests().get(0).body());
             assertThat(templateRequest.get("max_completion_tokens").asInt()).isEqualTo(800);
             JsonNode jsonSchema = templateRequest.at("/response_format/json_schema");
             assertThat(jsonSchema.get("strict").asBoolean()).isTrue();
@@ -253,25 +242,20 @@ class NeedsTemplatePreviewTest {
                     .contains("가장 가까운 카테고리를 고른 다음")
                     .contains("\"fields\"")
                     .contains("\"categories\"")
-                    .contains("대학생 과제")
-                    .contains("하는 일을 말하지 않고 직업이나 전공만 말했으면 그 사람이 노트북으로 주로 할 일로 고른다.")
-                    .contains("싫다고 한 운영체제나 제조사는 원하는 값으로 넣지 않는다. 싫은 제조사는 brandExclude에만 넣는다.")
-                    .contains("양보한다는 말은 그 말이 붙은 조건에만 적용한다.");
+                    .contains("대학생 과제");
 
-            assertThat(first.currentMs()).isGreaterThanOrEqualTo(0L);
             assertThat(first.templateMs()).isGreaterThanOrEqualTo(0L);
-            assertThat(first.current().budgetWon()).isEqualTo(1_200_000);
             assertThat(first.template().category()).isEqualTo("STUDENT");
             assertThat(first.template().budget()).isEqualTo(1_200_000);
             assertThat(first.dropped()).isEmpty();
             assertThat(first.downgraded()).isEmpty();
 
             service.preview("예산 120만원 대학생 롤");
-            assertThat(fixture.model.calls()).isEqualTo(4);
+            assertThat(fixture.model.calls()).isEqualTo(2);
             List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
                     AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
             assertThat(rows).extracting(AiUsageStore.UsageRow::feature)
-                    .containsExactly("needs", "needs_template");
+                    .containsExactly("needs_template");
             assertThat(rows).allMatch(row -> row.calls() == 2);
         }
     }
@@ -284,7 +268,7 @@ class NeedsTemplatePreviewTest {
                     "STUDENT", List.of(), null,
                     List.of(new NeedsTemplateDraft.ChangeDraft("storage", "1024", "MUST", quote)),
                     List.of());
-            NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+            NeedsTemplatePreviewResponse response = preview(text, draft);
 
             assertThat(response.dropped()).isEmpty();
             assertThat(response.downgraded()).isEmpty();
@@ -303,7 +287,7 @@ class NeedsTemplatePreviewTest {
                         new NeedsTemplateDraft.ChangeDraft("screenMin", "13", "MUST", "13.3인치"),
                         new NeedsTemplateDraft.ChangeDraft("screenMax", "15", "MUST", "15.6인치")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
         assertThat(response.downgraded()).isEmpty();
@@ -322,7 +306,7 @@ class NeedsTemplatePreviewTest {
         NeedsTemplateDraft.ChangeDraft want = new NeedsTemplateDraft.ChangeDraft("ram", "32", "WANT", "32GB면 더 좋고");
         for (List<NeedsTemplateDraft.ChangeDraft> changes : List.of(List.of(want, must), List.of(must, want))) {
             NeedsTemplateDraft draft = new NeedsTemplateDraft(null, List.of(), null, changes, List.of());
-            NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+            NeedsTemplatePreviewResponse response = preview(text, draft);
 
             assertThat(response.dropped()).isEmpty();
             assertThat(response.downgraded()).isEmpty();
@@ -341,7 +325,7 @@ class NeedsTemplatePreviewTest {
         NeedsTemplateDraft draft = new NeedsTemplateDraft(
                 "STUDENT", List.of("OFFICE", "COMMUTER", "DEVELOPER", "HEAVY_GAME"), null,
                 List.of(), List.of("하나", "둘둘", "셋셋", "넷넷", "다섯", "여섯"));
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
         assertThat(response.template().also()).containsExactly("OFFICE", "COMMUTER", "DEVELOPER");
         assertThat(response.template().unmatched()).hasSize(5);
     }
@@ -353,7 +337,7 @@ class NeedsTemplatePreviewTest {
                 null, List.of(), null,
                 List.of(new NeedsTemplateDraft.ChangeDraft("gpuTier", "4", "MUST", "RTX 4050급 이상")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
         assertThat(response.downgraded()).isEmpty();
@@ -372,7 +356,7 @@ class NeedsTemplatePreviewTest {
                         new NeedsTemplateDraft.ChangeDraft("screenMin", "13.3", "MUST", "13.3인치"),
                         new NeedsTemplateDraft.ChangeDraft("screenMax", "15.6", "MUST", "15.6인치")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
         assertThat(response.downgraded()).isEmpty();
@@ -399,7 +383,7 @@ class NeedsTemplatePreviewTest {
                     List.of(new NeedsTemplateDraft.ChangeDraft(
                             "weight", String.valueOf(value), "MUST", quote)),
                     List.of());
-            NeedsTemplatePreviewResponse response = preview(quote, draft, AiTestSupport.emptyNeedsJson());
+            NeedsTemplatePreviewResponse response = preview(quote, draft);
 
             assertThat(response.dropped()).isEmpty();
             assertThat(response.downgraded()).isEmpty();
@@ -417,7 +401,7 @@ class NeedsTemplatePreviewTest {
                 List.of(new NeedsTemplateDraft.ChangeDraft(
                         "os", "WINDOWS_SELF_INSTALL", "MUST", "윈도우는 직접 설치할 수 있어요")),
                 List.of());
-        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        NeedsTemplatePreviewResponse response = preview(text, draft);
 
         assertThat(response.dropped()).isEmpty();
         assertThat(response.downgraded()).isEmpty();
@@ -427,21 +411,16 @@ class NeedsTemplatePreviewTest {
         assertThat(field(response, "os").source()).isEqualTo("USER_MUST");
     }
 
-    private static NeedsTemplatePreviewResponse preview(
-            String text, NeedsTemplateDraft draft, String currentJson) {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> respond(request, draft, currentJson))) {
+    private static NeedsTemplatePreviewResponse preview(String text, NeedsTemplateDraft draft) {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> respond(request, draft))) {
             NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client, CATALOG);
             return service.preview(text);
         }
     }
 
     private static AiTestSupport.FakeResponse respond(
-            AiTestSupport.RecordedRequest request, NeedsTemplateDraft draft, String currentJson) {
-        JsonNode properties = request.json().at("/response_format/json_schema/schema/properties");
-        if (properties.has("category") && properties.has("changes")) {
-            return AiTestSupport.chatResponse(MAPPER.writeValueAsString(draft));
-        }
-        return AiTestSupport.chatResponse(currentJson);
+            AiTestSupport.RecordedRequest request, NeedsTemplateDraft draft) {
+        return AiTestSupport.chatResponse(MAPPER.writeValueAsString(draft));
     }
 
     private static NeedsTemplateResult.FieldValue field(NeedsTemplatePreviewResponse response, String key) {

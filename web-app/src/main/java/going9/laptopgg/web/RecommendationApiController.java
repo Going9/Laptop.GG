@@ -1,9 +1,14 @@
 package going9.laptopgg.web;
 
 import going9.laptopgg.advice.AdviceService;
-import going9.laptopgg.advice.NeedsForm;
+import going9.laptopgg.advice.NeedsParseResult;
+import going9.laptopgg.advice.NeedsQueryService;
+import going9.laptopgg.advice.NeedsValidationException;
+import going9.laptopgg.advice.RecommendationNeeds;
+import going9.laptopgg.advice.TemplateNeedsAdapter;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Fit;
+import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.Pick;
@@ -12,8 +17,8 @@ import going9.laptopgg.recommendation.Recommendation;
 import going9.laptopgg.recommendation.Relaxation;
 import going9.laptopgg.web.dto.response.RecommendationApiResponse;
 import going9.laptopgg.web.view.RecommendationPageModelFactory;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
@@ -24,15 +29,26 @@ import java.util.Map;
 public class RecommendationApiController {
     private final AdviceService advice;
     private final RecommendationPageModelFactory pageModelFactory;
+    private final NeedsQueryService queryService;
+    private final TemplateNeedsAdapter needsAdapter;
 
-    public RecommendationApiController(AdviceService advice, RecommendationPageModelFactory pageModelFactory) {
+    public RecommendationApiController(AdviceService advice, RecommendationPageModelFactory pageModelFactory,
+                                       NeedsQueryService queryService, TemplateNeedsAdapter needsAdapter) {
         this.advice = advice;
         this.pageModelFactory = pageModelFactory;
+        this.queryService = queryService;
+        this.needsAdapter = needsAdapter;
     }
 
     @GetMapping("/api/recommendations")
-    public RecommendationApiResponse recommendations(@ModelAttribute NeedsForm needsForm) {
-        Recommendation recommendation = advice.recommend(needsForm);
+    public RecommendationApiResponse recommendations(HttpServletRequest request) {
+        NeedsParseResult parsed = queryService.parse(request, true);
+        if (!parsed.valid()) {
+            throw new NeedsValidationException(parsed.errors());
+        }
+        RecommendationNeeds conditions = parsed.needs();
+        BuyerNeeds needs = needsAdapter.toBuyerNeeds(conditions);
+        Recommendation recommendation = advice.recommend(needs);
         List<RecommendationApiResponse.RecommendationApiPick> picks = new ArrayList<>();
         recommendation.best().ifPresent(pick -> picks.add(apiPick(pick)));
         recommendation.alternative().ifPresent(pick -> picks.add(apiPick(pick)));
@@ -44,14 +60,14 @@ public class RecommendationApiController {
                         entry.getKey().name(), entry.getValue()))
                 .toList();
         List<RecommendationApiResponse.RelaxationResponse> relaxations = recommendation.relaxations().stream()
-                .map(relaxation -> apiRelaxation(needsForm, relaxation))
+                .map(relaxation -> apiRelaxation(conditions, relaxation))
                 .toList();
         RecommendationApiResponse.RelaxationResponse cheaper = recommendation.cheaperTradeoff()
-                .map(relaxation -> apiRelaxation(needsForm, relaxation))
+                .map(relaxation -> apiRelaxation(conditions, relaxation))
                 .orElse(null);
         return new RecommendationApiResponse(
-                needsForm.toBuyerNeeds().budgetWon(),
-                needsForm.toBuyerNeeds().primaryPurpose().name(),
+                needs.budgetWon(),
+                needs.primaryPurpose().name(),
                 picks,
                 excluded,
                 relaxations,
@@ -81,13 +97,14 @@ public class RecommendationApiController {
                 advice.eligible(offer) ? offer.affiliateUrl() : null);
     }
 
-    private RecommendationApiResponse.RelaxationResponse apiRelaxation(NeedsForm needsForm, Relaxation relaxation) {
+    private RecommendationApiResponse.RelaxationResponse apiRelaxation(
+            RecommendationNeeds conditions, Relaxation relaxation) {
         return new RecommendationApiResponse.RelaxationResponse(
                 relaxation.kind().name(),
                 relaxation.value(),
                 relaxation.exampleLaptopId(),
                 relaxation.exampleTotalCostWon(),
-                pageModelFactory.relaxationResultUrl(needsForm, relaxation));
+                pageModelFactory.relaxationResultUrl(conditions, relaxation));
     }
 
     private static RecommendationApiResponse.NoteResponse note(Note note) {
