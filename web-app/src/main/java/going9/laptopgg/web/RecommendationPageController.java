@@ -12,6 +12,7 @@ import going9.laptopgg.recommendation.Carry;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.web.view.ConditionChipView;
+import going9.laptopgg.web.view.ConditionUrls;
 import going9.laptopgg.web.view.RecommendationCardPageModel;
 import going9.laptopgg.web.view.RecommendationPageModelFactory;
 import going9.laptopgg.web.view.RecommendationResultPageModel;
@@ -35,7 +36,10 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @PageController
 public class RecommendationPageController {
@@ -163,6 +167,13 @@ public class RecommendationPageController {
         model.put("noindex", true);
         model.put("needs", parsed.needs());
         model.put("result", result);
+        var questionParams = new LinkedHashMap<>(queryService.toQueryParams(parsed.needs()));
+        var ids = Stream.of(result.a(), result.b()).filter(Objects::nonNull)
+                .map(pick -> String.valueOf(pick.id())).collect(Collectors.joining(","));
+        if (!ids.isEmpty()) {
+            questionParams.put("laptops", List.of(ids));
+        }
+        model.put("questionUrl", ConditionUrls.withConditions("/questions/new", questionParams));
         return new ModelAndView("recommendation-result", model);
     }
 

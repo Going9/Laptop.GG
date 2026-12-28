@@ -1,26 +1,20 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('직접 문의 | LaptopGG')}"></head>
-<body>
+<body th:attr="data-question-posted=${questionPosted == true ? true : null}">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
 <main id="main-content" tabindex="-1" class="gray">
     <div class="thread">
         <article th:replace="~{fragments/questions :: question}"></article>
+        <p th:if="${ownWaiting}">답글이 달리면 홈에서 바로 볼 수 있어요.</p>
+        <p class="ad affiliate-note" th:if="${!purchaseUrls.isEmpty()}">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
         <article class="card" th:each="reply : ${replies}" th:classappend="${reply.curator ? 'reply-curator' : ''}">
             <div class="reply-who">
                 <b th:text="${reply.curator ? '큐레이터' : '글쓴이'}"></b>
                 <time th:text="${#temporals.format(reply.createdAt.atZone(T(java.time.ZoneId).of('Asia/Seoul')), 'M월 d일')}"></time>
             </div>
             <p class="thread-text" th:text="${reply.content}"></p>
-            <div class="reply-picks" th:if="${!#lists.isEmpty(reply.products)}">
-                <a th:each="product : ${reply.products}" th:href="@{/laptops/{id}(id=${product.id})}">
-                    <th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.displayName})}"></th:block>
-                    <span>
-                        <b th:text="${product.displayName}"></b>
-                        <strong th:if="${product.visiblePrice != null}" th:text="${#numbers.formatInteger(product.visiblePrice, 1, 'COMMA') + '원'}"></strong>
-                    </span>
-                </a>
-            </div>
+            <div th:replace="~{fragments/questions :: buys}"></div>
         </article>
         <p class="form-error" role="alert" th:if="${error != null and deleteOpen != true}" th:text="${error}"></p>
         <section class="card">

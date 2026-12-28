@@ -7,12 +7,14 @@
     <div th:replace="~{fragments/layout :: adminNav}"></div>
     <div class="admin-thread">
         <article th:replace="~{fragments/questions :: question}"></article>
+        <p class="ad affiliate-note" th:if="${!purchaseUrls.isEmpty()}">이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
         <article class="card" th:each="reply : ${replies}" th:classappend="${reply.curator ? 'reply-curator' : ''}">
             <div class="reply-who">
                 <b th:text="${reply.curator ? '큐레이터' : '글쓴이'}"></b>
                 <time th:text="${#temporals.format(reply.createdAt.atZone(T(java.time.ZoneId).of('Asia/Seoul')), 'M월 d일')}"></time>
             </div>
             <p class="thread-text" th:text="${reply.content}"></p>
+            <div th:replace="~{fragments/questions :: buys}"></div>
             <form class="reply-delete" method="post"
                   th:action="@{/admin/questions/{id}/replies/{replyId}/delete(id=${question.id}, replyId=${reply.id})}"
                   data-confirm-question="이 답글을 지울까요?" data-submit-label="지우는 중이에요">

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('직접 문의 | LaptopGG')}"></head>
+<body class="stage home-page">
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1">
+    <section class="stage-band board-stage">
+        <div class="stage-in">
+            <h1 th:text="${#lists.isEmpty(attachment.products) ? '큐레이터가 직접 찾아 드려요' : '큐레이터가 직접 확인해 드려요'}"></h1>
+            <th:block th:replace="~{fragments/questions :: compose(${#lists.isEmpty(attachment.products) ? '찾아 달라고 하기' : '확인받기'})}"></th:block>
+            <p class="board-public">글과 답글은 누구나 볼 수 있어요.</p>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+</body>
+</html>

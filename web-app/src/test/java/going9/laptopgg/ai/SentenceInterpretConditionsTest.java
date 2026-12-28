@@ -6,6 +6,7 @@ import going9.laptopgg.advice.NeedsQueryService;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.insight.InsightRecorder;
 import going9.laptopgg.web.HomePageController;
+import going9.laptopgg.web.MyQuestions;
 import going9.laptopgg.web.UnmatchedCookieService;
 import going9.laptopgg.web.view.ConditionUrls;
 import org.junit.jupiter.api.Test;
@@ -108,7 +109,8 @@ class SentenceInterpretConditionsTest {
                     fixture.catalog,
                     mock(CategoryPriceService.class),
                     new NeedsQueryService(fixture.catalog),
-                    new UnmatchedCookieService());
+                    new UnmatchedCookieService(),
+                    mock(MyQuestions.class));
             ModelAndView mav = controller.interpret(
                     sentence, new MockHttpServletRequest(), new MockHttpServletResponse());
             String location = ((RedirectView) mav.getView()).getUrl();
@@ -150,7 +152,8 @@ class SentenceInterpretConditionsTest {
                     fixture.catalog,
                     mock(CategoryPriceService.class),
                     new NeedsQueryService(fixture.catalog),
-                    new UnmatchedCookieService());
+                    new UnmatchedCookieService(),
+                    mock(MyQuestions.class));
             ModelAndView mav = controller.interpret(
                     sentence, new MockHttpServletRequest(), new MockHttpServletResponse());
             return ((RedirectView) mav.getView()).getUrl();

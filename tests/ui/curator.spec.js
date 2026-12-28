@@ -1,0 +1,143 @@
+const { test, expect } = require('@playwright/test');
+const { layout } = require('./layout');
+const path = require('node:path');
+
+test.use({ trace: 'off' });
+test('curator: attachments, saved conditions, purchase eligibility and recent questions', async ({ page, browser }, info) => {
+  await page.context().setExtraHTTPHeaders({ 'X-Forwarded-For': info.project.name.startsWith('webkit') ? '127.0.0.44' : '127.0.0.43' });
+  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  const shot = async name => {
+    await layout(page);
+    await page.screenshot({ path: path.resolve(`output/ui/curator-review/${name}-${info.project.name}.png`), fullPage: true });
+  };
+  await page.goto('/recommends/result?category=OFFICE&budget=1500000');
+  await expect(page.locator('.curate')).toContainText('살지 말지 고민되세요?');
+  await shot('result');
+  await page.locator('.curate a').click();
+  await expect(page.locator('.attach li')).toHaveCount(2);
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
+  await expect(page.getByLabel('제목', { exact: true })).toHaveValue('직장인 사무 150만원, 둘 중 뭐가 나을까요?');
+  await expect(page.locator('.attach p')).toContainText('직장인 사무 · 150만원 이하');
+  await expect(page.locator('.attach p')).not.toContainText('RAM 16GB 이상');
+  await expect(page.getByRole('link', { name: '추천 결과 보기' })).toHaveCount(0);
+  await expect(page.locator('.attach')).toHaveCSS('margin-top', '0px');
+  const attachBox = await page.locator('.attach').boundingBox();
+  const titleBox = await page.getByLabel('제목', { exact: true }).boundingBox();
+  const bodyBox = await page.getByLabel('본문', { exact: true }).boundingBox();
+  expect(Math.abs((titleBox.y - attachBox.y - attachBox.height) - (bodyBox.y - titleBox.y - titleBox.height))).toBeLessThanOrEqual(1);
+  await shot('new');
+  const query = await page.locator('[name=resultQuery]').inputValue();
+  await page.evaluate(() => sessionStorage.setItem('laptopgg.needs-text', '오래 쓰고 싶어요.'));
+  await page.reload();
+  await expect(page.getByLabel('본문', { exact: true })).toHaveValue('오래 쓰고 싶어요.');
+  await page.getByLabel('본문', { exact: true }).fill('');
+  const secret = require('node:crypto').randomBytes(24).toString('hex');
+  await page.getByLabel('비밀번호', { exact: true }).fill(secret);
+  await page.locator('.board-form button').click();
+  await expect(page).toHaveURL(/\/questions\/\d+$/);
+  const thread = new URL(page.url()).pathname;
+  await expect(page.locator('.attach li')).toHaveCount(2);
+  const resultLink = page.locator('.attach a.button');
+  await expect(resultLink).toHaveText('추천 결과 보기');
+  await expect(resultLink).toHaveClass(/button-small/);
+  await expect(resultLink).toHaveAttribute('href', '/recommends/result?' + query);
+  await expect(resultLink).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.thread > article.card').first().locator('p.thread-text')).toHaveCount(0);
+  await expect(page.getByText('답글이 달리면 홈에서 바로 볼 수 있어요.')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('laptopgg.needs-text'))).toBeNull();
+  const cookie = (await page.context().cookies()).find(cookie => cookie.name === 'my_questions');
+  expect(cookie.httpOnly).toBe(true);
+  expect(cookie.sameSite).toBe('Lax');
+  const admin = await browser.newContext({ baseURL: 'http://127.0.0.1:18080', viewport: info.project.use.viewport,
+    httpCredentials: { username: 'fixture-admin', password: process.env.UI_TEST_ADMIN_PASSWORD } });
+  await admin.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  const manage = await admin.newPage();
+  await manage.goto('/admin' + thread);
+  await expect(manage.locator('.attach li')).toHaveCount(2);
+  await manage.screenshot({ path: path.resolve(`output/ui/curator-review/admin-${info.project.name}.png`), fullPage: true });
+  await manage.getByLabel('큐레이터 답글').fill('제품을 확인했어요. /laptops/4 /laptops/5 /laptops/27');
+  await manage.locator('.reply-form button').click();
+  await expect(manage.locator('.reply-who')).toHaveCount(1);
+  await layout(manage);
+  await manage.screenshot({ path: path.resolve(`output/ui/curator-review/admin-${info.project.name}.png`), fullPage: true });
+  await page.goto(thread);
+  await expect(page.locator('.buys li')).toHaveCount(3);
+  const buys = page.locator('[data-track-slot=question]');
+  await expect(buys).toHaveCount(2);
+  await expect(page.locator('.thread .affiliate-note')).toHaveCount(1);
+  expect(await page.locator('.thread .affiliate-note').evaluate(node => !!(node.compareDocumentPosition(document.querySelector('[data-track-slot=question]')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await expect(buys.first()).toHaveAttribute('rel', 'nofollow sponsored noopener');
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', '직장인 사무 150만원, 둘 중 뭐가 나을까요?');
+  await expect(page.locator('.buys .buy a:not(.button-primary)').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const buyRow = page.locator('.buys .buy:has(a.button-primary)').first();
+  const [coupangBox, detailBox] = await Promise.all([
+    buyRow.locator('a.button-primary').boundingBox(),
+    buyRow.locator('a:not(.button-primary)').boundingBox(),
+  ]);
+  expect(Math.abs(coupangBox.y - detailBox.y)).toBeLessThanOrEqual(1);
+  expect(coupangBox.x).toBeLessThan(detailBox.x);
+  await page.evaluate(() => {
+    const send = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, body) => {
+      body.text().then(value => { window.buyEvent = JSON.parse(value); });
+      return send(url, body);
+    };
+  });
+  const popup = page.waitForEvent('popup');
+  await buys.first().click();
+  await (await popup).close();
+  await expect.poll(() => page.evaluate(() => window.buyEvent?.slot)).toBe('question');
+  expect(await page.evaluate(() => window.buyEvent.event)).toBe('BUY_CLICK');
+  await shot('thread');
+  const home = await page.goto('/');
+  expect(home.headers()['cache-control']).toContain('no-cache');
+  expect(home.headers()['cache-control']).not.toContain('no-store');
+  await expect(page.locator('.mine')).toContainText('답변 완료');
+  await shot('home');
+  const homeMine = await page.locator('.mine').boundingBox();
+  const homeComposer = await page.locator('.interpret-form').boundingBox();
+  expect(Math.abs(homeMine.x - homeComposer.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs((homeMine.x + homeMine.width) - (homeComposer.x + homeComposer.width))).toBeLessThanOrEqual(1);
+  if (info.project.use.viewport.width === 360) {
+    expect(await page.locator('.mine').evaluate(node => getComputedStyle(node).flexWrap)).toBe('nowrap');
+    expect(await page.locator('.mine b').evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.whiteSpace, style.textOverflow, style.overflow];
+    })).toEqual(['nowrap', 'ellipsis', 'hidden']);
+    expect(homeMine.height).toBeLessThanOrEqual(60);
+  }
+  const beforeWaiting = await page.locator('.mine').boundingBox();
+  await page.evaluate(() => {
+    document.querySelector('.interpret-form').addEventListener('submit', event => event.preventDefault(), { once: true });
+  });
+  await page.locator('#needs-text').fill('대기 화면 배치 확인');
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
+  await expect(page.locator('.home-stage')).toHaveClass(/is-waiting/);
+  const duringWaiting = await page.locator('.mine').boundingBox();
+  expect(Math.abs(beforeWaiting.y - duringWaiting.y)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: path.resolve(`output/ui/curator-review/home-waiting-${info.project.name}.png`), fullPage: true });
+  await page.goto('/questions');
+  await expect(page.locator('.mine')).toContainText('답변 완료');
+  const listMine = await page.locator('.mine').boundingBox();
+  const boardList = await page.locator('.board-list').boundingBox();
+  expect(Math.abs(listMine.x - boardList.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs((listMine.x + listMine.width) - (boardList.x + boardList.width))).toBeLessThanOrEqual(1);
+  await expect(page.locator('.mine')).toHaveCSS('background-color', 'rgb(243, 245, 247)');
+  await shot('questions');
+  await page.goto('/laptops/4?category=OFFICE&budget=1500000');
+  await expect(page.locator('.curate')).toContainText('이 제품');
+  await expect(page.locator('.stack > .curate')).toHaveCSS('margin-top', '0px');
+  await shot('detail');
+  await page.locator('.curate a').click();
+  await expect(page.locator('.attach li')).toHaveCount(1);
+  await page.goto('/recommends/result?category=OFFICE&budget=100000');
+  await expect(page.locator('.curate')).toContainText('원하는 제품이 없나요?');
+  await expect(page.locator('.curate img')).toHaveCount(0);
+  await shot('empty');
+  await page.locator('.curate a').click();
+  await expect(page.locator('.attach li')).toHaveCount(0);
+  await expect(page.locator('h1')).toHaveText('큐레이터가 직접 찾아 드려요');
+  await page.goto('/questions/new?laptops=1,invalid,999999');
+  await expect(page).toHaveURL(/\/questions$/);
+  await admin.close();
+});

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +17,36 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "POSTGRES_INTEGRATION_TESTS", matches = "true")
 class PostgresFlywayMigrationTest {
+    @Test
+    void questionContextMigrationPreservesExistingQuestionsAndNullableContext() throws Exception {
+        var configuration = Flyway.configure()
+                .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
+                        PostgresIntegrationDatabase.password())
+                .locations("classpath:db/migration").cleanDisabled(false);
+        Flyway previous = configuration.target("25").load();
+        previous.clean();
+        previous.migrate();
+        try (var connection = DriverManager.getConnection(PostgresIntegrationDatabase.jdbcUrl(),
+                PostgresIntegrationDatabase.username(), PostgresIntegrationDatabase.password());
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("insert into question(title,content,pass_word) values ('기존 글','본문','hash')");
+        }
+        configuration.target("26").load().migrate();
+        try (var connection = DriverManager.getConnection(PostgresIntegrationDatabase.jdbcUrl(),
+                PostgresIntegrationDatabase.username(), PostgresIntegrationDatabase.password());
+             var statement = connection.createStatement()) {
+            try (var rows = statement.executeQuery("select title,laptop_ids,result_query from question")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("기존 글");
+                assertThat(rows.getString(2)).isNull();
+                assertThat(rows.getString(3)).isNull();
+            }
+            statement.executeUpdate("update question set laptop_ids='5,4',result_query='category=OFFICE&budget=1500000'");
+            assertThatThrownBy(() -> statement.executeUpdate("update question set laptop_ids='" + "1".repeat(65) + "'"))
+                    .isInstanceOf(SQLException.class);
+        }
+    }
+
     @Test
     void questionsMigrationAddsEmptyTablesBoundariesAndCascade() throws Exception {
         var configuration = Flyway.configure()
@@ -47,15 +78,15 @@ class PostgresFlywayMigrationTest {
                         reply.setString(2, "다".repeat(2000));
                         reply.executeUpdate();
                         reply.setString(2, "다".repeat(2001));
-                        assertThatThrownBy(reply::executeUpdate).isInstanceOf(java.sql.SQLException.class);
+                        assertThatThrownBy(reply::executeUpdate).isInstanceOf(SQLException.class);
                     }
                     statement.executeUpdate("delete from question where id=" + id);
                 }
                 insert.setString(1, "가".repeat(81));
-                assertThatThrownBy(insert::executeQuery).isInstanceOf(java.sql.SQLException.class);
+                assertThatThrownBy(insert::executeQuery).isInstanceOf(SQLException.class);
                 insert.setString(1, "제목");
                 insert.setString(2, "나".repeat(2001));
-                assertThatThrownBy(insert::executeQuery).isInstanceOf(java.sql.SQLException.class);
+                assertThatThrownBy(insert::executeQuery).isInstanceOf(SQLException.class);
             }
             try (var rows = statement.executeQuery("select count(*) from question_reply")) {
                 assertThat(rows.next()).isTrue();

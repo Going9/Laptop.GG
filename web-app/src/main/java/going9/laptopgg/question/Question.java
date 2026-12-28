@@ -28,6 +28,25 @@ public class Question {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "laptop_ids", length = 64)
+    private String laptopIds;
+
+    @Column(name = "result_query", length = 2000)
+    private String resultQuery;
+
+    public String getLaptopIds() {
+        return laptopIds;
+    }
+
+    public String getResultQuery() {
+        return resultQuery;
+    }
+
+    public void attach(String laptopIds, String resultQuery) {
+        this.laptopIds = laptopIds;
+        this.resultQuery = resultQuery;
+    }
+
     protected Question() {
     }
 

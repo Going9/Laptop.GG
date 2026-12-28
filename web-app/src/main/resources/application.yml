@@ -49,6 +49,9 @@ spring:
       mode: never
 
 server:
+  servlet:
+    session:
+      tracking-modes: cookie
   shutdown: graceful
   request:
     header:

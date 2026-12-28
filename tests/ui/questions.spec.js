@@ -4,7 +4,8 @@ const path = require('node:path');
 
 test.use({ trace: 'off' });
 
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context }, info) => {
+  await context.setExtraHTTPHeaders({ 'X-Forwarded-For': info.project.name.startsWith('webkit') ? '127.0.0.42' : '127.0.0.41' });
   await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
 });
 
@@ -122,9 +123,10 @@ test('questions: home saved flow, submit locking, confirmations and six review s
   await manage.screenshot({ path: shot('admin-list'), fullPage: true });
 
   await page.goto(thread);
-  await expect(page.locator('.reply-picks a')).toHaveCount(2);
-  await expect(page.locator('.reply-picks a').nth(0)).toHaveAttribute('href', '/laptops/5');
-  await expect(page.locator('.reply-picks a').nth(1)).toHaveAttribute('href', '/laptops/4');
+  await expect(page.locator('.buys .buy a:not(.button-primary)')).toHaveCount(2);
+  await expect(page.locator('.buys .buy a:not(.button-primary)').nth(0)).toHaveAttribute('href', '/laptops/5');
+  await expect(page.locator('.buys .buy a:not(.button-primary)').nth(1)).toHaveAttribute('href', '/laptops/4');
+  await expect(page.locator('.buys .buy a:not(.button-primary)').nth(0)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.locator('.reply-curator .thread-text')).toHaveText('문서 작업에 맞는 제품이에요.');
   await layout(page);
   const summary = page.locator('.thread-del summary');
@@ -143,7 +145,7 @@ test('questions: home saved flow, submit locking, confirmations and six review s
   await page.keyboard.press('Enter');
   await expect(page.locator('details.thread-del')).toHaveJSProperty('open', false);
   await page.goto('/questions');
-  await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
+  await expect(page.locator('.board-list').getByRole('link', { name: new RegExp(title) })).toBeVisible();
   await expect(page.locator('.site-nav a')).toHaveCount(3);
   const boxes = await page.locator('.site-nav a').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().y));
   expect(new Set(boxes).size).toBe(1);

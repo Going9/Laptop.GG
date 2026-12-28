@@ -80,7 +80,7 @@
                 <thead><tr><th scope="col">슬롯</th><th scope="col">노출</th><th scope="col">구매 클릭</th><th scope="col">전환율</th></tr></thead>
                 <tbody>
                 <tr th:each="item : ${report.slotConversion}">
-                    <td data-label="슬롯" th:text="${item.slot == '' ? '기타' : item.slot}">A</td>
+                    <td data-label="슬롯" th:text="${item.slot == '' ? '기타' : (item.slot == 'question' ? '문의 답글' : item.slot)}">A</td>
                     <td data-label="노출" class="money-cell" th:text="${item.resultShown}">0</td>
                     <td data-label="구매 클릭" class="money-cell" th:text="${item.buyClicks}">0</td>
                     <td data-label="전환율" class="money-cell" th:text="${item.buyClickRate == null ? '표본 부족' : #numbers.formatDecimal(item.buyClickRate * 100, 1, 1) + '%'}">표본 부족</td>

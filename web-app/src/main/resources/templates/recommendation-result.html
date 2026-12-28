@@ -96,6 +96,7 @@
                        th:attr="data-track-laptop-id=${result.a != null ? result.a.id : null},data-track-purpose=${result.trackingPurpose},data-track-budget=${result.trackingBudgetWon},data-track-carry=${result.trackingCarry},data-track-os=${result.trackingOs}">영상 편집을 빼면 더 저렴한 제품, 0원까지 내려가요.</a>
                 </p>
 
+                <th:block th:replace="~{fragments/questions :: curate(${result.b != null ? {result.a, result.b} : {result.a}}, false)}"></th:block>
                 <div class="after result-share">
                     <button type="button" class="button button-small" data-share-result hidden>
                         <th:block th:replace="~{fragments/layout :: iconShare}"></th:block>
@@ -154,6 +155,7 @@
                         </li>
                     </ul>
                 </div>
+                <th:block th:replace="~{fragments/questions :: curate(${ {} }, false)}"></th:block>
                 <div class="empty-footer">
                     <p><a class="button" href="/laptops">노트북 도감 보기</a></p>
                     <div class="result-share">

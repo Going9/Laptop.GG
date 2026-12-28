@@ -10,7 +10,11 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 public class QuestionService {
@@ -68,11 +72,40 @@ public class QuestionService {
 
     // Repository calls own short transactions; expensive password work stays outside them.
     public long create(String title, String content, String password) {
+        return create(title, content, password, null, null);
+    }
+
+    public long create(String title, String content, String password, String laptopIds, String resultQuery) {
         String normalizedTitle = text(title, "제목", 80);
-        String normalizedContent = text(content, "본문", 2000);
+        boolean attached = laptopIds != null || resultQuery != null;
+        String normalizedContent = attached && (content == null || (content.isBlank() && content.length() <= 2000))
+                ? "" : text(content, "본문", 2000);
         password(password);
         String hash = hasher.hash(password);
-        return questions.save(new Question(normalizedTitle, normalizedContent, hash, clock.instant())).getId();
+        Question question = new Question(normalizedTitle, normalizedContent, hash, clock.instant());
+        question.attach(laptopIds, resultQuery);
+        return questions.save(question).getId();
+    }
+
+    public List<Summary> recent(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        String marks = ids.stream().map(id -> "?").collect(Collectors.joining(","));
+        Map<Long, Summary> found = new HashMap<>();
+        jdbc.sql("""
+                select q.id, q.title, q.created_at,
+                    case when sum(case when r.curator = true then 1 else 0 end) > 0 then true else false end as answered
+                from question q left join question_reply r on r.question_id = q.id
+                where q.id in (%s)
+                group by q.id, q.title, q.created_at
+                """.formatted(marks))
+                .params(ids)
+                .query((rs, n) -> new Summary(rs.getLong("id"), rs.getString("title"),
+                        rs.getTimestamp("created_at").toInstant(), 0, rs.getBoolean("answered")))
+                .list()
+                .forEach(row -> found.put(row.id(), row));
+        return ids.stream().map(found::get).filter(Objects::nonNull).limit(2).toList();
     }
 
     public void reply(long id, String content, String password) {

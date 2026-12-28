@@ -226,3 +226,12 @@ GPU 등급: 0 기본 내장(Intel Graphics, Intel Arc Graphics, Iris Xe, 세부 
 ### 문의
 
 문의 작성·글쓴이 답글·삭제는 합산 방문자별 10분 10회와 전역 1분 30회를 적용하며 AI 제한과 상태를 공유하지 않는다. 해시 계산·비교는 저장소 트랜잭션 밖에서 수행하고 접속 주소는 저장하지 않는다. V25는 문의와 답글 테이블 및 삭제 연쇄 외래 키를 추가한다.
+
+## 문의의 추천 맥락과 구매 연결
+
+- `GET /questions/new`는 noindex다. 공개 제품 최대 2개를 요청 순서로 정규화하고 `NeedsQueryService`가 유효하게 해석한 조건만 붙인다. 둘 다 없으면 문의 목록으로 보낸다. 기존 POST에서도 붙임을 다시 검증한다.
+- V26은 question의 nullable `laptop_ids varchar(64)`, `result_query varchar(2000)`만 추가한다. 예전 글은 NULL을 유지한다. 유효한 붙임이 있을 때만 빈 본문을 허용하며 비밀번호·횟수 제한은 기존과 같다.
+- 저장한 조건은 결과 URL의 정규 표현이며 결과 재현 링크에 그대로 쓴다. 현재 공개 상태를 다시 확인해 비공개 제품을 숨긴다. 추천 엔진과 순위는 바꾸지 않는다.
+- 큐레이터 답글의 구매 링크는 비교 화면과 동일한 `advice.eligible` 판정과 nofollow sponsored noopener를 사용한다. BUY_CLICK slot `question`은 수요 집계에서 문의 답글로 표시한다.
+- `my_questions` 쿠키는 숫자 ID 5개를 최신 순으로 저장한다(구분자 `-`). HttpOnly, HTTPS Secure, SameSite=Lax, Path=/, 30일이며 삭제 성공 때 ID를 제거한다. 소유권 인증에는 쓰지 않고, 비밀번호 확인을 유지한다. 쿠키가 없으면 최근 문의 DB 조회를 하지 않는다. 해당 응답은 private, no-cache다.
+- 자연어 원문은 서버에 자동 저장하지 않는다. 문의 쓰기에서 sessionStorage `laptopgg.needs-text`를 빈 본문에만 채우고 게시 성공 후 삭제한다. 저장소 접근 실패는 작성을 막지 않는다.
