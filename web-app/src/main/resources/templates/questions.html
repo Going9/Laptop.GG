@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('직접 문의 | LaptopGG')}"></head>
+<body class="stage home-page">
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content">
+<section class="stage-band board-stage"><div class="stage-in"><h1>전문 큐레이터에게 직접 물어보세요</h1>
+<form class="composer board-form" method="post" th:action="@{/questions}">
+<input class="board-title" type="text" name="title" aria-label="제목" placeholder="제목" maxlength="80" required th:value="${title}">
+<textarea name="content" aria-label="본문" maxlength="2000" required th:text="${content}" placeholder="예) 대학 신입생이에요. 매일 들고 다니고 예산은 100만 원이에요. 어떤 노트북이 좋을까요?"></textarea>
+<div class="composer-bar"><input class="board-pass" name="passWord" type="password" aria-label="비밀번호" placeholder="비밀번호" minlength="4" maxlength="72" autocomplete="new-password" required>
+<button class="button button-primary" type="submit">문의 남기기</button></div></form>
+<p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+<p class="board-public">글과 답글은 누구나 볼 수 있어요.</p></div></section>
+<div th:replace="~{fragments/questions :: listing(false)}"></div>
+</main><footer th:replace="~{fragments/layout :: siteFooter}"></footer></body></html>
+

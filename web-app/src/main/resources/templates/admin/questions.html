@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('문의 관리 | LaptopGG')}"></head><body>
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content"><nav th:replace="~{fragments/layout :: adminNav}"></nav>
+<h1 class="board">문의</h1><div th:replace="~{fragments/questions :: listing(true)}"></div>
+</main><footer th:replace="~{fragments/layout :: siteFooter}"></footer></body></html>
+

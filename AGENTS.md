@@ -3,7 +3,7 @@
 ## 실제 구성과 공통 UI
 
 Java 21, Spring Boot 4.2.1, Gradle 9.9.4, Thymeleaf, 일반 CSS/JavaScript.
-React나 UI 라이브러리로 전환하지 않는다. 모듈은 `recommendation-engine`(Spring·DB에 의존하지 않는 순수 Java 추천 엔진)과 `web-app` 두 개다. `web-app` 패키지는 `catalog`, `pricing`, `advice`, `ai`, `insight`, `comment`, `web`, `config`, `recommendation`이며 의존 방향은 `web → advice/ai/insight/comment → pricing/catalog → recommendation-engine`이다.
+React나 UI 라이브러리로 전환하지 않는다. 모듈은 `recommendation-engine`(Spring·DB에 의존하지 않는 순수 Java 추천 엔진)과 `web-app` 두 개다. `web-app` 패키지는 `catalog`, `pricing`, `advice`, `ai`, `insight`, `comment`, `question`, `web`, `config`, `recommendation`이며 의존 방향은 `web → advice/ai/insight/comment/question → pricing/catalog → recommendation-engine`이다.
 
 정적 파일은 `web-app/src/main/resources/static/`의 `styles.css`(공통 스타일), `fonts.css`(로컬 Pretendard), `ui.js`(이미지 대체·미리보기·공유·숨김 확인·이벤트 수집), `recommendation-form.js`(추천 입력 동작)다. 공통 head/header/footer/hidden fields/product image는 `templates/fragments/layout.html`, 도감 카드는 `templates/fragments/catalog.html`에 있다.
 
@@ -13,6 +13,8 @@ React나 UI 라이브러리로 전환하지 않는다. 모듈은 `recommendation
 - `recommendation-form.html`: 추천 조건 입력(`/recommends`), `recommendation-result.html`: 추천 결과(`/recommends/result`)
 - `compare.html`: 노트북 비교(`/compare`)
 - `catalog.html`: 노트북 도감(`/laptops`), `laptop-detail.html`: 상품 상세(`/laptops/{id}`)
+- `questions.html`: 직접 문의 목록·작성(`/questions`), `question-thread.html`: 문의 상세·글쓴이 답글·삭제
+- `admin/questions.html`: 문의 관리 목록, `admin/question-thread.html`: 큐레이터 답글·삭제
 - `instagram.html`: 인스타그램 모음(`/instagram`)
 - `admin/laptops.html`: 관리 목록, `admin/laptop-detail.html`: 관리 상세, `admin/laptop-edit.html`: 관리 등록·수정, `admin/display-color.html`: 화면 색 사양 관리
 - `error/application-error.html`: 오류 화면
