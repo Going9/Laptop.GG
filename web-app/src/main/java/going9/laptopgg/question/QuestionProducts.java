@@ -3,18 +3,34 @@ package going9.laptopgg.question;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
 import org.springframework.stereotype.Service;
-import java.net.URI;
-import java.util.*;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 @Service
 public class QuestionProducts {
-    private static final Pattern ADDRESS = Pattern.compile("https?://[^\\s<>]+|(?<![\\w/:.])/laptops/[^\\s<>]+");
+    private static final Pattern ADDRESS = Pattern.compile(
+            "(?:https://laptopgg\\.com|(?<![\\p{L}\\p{N}_/:.]))/laptops/([1-9][0-9]*)(?![0-9/])(?:[?#][^\\s<>]*)?");
+
     private final PublicCatalog catalog;
-    public QuestionProducts(PublicCatalog catalog) { this.catalog = catalog; }
-    public record Reply(long id, boolean curator, String content, java.time.Instant createdAt,
-                        List<PublicCatalogCard> products) {}
-    private record Parsed(String content, List<Long> ids) {}
+
+    public QuestionProducts(PublicCatalog catalog) {
+        this.catalog = catalog;
+    }
+
+    public record Reply(long id, boolean curator, String content, Instant createdAt, List<PublicCatalogCard> products) {
+    }
+
+    private record Parsed(String content, List<Long> ids) {
+    }
+
     public List<Reply> publicReplies(List<QuestionReply> replies) {
         Map<Long, Parsed> parsed = new LinkedHashMap<>();
         Set<Long> ids = new LinkedHashSet<>();
@@ -24,7 +40,11 @@ public class QuestionProducts {
             ids.addAll(value.ids());
         }
         Map<Long, PublicCatalogCard> cards = new HashMap<>();
-        if (!ids.isEmpty()) for (PublicCatalogCard card : catalog.publishedByIds(ids)) cards.put(card.id(), card);
+        if (!ids.isEmpty()) {
+            for (PublicCatalogCard card : catalog.publishedByIds(ids)) {
+                cards.put(card.id(), card);
+            }
+        }
         return replies.stream().map(reply -> {
             Parsed value = parsed.get(reply.getId());
             List<PublicCatalogCard> products = value.ids().stream().map(cards::get)
@@ -32,29 +52,20 @@ public class QuestionProducts {
             return new Reply(reply.getId(), reply.isCurator(), value.content(), reply.getCreatedAt(), products);
         }).toList();
     }
+
     private static Parsed parse(String content) {
         Set<Long> ids = new LinkedHashSet<>();
         var matcher = ADDRESS.matcher(content);
         StringBuilder body = new StringBuilder();
         while (matcher.find()) {
-            Long id = laptopId(matcher.group());
-            if (id == null) matcher.appendReplacement(body, java.util.regex.Matcher.quoteReplacement(matcher.group()));
-            else {
-                ids.add(id);
+            try {
+                ids.add(Long.valueOf(matcher.group(1)));
                 matcher.appendReplacement(body, "");
+            } catch (NumberFormatException ex) {
+                // IDs outside the database range remain plain text.
             }
         }
         matcher.appendTail(body);
         return new Parsed(body.toString().strip(), List.copyOf(ids));
     }
-    private static Long laptopId(String address) {
-        try {
-            URI uri = URI.create(address);
-            if (uri.isAbsolute() && (!"https".equals(uri.getScheme()) || !"laptopgg.com".equals(uri.getHost())
-                    || uri.getPort() != -1 || uri.getUserInfo() != null)) return null;
-            if (!uri.getPath().matches("/laptops/[1-9][0-9]*")) return null;
-            return Long.valueOf(uri.getPath().substring("/laptops/".length()));
-        } catch (IllegalArgumentException ex) { return null; }
-    }
 }
-

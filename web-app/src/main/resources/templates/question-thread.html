@@ -1,25 +1,51 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('직접 문의 | LaptopGG')}"></head>
-<body><header th:replace="~{fragments/layout :: siteHeader}"></header>
-<main id="main-content" class="gray"><div class="thread">
-<article th:replace="~{fragments/questions :: question}"></article>
-<article class="card" th:each="reply : ${replies}" th:classappend="${reply.curator ? 'reply-curator' : ''}">
-<div class="reply-who"><b th:text="${reply.curator ? '큐레이터' : '글쓴이'}"></b><time th:text="${#temporals.format(reply.createdAt.atZone(T(java.time.ZoneId).of('Asia/Seoul')), 'M월 d일')}"></time></div>
-<p class="thread-text" th:text="${reply.content}"></p>
-<div class="reply-picks" th:if="${!#lists.isEmpty(reply.products)}">
-<a th:each="product : ${reply.products}" th:href="@{/laptops/{id}(id=${product.id})}">
-<th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.displayName})}"></th:block>
-<span><b th:text="${product.displayName}"></b><strong th:if="${product.visiblePrice != null}" th:text="${#numbers.formatInteger(product.visiblePrice,1,'COMMA') + '원'}"></strong></span>
-</a></div></article>
-<p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-<section class="card"><form class="reply-form" method="post" th:action="@{/questions/{id}/replies(id=${question.id})}">
-<textarea name="content" aria-label="답글 본문" placeholder="글쓴이만 답글을 남길 수 있어요" maxlength="2000" required th:text="${content}"></textarea>
-<div class="row"><input type="password" name="passWord" aria-label="글 비밀번호" placeholder="글 비밀번호" minlength="4" maxlength="72" autocomplete="current-password" required>
-<button type="submit" class="button button-primary">답글 남기기</button></div></form></section>
-<details class="thread-del" th:attr="open=${deleteOpen == true ? 'open' : null}"><summary>글 지우기</summary>
-<form class="reply-form" method="post" th:action="@{/questions/{id}/delete(id=${question.id})}">
-<input name="passWord" type="password" aria-label="삭제할 글 비밀번호" placeholder="글 비밀번호" minlength="4" maxlength="72" autocomplete="current-password" required>
-<button type="submit" class="button button-small">글 지우기</button></form></details>
-</div></main><footer th:replace="~{fragments/layout :: siteFooter}"></footer></body></html>
-
+<body>
+<header th:replace="~{fragments/layout :: siteHeader}"></header>
+<main id="main-content" tabindex="-1" class="gray">
+    <div class="thread">
+        <article th:replace="~{fragments/questions :: question}"></article>
+        <article class="card" th:each="reply : ${replies}" th:classappend="${reply.curator ? 'reply-curator' : ''}">
+            <div class="reply-who">
+                <b th:text="${reply.curator ? '큐레이터' : '글쓴이'}"></b>
+                <time th:text="${#temporals.format(reply.createdAt.atZone(T(java.time.ZoneId).of('Asia/Seoul')), 'M월 d일')}"></time>
+            </div>
+            <p class="thread-text" th:text="${reply.content}"></p>
+            <div class="reply-picks" th:if="${!#lists.isEmpty(reply.products)}">
+                <a th:each="product : ${reply.products}" th:href="@{/laptops/{id}(id=${product.id})}">
+                    <th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.displayName})}"></th:block>
+                    <span>
+                        <b th:text="${product.displayName}"></b>
+                        <strong th:if="${product.visiblePrice != null}" th:text="${#numbers.formatInteger(product.visiblePrice, 1, 'COMMA') + '원'}"></strong>
+                    </span>
+                </a>
+            </div>
+        </article>
+        <p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <section class="card">
+            <form class="reply-form" method="post" th:action="@{/questions/{id}/replies(id=${question.id})}"
+                  data-submit-label="올리는 중이에요">
+                <textarea name="content" aria-label="답글 본문" placeholder="글쓴이만 답글을 남길 수 있어요"
+                          maxlength="2000" required th:text="${content}"></textarea>
+                <div class="row">
+                    <input type="password" name="passWord" aria-label="글 비밀번호" placeholder="글 비밀번호"
+                           minlength="4" maxlength="72" autocomplete="current-password" required>
+                    <button type="submit" class="button button-primary">답글 남기기</button>
+                </div>
+            </form>
+        </section>
+        <details class="thread-del" th:attr="open=${deleteOpen == true ? 'open' : null}">
+            <summary class="button button-small">글 지우기</summary>
+            <form class="reply-form" method="post" th:action="@{/questions/{id}/delete(id=${question.id})}"
+                  data-submit-label="지우는 중이에요">
+                <input name="passWord" type="password" aria-label="삭제할 글 비밀번호" placeholder="글 비밀번호"
+                       minlength="4" maxlength="72" autocomplete="current-password" required>
+                <button type="submit" class="button button-small">글 지우기</button>
+            </form>
+        </details>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+</body>
+</html>

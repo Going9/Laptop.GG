@@ -6,6 +6,7 @@ import going9.laptopgg.catalog.ResourceNotFoundException;
 import going9.laptopgg.config.PasswordHasher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -21,10 +22,19 @@ public class QuestionService {
 
     public QuestionService(QuestionRepository questions, QuestionReplyRepository replies,
                            PasswordHasher hasher, JdbcClient jdbc, Clock clock) {
-        this.questions = questions; this.replies = replies; this.hasher = hasher; this.jdbc = jdbc; this.clock = clock;
+        this.questions = questions;
+        this.replies = replies;
+        this.hasher = hasher;
+        this.jdbc = jdbc;
+        this.clock = clock;
     }
-    public record Summary(long id, String title, Instant createdAt, long replyCount, boolean answered) {}
-    public record Listing(List<Summary> rows, int page, int pages) {}
+
+    public record Summary(long id, String title, Instant createdAt, long replyCount, boolean answered) {
+    }
+
+    public record Listing(List<Summary> rows, int page, int pages) {
+    }
+
     public Listing list(int requestedPage, boolean admin) {
         long count = questions.count();
         int pages = Math.max(1, (int) ((count + 19) / 20));
@@ -47,46 +57,74 @@ public class QuestionService {
                 .list();
         return new Listing(rows, page, pages);
     }
+
     public Question get(long id) {
         return questions.findById(id).orElseThrow(() -> new ResourceNotFoundException("Question", id));
     }
-    public List<QuestionReply> replies(long id) { return replies.findAllByQuestionIdOrderByIdAsc(id); }
+
+    public List<QuestionReply> replies(long id) {
+        return replies.findAllByQuestionIdOrderByIdAsc(id);
+    }
+
     // Repository calls own short transactions; expensive password work stays outside them.
     public long create(String title, String content, String password) {
-        text(title, 80); text(content, 2000); password(password);
+        String normalizedTitle = text(title, "제목", 80);
+        String normalizedContent = text(content, "본문", 2000);
+        password(password);
         String hash = hasher.hash(password);
-        return questions.save(new Question(title.trim(), content.trim(), hash, clock.instant())).getId();
+        return questions.save(new Question(normalizedTitle, normalizedContent, hash, clock.instant())).getId();
     }
+
     public void reply(long id, String content, String password) {
-        text(content, 2000);
+        String normalizedContent = text(content, "답글", 2000);
         Question question = authorized(id, password);
-        replies.save(new QuestionReply(question, false, content.trim(), clock.instant()));
+        replies.save(new QuestionReply(question, false, normalizedContent, clock.instant()));
     }
+
     public void curatorReply(long id, String content) {
-        text(content, 2000);
-        replies.save(new QuestionReply(get(id), true, content.trim(), clock.instant()));
+        String normalizedContent = text(content, "답글", 2000);
+        replies.save(new QuestionReply(get(id), true, normalizedContent, clock.instant()));
     }
-    public void delete(long id, String password) { questions.delete(authorized(id, password)); }
-    public void adminDelete(long id) { questions.delete(get(id)); }
+
+    public void delete(long id, String password) {
+        questions.delete(authorized(id, password));
+    }
+
+    public void adminDelete(long id) {
+        questions.delete(get(id));
+    }
+
     public void deleteReply(long id, long replyId) {
         replies.delete(replies.findByIdAndQuestionId(replyId, id)
                 .orElseThrow(() -> new ResourceNotFoundException("QuestionReply", replyId)));
     }
+
     private Question authorized(long id, String password) {
         password(password);
         Question question = get(id);
-        if (!hasher.matches(password, question.getPassWord()))
+        if (!hasher.matches(password, question.getPassWord())) {
             throw new AuthenticationFailedException("글 비밀번호가 맞지 않아요.");
+        }
         return question;
     }
-    private static void text(String value, int max) {
-        if (value == null || value.isBlank() || value.indexOf('\u0000') >= 0 || value.length() > max)
-            throw new InvalidCommandException("내용을 확인하고 " + max + "자 이내로 입력해 주세요.");
+
+    private static String text(String value, String label, int max) {
+        String normalized = value == null ? "" : value.replace("\r\n", "\n");
+        if (normalized.isBlank() || normalized.indexOf('\u0000') >= 0) {
+            throw new InvalidCommandException(label + "을 적어 주세요.");
+        }
+        if (normalized.length() > max) {
+            throw new InvalidCommandException(label + "은 " + (max == 80 ? "80" : "2,000") + "자까지 적을 수 있어요.");
+        }
+        return normalized.trim();
     }
+
     private static void password(String value) {
-        if (value == null || value.isBlank() || value.indexOf('\u0000') >= 0 || value.length() < 4
-                || value.getBytes(StandardCharsets.UTF_8).length > 72)
-            throw new InvalidCommandException("비밀번호는 4자 이상, UTF-8 72바이트 이하로 입력해 주세요.");
+        if (value == null || value.isBlank() || value.indexOf('\u0000') >= 0 || value.length() < 4) {
+            throw new InvalidCommandException("비밀번호는 4자 이상으로 적어 주세요.");
+        }
+        if (value.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new InvalidCommandException("비밀번호가 너무 길어요.");
+        }
     }
 }
-

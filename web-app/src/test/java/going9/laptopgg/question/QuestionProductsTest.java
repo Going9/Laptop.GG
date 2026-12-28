@@ -1,11 +1,20 @@
 package going9.laptopgg.question;
-import going9.laptopgg.catalog.*;
+
+import going9.laptopgg.catalog.PublicCatalog;
+import going9.laptopgg.catalog.PublicCatalogCard;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+
 import java.time.Instant;
-import java.util.*;
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import java.util.LinkedHashSet;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 class QuestionProductsTest {
     QuestionReply reply(long id, boolean curator, String content) {
@@ -13,8 +22,13 @@ class QuestionProductsTest {
         ReflectionTestUtils.setField(result, "id", id);
         return result;
     }
-    PublicCatalogCard card(long id) { return new PublicCatalogCard(id, "노트북 " + id, null, 1000000, null, 16, 512, Instant.EPOCH); }
-    @Test void extractsOnlyCuratorLocalLinksPreservingOrderWithOnePublicBatch() {
+
+    PublicCatalogCard card(long id) {
+        return new PublicCatalogCard(id, "노트북 " + id, null, 1000000, null, 16, 512, Instant.EPOCH);
+    }
+
+    @Test
+    void extractsOnlyCuratorLocalLinksPreservingOrderWithOnePublicBatch() {
         PublicCatalog catalog = mock(PublicCatalog.class);
         when(catalog.publishedByIds(any())).thenReturn(List.of(card(6), card(4), card(3), card(2), card(5)));
         var result = new QuestionProducts(catalog).publicReplies(List.of(
@@ -30,5 +44,24 @@ class QuestionProductsTest {
         verify(catalog).publishedByIds(new LinkedHashSet<>(List.of(3L, 2L, 99L, 4L, 5L, 6L)));
         verifyNoMoreInteractions(catalog);
     }
-}
 
+    @Test
+    void keepsKoreanAndPunctuationSuffixesAndRejectsForeignOrEmbeddedPaths() {
+        PublicCatalog catalog = mock(PublicCatalog.class);
+        when(catalog.publishedByIds(any())).thenReturn(List.of(card(9032)));
+        String body = "https://laptopgg.com/laptops/9032로 추천해요, /laptops/9032.\n"
+                + "/laptops/9032?from=reply#pick /laptops/9032#pick\n"
+                + "https://elsewhere.test/laptops/9032 한글/laptops/9032 x/laptops/9032 "
+                + "//laptops/9032 :/laptops/9032 ./laptops/9032 /laptops/9032/extra "
+                + "/laptops/999999999999999999999999999";
+        var result = new QuestionProducts(catalog).publicReplies(List.of(reply(1, true, body))).getFirst();
+        assertThat(result.content()).startsWith("로 추천해요, .\n")
+                .contains("https://elsewhere.test/laptops/9032", "한글/laptops/9032", "x/laptops/9032",
+                        "//laptops/9032", ":/laptops/9032", "./laptops/9032", "/laptops/9032/extra",
+                        "/laptops/999999999999999999999999999")
+                .doesNotContain("?from=reply", "#pick");
+        assertThat(result.products()).extracting(PublicCatalogCard::id).containsExactly(9032L);
+        verify(catalog).publishedByIds(new LinkedHashSet<>(List.of(9032L)));
+        verifyNoMoreInteractions(catalog);
+    }
+}

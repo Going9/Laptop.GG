@@ -1,18 +1,39 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('문의 관리 | LaptopGG')}"></head><body>
+<head th:replace="~{fragments/layout :: head('문의 관리 | LaptopGG')}"></head>
+<body class="page-admin">
 <header th:replace="~{fragments/layout :: siteHeader}"></header>
-<main id="main-content" class="gray"><nav th:replace="~{fragments/layout :: adminNav}"></nav><div class="thread">
-<article th:replace="~{fragments/questions :: question}"></article>
-<article class="card" th:each="reply : ${replies}" th:classappend="${reply.curator ? 'reply-curator' : ''}">
-<div class="reply-who"><b th:text="${reply.curator ? '큐레이터' : '글쓴이'}"></b><time th:text="${#temporals.format(reply.createdAt.atZone(T(java.time.ZoneId).of('Asia/Seoul')), 'M월 d일')}"></time></div>
-<p class="thread-text" th:text="${reply.content}"></p>
-<form method="post" th:action="@{/admin/questions/{id}/replies/{replyId}/delete(id=${question.id},replyId=${reply.id})}"><button class="button button-small" type="submit">답글 지우기</button></form>
-</article>
-<p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-<section class="card"><form class="reply-form" method="post" th:action="@{/admin/questions/{id}/replies(id=${question.id})}">
-<textarea name="content" aria-label="큐레이터 답글" placeholder="노트북 상세 화면 주소를 붙여 넣으면 제품 카드로 보여요." maxlength="2000" required th:text="${content}"></textarea>
-<button class="button button-primary" type="submit">답글 남기기</button></form></section>
-<form class="thread-del" method="post" th:action="@{/admin/questions/{id}/delete(id=${question.id})}"><button class="button button-small" type="submit">글 지우기</button></form>
-</div></main><footer th:replace="~{fragments/layout :: siteFooter}"></footer></body></html>
-
+<main id="main-content" tabindex="-1" class="page-shell admin-shell">
+    <div th:replace="~{fragments/layout :: adminNav}"></div>
+    <div class="admin-thread">
+        <article th:replace="~{fragments/questions :: question}"></article>
+        <article class="card" th:each="reply : ${replies}" th:classappend="${reply.curator ? 'reply-curator' : ''}">
+            <div class="reply-who">
+                <b th:text="${reply.curator ? '큐레이터' : '글쓴이'}"></b>
+                <time th:text="${#temporals.format(reply.createdAt.atZone(T(java.time.ZoneId).of('Asia/Seoul')), 'M월 d일')}"></time>
+            </div>
+            <p class="thread-text" th:text="${reply.content}"></p>
+            <form class="reply-delete" method="post"
+                  th:action="@{/admin/questions/{id}/replies/{replyId}/delete(id=${question.id}, replyId=${reply.id})}"
+                  data-confirm-question="이 답글을 지울까요?" data-submit-label="지우는 중이에요">
+                <button class="button button-small" type="submit">답글 지우기</button>
+            </form>
+        </article>
+        <p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <section class="card">
+            <form class="reply-form" method="post" th:action="@{/admin/questions/{id}/replies(id=${question.id})}"
+                  data-submit-label="올리는 중이에요">
+                <textarea name="content" aria-label="큐레이터 답글" placeholder="노트북 상세 화면 주소를 붙여 넣으면 제품 카드로 보여요."
+                          maxlength="2000" required th:text="${content}"></textarea>
+                <button class="button button-primary" type="submit">답글 남기기</button>
+            </form>
+        </section>
+        <form class="thread-del" method="post" th:action="@{/admin/questions/{id}/delete(id=${question.id})}"
+              data-confirm-question="이 글을 지울까요? 답글도 함께 지워져요." data-submit-label="지우는 중이에요">
+            <button class="button button-small" type="submit">글 지우기</button>
+        </form>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+</body>
+</html>

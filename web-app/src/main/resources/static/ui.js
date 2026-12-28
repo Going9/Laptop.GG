@@ -46,6 +46,24 @@ document.querySelectorAll('form[data-confirm-hide]').forEach((form) => {
     });
 });
 
+document.querySelectorAll('form[data-submit-label]').forEach((form) => {
+    const button = form.querySelector('button[type="submit"]');
+    const label = button.textContent;
+    form.addEventListener('submit', (event) => {
+        if (event.defaultPrevented || button.disabled
+                || (form.dataset.confirmQuestion && !window.confirm(form.dataset.confirmQuestion))) {
+            event.preventDefault();
+            return;
+        }
+        button.disabled = true;
+        button.textContent = form.dataset.submitLabel;
+    });
+    window.addEventListener('pageshow', () => {
+        button.disabled = false;
+        button.textContent = label;
+    });
+});
+
 const shareButton = document.querySelector('[data-share-result]');
 const shareStatus = document.querySelector('[data-share-status]');
 if (shareButton) {
