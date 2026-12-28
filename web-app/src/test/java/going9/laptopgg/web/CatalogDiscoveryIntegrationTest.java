@@ -3,6 +3,7 @@ package going9.laptopgg.web;
 import going9.laptopgg.catalog.CatalogInput;
 import going9.laptopgg.catalog.CatalogLaptop;
 import going9.laptopgg.catalog.CatalogService;
+import going9.laptopgg.recommendation.Manufacturer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -64,7 +65,8 @@ class CatalogDiscoveryIntegrationTest {
                         null,
                         null,
                         null,
-                        null));
+                        null,
+                        "SAMSUNG"));
                 ids.add(row.id());
             }
             catalog.disable(ids.get(ids.size() - 1));
@@ -287,7 +289,8 @@ class CatalogDiscoveryIntegrationTest {
                 null,
                 screen,
                 "Windows 11 Home",
-                null)).id();
+                null,
+                Manufacturer.fromProductName(name).map(Enum::name).orElse("SAMSUNG"))).id();
     }
 
     private List<String> categoryNames(String category) throws Exception {
@@ -313,7 +316,7 @@ class CatalogDiscoveryIntegrationTest {
     @Test
     void directoryOnlyIndexesPublishedProductsAndImagePatchNeverChangesPriceDateOrPublication() throws Exception {
         CatalogLaptop record = catalog.create(new CatalogInput(
-                "Discovery test", "https://link.coupang.com/a/discovery-test", 515000));
+                "LG Discovery test", "https://link.coupang.com/a/discovery-test", 515000));
         Map<String, Object> before = row(record.id());
         String base = "/api/admin/laptops/" + record.id() + "/image";
         String image = "https://thumbnail7.coupangcdn.com/test.jpg";
@@ -377,10 +380,12 @@ class CatalogDiscoveryIntegrationTest {
                         null,
                         null,
                         null,
-                        null)).id());
+                        null,
+                        "SAMSUNG")).id());
             }
             ids.add(catalog.create(new CatalogInput(
-                    "단일 노트북", "https://link.coupang.com/a/single-label", 700000)).id());
+                    "단일 노트북", "https://link.coupang.com/a/single-label", 700000,
+                    null, null, null, null, null, null, null, null, null, null, "SAMSUNG")).id());
             String html = mvc.perform(get("/laptops").param("q", "노트북"))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();

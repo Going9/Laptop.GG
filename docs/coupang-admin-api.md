@@ -28,6 +28,7 @@ POST 또는 PUT:
 ```json
 {
   "name": "제품명 및 모델번호",
+  "manufacturer": "SAMSUNG",
   "affiliateUrl": "https://link.coupang.com/a/EXAMPLE",
   "sourceProductUrl": "https://www.coupang.com/vp/products/123?itemId=456&vendorItemId=789",
   "price": 1190000,
@@ -43,6 +44,8 @@ POST 또는 PUT:
 ```
 
 필수: `name`, `affiliateUrl`, `price`(확인한 원화 가격, 양의 정수). 나머지는 선택 사항. 램·저장공간은 GB, 무게는 kg, 화면은 앱이 사용하는 정수 인치 분류다. 선택 항목 `imageUrl`에는 사용 권한이 확인된 HTTPS 이미지 주소(최대 255자)를 넣는다. 이미지 미입력 시 기본 이미지를 사용한다. PUT에서 빠진 선택 필드는 지워지므로 가격이나 링크만 갱신할 때는 PATCH를 쓴다.
+
+`manufacturer`는 선택 항목이다. 생략하면 `name`의 첫 낱말에서 제조사를 찾고(삼성·삼성전자·Samsung, LG·LG전자, HP, 델·DELL, 애플·Apple, 마이크로소프트·Microsoft, 레이저·Razer, MSI, 에이수스·ASUS, 레노버·Lenovo, 에이서·Acer, 기가바이트·Gigabyte, 대소문자 무시), 둘 다 확인할 수 없으면 400과 `제조사를 확인할 수 없어요.`를 돌려준다. 보낸 값이 이름에서 찾은 제조사와 다르면 400으로 거절한다. 이름을 바꾸면 제조사를 다시 정한다. 응답에는 `manufacturer` 값(예: `SAMSUNG`)이 포함된다. 기존 등록 프로그램처럼 `manufacturer`를 보내지 않아도 등록된다.
 
 **원본 주소와 제휴 주소는 다른 값이다.** `sourceProductUrl`에는 구매자가 본 동일 판매자·옵션의 쿠팡 원본 상품 주소를 넣는다. 원본 주소는 관리자에게만 보이며, 공개 구매 링크는 `affiliateUrl`을 사용한다. 모바일 상품 주소는 표준 주소로 통일하고 상품·옵션·판매자 옵션 ID 이외의 쿼리는 제거한다. 상품 번호만 있는 URL도 저장은 되지만 옵션 또는 판매처를 추측하지 않는다. 단축 주소·검색 주소는 원본으로 사용할 수 없다.
 

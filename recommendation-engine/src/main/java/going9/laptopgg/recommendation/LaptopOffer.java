@@ -27,6 +27,7 @@ public record LaptopOffer(
         Double batteryWh,
         String colorGamut,
         String resolution,
-        Integer refreshRateHz
+        Integer refreshRateHz,
+        Manufacturer manufacturer
 ) {
 }
