@@ -108,7 +108,8 @@ class LaptopControllerIntegrationTest {
                 null,
                 14,
                 "Windows 11 Home",
-                "https://www.coupang.com/vp/products/123?itemId=4&vendorItemId=5")).id();
+                "https://www.coupang.com/vp/products/123?itemId=4&vendorItemId=5",
+                "SAMSUNG")).id();
         catalog.updateOfferStatus(id, OfferStatus.SOLD_OUT, "내부 메모");
 
         String json = mvc.perform(get("/api/laptops").param("id", id.toString()))
@@ -137,7 +138,8 @@ class LaptopControllerIntegrationTest {
                 null,
                 14,
                 "Windows 11 Home",
-                "https://www.coupang.com/vp/products/201?itemId=4&vendorItemId=5")).id();
+                "https://www.coupang.com/vp/products/201?itemId=4&vendorItemId=5",
+                "SAMSUNG")).id();
         Long staleId = catalog.create(new CatalogInput(
                 "만료 상세 상품",
                 "https://link.coupang.com/a/detail-stale",
@@ -151,7 +153,8 @@ class LaptopControllerIntegrationTest {
                 null,
                 14,
                 "Windows 11 Home",
-                "https://www.coupang.com/vp/products/202?itemId=4&vendorItemId=5")).id();
+                "https://www.coupang.com/vp/products/202?itemId=4&vendorItemId=5",
+                "SAMSUNG")).id();
         try (var connection = dataSource.getConnection();
              var statement = connection.prepareStatement(
                      "update laptop set price_checked_at = ? where id = ?")) {
@@ -202,7 +205,8 @@ class LaptopControllerIntegrationTest {
                 null,
                 14,
                 "Windows 11 Home",
-                "https://www.coupang.com/vp/products/203?itemId=4&vendorItemId=5")).id();
+                "https://www.coupang.com/vp/products/203?itemId=4&vendorItemId=5",
+                "SAMSUNG")).id();
         catalog.updateOfferStatus(id, OfferStatus.HELD, "내부 메모");
         try (var connection = dataSource.getConnection();
              var statement = connection.prepareStatement(

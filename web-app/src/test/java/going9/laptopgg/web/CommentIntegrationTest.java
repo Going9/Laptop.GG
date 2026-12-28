@@ -40,7 +40,7 @@ class CommentIntegrationTest {
     @Test
     void commentPageEnforcesLimitsPasswordHashAndRedirectBehavior() throws Exception {
         CatalogLaptop laptop = catalog.create(new CatalogInput(
-                "댓글 노트북", "https://link.coupang.com/a/" + UUID.randomUUID(), 900_000));
+                "LG 댓글 노트북", "https://link.coupang.com/a/" + UUID.randomUUID(), 900_000));
         long id = laptop.id();
         String password = UUID.randomUUID().toString();
         String content255 = "가".repeat(255);

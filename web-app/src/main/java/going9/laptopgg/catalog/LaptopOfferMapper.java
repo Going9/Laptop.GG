@@ -41,6 +41,7 @@ public final class LaptopOfferMapper {
                 laptop.getBatteryCapacity(),
                 laptop.getColorGamut(),
                 laptop.getResolution(),
-                laptop.getRefreshRate());
+                laptop.getRefreshRate(),
+                laptop.getManufacturer());
     }
 }

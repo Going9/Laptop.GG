@@ -147,6 +147,6 @@ class CompareRatingsTest {
                 "https://link.coupang.com/a/test-" + id,
                 "https://www.coupang.com/vp/products/" + id + "?itemId=1&vendorItemId=2",
                 true, OfferStatus.AVAILABLE, cpuManufacturer, cpu, gpu, 0, os,
-                14, 300, ramGb, true, storageGb, 1, weightKg, batteryWh, "sRGB 100%", null, null);
+                14, 300, ramGb, true, storageGb, 1, weightKg, batteryWh, "sRGB 100%", null, null, null);
     }
 }

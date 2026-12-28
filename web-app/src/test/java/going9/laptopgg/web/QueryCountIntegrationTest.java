@@ -141,7 +141,8 @@ class QueryCountIntegrationTest {
                 null,
                 14,
                 "Windows 11 Home",
-                "https://www.coupang.com/vp/products/123?itemId=4&vendorItemId=5"));
+                "https://www.coupang.com/vp/products/123?itemId=4&vendorItemId=5",
+                "SAMSUNG"));
         created.add(laptop);
         return laptop.id();
     }

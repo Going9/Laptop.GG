@@ -1,5 +1,6 @@
 package going9.laptopgg.catalog;
 
+import going9.laptopgg.recommendation.Manufacturer;
 import going9.laptopgg.recommendation.OfferStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,6 +23,10 @@ public class Laptop {
 
     @Column(name = "name")
     private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "manufacturer", nullable = false, length = 32)
+    private Manufacturer manufacturer;
 
     @Column(name = "image_url")
     private String imageUrl;
@@ -159,6 +164,14 @@ public class Laptop {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public Manufacturer getManufacturer() {
+        return manufacturer;
+    }
+
+    public void setManufacturer(Manufacturer manufacturer) {
+        this.manufacturer = manufacturer;
     }
 
     public String getImageUrl() {

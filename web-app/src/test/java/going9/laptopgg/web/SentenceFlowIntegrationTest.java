@@ -419,7 +419,8 @@ class SentenceFlowIntegrationTest {
                 null,
                 14,
                 "Windows 11 Home",
-                "https://www.coupang.com/vp/products/777?itemId=4&vendorItemId=5"));
+                "https://www.coupang.com/vp/products/777?itemId=4&vendorItemId=5",
+                "SAMSUNG"));
         assertThat(laptop.id()).isPositive();
     }
 }

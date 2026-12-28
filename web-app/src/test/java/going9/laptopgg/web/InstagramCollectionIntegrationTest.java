@@ -31,7 +31,7 @@ class InstagramCollectionIntegrationTest {
     @Test
     void realPageReflectsOrderedActiveProductsAndAuthenticatedEditorialChangesOnly() throws Exception {
         Long id = catalog.create(new CatalogInput(
-                "현재 상품", "https://link.coupang.com/a/ig-ex", 515000)).id();
+                "LG 현재 상품", "https://link.coupang.com/a/ig-ex", 515000)).id();
         String api = "/api/admin/laptops/collections/instagram/design-test";
         var admin = user("editor").roles("ADMIN");
         String payload = "{\"title\":\"게시글 제목\",\"postedOn\":\"2026-12-22\","
@@ -63,7 +63,7 @@ class InstagramCollectionIntegrationTest {
     @Test
     void instagramInputRejectsNulAndControlCharacters() throws Exception {
         Long id = catalog.create(new CatalogInput(
-                "제어 문자 상품", "https://link.coupang.com/a/ig-control", 515000)).id();
+                "LG 제어 문자 상품", "https://link.coupang.com/a/ig-control", 515000)).id();
         String api = "/api/admin/laptops/collections/instagram/control-test";
         var admin = user("editor").roles("ADMIN");
         mvc.perform(put(api).contentType("application/json").content(

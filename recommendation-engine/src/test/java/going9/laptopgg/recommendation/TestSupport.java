@@ -89,7 +89,8 @@ final class TestSupport {
                         c[21].isEmpty() ? null : Double.valueOf(c[21]),
                         emptyToNull(c[22]),
                         null,
-                        null));
+                        null,
+                        Manufacturer.fromProductName(c[1]).orElse(null)));
             }
             return List.copyOf(offers);
         } catch (Exception e) {
@@ -166,7 +167,8 @@ final class TestSupport {
             return new LaptopOffer(id, name, modelFamily, priceWon, priceCheckedAt,
                     affiliateUrl, sourceProductUrl, active, offerStatus, cpuManufacturer, cpu, gpu,
                     tgpWatt, os, screenInch, brightnessNit, ramGb, ramUpgradeable, storageGb,
-                    storageSlots, weightKg, batteryWh, colorGamut, resolution, refreshRateHz);
+                    storageSlots, weightKg, batteryWh, colorGamut, resolution, refreshRateHz,
+                    Manufacturer.fromProductName(name).orElse(null));
         }
     }
 }

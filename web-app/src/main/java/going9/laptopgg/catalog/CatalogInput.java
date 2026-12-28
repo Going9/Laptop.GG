@@ -3,6 +3,7 @@ package going9.laptopgg.catalog;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
+import going9.laptopgg.recommendation.Manufacturer;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -24,14 +25,22 @@ public record CatalogInput(
         String recommendationReason,
         Integer screenSize,
         String os,
-        String sourceProductUrl
+        String sourceProductUrl,
+        String manufacturer
 ) {
     private static final Pattern PRODUCT_ID = Pattern.compile("[1-9][0-9]{0,18}");
     private static final Pattern WWW_PRODUCT_PATH = Pattern.compile("/vp/products/([1-9][0-9]{0,18})/?");
     private static final Pattern MOBILE_PRODUCT_PATH = Pattern.compile("/vm/products/([1-9][0-9]{0,18})/?");
 
     public CatalogInput(String name, String affiliateUrl, int price) {
-        this(name, affiliateUrl, price, null, null, null, null, null, null, null, null, null, null);
+        this(name, affiliateUrl, price, null, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    public CatalogInput(String name, String affiliateUrl, int price, String imageUrl, String cpu,
+                        Integer ramSize, Integer storageCapacity, Double weight, String graphicsType,
+                        String recommendationReason, Integer screenSize, String os, String sourceProductUrl) {
+        this(name, affiliateUrl, price, imageUrl, cpu, ramSize, storageCapacity, weight, graphicsType,
+                recommendationReason, screenSize, os, sourceProductUrl, null);
     }
 
     public CatalogInput validated() {
@@ -43,6 +52,7 @@ public record CatalogInput(
         InputText.requireNoControl(recommendationReason, "추천 이유");
         InputText.requireNoControl(os, "운영체제");
         InputText.requireNoControl(sourceProductUrl, "원본 상품 주소");
+        InputText.requireNoControl(manufacturer, "제조사");
         String cleanedName = name == null ? "" : name.trim();
         String cleanedAffiliateUrl = affiliateUrl == null ? "" : affiliateUrl.trim();
         CatalogInput cleaned = new CatalogInput(
@@ -58,7 +68,8 @@ public record CatalogInput(
                 clean(recommendationReason),
                 screenSize,
                 clean(os),
-                canonicalSourceProductUrl(sourceProductUrl));
+                canonicalSourceProductUrl(sourceProductUrl),
+                clean(manufacturer));
 
         require(cleaned.name.length() >= 1 && cleaned.name.length() <= 255,
                 "제품명은 1~255자로 입력해 주세요.");
@@ -88,7 +99,32 @@ public record CatalogInput(
                 "사양은 항목별 255자 이하로 입력해 주세요.");
         require(cleaned.recommendationReason == null || cleaned.recommendationReason.length() <= 1000,
                 "추천 이유는 1000자 이하로 입력해 주세요.");
-        return cleaned;
+        Manufacturer derived = Manufacturer.fromProductName(cleaned.name).orElse(null);
+        Manufacturer supplied = null;
+        if (cleaned.manufacturer != null) {
+            supplied = Manufacturer.fromText(cleaned.manufacturer).orElse(null);
+            require(supplied != null, "제조사를 확인할 수 없어요.");
+        }
+        if (supplied != null && derived != null && supplied != derived) {
+            throw new IllegalArgumentException("제품명의 제조사와 입력한 제조사가 일치하지 않아요.");
+        }
+        Manufacturer resolved = supplied != null ? supplied : derived;
+        require(resolved != null, "제조사를 확인할 수 없어요.");
+        return new CatalogInput(
+                cleaned.name,
+                cleaned.affiliateUrl,
+                cleaned.price,
+                cleaned.imageUrl,
+                cleaned.cpu,
+                cleaned.ramSize,
+                cleaned.storageCapacity,
+                cleaned.weight,
+                cleaned.graphicsType,
+                cleaned.recommendationReason,
+                cleaned.screenSize,
+                cleaned.os,
+                cleaned.sourceProductUrl,
+                resolved.name());
     }
 
     public static String validatedCatalogImage(String value) {

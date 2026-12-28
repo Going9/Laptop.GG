@@ -96,8 +96,8 @@ class InsightAdminApiIntegrationTest {
                 .andExpect(jsonPath("$.emptyConditions[0].count").value(9));
 
         jdbc.sql("""
-                insert into laptop (name, image_url, price_checked_at, affiliate_active, offer_status)
-                values ('Insight fixture', '/fixture.svg', current_timestamp, false, 'AVAILABLE')
+                insert into laptop (name, manufacturer, image_url, price_checked_at, affiliate_active, offer_status)
+                values ('Insight fixture', 'SAMSUNG', '/fixture.svg', current_timestamp, false, 'AVAILABLE')
                 """).update();
         long laptopId = jdbc.sql("select id from laptop where name = 'Insight fixture'")
                 .query((rs, rowNum) -> rs.getLong(1))
