@@ -126,7 +126,7 @@ public class RecommendationPageController {
         int total = budgetPresent ? 1 : 2;
         String progress = total >= 2 ? "1 / 2" : null;
         return new RecommendationCardPageModel(
-                "CATEGORY", "주로 무엇을 하세요?", "category", progress, 1, total, choices, false);
+                "CATEGORY", "주로 무엇을 하세요?", "category", progress, 1, total, choices, false, null);
     }
 
     private RecommendationCardPageModel budgetCard(RecommendationNeeds needs) {
@@ -135,9 +135,10 @@ public class RecommendationPageController {
             String label = (preset / 10_000) + "만원";
             choices.add(new RecommendationCardPageModel.Choice(label, List.of(String.valueOf(preset))));
         }
+        NeedsTemplateCatalog.Category selected = templateCatalog.category(needs.category());
         return new RecommendationCardPageModel(
                 "BUDGET", "예산은 얼마까지 괜찮으세요?", "budget", null, 1, 1,
-                List.copyOf(choices), true);
+                List.copyOf(choices), true, selected == null ? null : selected.name());
     }
 
     @GetMapping("/recommends/result")

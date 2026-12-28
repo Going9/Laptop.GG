@@ -42,6 +42,67 @@ test('home: category entries replace example buttons and show start prices', asy
   expect(errors).toEqual([]);
 });
 
+test('home: narrow category cards keep the longest label on one line', async ({ page }, info) => {
+  if (info.project.use.viewport.width !== 360) return;
+  for (const width of [360, 380]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const metrics = await page.evaluate(() => {
+      const card = [...document.querySelectorAll('.cat')].find(node => node.textContent.includes('이동 많은 직장인'));
+      const strong = card.querySelector('strong');
+      const rect = card.getBoundingClientRect();
+      const textRect = strong.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(strong).lineHeight) || parseFloat(getComputedStyle(strong).fontSize) * 1.3;
+      return { height: rect.height, textHeight: textRect.height, lineHeight, fontSize: getComputedStyle(strong).fontSize };
+    });
+    expect(metrics.textHeight, `width ${width}`).toBeLessThan(metrics.lineHeight * 1.35);
+    expect(metrics.fontSize).toBe('14px');
+  }
+});
+
+test('question card: budget card shows the chosen category badge', async ({ page }) => {
+  await page.goto('/recommends/ask?category=DEVELOPER');
+  await expect(page.locator('.card-category')).toHaveText('개발');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('예산은 얼마까지 괜찮으세요?');
+});
+
+test('result: desktop header spans full width and two cards are 550px wide', async ({ page }, info) => {
+  if (info.project.use.viewport.width !== 1440) return;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/recommends/result?category=OFFICE&budget=1500000');
+  await expect(page.locator('.picks .pick')).toHaveCount(2);
+  const metrics = await page.evaluate(() => {
+    const result = document.querySelector('.result-in').getBoundingClientRect();
+    const top = document.querySelector('.result-top').getBoundingClientRect();
+    const cards = [...document.querySelectorAll('.picks .pick')].map(card => card.getBoundingClientRect().width);
+    return { resultWidth: result.width, topLeft: top.left, topWidth: top.width, cards };
+  });
+  expect(Math.abs(metrics.topWidth - metrics.resultWidth)).toBeLessThanOrEqual(1);
+  expect(metrics.topLeft).toBeGreaterThanOrEqual(79);
+  expect(metrics.cards).toHaveLength(2);
+  for (const width of metrics.cards) expect(Math.abs(width - 550)).toBeLessThanOrEqual(1);
+
+  await page.goto('/recommends/result?category=OFFICE&budget=100000');
+  const emptyTop = await page.evaluate(() => {
+    const result = document.querySelector('.result-in').getBoundingClientRect();
+    return { resultWidth: result.width, topWidth: document.querySelector('.result-top').getBoundingClientRect().width };
+  });
+  expect(Math.abs(emptyTop.topWidth - emptyTop.resultWidth)).toBeLessThanOrEqual(1);
+});
+
+test('result: mobile top padding is 24px and base count has no inner space', async ({ page }, info) => {
+  if (info.project.use.viewport.width !== 360) return;
+  await page.goto('/recommends/result?category=OFFICE&budget=1500000');
+  const metrics = await page.evaluate(() => ({
+    paddingTop: getComputedStyle(document.querySelector('.result')).paddingTop,
+    innerMarginTop: getComputedStyle(document.querySelector('.result-in')).marginTop,
+    summary: document.querySelector('details.base summary').textContent.trim(),
+  }));
+  expect(metrics.paddingTop).toBe('24px');
+  expect(metrics.innerMarginTop).toBe('0px');
+  expect(metrics.summary).toMatch(/^기본 조건 \d+개$/);
+});
+
 test('flow: home category to budget question card to result', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/');

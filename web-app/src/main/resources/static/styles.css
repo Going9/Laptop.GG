@@ -1299,7 +1299,7 @@ legend { padding: 0; }
 .sr-only-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .sm { margin-top: 0; }
 .sm label { min-height: 40px; padding: 0 13px; font-size: 14px; }
-.two { display: grid; grid-template-columns: 200px 1fr; gap: 20px; margin-top: 20px; }
+.page-recommend-form .two { display: grid; grid-template-columns: 200px 1fr; gap: 20px; margin-top: 20px; }
 .bud { font-size: 15px; font-weight: 700; }
 .bud span { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; }
 .bud input { width: 120px; height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font: inherit; font-size: 17px; font-weight: 700; }
@@ -1322,7 +1322,7 @@ label + label .sel.on { background-color: var(--paper); border: 2px solid var(--
 @media (max-width: 640px) {
     .page-recommend-form .tpl { padding: 24px 16px; }
     .page-recommend-form .card { padding: 20px 16px; border-radius: 20px; }
-    .two { grid-template-columns: 1fr; gap: 18px; }
+    .page-recommend-form .two { grid-template-columns: 1fr; gap: 18px; }
     .th, .tr { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
     .th h2 { white-space: nowrap; }
     .tr > span { font-size: 15px; }
@@ -1330,3 +1330,14 @@ label + label .sel.on { background-color: var(--paper); border: 2px solid var(--
     .cats2 label { padding: 0 13px; }
     .th b { padding-left: 8px; }
 }
+
+/* Compact home category cards at very narrow widths */
+@media (max-width: 380px) {
+    .cat { padding: 10px; gap: 8px; }
+    .cat svg { box-sizing: border-box; width: 34px; height: 34px; padding: 10px; }
+    .cat strong { font-size: 14px; letter-spacing: -.03em; }
+    .cat small { font-size: 12px; }
+}
+
+/* Budget question card selected category */
+.card-category { display: inline-flex; align-items: center; min-height: 28px; margin-bottom: 12px; padding: 3px 10px; border-radius: 999px; background: var(--tag); color: var(--ink); font-size: 14px; font-weight: 800; letter-spacing: -.01em; }

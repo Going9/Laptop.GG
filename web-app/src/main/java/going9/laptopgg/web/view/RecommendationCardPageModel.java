@@ -10,7 +10,8 @@ public record RecommendationCardPageModel(
         int step,
         int total,
         List<Choice> choices,
-        boolean budgetInput
+        boolean budgetInput,
+        String categoryLabel
 ) {
     public record Choice(String label, List<String> values) {
     }

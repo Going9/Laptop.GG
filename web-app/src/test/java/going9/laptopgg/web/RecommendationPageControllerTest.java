@@ -63,6 +63,7 @@ class RecommendationPageControllerTest {
         ModelAndView budget = controller.showQuestionCard(askBudget);
         RecommendationCardPageModel card = (RecommendationCardPageModel) budget.getModel().get("card");
         assertThat(card.question()).isEqualTo("BUDGET");
+        assertThat(card.categoryLabel()).isEqualTo("이동 많은 직장인");
         assertThat(card.choices()).extracting(RecommendationCardPageModel.Choice::label)
                 .containsExactly("110만원", "140만원", "170만원", "210만원");
         assertThat(card.budgetInput()).isTrue();
