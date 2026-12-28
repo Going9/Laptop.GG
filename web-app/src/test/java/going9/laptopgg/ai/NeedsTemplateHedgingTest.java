@@ -3,8 +3,18 @@ package going9.laptopgg.ai;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import going9.laptopgg.advice.CategoryPriceService;
+import going9.laptopgg.advice.NeedsQueryService;
+import going9.laptopgg.catalog.PublicCatalog;
+import going9.laptopgg.insight.InsightRecorder;
+import going9.laptopgg.web.HomePageController;
+import going9.laptopgg.web.UnmatchedCookieService;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.view.RedirectView;
 
 import java.time.Duration;
 import java.util.List;
@@ -13,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class NeedsTemplateHedgingTest {
     private static final String STUDENT = "{\"category\":\"STUDENT\",\"also\":[],\"budget\":null,"
@@ -67,6 +78,37 @@ class NeedsTemplateHedgingTest {
                     .contains("hedged=true")
                     .doesNotContain(INPUT, "STUDENT", "OFFICE");
             assertThat(allLogs(logs)).doesNotContain(INPUT, "STUDENT", "OFFICE");
+        }
+    }
+
+    @Test
+    void visitorInterpretRequestIsHedgedWhenFirstAnswerIsSlow() {
+        AtomicInteger calls = new AtomicInteger();
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
+                calls.incrementAndGet() == 1
+                        ? AiTestSupport.FakeResponse.delayed(
+                                AiTestSupport.chatResponse(OFFICE).body(), Duration.ofMillis(2_600), Duration.ZERO)
+                        : AiTestSupport.chatResponse(STUDENT))) {
+            HomePageController controller = new HomePageController(
+                    mock(PublicCatalog.class),
+                    fixture.needs,
+                    mock(InsightRecorder.class),
+                    fixture.catalog,
+                    mock(CategoryPriceService.class),
+                    new NeedsQueryService(fixture.catalog),
+                    new UnmatchedCookieService());
+            long started = System.nanoTime();
+            ModelAndView mav = controller.interpret(
+                    INPUT, new MockHttpServletRequest(), new MockHttpServletResponse());
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+            String location = ((RedirectView) mav.getView()).getUrl();
+            assertThat(location).startsWith("/recommends/ask?")
+                    .contains("category=STUDENT")
+                    .doesNotContain("OFFICE");
+            assertThat(fixture.model.calls()).isEqualTo(2);
+            assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(1_800));
+            assertThat(elapsed).isLessThan(Duration.ofMillis(2_500));
         }
     }
 
