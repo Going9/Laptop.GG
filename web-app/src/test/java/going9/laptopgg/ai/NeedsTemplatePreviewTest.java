@@ -273,6 +273,76 @@ class NeedsTemplatePreviewTest {
         }
     }
 
+    @Test
+    void treatsTeraAndTeraByteUnitsAsTb() {
+        for (String quote : List.of("ssd 1테라 이상", "저장 공간 1테라바이트")) {
+            String text = quote + "이면 좋아요";
+            NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                    "STUDENT", List.of(), null,
+                    List.of(new NeedsTemplateDraft.ChangeDraft("storage", "1024", "MUST", quote)),
+                    List.of());
+            NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+            assertThat(response.dropped()).isEmpty();
+            assertThat(response.downgraded()).isEmpty();
+            assertThat(number(field(response, "storage").must())).isEqualTo(1024.0);
+            assertThat(field(response, "storage").want()).isNull();
+            assertThat(field(response, "storage").source()).isEqualTo("USER_MUST");
+        }
+    }
+
+    @Test
+    void floorsQuoteNumbersWhenValidatingScreenSize() {
+        String text = "화면은 13.3인치 이상 15.6인치 이하";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("screenMin", "13", "MUST", "13.3인치"),
+                        new NeedsTemplateDraft.ChangeDraft("screenMax", "15", "MUST", "15.6인치")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(number(field(response, "screenMin").must())).isEqualTo(13.0);
+        assertThat(field(response, "screenMin").want()).isNull();
+        assertThat(field(response, "screenMin").source()).isEqualTo("USER_MUST");
+        assertThat(number(field(response, "screenMax").must())).isEqualTo(15.0);
+        assertThat(field(response, "screenMax").want()).isNull();
+        assertThat(field(response, "screenMax").source()).isEqualTo("USER_MUST");
+    }
+
+    @Test
+    void keepsBothMustAndWantForSameFieldRegardlessOfOrder() {
+        String text = "16GB는 꼭, 32GB면 더 좋고";
+        NeedsTemplateDraft.ChangeDraft must = new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", "16GB는 꼭");
+        NeedsTemplateDraft.ChangeDraft want = new NeedsTemplateDraft.ChangeDraft("ram", "32", "WANT", "32GB면 더 좋고");
+        for (List<NeedsTemplateDraft.ChangeDraft> changes : List.of(List.of(want, must), List.of(must, want))) {
+            NeedsTemplateDraft draft = new NeedsTemplateDraft(null, List.of(), null, changes, List.of());
+            NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+            assertThat(response.dropped()).isEmpty();
+            assertThat(response.downgraded()).isEmpty();
+            assertThat(number(field(response, "ram").must())).isEqualTo(16.0);
+            assertThat(number(field(response, "ram").want())).isEqualTo(32.0);
+            assertThat(field(response, "ram").source()).isEqualTo("USER_MUST");
+        }
+    }
+
+    @Test
+    void schemaOmitsMaxItemsWhileServerStillCapsLists() {
+        String schema = CATALOG.schemaJson();
+        assertThat(MAPPER.readTree(schema).toString()).doesNotContain("maxItems");
+
+        String text = "대학생 게임 코딩 사진 영상 이동 하나 둘둘 셋셋 넷넷 다섯 여섯";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "STUDENT", List.of("OFFICE", "COMMUTER", "DEVELOPER", "HEAVY_GAME"), null,
+                List.of(), List.of("하나", "둘둘", "셋셋", "넷넷", "다섯", "여섯"));
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+        assertThat(response.template().also()).containsExactly("OFFICE", "COMMUTER", "DEVELOPER");
+        assertThat(response.template().unmatched()).hasSize(5);
+    }
+
     private static NeedsTemplatePreviewResponse preview(
             String text, NeedsTemplateDraft draft, String currentJson) {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> respond(request, draft, currentJson))) {

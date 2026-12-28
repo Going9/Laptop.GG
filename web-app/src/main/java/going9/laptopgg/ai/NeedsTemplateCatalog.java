@@ -86,7 +86,6 @@ public class NeedsTemplateCatalog {
         properties.put("category", nullableEnum("string", categoryIds));
         properties.put("also", Map.of(
                 "type", "array",
-                "maxItems", 3,
                 "items", Map.of("type", "string", "enum", categoryIds)));
         properties.put("budget", Map.of(
                 "type", List.of("object", "null"),
@@ -108,7 +107,6 @@ public class NeedsTemplateCatalog {
                         "required", List.of("field", "value", "level", "quote"))));
         properties.put("unmatched", Map.of(
                 "type", "array",
-                "maxItems", 5,
                 "items", Map.of("type", "string")));
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");

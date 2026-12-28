@@ -20,8 +20,9 @@ import java.util.regex.Pattern;
 
 final class NeedsTemplateValidator {
     private static final Pattern NUMBER_WITH_UNIT = Pattern.compile(
-            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(만원|만|인치|형|니트|[A-Za-z%]+)?",
+            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(테라바이트|테라|만원|만|인치|형|니트|[A-Za-z%]+)?",
             Pattern.CASE_INSENSITIVE);
+    private static final String SCREEN_UNIT = "형";
 
     private NeedsTemplateValidator() {
     }
@@ -151,7 +152,7 @@ final class NeedsTemplateValidator {
             dropped.add(new Dropped("budget", draft.value(), draft.quote(), quoteError));
             return null;
         }
-        if (!containsNumber(draft.quote(), draft.value().doubleValue())) {
+        if (!containsNumber(draft.quote(), draft.value().doubleValue(), false)) {
             downgraded.add(new Downgraded("budget", draft.value(), draft.quote(), "QUOTE_NUMBER_MISSING"));
         }
         return draft.value();
@@ -194,7 +195,7 @@ final class NeedsTemplateValidator {
                 continue;
             }
             if (field.quoteNumber() && value instanceof Number number
-                    && !containsNumber(change.quote(), number.doubleValue())) {
+                    && !containsNumber(change.quote(), number.doubleValue(), SCREEN_UNIT.equals(field.unit()))) {
                 downgraded.add(new Downgraded(field.key(), value, change.quote(), "QUOTE_NUMBER_MISSING"));
                 if ("MUST".equals(level)) {
                     level = "WANT";
@@ -257,15 +258,22 @@ final class NeedsTemplateValidator {
                 target.source = "MUST".equals(level) ? Source.USER_MUST.name() : Source.USER_WANT.name();
                 continue;
             }
+            ValidChange must = null;
+            ValidChange want = null;
             for (ValidChange change : fieldChanges) {
                 if ("MUST".equals(change.level())) {
-                    target.must = change.value();
-                    target.want = null;
-                    target.source = Source.USER_MUST.name();
+                    must = change;
                 } else {
-                    target.want = change.value();
-                    target.source = Source.USER_WANT.name();
+                    want = change;
                 }
+            }
+            if (must != null) {
+                target.must = must.value();
+                target.want = want == null ? null : want.value();
+                target.source = Source.USER_MUST.name();
+            } else {
+                target.want = want.value();
+                target.source = Source.USER_WANT.name();
             }
         }
     }
@@ -367,9 +375,10 @@ final class NeedsTemplateValidator {
         return builder.toString().toLowerCase(Locale.ROOT);
     }
 
-    private static boolean containsNumber(String quote, double value) {
+    private static boolean containsNumber(String quote, double value, boolean floorQuoteNumbers) {
         for (double number : numbers(quote)) {
-            if (Math.abs(number - value) <= 1e-9) {
+            double candidate = floorQuoteNumbers ? Math.floor(number) : number;
+            if (Math.abs(candidate - value) <= 1e-9) {
                 return true;
             }
         }
@@ -387,7 +396,7 @@ final class NeedsTemplateValidator {
                 continue;
             }
             String unit = matcher.group(2) == null ? "" : matcher.group(2).toLowerCase(Locale.ROOT);
-            if ("tb".equals(unit)) {
+            if ("tb".equals(unit) || "테라".equals(unit) || "테라바이트".equals(unit)) {
                 value *= 1024.0;
             } else if ("만원".equals(unit) || "만".equals(unit)) {
                 value *= 10_000.0;
