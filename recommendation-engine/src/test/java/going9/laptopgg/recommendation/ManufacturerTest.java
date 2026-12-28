@@ -151,6 +151,7 @@ class ManufacturerTest {
                 offer.colorGamut(),
                 offer.resolution(),
                 offer.refreshRateHz(),
-                manufacturer);
+                manufacturer,
+                offer.usbCPd());
     }
 }

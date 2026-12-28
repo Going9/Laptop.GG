@@ -954,10 +954,11 @@
         "WINDOWS_PREINSTALLED"
       ],
       "must": {
-        "cpuTier": 3,
+        "cpuTier": 2,
         "ram": 16
       },
       "want": {
+        "cpuTier": 3,
         "ram": 32,
         "storage": 1024,
         "asTier": 2

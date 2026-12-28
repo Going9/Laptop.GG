@@ -24,6 +24,9 @@ final class Evaluator {
     private static final double CHEAPER_SCORE_GAP = 14;
     private static final double OTHER_SCORE_GAP = 7;
     private static final double CHEAPER_SAVING_WEIGHT = 25;
+    private static final double SERVICE_SCORE_GAP = 10;
+    private static final int SERVICE_A_AS_GRADE = 3;
+    private static final int SERVICE_MAX_B_AS_GRADE = 2;
 
     private Evaluator() {
     }
@@ -102,7 +105,7 @@ final class Evaluator {
         if (!profile.assessment().specIssues().isEmpty()) {
             return Exclusion.SPEC_HELD;
         }
-        Exclusion required = Requirements.firstIssue(needs.required(), offer);
+        Exclusion required = Requirements.firstIssue(needs.required(), offer, profile);
         if (required != null) {
             return required;
         }
@@ -222,6 +225,12 @@ final class Evaluator {
         if (bCost <= aCost * CHEAPER_RATIO && bScore >= aScore - CHEAPER_SCORE_GAP) {
             return BenefitKind.CHEAPER;
         }
+        if ((needs.asWeight() == AsWeight.HIGH || needs.asWeight() == AsWeight.NORMAL)
+                && asGrade(a.offer()) != null && asGrade(a.offer()) == SERVICE_A_AS_GRADE
+                && asGrade(b.offer()) != null && asGrade(b.offer()) <= SERVICE_MAX_B_AS_GRADE
+                && Math.abs(aScore - bScore) <= SERVICE_SCORE_GAP) {
+            return BenefitKind.SERVICE;
+        }
         if (bScore < aScore - OTHER_SCORE_GAP) {
             return null;
         }
@@ -252,6 +261,10 @@ final class Evaluator {
             return BenefitKind.BETTER_DISPLAY;
         }
         return null;
+    }
+
+    private static Integer asGrade(LaptopOffer offer) {
+        return offer.manufacturer() == null ? null : offer.manufacturer().asGrade();
     }
 
     private static boolean anyGraphicsPurpose(BuyerNeeds needs) {

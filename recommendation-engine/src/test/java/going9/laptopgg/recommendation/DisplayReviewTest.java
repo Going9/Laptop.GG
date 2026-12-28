@@ -15,7 +15,7 @@ class DisplayReviewTest {
             Purpose primary, Set<Purpose> secondary, Carry carry, boolean license
     ) {
         return new BuyerNeeds(2_000_000, primary, secondary, carry, EnumSet.allOf(OsChoice.class),
-                license, Priority.BALANCED, false, Constraints.none(), Constraints.none());
+                license, Priority.BALANCED, false, Conditions.none(), Conditions.none());
     }
 
     @Test

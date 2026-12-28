@@ -5,8 +5,10 @@ import going9.laptopgg.ai.NeedsTemplateMerger;
 import going9.laptopgg.ai.NeedsTemplateResult;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PurchaseEligibility;
+import going9.laptopgg.recommendation.Condition;
 import going9.laptopgg.recommendation.EnginePolicy;
 import going9.laptopgg.recommendation.LaptopOffer;
+import going9.laptopgg.recommendation.Manufacturer;
 import going9.laptopgg.recommendation.RecommendationEngine;
 import org.springframework.stereotype.Service;
 
@@ -108,75 +110,70 @@ public class CategoryPriceService {
     }
 
     private boolean matchesBase(NeedsTemplateResult template, LaptopOffer offer) {
-        var assessment = engine.assess(offer);
-        Object carry = baseMust(template, "carry");
         Object osValue = baseMust(template, "os");
         if (osValue instanceof List<?> allowed && !acceptsOs(offer.os(), allowed)) {
             return false;
         }
-        Object cpu = baseMust(template, "cpuTier");
-        if (cpu instanceof Number number && (assessment.cpuTier() == null
-                || assessment.cpuTier() < (int) number.doubleValue())) {
-            return false;
-        }
-        Object gpu = baseMust(template, "gpuTier");
-        if (gpu instanceof Number number && (assessment.gpuTier() == null
-                || assessment.gpuTier() < (int) number.doubleValue())) {
-            return false;
-        }
-        Object ram = baseMust(template, "ram");
-        if (ram instanceof Number number && (offer.ramGb() == null || offer.ramGb() < number.doubleValue())) {
-            return false;
-        }
-        Object storage = baseMust(template, "storage");
-        if (storage instanceof Number number
-                && (offer.storageGb() == null || offer.storageGb() < number.doubleValue())) {
-            return false;
-        }
-        Object weight = baseMust(template, "weight");
-        if (weight instanceof Number number
-                && (offer.weightKg() == null || offer.weightKg() > number.doubleValue() + 1e-9)) {
-            return false;
-        }
-        Object screenMin = baseMust(template, "screenMin");
-        if (screenMin instanceof Number number
-                && (offer.screenInch() == null || offer.screenInch() < number.doubleValue())) {
-            return false;
-        }
-        Object screenMax = baseMust(template, "screenMax");
-        if (screenMax instanceof Number number
-                && (offer.screenInch() == null || offer.screenInch() > number.doubleValue())) {
-            return false;
-        }
-        Object color = baseMust(template, "color");
-        if (color instanceof Number number
-                && (gamutValue(offer.colorGamut()) == null || gamutValue(offer.colorGamut()) < number.doubleValue())) {
-            return false;
-        }
-        Object battery = baseMust(template, "battery");
-        if (battery instanceof Number number
-                && (offer.batteryWh() == null || offer.batteryWh() < number.doubleValue())) {
-            return false;
-        }
-        Object refresh = baseMust(template, "refreshRate");
-        if (refresh instanceof Number number
-                && (offer.refreshRateHz() == null || offer.refreshRateHz() < number.doubleValue())) {
-            return false;
-        }
-        Object brightness = baseMust(template, "brightness");
-        if (brightness instanceof Number number
-                && (offer.brightnessNit() == null || offer.brightnessNit() < number.doubleValue())) {
-            return false;
-        }
-        Object resolution = baseMust(template, "resolution");
-        if (resolution instanceof Number number && resolutionWidth(offer.resolution()) < number.doubleValue()) {
-            return false;
-        }
-        Object upgrade = baseMust(template, "ramUpgrade");
-        if (upgrade instanceof Boolean bool && !bool.equals(offer.ramUpgradeable())) {
-            return false;
+        for (NeedsTemplateCatalog.Field field : templateCatalog.fields()) {
+            if ("os".equals(field.key())) {
+                continue;
+            }
+            Object desired = baseMust(template, field.key());
+            if (desired == null) {
+                continue;
+            }
+            var condition = Condition.fromKey(field.key());
+            if (condition.isEmpty()) {
+                continue;
+            }
+            Object actual = condition.get().valueOf(offer);
+            if (actual == null || !satisfied(condition.get(), desired, actual)) {
+                return false;
+            }
         }
         return true;
+    }
+
+    private static boolean satisfied(Condition condition, Object desired, Object actual) {
+        return switch (condition.direction()) {
+            case MIN, MAX -> {
+                if (desired instanceof Number wanted && actual instanceof Number value) {
+                    yield condition.direction() == Condition.Direction.MIN
+                            ? value.doubleValue() >= wanted.doubleValue() - 1e-9
+                            : value.doubleValue() <= wanted.doubleValue() + 1e-9;
+                }
+                yield desired.equals(actual);
+            }
+            case EQUALS -> desired.equals(actual);
+            case INCLUDE -> containsManufacturer(desired, actual);
+            case EXCLUDE -> !containsManufacturer(desired, actual);
+        };
+    }
+
+    private static boolean containsManufacturer(Object desired, Object actual) {
+        Manufacturer target = normalizeManufacturer(actual);
+        if (target == null) {
+            return false;
+        }
+        if (desired instanceof java.util.Collection<?> collection) {
+            for (Object item : collection) {
+                if (target == normalizeManufacturer(item)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return target == normalizeManufacturer(desired);
+    }
+
+    private static Manufacturer normalizeManufacturer(Object value) {
+        if (value instanceof Manufacturer manufacturer) {
+            return manufacturer;
+        }
+        if (value instanceof String text) {
+            return Manufacturer.fromText(text).orElse(null);
+        }
+        return null;
     }
 
     private static Object baseMust(NeedsTemplateResult template, String key) {
@@ -204,36 +201,6 @@ public class CategoryPriceService {
             return allowed.contains("WINDOWS_SELF_INSTALL");
         }
         return false;
-    }
-
-    private static Double gamutValue(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        var matcher = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*%").matcher(raw);
-        if (matcher.find()) {
-            try {
-                return Double.parseDouble(matcher.group(1));
-            } catch (NumberFormatException ex) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private static double resolutionWidth(String raw) {
-        if (raw == null) {
-            return 0;
-        }
-        var matcher = java.util.regex.Pattern.compile("(\\d+)").matcher(raw);
-        if (matcher.find()) {
-            try {
-                return Double.parseDouble(matcher.group(1));
-            } catch (NumberFormatException ex) {
-                return 0;
-            }
-        }
-        return 0;
     }
 
     private record Snapshot(Map<String, Integer> prices, long expiresAtMillis) {

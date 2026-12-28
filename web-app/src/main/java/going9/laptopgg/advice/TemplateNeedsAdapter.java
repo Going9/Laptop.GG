@@ -4,9 +4,12 @@ import going9.laptopgg.ai.NeedsTemplateCatalog;
 import going9.laptopgg.ai.NeedsTemplateCatalog.Category;
 import going9.laptopgg.ai.NeedsTemplateResult;
 import going9.laptopgg.ai.NeedsTemplateResult.FieldValue;
+import going9.laptopgg.recommendation.AsWeight;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.Carry;
-import going9.laptopgg.recommendation.Constraints;
+import going9.laptopgg.recommendation.Condition;
+import going9.laptopgg.recommendation.Conditions;
+import going9.laptopgg.recommendation.Manufacturer;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Priority;
 import going9.laptopgg.recommendation.Purpose;
@@ -19,7 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Temporary bridge from the template condition model to the current BuyerNeeds until the engine merge lands. */
+/** Maps the completed template condition model to the recommendation engine BuyerNeeds. */
 @Service
 public class TemplateNeedsAdapter {
     private final NeedsTemplateCatalog catalog;
@@ -52,36 +55,79 @@ public class TemplateNeedsAdapter {
                 secondary.add(purpose);
             }
         }
-        Carry carry = parseCarry(fieldValue(template, "carry"));
-        Set<OsChoice> allowedOs = parseOs(fieldValue(template, "os"));
-        boolean license = Boolean.TRUE.equals(fieldValue(template, "license"));
-        Priority priority = parsePriority(fieldValue(template, "priority"));
-        boolean charger = Boolean.TRUE.equals(fieldValue(template, "charger"));
-        Constraints required = new Constraints(
-                number(fieldValue(template, "weight", "must")),
-                integer(fieldValue(template, "ram", "must")),
-                bool(fieldValue(template, "ramUpgrade", "must")),
-                integer(fieldValue(template, "storage", "must")),
-                integer(fieldValue(template, "screenMin", "must")),
-                integer(fieldValue(template, "screenMax", "must")));
-        Constraints preferred = new Constraints(
-                number(fieldValue(template, "weight", "want")),
-                integer(fieldValue(template, "ram", "want")),
-                bool(fieldValue(template, "ramUpgrade", "want")),
-                integer(fieldValue(template, "storage", "want")),
-                integer(fieldValue(template, "screenMin", "want")),
-                integer(fieldValue(template, "screenMax", "want")));
+        Conditions.Builder required = Conditions.builder();
+        Conditions.Builder preferred = Conditions.builder();
+        Conditions.Builder categoryPreferred = Conditions.builder();
+        for (Condition condition : Condition.values()) {
+            FieldValue value = template.fields().get(condition.key());
+            if (value == null) {
+                continue;
+            }
+            if (value.must() != null) {
+                put(required, condition, value.must());
+            }
+            if (value.want() != null) {
+                boolean userWant = "USER_WANT".equals(value.source()) || "USER_MUST".equals(value.source());
+                put(userWant ? preferred : categoryPreferred, condition, value.want());
+            }
+        }
         return new BuyerNeeds(
                 needs.budgetWon(),
                 primary,
                 secondary,
-                carry,
-                allowedOs,
-                license,
-                priority,
-                charger,
-                required,
-                preferred);
+                parseCarry(fieldValue(template, "carry")),
+                parseOs(fieldValue(template, "os")),
+                Boolean.TRUE.equals(fieldValue(template, "license")),
+                parsePriority(fieldValue(template, "priority")),
+                Boolean.TRUE.equals(fieldValue(template, "charger")),
+                required.build(),
+                preferred.build(),
+                categoryPreferred.build(),
+                parseAsWeight(template.asWeight()));
+    }
+
+    private static void put(Conditions.Builder builder, Condition condition, Object raw) {
+        Object value = conditionValue(condition, raw);
+        if (value != null) {
+            builder.put(condition, value);
+        }
+    }
+
+    private static Object conditionValue(Condition condition, Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (condition == Condition.BRAND_INCLUDE || condition == Condition.BRAND_EXCLUDE) {
+            List<Manufacturer> result = new ArrayList<>();
+            if (raw instanceof List<?> list) {
+                for (Object item : list) {
+                    addManufacturer(result, item);
+                }
+            } else {
+                addManufacturer(result, raw);
+            }
+            return result.isEmpty() ? null : List.copyOf(result);
+        }
+        if (condition.kind() == Condition.ValueKind.BOOLEAN) {
+            return raw instanceof Boolean bool ? bool : Boolean.valueOf(String.valueOf(raw));
+        }
+        if (raw instanceof Number number) {
+            return number;
+        }
+        String text = String.valueOf(raw).trim();
+        try {
+            return text.contains(".") ? (Object) Double.valueOf(text) : (Object) Long.valueOf(text);
+        } catch (NumberFormatException ex) {
+            return raw;
+        }
+    }
+
+    private static void addManufacturer(List<Manufacturer> target, Object raw) {
+        if (raw instanceof Manufacturer manufacturer) {
+            target.add(manufacturer);
+            return;
+        }
+        Manufacturer.fromText(String.valueOf(raw)).ifPresent(target::add);
     }
 
     private static Object fieldValue(NeedsTemplateResult template, String key) {
@@ -90,14 +136,6 @@ public class TemplateNeedsAdapter {
             return null;
         }
         return value.must() != null ? value.must() : value.want();
-    }
-
-    private static Object fieldValue(NeedsTemplateResult template, String key, String level) {
-        FieldValue value = template.fields().get(key);
-        if (value == null) {
-            return null;
-        }
-        return "must".equals(level) ? value.must() : value.want();
     }
 
     private static Purpose parsePurpose(Object raw, Purpose fallback) {
@@ -133,6 +171,17 @@ public class TemplateNeedsAdapter {
         }
     }
 
+    private static AsWeight parseAsWeight(Object raw) {
+        if (raw == null) {
+            return AsWeight.LOW;
+        }
+        try {
+            return AsWeight.valueOf(String.valueOf(raw).toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            return AsWeight.LOW;
+        }
+    }
+
     private static Set<OsChoice> parseOs(Object raw) {
         if (!(raw instanceof List<?> list) || list.isEmpty()) {
             return EnumSet.allOf(OsChoice.class);
@@ -142,21 +191,9 @@ public class TemplateNeedsAdapter {
             try {
                 result.add(OsChoice.valueOf(String.valueOf(item).toUpperCase(Locale.ROOT)));
             } catch (IllegalArgumentException ignored) {
-                // Ignore values the old engine does not know.
+                // Ignore unknown OS strings.
             }
         }
         return result.isEmpty() ? EnumSet.allOf(OsChoice.class) : result;
-    }
-
-    private static Double number(Object raw) {
-        return raw instanceof Number number ? number.doubleValue() : null;
-    }
-
-    private static Integer integer(Object raw) {
-        return raw instanceof Number number ? (int) Math.floor(number.doubleValue()) : null;
-    }
-
-    private static Boolean bool(Object raw) {
-        return raw instanceof Boolean value ? value : null;
     }
 }

@@ -57,7 +57,7 @@ test('flow: home category to budget question card to result', async ({ page }) =
   expect(page.url()).toContain('budget=900000');
   await expect(page.locator('.cond-cat').first()).toContainText('이동 많은 직장인');
   await expect(page.locator('.result-top ul[aria-label="추천에 쓴 조건"]')).toContainText('90만원 이하');
-  await expect(page.locator('.pick')).toHaveCount(1);
+  await expect(page.locator('.pick').first()).toBeVisible();
   await layout(page);
   expect(errors).toEqual([]);
 });

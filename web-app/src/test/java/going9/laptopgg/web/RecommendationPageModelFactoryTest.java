@@ -9,6 +9,7 @@ import going9.laptopgg.ai.NeedsTemplateMerger;
 import going9.laptopgg.catalog.PublicCatalog;
 import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.recommendation.BuyerNeeds;
+import going9.laptopgg.recommendation.Condition;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.LaptopOffer;
 import going9.laptopgg.recommendation.Note;
@@ -16,6 +17,7 @@ import going9.laptopgg.recommendation.OfferStatus;
 import going9.laptopgg.recommendation.Pick;
 import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.recommendation.Recommendation;
+import going9.laptopgg.recommendation.Relaxation;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -110,6 +112,24 @@ class RecommendationPageModelFactoryTest {
                 .contains("RAM 16GB 이상 꼭", "문서용 이상 꼭");
         assertThat(page.editUrl()).startsWith("/recommends?category=OFFICE").contains("set=weight:WANT:1.4");
         assertThat(page.a().reasons()).extracting(NoteView::code).containsExactly("RAM_OK");
+    }
+
+    @Test
+    void relaxationResultUrlsUseNewConditionAddresses() {
+        RecommendationNeeds needs = new RecommendationNeeds("STUDENT", List.of(), 1_500_000, List.of());
+        Relaxation condition = new Relaxation(
+                Relaxation.Kind.CONDITION, "32", 1L, 900_000L, Condition.RAM);
+        assertThat(factory.relaxationResultUrl(needs, condition))
+                .startsWith("/recommends/result?")
+                .contains("category=STUDENT", "budget=1500000", "set=ram:MUST:32")
+                .doesNotContain("purpose=", "minRam=");
+
+        Relaxation preferred = new Relaxation(
+                Relaxation.Kind.PREFERRED_CONDITION, "weight", 1L, 900_000L);
+        assertThat(factory.relaxationResultUrl(needs, preferred))
+                .startsWith("/recommends/result?")
+                .contains("category=STUDENT", "budget=1500000", "set=weight:OFF")
+                .doesNotContain("maxWeight=");
     }
 
     @Test

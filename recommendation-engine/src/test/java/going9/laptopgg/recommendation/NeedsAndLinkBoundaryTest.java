@@ -22,24 +22,24 @@ class NeedsAndLinkBoundaryTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new BuyerNeeds(100, null, Set.of(), Carry.HOME,
                 Set.of(OsChoice.MACOS), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none())).isInstanceOf(IllegalArgumentException.class);
+                Conditions.none(), Conditions.none())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new BuyerNeeds(100, Purpose.CODING, Set.of(), null,
                 Set.of(OsChoice.MACOS), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none())).isInstanceOf(IllegalArgumentException.class);
+                Conditions.none(), Conditions.none())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new BuyerNeeds(100, Purpose.CODING, Set.of(), Carry.HOME,
                 Set.of(), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none())).isInstanceOf(IllegalArgumentException.class);
+                Conditions.none(), Conditions.none())).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new BuyerNeeds(100, Purpose.CODING, Set.of(), Carry.HOME,
                 null, false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none())).isInstanceOf(IllegalArgumentException.class);
+                Conditions.none(), Conditions.none())).isInstanceOf(IllegalArgumentException.class);
 
         Set<Purpose> secondary = new HashSet<>(Set.of(Purpose.CODING, Purpose.CAD_3D));
         Set<OsChoice> allowed = new HashSet<>(Set.of(OsChoice.MACOS));
         BuyerNeeds needs = new BuyerNeeds(1_000_000, Purpose.CODING, secondary, Carry.DAILY,
                 allowed, false, Priority.BALANCED, false, null, null);
         assertThat(needs.secondaryPurposes()).containsExactly(Purpose.CAD_3D);
-        assertThat(needs.required()).isEqualTo(Constraints.none());
-        assertThat(needs.preferred()).isEqualTo(Constraints.none());
+        assertThat(needs.required()).isEqualTo(Conditions.none());
+        assertThat(needs.preferred()).isEqualTo(Conditions.none());
         secondary.add(Purpose.VIDEO_EDIT);
         allowed.add(OsChoice.MACOS);
         allowed.add(OsChoice.WINDOWS_PREINSTALLED);
@@ -57,13 +57,14 @@ class NeedsAndLinkBoundaryTest {
 
     @Test
     void constraintsNoneAndPolicyDefaults() {
-        Constraints none = Constraints.none();
-        assertThat(none.maxWeightKg()).isNull();
-        assertThat(none.minRamGb()).isNull();
-        assertThat(none.ramUpgradeable()).isNull();
-        assertThat(none.minStorageGb()).isNull();
-        assertThat(none.minScreenInch()).isNull();
-        assertThat(none.maxScreenInch()).isNull();
+        Conditions none = Conditions.none();
+        assertThat(none.isEmpty()).isTrue();
+        assertThat(none.get(Condition.WEIGHT)).isNull();
+        assertThat(none.get(Condition.RAM)).isNull();
+        assertThat(none.get(Condition.RAM_UPGRADE)).isNull();
+        assertThat(none.get(Condition.STORAGE)).isNull();
+        assertThat(none.get(Condition.SCREEN_MIN)).isNull();
+        assertThat(none.get(Condition.SCREEN_MAX)).isNull();
         EnginePolicy policy = EnginePolicy.defaults();
         assertThat(policy.priceMaxAge()).isEqualTo(Duration.ofHours(48));
         assertThat(policy.windowsLicenseWon()).isNull();
@@ -162,10 +163,10 @@ class NeedsAndLinkBoundaryTest {
         LaptopOffer offer = TestSupport.offer(1).os(os).build();
         BuyerNeeds self = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.WINDOWS_SELF_INSTALL), true, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         BuyerNeeds preinstalledOnly = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.WINDOWS_PREINSTALLED), true, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         assertThat(engine.recommend(self, List.of(offer), TestSupport.NOW).best()).isNotEmpty();
         Recommendation rejected = engine.recommend(preinstalledOnly, List.of(offer), TestSupport.NOW);
         assertThat(rejected.best()).isEmpty();
@@ -181,7 +182,7 @@ class NeedsAndLinkBoundaryTest {
 
         BuyerNeeds onlyPreinstalled = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(),
                 Carry.HOME, Set.of(OsChoice.WINDOWS_PREINSTALLED), true, Priority.BALANCED,
-                false, Constraints.none(), Constraints.none());
+                false, Conditions.none(), Conditions.none());
         assertThat(engine.recommend(onlyPreinstalled, List.of(windows, free, mac), TestSupport.NOW)
                 .best().orElseThrow().offer().id()).isEqualTo(1L);
         assertThat(engine.recommend(onlyPreinstalled, List.of(windows, free, mac), TestSupport.NOW)
@@ -189,7 +190,7 @@ class NeedsAndLinkBoundaryTest {
 
         BuyerNeeds onlySelf = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(),
                 Carry.HOME, Set.of(OsChoice.WINDOWS_SELF_INSTALL), true, Priority.BALANCED,
-                false, Constraints.none(), Constraints.none());
+                false, Conditions.none(), Conditions.none());
         assertThat(onlySelf.allowedOs()).containsExactlyInAnyOrder(
                 OsChoice.WINDOWS_SELF_INSTALL, OsChoice.WINDOWS_PREINSTALLED);
         Recommendation selfRecommendation = engine.recommend(
@@ -199,7 +200,7 @@ class NeedsAndLinkBoundaryTest {
 
         BuyerNeeds onlyMac = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(),
                 Carry.HOME, Set.of(OsChoice.MACOS), false, Priority.BALANCED,
-                false, Constraints.none(), Constraints.none());
+                false, Conditions.none(), Conditions.none());
         assertThat(engine.recommend(onlyMac, List.of(windows, free, mac), TestSupport.NOW)
                 .best().orElseThrow().offer().id()).isEqualTo(3L);
     }

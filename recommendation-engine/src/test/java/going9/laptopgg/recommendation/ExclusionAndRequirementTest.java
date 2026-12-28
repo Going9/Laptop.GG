@@ -48,7 +48,7 @@ class ExclusionAndRequirementTest {
 
         BuyerNeeds required = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                new Constraints(1.2, null, null, null, null, null), Constraints.none());
+                TestSupport.conditions(1.2, null, null, null, null, null), Conditions.none());
         assertThat(onlyExclusion(required, TestSupport.offer(1).weight(1.3).build()))
                 .isEqualTo(Exclusion.REQUIRED_VIOLATED);
         assertThat(onlyExclusion(required, TestSupport.offer(1).weight(null).build()))
@@ -78,7 +78,7 @@ class ExclusionAndRequirementTest {
                 .isEqualTo(Exclusion.SPEC_HELD);
         BuyerNeeds osAndBudget = new BuyerNeeds(500_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.MACOS), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         assertThat(onlyExclusion(osAndBudget, TestSupport.offer(1).price(1_000_000).build()))
                 .isEqualTo(Exclusion.OS_MISMATCH);
         BuyerNeeds tight = TestSupport.needs(500_000, Purpose.DOCUMENT);
@@ -118,7 +118,7 @@ class ExclusionAndRequirementTest {
     void requiredMaxWeightBoundary(double weight, boolean violated) {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                new Constraints(1.6, null, null, null, null, null), Constraints.none());
+                TestSupport.conditions(1.6, null, null, null, null, null), Conditions.none());
         LaptopOffer offer = TestSupport.offer(1).weight(weight).screen(14).build();
         if (violated) {
             assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.REQUIRED_VIOLATED);
@@ -132,7 +132,7 @@ class ExclusionAndRequirementTest {
     void requiredMinRamBoundary(int ram, boolean violated) {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                new Constraints(null, 16, null, null, null, null), Constraints.none());
+                TestSupport.conditions(null, 16, null, null, null, null), Conditions.none());
         LaptopOffer offer = TestSupport.offer(1).ram(ram).build();
         if (violated) {
             assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.REQUIRED_VIOLATED);
@@ -145,7 +145,7 @@ class ExclusionAndRequirementTest {
     void requiredRamUpgradeableBoundary() {
         BuyerNeeds requiredTrue = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                new Constraints(null, null, true, null, null, null), Constraints.none());
+                TestSupport.conditions(null, null, true, null, null, null), Conditions.none());
         assertThat(recommend(requiredTrue, TestSupport.offer(1).ramUpgradeable(true).build())
                 .best()).isNotEmpty();
         assertThat(onlyExclusion(requiredTrue, TestSupport.offer(1).ramUpgradeable(false).build()))
@@ -155,7 +155,7 @@ class ExclusionAndRequirementTest {
 
         BuyerNeeds requiredFalse = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                new Constraints(null, null, false, null, null, null), Constraints.none());
+                TestSupport.conditions(null, null, false, null, null, null), Conditions.none());
         assertThat(recommend(requiredFalse, TestSupport.offer(1).ramUpgradeable(false).build())
                 .best()).isNotEmpty();
         assertThat(onlyExclusion(requiredFalse, TestSupport.offer(1).ramUpgradeable(true).build()))
@@ -167,7 +167,7 @@ class ExclusionAndRequirementTest {
     void requiredStorageBoundary(int storage, boolean violated) {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                new Constraints(null, null, null, 512, null, null), Constraints.none());
+                TestSupport.conditions(null, null, null, 512, null, null), Conditions.none());
         LaptopOffer offer = TestSupport.offer(1).storage(storage).build();
         if (violated) {
             assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.REQUIRED_VIOLATED);
@@ -180,7 +180,7 @@ class ExclusionAndRequirementTest {
     void requiredScreenBoundaries() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                new Constraints(null, null, null, null, 14, 16), Constraints.none());
+                TestSupport.conditions(null, null, null, null, 14, 16), Conditions.none());
         assertThat(recommend(needs, TestSupport.offer(1).screen(14).build()).best()).isNotEmpty();
         assertThat(recommend(needs, TestSupport.offer(1).screen(16).build()).best()).isNotEmpty();
         assertThat(onlyExclusion(needs, TestSupport.offer(1).screen(13).build()))
@@ -195,12 +195,12 @@ class ExclusionAndRequirementTest {
     void unknownRequiredValuesWinOverLaterChecksInFieldOrder() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.MACOS), false, Priority.BALANCED, false,
-                new Constraints(null, 16, null, null, null, null), Constraints.none());
+                TestSupport.conditions(null, 16, null, null, null, null), Conditions.none());
         LaptopOffer offer = TestSupport.offer(1).ram(15).os("Windows 11 Home").build();
         assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.REQUIRED_VIOLATED);
         BuyerNeeds weightAndRam = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
                 Set.of(OsChoice.MACOS), false, Priority.BALANCED, false,
-                new Constraints(1.5, 32, null, null, null, null), Constraints.none());
+                TestSupport.conditions(1.5, 32, null, null, null, null), Conditions.none());
         assertThat(onlyExclusion(weightAndRam, TestSupport.offer(1).weight(null).ram(16).build()))
                 .isEqualTo(Exclusion.REQUIRED_UNKNOWN);
     }
@@ -256,8 +256,8 @@ class ExclusionAndRequirementTest {
     void preferredConditionsOnlyCountAsMismatches() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.CODING),
                 Carry.HOME, EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(),
-                new Constraints(1.2, 32, null, null, null, null));
+                Conditions.none(),
+                TestSupport.conditions(1.2, 32, null, null, null, null));
         LaptopOffer offer = TestSupport.offer(1).weight(1.4).ram(16).screen(14).build();
         Recommendation recommendation = recommend(needs, offer);
         assertThat(recommendation.best()).isPresent();
@@ -272,7 +272,7 @@ class ExclusionAndRequirementTest {
     void insufficientSecondaryPurposeIsExcluded() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.HEAVY_GAME),
                 Carry.HOME, EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer offer = TestSupport.offer(1).weight(1.4).ram(16).screen(14).build();
         assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.PURPOSE_INSUFFICIENT);
     }
@@ -281,7 +281,7 @@ class ExclusionAndRequirementTest {
     void unknownSecondaryPurposeIsExcluded() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(Purpose.LIGHT_GAME),
                 Carry.HOME, EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer offer = TestSupport.offer(1).cpu("120U").ram(16).gpu(null).build();
         assertThat(onlyExclusion(needs, offer)).isEqualTo(Exclusion.PURPOSE_UNKNOWN);
     }

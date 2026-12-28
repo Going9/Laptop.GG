@@ -19,10 +19,12 @@ import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.recommendation.BenefitKind;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.Carry;
+import going9.laptopgg.recommendation.Condition;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Exclusion;
 import going9.laptopgg.recommendation.Fit;
 import going9.laptopgg.recommendation.LaptopOffer;
+import going9.laptopgg.recommendation.Manufacturer;
 import going9.laptopgg.recommendation.Note;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Pick;
@@ -229,7 +231,7 @@ public class RecommendationPageModelFactory {
                     leftoverRelaxations.add(relaxation);
                     continue;
                 }
-                RecommendationNeeds changed = applyRelaxation(effective, relaxation.kind(), relaxation.value());
+                RecommendationNeeds changed = applyRelaxation(effective, relaxation);
                 Pick adjustedA = null;
                 BuyerNeeds adjustedNeeds = null;
                 if (changed != null) {
@@ -464,6 +466,7 @@ public class RecommendationPageModelFactory {
         }
         return switch (benefit) {
             case CHEAPER -> "더 저렴한 선택";
+            case SERVICE -> "AS가 편한 선택";
             case LIGHTER -> "더 가벼운 선택";
             case FASTER -> "그래픽이 더 강한 선택";
             case RAM -> "RAM이 더 넉넉한 선택";
@@ -526,6 +529,7 @@ public class RecommendationPageModelFactory {
         }
         return switch (benefit) {
             case CHEAPER -> "가격을 아끼려면 B, 아니면 A가 맞아요.";
+            case SERVICE -> "AS가 편한 제품을 원하면 B, 아니면 A가 맞아요.";
             case LIGHTER -> weightAdvice(needs);
             case FASTER -> graphicsAdvice(needs);
             case RAM -> "넉넉한 RAM을 원하면 B, 아니면 A가 맞아요.";
@@ -638,7 +642,7 @@ public class RecommendationPageModelFactory {
 
     private RelaxationSuggestionView relaxationView(
             RecommendationNeeds original, BuyerNeeds needs, Integer windowsLicenseWon, Relaxation relaxation) {
-        RecommendationNeeds changed = applyRelaxation(original, relaxation.kind(), relaxation.value());
+        RecommendationNeeds changed = applyRelaxation(original, relaxation);
         String url = changed == null ? null : resultUrl(changed);
         return new RelaxationSuggestionView(
                 url,
@@ -648,7 +652,7 @@ public class RecommendationPageModelFactory {
 
     private RecommendationResultPageModel.CheaperTradeoffView cheaperTradeoffView(
             RecommendationNeeds original, Relaxation relaxation, List<LaptopOffer> offers) {
-        RecommendationNeeds changed = applyRelaxation(original, relaxation.kind(), relaxation.value());
+        RecommendationNeeds changed = applyRelaxation(original, relaxation);
         String url = changed == null ? null : resultUrl(changed);
         String name = laptopName(relaxation.exampleLaptopId(), offers);
         String label = tradeoffSentence(relaxation, name, relaxation.exampleTotalCostWon());
@@ -686,11 +690,11 @@ public class RecommendationPageModelFactory {
 
     private static String preferredConditionPrefix(String field) {
         return switch (field == null ? "" : field) {
-            case "maxWeightKg" -> "무게 기준을 낮추면 ";
-            case "minRamGb" -> "RAM 기준을 낮추면 ";
-            case "ramUpgradeable" -> "RAM 증설 조건을 빼면 ";
-            case "minStorageGb" -> "저장 공간 기준을 낮추면 ";
-            case "minScreenInch", "maxScreenInch" -> "화면 크기 조건을 넓히면 ";
+            case "maxWeightKg", "weight" -> "무게 기준을 낮추면 ";
+            case "minRamGb", "ram" -> "RAM 기준을 낮추면 ";
+            case "ramUpgradeable", "ramUpgrade" -> "RAM 증설 조건을 빼면 ";
+            case "minStorageGb", "storage" -> "저장 공간 기준을 낮추면 ";
+            case "minScreenInch", "maxScreenInch", "screenMin", "screenMax" -> "화면 크기 조건을 넓히면 ";
             default -> "선호 조건을 양보하면 ";
         };
     }
@@ -811,8 +815,9 @@ public class RecommendationPageModelFactory {
         return left.offer().id() == right.offer().id() && left.totalCostWon() == right.totalCostWon();
     }
 
-    private RecommendationNeeds applyRelaxation(RecommendationNeeds changed, Relaxation.Kind kind, String value) {
-        return switch (kind) {
+    private RecommendationNeeds applyRelaxation(RecommendationNeeds changed, Relaxation relaxation) {
+        String value = relaxation.value();
+        return switch (relaxation.kind()) {
             case RAISE_BUDGET -> parseBudget(value) == null ? null : changed.withBudget(parseBudget(value));
             case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET -> {
                 Integer budget = parseBudget(value);
@@ -820,68 +825,56 @@ public class RecommendationPageModelFactory {
             }
             case ALLOW_SELF_INSTALL -> addOs(changed, "WINDOWS_SELF_INSTALL");
             case ALLOW_MACOS -> addOs(changed, "MACOS");
-            case RAISE_WEIGHT -> setParsedChange(changed, "weight", NeedsTemplateMerger.Change.MUST, value);
-            case DROP_RAM_UPGRADE -> changed.withChangesForField("ramUpgrade",
-                    List.of(new NeedsTemplateMerger.Change("ramUpgrade", NeedsTemplateMerger.Change.OFF, null)));
-            case LOWER_RAM -> setParsedChange(changed, "ram", NeedsTemplateMerger.Change.MUST, value);
-            case LOWER_STORAGE -> setParsedChange(changed, "storage", NeedsTemplateMerger.Change.MUST, value);
-            case WIDEN_SCREEN -> widenScreen(changed, value);
+            case CONDITION -> applyConditionRelaxation(changed, relaxation.condition(), value);
             case HEAVIER -> setFieldChange(changed, "carry", NeedsTemplateMerger.Change.MUST, "HOME");
             case SECONDARY_PURPOSE -> removeSecondaryPurpose(changed, value);
             case PREFERRED_CONDITION -> waivePreferred(changed, value);
         };
     }
 
-    private RecommendationNeeds setParsedChange(
-            RecommendationNeeds needs, String fieldKey, String level, String raw) {
-        if (raw == null || raw.isBlank()) {
+    private RecommendationNeeds applyConditionRelaxation(
+            RecommendationNeeds changed, Condition condition, String rawValue) {
+        if (condition == null) {
             return null;
+        }
+        String fieldKey = condition.key();
+        Field field = templateCatalog.field(fieldKey);
+        if (field == null) {
+            return null;
+        }
+        if (rawValue == null || rawValue.isBlank()) {
+            return changed.withChangesForField(fieldKey,
+                    List.of(new NeedsTemplateMerger.Change(fieldKey, NeedsTemplateMerger.Change.OFF, null)));
         }
         Object parsed;
         try {
-            parsed = templateCatalog.parseValue(fieldKey, raw);
+            if (field.type() == FieldType.ENUM_LIST) {
+                List<String> values = new ArrayList<>();
+                for (String piece : rawValue.split(",")) {
+                    String item = piece.trim();
+                    if (!item.isEmpty()) {
+                        Manufacturer.fromText(item).ifPresent(manufacturer -> values.add(manufacturer.name()));
+                    }
+                }
+                if (values.isEmpty()) {
+                    return changed.withChangesForField(fieldKey,
+                            List.of(new NeedsTemplateMerger.Change(
+                                    fieldKey, NeedsTemplateMerger.Change.OFF, null)));
+                }
+                parsed = List.copyOf(values);
+            } else {
+                parsed = templateCatalog.parseValue(fieldKey, rawValue);
+            }
         } catch (IllegalArgumentException ex) {
             return null;
         }
-        return setFieldChange(needs, fieldKey, level, parsed);
+        return setFieldChange(changed, fieldKey, NeedsTemplateMerger.Change.MUST, parsed);
     }
 
     private RecommendationNeeds setFieldChange(
             RecommendationNeeds needs, String fieldKey, String level, Object value) {
         return needs.withChangesForField(fieldKey,
                 List.of(new NeedsTemplateMerger.Change(fieldKey, level, value)));
-    }
-
-    private RecommendationNeeds widenScreen(RecommendationNeeds needs, String value) {
-        Integer relaxed = parseIntOrNull(value);
-        if (relaxed == null) {
-            return null;
-        }
-        FieldValue minValue = needs.completedTemplate(templateCatalog).fields().get("screenMin");
-        FieldValue maxValue = needs.completedTemplate(templateCatalog).fields().get("screenMax");
-        Integer currentMin = asInteger(minValue);
-        Integer currentMax = asInteger(maxValue);
-        Integer newMin = currentMin;
-        Integer newMax = currentMax;
-        if (currentMin != null && relaxed < currentMin) newMin = relaxed;
-        else if (currentMax != null && relaxed > currentMax) newMax = relaxed;
-        else if (currentMin != null) newMin = relaxed;
-        else newMax = relaxed;
-        List<NeedsTemplateMerger.Change> changes = new ArrayList<>();
-        for (NeedsTemplateMerger.Change change : needs.changes()) {
-            if (!"screenMin".equals(change.field()) && !"screenMax".equals(change.field())) {
-                changes.add(change);
-            }
-        }
-        if (newMin != null) {
-            changes.add(new NeedsTemplateMerger.Change("screenMin", NeedsTemplateMerger.Change.MUST,
-                    Long.valueOf(newMin)));
-        }
-        if (newMax != null) {
-            changes.add(new NeedsTemplateMerger.Change("screenMax", NeedsTemplateMerger.Change.MUST,
-                    Long.valueOf(newMax)));
-        }
-        return needs.withChanges(changes);
     }
 
     private RecommendationNeeds removeSecondaryPurpose(RecommendationNeeds needs, String value) {
@@ -898,14 +891,15 @@ public class RecommendationPageModelFactory {
     }
 
     private RecommendationNeeds waivePreferred(RecommendationNeeds needs, String value) {
-        String fieldKey = switch (value == null ? "" : value) {
+        String raw = value == null ? "" : value;
+        String fieldKey = switch (raw) {
             case "maxWeightKg" -> "weight";
             case "minRamGb" -> "ram";
             case "ramUpgradeable" -> "ramUpgrade";
             case "minStorageGb" -> "storage";
             case "minScreenInch" -> "screenMin";
             case "maxScreenInch" -> "screenMax";
-            default -> null;
+            default -> templateCatalog.field(raw) != null && Condition.fromKey(raw).isPresent() ? raw : null;
         };
         if (fieldKey == null) {
             return needs;
@@ -979,7 +973,7 @@ public class RecommendationPageModelFactory {
     }
 
     public String relaxationResultUrl(RecommendationNeeds original, Relaxation relaxation) {
-        RecommendationNeeds changed = applyRelaxation(original, relaxation.kind(), relaxation.value());
+        RecommendationNeeds changed = applyRelaxation(original, relaxation);
         return changed == null ? null : resultUrl(changed);
     }
 

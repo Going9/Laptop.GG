@@ -3,6 +3,7 @@ package going9.laptopgg.recommendation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 final class Preferences {
     private static final double EPS = 1e-9;
@@ -49,47 +50,37 @@ final class Preferences {
             items.add(new Item("secondary:" + purpose.name(), Type.SECONDARY, purpose.name(),
                     fit == Fit.POSSIBLE || fit == Fit.SUFFICIENT, fit.name()));
         }
-        Constraints p = needs.preferred();
-        if (p.maxWeightKg() != null) {
-            Double weight = offer.weightKg();
-            items.add(new Item("preferred:maxWeightKg", Type.PREFERRED, Numbers.compact(p.maxWeightKg()),
-                    weight != null && weight <= p.maxWeightKg() + EPS,
-                    weight == null ? null : Numbers.compact(weight)));
-        }
-        if (p.minRamGb() != null) {
-            Integer ram = offer.ramGb();
-            items.add(new Item("preferred:minRamGb", Type.PREFERRED, p.minRamGb().toString(),
-                    ram != null && ram >= p.minRamGb(), ram == null ? null : ram.toString()));
-        }
-        if (p.ramUpgradeable() != null) {
-            Boolean value = offer.ramUpgradeable();
-            items.add(new Item("preferred:ramUpgradeable", Type.PREFERRED, p.ramUpgradeable().toString(),
-                    value != null && p.ramUpgradeable().equals(value),
-                    value == null ? null : value.toString()));
-        }
-        if (p.minStorageGb() != null) {
-            Integer storage = offer.storageGb();
-            items.add(new Item("preferred:minStorageGb", Type.PREFERRED, p.minStorageGb().toString(),
-                    storage != null && storage >= p.minStorageGb(),
-                    storage == null ? null : storage.toString()));
-        }
-        if (p.minScreenInch() != null) {
-            Integer screen = offer.screenInch();
-            items.add(new Item("preferred:minScreenInch", Type.PREFERRED, p.minScreenInch().toString(),
-                    screen != null && screen >= p.minScreenInch(),
-                    screen == null ? null : screen.toString()));
-        }
-        if (p.maxScreenInch() != null) {
-            Integer screen = offer.screenInch();
-            items.add(new Item("preferred:maxScreenInch", Type.PREFERRED, p.maxScreenInch().toString(),
-                    screen != null && screen <= p.maxScreenInch(),
-                    screen == null ? null : screen.toString()));
-        }
+        addConditionItems(items, needs.preferred(), Type.PREFERRED, offer, profile);
+        addConditionItems(items, needs.categoryPreferred(), Type.CATEGORY_PREFERRED, offer, profile);
         if (includeSnapdragon) {
             items.add(new Item("snapdragon", Type.SNAPDRAGON, "snapdragon",
                     !profile.snapdragon(), profile.snapdragon() ? "check" : "ok"));
         }
         return List.copyOf(items);
+    }
+
+    private static void addConditionItems(
+            List<Item> items,
+            Conditions conditions,
+            Type type,
+            LaptopOffer offer,
+            Assessor.Profile profile
+    ) {
+        for (Map.Entry<Condition, Object> entry : conditions.entries()) {
+            Condition condition = entry.getKey();
+            Object desired = entry.getValue();
+            Object actual = condition.read(offer, profile);
+            boolean satisfied = actual != null && condition.satisfied(desired, actual);
+            items.add(new Item(
+                    condition.key(),
+                    type,
+                    condition.format(desired),
+                    satisfied,
+                    actual == null ? null : condition.format(actual),
+                    condition,
+                    desired,
+                    actual));
+        }
     }
 
     static int mismatches(List<Item> items) {
@@ -106,9 +97,22 @@ final class Preferences {
         CARRY_WEIGHT,
         SECONDARY,
         PREFERRED,
+        CATEGORY_PREFERRED,
         SNAPDRAGON
     }
 
-    record Item(String key, Type type, String target, boolean satisfied, String actual) {
+    record Item(
+            String key,
+            Type type,
+            String target,
+            boolean satisfied,
+            String actual,
+            Condition condition,
+            Object desiredValue,
+            Object actualValue
+    ) {
+        Item(String key, Type type, String target, boolean satisfied, String actual) {
+            this(key, type, target, satisfied, actual, null, null, null);
+        }
     }
 }

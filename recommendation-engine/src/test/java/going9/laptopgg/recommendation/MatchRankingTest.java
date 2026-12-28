@@ -40,7 +40,7 @@ class MatchRankingTest {
     void lighterLaptopWithGoodScreenBeatsCheaperHeavyOneForDailyDocument() {
         BuyerNeeds needs = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.DAILY,
                 EnumSet.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer cheapHeavy = TestSupport.offer(1).price(900_000).cpu("120U").ram(16)
                 .storage(512).weight(1.9).screen(15).brightness(300).resolution("1920x1080")
                 .gamut("sRGB 62.5%").os("Windows 11 Home").build();
@@ -63,7 +63,7 @@ class MatchRankingTest {
     void strongExternalGraphicsBeatsWeakOneForVideoEdit() {
         BuyerNeeds needs = new BuyerNeeds(2_500_000, Purpose.VIDEO_EDIT, Set.of(), Carry.HOME,
                 EnumSet.of(OsChoice.WINDOWS_PREINSTALLED), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer weak = TestSupport.offer(1).price(1_200_000).cpu("255H").gpu("RTX 3050")
                 .tgp(90).ram(32).storage(1024).weight(1.7).screen(15).brightness(400)
                 .resolution("1920x1200").os("Windows 11 Home").build();
@@ -80,11 +80,11 @@ class MatchRankingTest {
     @Test
     void preferredMismatchLowersTheMatchScore() {
         BuyerNeeds satisfied = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
-                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false, Constraints.none(),
-                new Constraints(1.4, null, null, null, null, null));
+                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false, Conditions.none(),
+                TestSupport.conditions(1.4, null, null, null, null, null));
         BuyerNeeds violated = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
-                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false, Constraints.none(),
-                new Constraints(1.2, null, null, null, null, null));
+                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false, Conditions.none(),
+                TestSupport.conditions(1.2, null, null, null, null, null));
         LaptopOffer offer = TestSupport.offer(1).cpu("125U").ram(16).storage(512)
                 .weight(1.4).build();
 
@@ -96,7 +96,9 @@ class MatchRankingTest {
                 .matchScore().score();
 
         assertThat(violatedScore).isLessThan(satisfiedScore);
-        assertThat(satisfiedScore - violatedScore).isEqualTo(4.0, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(satisfiedScore - violatedScore).isEqualTo(
+                14.0 * ((1.4 - 1.2) / (1.2 * 0.3)),
+                org.assertj.core.data.Offset.offset(1e-9));
     }
 
     @Test
@@ -180,7 +182,7 @@ class MatchRankingTest {
         BuyerNeeds sometimes = document(2_000_000, Carry.SOMETIMES);
         BuyerNeeds game = new BuyerNeeds(2_000_000, Purpose.LIGHT_GAME, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         Candidate base = candidate(1, 1_000_000, 80.0,
                 TestSupport.offer(1).cpu("255H").ram(16).gpu("RTX 5060").tgp(100)
                         .weight(1.6).screen(14).battery(60.0), 100, 0.5, 0.5);

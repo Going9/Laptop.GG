@@ -301,11 +301,13 @@ final class NoteFactory {
                     + "kg이라 들고 다니기 부담스러울 수 있어요."));
         }
         for (Preferences.Item item : candidate.preferences()) {
-            if (!item.satisfied() && item.actual() != null) {
-                Note warning = preferenceWarning(item);
-                if (warning != null) {
-                    cautions.add(warning);
-                }
+            if (item.satisfied() || item.actual() == null
+                    || item.type() == Preferences.Type.CATEGORY_PREFERRED) {
+                continue;
+            }
+            Note warning = preferenceWarning(item);
+            if (warning != null) {
+                cautions.add(warning);
             }
         }
         if (offer.brightnessNit() != null && offer.brightnessNit() < 300) {
@@ -326,24 +328,13 @@ final class NoteFactory {
     }
 
     static Note preferenceWarning(Preferences.Item item) {
-        String target = item.target();
-        String actual = item.actual();
-        return switch (item.key()) {
-            case "carryWeight" -> new Note("CARRY_WEIGHT", "무게가 " + actual
-                    + "kg이라 이동 기준 " + target + "kg을 넘어요.");
-            case "preferred:maxWeightKg" -> new Note("PREFERRED_WEIGHT", "무게가 " + actual
-                    + "kg이라 선호 기준 " + target + "kg을 넘어요.");
-            case "preferred:minRamGb" -> new Note("PREFERRED_RAM", "RAM이 " + actual
-                    + "GB라 선호 기준 " + target + "GB보다 적어요.");
-            case "preferred:ramUpgradeable" -> new Note("PREFERRED_RAM_UPGRADE",
-                    "RAM 증설 가능 여부가 선호 조건과 달라요.");
-            case "preferred:minStorageGb" -> new Note("PREFERRED_STORAGE", "저장 공간이 " + actual
-                    + "GB라 선호 기준 " + target + "GB보다 적어요.");
-            case "preferred:minScreenInch" -> new Note("PREFERRED_SCREEN_MIN", "화면이 " + actual
-                    + "형이라 선호 최소 " + target + "형보다 작아요.");
-            case "preferred:maxScreenInch" -> new Note("PREFERRED_SCREEN_MAX", "화면이 " + actual
-                    + "형이라 선호 최대 " + target + "형보다 커요.");
-            default -> null;
-        };
+        if (item.type() == Preferences.Type.CARRY_WEIGHT) {
+            return new Note("CARRY_WEIGHT", "무게가 " + item.actual()
+                    + "kg이라 이동 기준 " + item.target() + "kg을 넘어요.");
+        }
+        if (item.type() == Preferences.Type.PREFERRED && item.condition() != null) {
+            return item.condition().preferenceWarning(item.desiredValue(), item.actualValue());
+        }
+        return null;
     }
 }

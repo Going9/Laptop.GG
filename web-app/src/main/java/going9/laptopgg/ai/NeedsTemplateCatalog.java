@@ -1,5 +1,6 @@
 package going9.laptopgg.ai;
 
+import going9.laptopgg.recommendation.Condition;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,6 +23,7 @@ public class NeedsTemplateCatalog {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> CATEGORY_METADATA_KEYS = Set.of("id", "name", "when", "must", "want");
     private static final Set<String> CATEGORY_EXTRA_KEYS = Set.of("purpose", "asWeight");
+    private static final Set<String> NON_CONDITION_FIELDS = Set.of("carry", "os", "license", "priority", "charger");
 
     private final List<Field> fields;
     private final Map<String, Field> fieldsByKey;
@@ -43,6 +45,7 @@ public class NeedsTemplateCatalog {
             throw new IllegalArgumentException("needs-template.json must be a JSON object");
         }
         this.fields = parseFields(root.get("fields"));
+        validateConditionKeys(fields);
         this.fieldsByKey = indexFields(fields);
         this.categories = parseCategories(root.get("categories"), fieldsByKey);
         this.categoriesById = indexCategories(categories);
@@ -213,7 +216,10 @@ public class NeedsTemplateCatalog {
             }
             String meaning = requiredText(item, "meaning", "fields[" + i + "]");
             String guide = requiredText(item, "guide", "fields[" + i + "]");
-            String label = requiredText(item, "label", "fields[" + i + "]");
+            String label = optionalText(item.get("label"));
+            if (label == null) {
+                label = meaning;
+            }
             List<String> values = List.of();
             Double min = null;
             Double max = null;
@@ -256,8 +262,14 @@ public class NeedsTemplateCatalog {
     }
 
     private static List<Option> parseOptions(JsonNode node, Field field, String context) {
-        if (node == null || !node.isArray() || node.isEmpty()) {
-            throw new IllegalArgumentException(context + ".options must be a non-empty array");
+        if (node == null) {
+            return List.of();
+        }
+        if (!node.isArray()) {
+            throw new IllegalArgumentException(context + ".options must be an array");
+        }
+        if (node.isEmpty()) {
+            return List.of();
         }
         List<Option> result = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -283,6 +295,14 @@ public class NeedsTemplateCatalog {
             index++;
         }
         return List.copyOf(result);
+    }
+
+    private static void validateConditionKeys(List<Field> fields) {
+        for (Field field : fields) {
+            if (!NON_CONDITION_FIELDS.contains(field.key()) && Condition.fromKey(field.key()).isEmpty()) {
+                throw new IllegalArgumentException("field " + field.key() + " has no matching Condition");
+            }
+        }
     }
 
     private static Map<String, Field> indexFields(List<Field> fields) {
@@ -446,6 +466,13 @@ public class NeedsTemplateCatalog {
 
     private static String nullableText(JsonNode node) {
         return node != null && node.isString() ? node.asString() : null;
+    }
+
+    private static String optionalText(JsonNode node) {
+        if (node == null || !node.isString() || node.asString().isBlank()) {
+            return null;
+        }
+        return node.asString();
     }
 
     private static double requiredNumber(JsonNode node, String field, String context) {
