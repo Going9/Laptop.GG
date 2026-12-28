@@ -28,7 +28,7 @@ public class AiClient implements AutoCloseable {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final URI DEFAULT_ENDPOINT = URI.create("https://api.openai.com/v1/chat/completions");
     private static final Duration HEDGE_DELAY = Duration.ofSeconds(2);
-    private static final Duration HEDGE_TOTAL_TIMEOUT = Duration.ofSeconds(6);
+    private static final Duration HEDGE_TOTAL_TIMEOUT = Duration.ofSeconds(9);
 
     private final AiProperties properties;
     private final AiCallLimiter limiter;

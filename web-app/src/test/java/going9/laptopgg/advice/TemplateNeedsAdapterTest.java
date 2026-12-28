@@ -88,6 +88,18 @@ class TemplateNeedsAdapterTest {
         assertThat(buyer.categoryPreferred().get(Condition.WEIGHT)).isNull();
     }
 
+    @Test
+    void guessStaysCategoryPreferredWithCategoryWeight() {
+        RecommendationNeeds needs = new RecommendationNeeds(
+                "STUDENT", List.of(), 1_500_000,
+                List.of(new NeedsTemplateMerger.Change("battery", "GUESS", 75L)));
+        BuyerNeeds buyer = adapter.toBuyerNeeds(needs);
+
+        assertThat(buyer.required().get(Condition.BATTERY)).isNull();
+        assertThat(buyer.preferred().get(Condition.BATTERY)).isNull();
+        assertThat(buyer.categoryPreferred().get(Condition.BATTERY)).isEqualTo(75L);
+    }
+
     private static final class NeedsTemplateDraftHolder {
         RecommendationNeeds weightMust(String category, double weight, int budget) {
             return new RecommendationNeeds(category, List.of(), budget,

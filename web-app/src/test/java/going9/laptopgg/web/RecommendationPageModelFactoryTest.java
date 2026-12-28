@@ -190,6 +190,29 @@ class RecommendationPageModelFactoryTest {
     }
 
     @Test
+    void guessConditionStaysInBaseConditionsAndUrlUsesGuess() {
+        when(advice.engineOffers()).thenReturn(List.of());
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
+                Optional.empty(), Optional.empty(), Map.of(), List.of(), Optional.empty()));
+        RecommendationNeeds needs = new RecommendationNeeds(
+                "STUDENT", List.of(), 1_500_000,
+                List.of(new NeedsTemplateMerger.Change("battery", "GUESS", 75L)));
+
+        RecommendationResultPageModel page = factory.resultPage(needs, List.of(), List.of());
+
+        assertThat(page.topConditions()).extracting(ConditionChipView::field)
+                .doesNotContain("battery");
+        assertThat(page.baseConditions()).filteredOn(chip -> "battery".equals(chip.field()))
+                .singleElement()
+                .satisfies(chip -> {
+                    assertThat(chip.label()).isEqualTo("배터리 75Wh 이상 되도록");
+                    assertThat(chip.base()).isTrue();
+                    assertThat(chip.removeUrl()).isNull();
+                });
+        assertThat(page.editUrl()).contains("set=battery:GUESS:75");
+    }
+
+    @Test
     void resultPageShowsValidationErrorsWithoutCallingEngine() {
         RecommendationResultPageModel page = factory.resultPage(
                 new RecommendationNeeds("NOPE", List.of(), null, List.of()),

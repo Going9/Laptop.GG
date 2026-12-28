@@ -104,6 +104,26 @@ class NeedsQueryServiceTest {
     }
 
     @Test
+    void serializesAndParsesGuessLevelAsCategoryPreference() {
+        NeedsParseResult parsed = service.parse(Map.of(
+                "category", List.of("STUDENT"),
+                "budget", List.of("1500000"),
+                "set", List.of("battery:GUESS:75")), true);
+        assertThat(parsed.valid()).isTrue();
+        assertThat(parsed.needs().changes()).anySatisfy(change -> {
+            assertThat(change.field()).isEqualTo("battery");
+            assertThat(change.level()).isEqualTo("GUESS");
+            assertThat(change.value()).isEqualTo(75L);
+        });
+        var template = parsed.needs().completedTemplate(catalog);
+        assertThat(template.fields().get("battery").must()).isNull();
+        assertThat(template.fields().get("battery").want()).isEqualTo(75L);
+        assertThat(template.fields().get("battery").source()).isEqualTo("CATEGORY");
+        assertThat(ConditionUrls.withConditions("/recommends/result", service.toQueryParams(parsed.needs())))
+                .isEqualTo("/recommends/result?category=STUDENT&budget=1500000&set=battery:GUESS:75");
+    }
+
+    @Test
     void legacyConversionMapsPurposeCarryOsAndMustLevels() {
         NeedsParseResult legacy = service.parse(Map.of(
                 "budget", List.of("1200000"),

@@ -23,6 +23,7 @@ public final class NeedsTemplateMerger {
     public record Change(String field, String level, Object value) {
         public static final String MUST = "MUST";
         public static final String WANT = "WANT";
+        public static final String GUESS = "GUESS";
         public static final String OFF = "OFF";
     }
 
@@ -172,9 +173,13 @@ public final class NeedsTemplateMerger {
             target.must = listValues(mustChanges);
             target.want = wantChanges.isEmpty() ? null : listValues(wantChanges);
             target.source = Source.USER_MUST.name();
-        } else {
+        } else if (!wantChanges.isEmpty()) {
             target.want = listValues(wantChanges);
             target.source = Source.USER_WANT.name();
+        } else {
+            target.want = listValues(valued.stream()
+                    .filter(change -> Change.GUESS.equals(change.level())).toList());
+            target.source = Source.CATEGORY.name();
         }
     }
 
@@ -206,7 +211,9 @@ public final class NeedsTemplateMerger {
             return;
         }
         String level = valued.stream().anyMatch(change -> Change.MUST.equals(change.level()))
-                ? Change.MUST : valued.get(valued.size() - 1).level();
+                ? Change.MUST
+                : valued.stream().anyMatch(change -> Change.WANT.equals(change.level()))
+                        ? Change.WANT : valued.get(valued.size() - 1).level();
         Object value;
         if (field.type() == FieldType.ENUM_LIST) {
             LinkedHashSet<String> values = new LinkedHashSet<>();
@@ -227,6 +234,11 @@ public final class NeedsTemplateMerger {
         } else {
             value = valued.get(valued.size() - 1).value();
         }
+        if (Change.GUESS.equals(level)) {
+            target.want = value;
+            target.source = Source.CATEGORY.name();
+            return;
+        }
         target.must = value;
         target.want = null;
         target.source = Change.MUST.equals(level) ? Source.USER_MUST.name() : Source.USER_WANT.name();
@@ -235,8 +247,10 @@ public final class NeedsTemplateMerger {
     private static void applyMultiLevel(Field field, MutableField target, List<Change> fieldChanges) {
         boolean mustTouched = false;
         boolean wantTouched = false;
+        boolean guessTouched = false;
         Change must = null;
         Change want = null;
+        Change guess = null;
         for (Change change : fieldChanges) {
             if (Change.MUST.equals(change.level())) {
                 must = change;
@@ -244,6 +258,9 @@ public final class NeedsTemplateMerger {
             } else if (Change.WANT.equals(change.level())) {
                 want = change;
                 wantTouched = true;
+            } else if (Change.GUESS.equals(change.level())) {
+                guess = change;
+                guessTouched = true;
             }
         }
         if (mustTouched && must.value() != null) {
@@ -259,6 +276,11 @@ public final class NeedsTemplateMerger {
         }
         if (wantTouched) {
             target.want = want.value();
+        }
+        if (!mustTouched && !wantTouched && guessTouched && guess.value() != null) {
+            target.want = guess.value();
+            target.source = Source.CATEGORY.name();
+            return;
         }
         if (must != null || want != null) {
             if (target.must == null && target.want == null) {
