@@ -1,6 +1,19 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <body>
+<form th:fragment="compose(buttonLabel)" class="composer board-form" method="post" th:action="@{/questions}" data-submit-label="올리는 중이에요">
+    <p class="form-error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+    <input class="board-title" type="text" name="title" aria-label="제목" placeholder="제목"
+           maxlength="80" required th:value="${title}">
+    <textarea name="content" aria-label="본문" maxlength="2000" required th:text="${content}"
+              placeholder="예) 대학 신입생이에요. 매일 들고 다니고 예산은 100만 원이에요. 어떤 노트북이 좋을까요?"></textarea>
+    <div class="composer-bar">
+        <input class="board-pass" name="passWord" type="password" aria-label="비밀번호" placeholder="비밀번호"
+               minlength="4" maxlength="72" autocomplete="new-password" required>
+        <button class="button button-primary" type="submit" th:text="${buttonLabel}">문의 남기기</button>
+    </div>
+</form>
+
 <div th:fragment="listing(admin)" th:class="${admin ? null : 'board'}" th:if="${!#lists.isEmpty(listing.rows)}">
     <h2 th:if="${!admin}">올라온 문의</h2>
     <ul class="board-list">

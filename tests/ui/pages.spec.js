@@ -128,7 +128,7 @@ test('flow: sentence to result with unmatched one-time message and no raw senten
   await page.goto('/');
   const sentence = '가짜AI:완료';
   await page.getByLabel('원하는 노트북', { exact: true }).fill(sentence);
-  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
   await expect(page).toHaveURL(/\/recommends\/result\?/);
   expect(page.url()).toContain('category=STUDENT');
   expect(page.url()).toContain('budget=1200000');
@@ -153,7 +153,7 @@ test('flow: sentence missing budget asks budget card and keeps changes', async (
   const errors = guardConsole(page);
   await page.goto('/');
   await page.getByLabel('원하는 노트북', { exact: true }).fill('가짜AI:예산빼기');
-  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
   await expect(page).toHaveURL(/\/recommends\/ask\?/);
   expect(page.url()).toContain('category=STUDENT');
   expect(page.url()).toContain('set=weight:MUST:1.3');
@@ -172,7 +172,7 @@ test('flow: failed sentence asks category with notice', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/');
   await page.getByLabel('원하는 노트북', { exact: true }).fill('가짜AI:실패');
-  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
   await expect(page).toHaveURL(/\/recommends\/ask\?/);
   expect(page.url()).toContain('failed=interpret');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('주로 무엇을 하세요?');
@@ -434,7 +434,7 @@ test('home: waiting state shows the sentence, blocks double submit and restores 
   const band = page.locator('.stage-band');
   const beforeBand = await band.boundingBox();
 
-  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(title).toHaveText('어떤 노트북이 필요하세요?');
   await expect(waiting).toBeHidden();
@@ -442,7 +442,7 @@ test('home: waiting state shows the sentence, blocks double submit and restores 
 
   const sentence = '대학생이고 <b>매일</b> 통학해요. 예산은 120만원이에요.';
   await textarea.fill(sentence);
-  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(title).toHaveText('AI가 문장을 읽고 있어요');
   await expect(title).toBeFocused();
@@ -485,7 +485,7 @@ test('home: waiting state shows the sentence, blocks double submit and restores 
   await expect(textarea).toBeFocused();
 
   await page.evaluate(() => { window.__holdSubmit = false; });
-  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
   await expect(page).toHaveURL(/\/recommends\/ask/);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
@@ -494,7 +494,7 @@ test('home: waiting state shows the sentence, blocks double submit and restores 
   await expect(page.locator('.interpret-form')).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('[data-interpret-status]')).toHaveText('');
   await expect(page.locator('#needs-text')).toHaveValue(sentence);
-  await expect(page.getByRole('button', { name: '노트북 추천 받기', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('button', { name: 'AI 추천 받기', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
   expect(errors).toEqual([]);
 });
 
@@ -519,7 +519,7 @@ test('home: waiting state recovers after 15 seconds with sentence preserved', as
   const status = page.locator('[data-interpret-status]');
   const sentence = '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.';
   await textarea.fill(sentence);
-  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
   await expect(title).toHaveText('AI가 문장을 읽고 있어요');
   await expect(waiting).toBeVisible();
   await expect(waitingSentence).toHaveText(sentence);
