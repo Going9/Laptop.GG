@@ -8,6 +8,7 @@ import going9.laptopgg.catalog.PublicCatalogCard;
 import going9.laptopgg.recommendation.BenefitKind;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.Carry;
+import going9.laptopgg.recommendation.Condition;
 import going9.laptopgg.recommendation.Difference;
 import going9.laptopgg.recommendation.Exclusion;
 import going9.laptopgg.recommendation.Fit;
@@ -93,7 +94,7 @@ public class RecommendationPageModelFactory {
                     leftoverRelaxations.add(relaxation);
                     continue;
                 }
-                NeedsForm changed = applyRelaxation(effective.copy(), relaxation.kind(), relaxation.value());
+                NeedsForm changed = applyRelaxation(effective.copy(), relaxation);
                 Pick adjustedA = null;
                 BuyerNeeds adjustedNeeds = null;
                 if (changed != null && changed.validate().isEmpty()) {
@@ -205,6 +206,7 @@ public class RecommendationPageModelFactory {
         }
         return switch (benefit) {
             case CHEAPER -> "더 저렴한 선택";
+            case SERVICE -> "AS가 편한 선택";
             case LIGHTER -> "더 가벼운 선택";
             case FASTER -> "그래픽이 더 강한 선택";
             case RAM -> "RAM이 더 넉넉한 선택";
@@ -267,6 +269,7 @@ public class RecommendationPageModelFactory {
         }
         return switch (benefit) {
             case CHEAPER -> "가격을 아끼려면 B, 아니면 A가 맞아요.";
+            case SERVICE -> "AS가 편한 제품을 원하면 B, 아니면 A가 맞아요.";
             case LIGHTER -> weightAdvice(needs);
             case FASTER -> graphicsAdvice(needs);
             case RAM -> "넉넉한 RAM을 원하면 B, 아니면 A가 맞아요.";
@@ -379,7 +382,7 @@ public class RecommendationPageModelFactory {
 
     private RelaxationSuggestionView relaxationView(
             NeedsForm original, BuyerNeeds needs, Integer windowsLicenseWon, Relaxation relaxation) {
-        NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
+        NeedsForm changed = applyRelaxation(original.copy(), relaxation);
         String url = changed == null ? null : resultUrl(changed);
         return new RelaxationSuggestionView(
                 url,
@@ -389,7 +392,7 @@ public class RecommendationPageModelFactory {
 
     private RecommendationResultPageModel.CheaperTradeoffView cheaperTradeoffView(
             NeedsForm original, Relaxation relaxation, List<LaptopOffer> offers) {
-        NeedsForm changed = applyRelaxation(original.copy(), relaxation.kind(), relaxation.value());
+        NeedsForm changed = applyRelaxation(original.copy(), relaxation);
         String url = changed == null ? null : resultUrl(changed);
         String name = laptopName(relaxation.exampleLaptopId(), offers);
         String label = tradeoffSentence(relaxation, name, relaxation.exampleTotalCostWon());
@@ -427,11 +430,11 @@ public class RecommendationPageModelFactory {
 
     private static String preferredConditionPrefix(String field) {
         return switch (field == null ? "" : field) {
-            case "maxWeightKg" -> "무게 기준을 낮추면 ";
-            case "minRamGb" -> "RAM 기준을 낮추면 ";
-            case "ramUpgradeable" -> "RAM 증설 조건을 빼면 ";
-            case "minStorageGb" -> "저장 공간 기준을 낮추면 ";
-            case "minScreenInch", "maxScreenInch" -> "화면 크기 조건을 넓히면 ";
+            case "maxWeightKg", "weight" -> "무게 기준을 낮추면 ";
+            case "minRamGb", "ram" -> "RAM 기준을 낮추면 ";
+            case "ramUpgradeable", "ramUpgrade" -> "RAM 증설 조건을 빼면 ";
+            case "minStorageGb", "storage" -> "저장 공간 기준을 낮추면 ";
+            case "minScreenInch", "maxScreenInch", "screenMin", "screenMax" -> "화면 크기 조건을 넓히면 ";
             default -> "선호 조건을 양보하면 ";
         };
     }
@@ -545,8 +548,9 @@ public class RecommendationPageModelFactory {
         return left.offer().id() == right.offer().id() && left.totalCostWon() == right.totalCostWon();
     }
 
-    private NeedsForm applyRelaxation(NeedsForm changed, Relaxation.Kind kind, String value) {
-        switch (kind) {
+    private NeedsForm applyRelaxation(NeedsForm changed, Relaxation relaxation) {
+        String value = relaxation.value();
+        switch (relaxation.kind()) {
             case RAISE_BUDGET -> changed.setBudget(value);
             case ALLOW_SELF_INSTALL_AND_RAISE_BUDGET -> {
                 addOs(changed, "WINDOWS_SELF_INSTALL");
@@ -554,30 +558,10 @@ public class RecommendationPageModelFactory {
             }
             case ALLOW_SELF_INSTALL -> addOs(changed, "WINDOWS_SELF_INSTALL");
             case ALLOW_MACOS -> addOs(changed, "MACOS");
-            case RAISE_WEIGHT -> {
-                changed.setMaxWeight(value);
-                changed.setMaxWeightKg(null);
-            }
-            case DROP_RAM_UPGRADE -> {
-                changed.setRamUpgrade("");
-                removeMust(changed, "ramUpgrade");
-            }
-            case LOWER_RAM -> changed.setMinRam(value);
-            case LOWER_STORAGE -> changed.setMinStorage(value);
-            case WIDEN_SCREEN -> {
-                Integer relaxed = parseIntOrNull(value);
-                if (relaxed == null) return null;
-                Integer currentMin = changed.effectiveMinScreen();
-                Integer currentMax = changed.effectiveMaxScreen();
-                Integer newMin = currentMin;
-                Integer newMax = currentMax;
-                if (currentMin != null && relaxed < currentMin) newMin = relaxed;
-                else if (currentMax != null && relaxed > currentMax) newMax = relaxed;
-                else if (currentMin != null) newMin = relaxed;
-                else newMax = relaxed;
-                changed.setScreenSizes(new ArrayList<>());
-                changed.setMinScreen(newMin == null ? null : String.valueOf(newMin));
-                changed.setMaxScreen(newMax == null ? null : String.valueOf(newMax));
+            case CONDITION -> {
+                if (!applyConditionRelaxation(changed, relaxation.condition(), value)) {
+                    return null;
+                }
             }
             case HEAVIER -> changed.setCarry("HOME");
             case SECONDARY_PURPOSE -> {
@@ -594,22 +578,57 @@ public class RecommendationPageModelFactory {
         return changed;
     }
 
+    private static boolean applyConditionRelaxation(NeedsForm changed, Condition condition, String value) {
+        if (condition == null) return false;
+        return switch (condition) {
+            case WEIGHT -> {
+                changed.setMaxWeight(value);
+                changed.setMaxWeightKg(null);
+                yield true;
+            }
+            case RAM -> {
+                changed.setMinRam(value);
+                yield true;
+            }
+            case STORAGE -> {
+                changed.setMinStorage(value);
+                yield true;
+            }
+            case SCREEN_MIN -> {
+                changed.setScreenSizes(new ArrayList<>());
+                changed.setMinScreen(value);
+                yield true;
+            }
+            case SCREEN_MAX -> {
+                changed.setScreenSizes(new ArrayList<>());
+                changed.setMaxScreen(value);
+                yield true;
+            }
+            case RAM_UPGRADE -> {
+                changed.setRamUpgrade("");
+                removeMust(changed, "ramUpgrade");
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
     private static void waivePreferred(NeedsForm form, String value) {
         switch (value == null ? "" : value) {
-            case "maxWeightKg" -> {
+            case "maxWeightKg", "weight" -> {
                 form.setMaxWeight(null);
                 form.setMaxWeightKg(null);
             }
-            case "minRamGb" -> form.setMinRam(null);
-            case "ramUpgradeable" -> form.setRamUpgrade(null);
-            case "minStorageGb" -> form.setMinStorage(null);
-            case "minScreenInch" -> {
+            case "minRamGb", "ram" -> form.setMinRam(null);
+            case "ramUpgradeable", "ramUpgrade" -> form.setRamUpgrade(null);
+            case "minStorageGb", "storage" -> form.setMinStorage(null);
+            case "minScreenInch", "screenMin" -> {
                 Integer max = form.effectiveMaxScreen();
                 form.setScreenSizes(new ArrayList<>());
                 form.setMinScreen(null);
                 form.setMaxScreen(max == null ? null : String.valueOf(max));
             }
-            case "maxScreenInch" -> {
+            case "maxScreenInch", "screenMax" -> {
                 Integer min = form.effectiveMinScreen();
                 form.setScreenSizes(new ArrayList<>());
                 form.setMinScreen(min == null ? null : String.valueOf(min));
@@ -665,7 +684,7 @@ public class RecommendationPageModelFactory {
 
     public String relaxationResultUrl(NeedsForm original, Relaxation relaxation) {
         NeedsForm effective = NeedsSanitizer.copyWithoutPrimary(original);
-        NeedsForm changed = applyRelaxation(effective, relaxation.kind(), relaxation.value());
+        NeedsForm changed = applyRelaxation(effective, relaxation);
         return changed == null ? null : resultUrl(changed);
     }
 

@@ -126,6 +126,7 @@ class RecommendationPageModelFactoryTest {
 
         Map<BenefitKind, String> badges = Map.of(
                 BenefitKind.CHEAPER, "B 더 저렴한 선택",
+                BenefitKind.SERVICE, "B AS가 편한 선택",
                 BenefitKind.LIGHTER, "B 더 가벼운 선택",
                 BenefitKind.FASTER, "B 그래픽이 더 강한 선택",
                 BenefitKind.RAM, "B RAM이 더 넉넉한 선택",
@@ -134,6 +135,7 @@ class RecommendationPageModelFactoryTest {
                 BenefitKind.BETTER_DISPLAY, "B 화면이 더 좋은 선택");
         Map<BenefitKind, String> adviceText = Map.of(
                 BenefitKind.CHEAPER, "가격을 아끼려면 B, 아니면 A가 맞아요.",
+                BenefitKind.SERVICE, "AS가 편한 제품을 원하면 B, 아니면 A가 맞아요.",
                 BenefitKind.LIGHTER, "매일 들고 다니면 B, 주로 집이면 A가 맞아요.",
                 BenefitKind.FASTER, "영상 편집에 더 좋은 그래픽을 원하면 B, 아니면 A가 맞아요.",
                 BenefitKind.RAM, "넉넉한 RAM을 원하면 B, 아니면 A가 맞아요.",

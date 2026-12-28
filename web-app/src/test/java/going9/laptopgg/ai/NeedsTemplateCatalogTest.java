@@ -25,6 +25,14 @@ class NeedsTemplateCatalogTest {
     }
 
     @Test
+    void developerCategoryUsesRelaxedMustCpuAndWantsHigherCpu() {
+        NeedsTemplateCatalog.Category developer = new NeedsTemplateCatalog().category("DEVELOPER");
+        assertThat(developer.must()).containsEntry("cpuTier", 2L).containsEntry("ram", 16L);
+        assertThat(developer.want()).containsEntry("cpuTier", 3L).containsEntry("ram", 32L)
+                .containsEntry("storage", 1024L).containsEntry("asTier", 2L);
+    }
+
+    @Test
     void failsWhenCategoryContainsUnknownField() throws Exception {
         JsonNode root = resourceTree();
         var first = root.get("categories").get(0);
@@ -52,6 +60,22 @@ class NeedsTemplateCatalogTest {
         assertThatThrownBy(() -> NeedsTemplateCatalog.fromJson(root))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("out of range");
+    }
+
+    @Test
+    void failsAtStartupWhenTemplateFieldHasNoCondition() throws Exception {
+        JsonNode root = resourceTree();
+        var extra = MAPPER.createObjectNode();
+        extra.put("key", "mysteryCondition");
+        extra.put("type", "MIN");
+        extra.put("min", 1);
+        extra.put("max", 2);
+        extra.put("meaning", "테스트");
+        extra.put("guide", "테스트");
+        ((tools.jackson.databind.node.ArrayNode) root.get("fields")).add(extra);
+        assertThatThrownBy(() -> NeedsTemplateCatalog.fromJson(root))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Condition");
     }
 
     private static JsonNode resourceTree() throws Exception {

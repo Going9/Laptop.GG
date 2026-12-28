@@ -55,7 +55,7 @@ record MatchScore(
     private static final double PORTABILITY_WEIGHT_MULTIPLIER = 1.5;
     private static final double PORTABILITY_BATTERY_MULTIPLIER = 1.2;
     private static final double PERFORMANCE_MULTIPLIER = 1.9;
-    private static final double PREFERENCE_WEIGHT = 4;
+    private static final double PREFERENCE_FEATURE_WEIGHT = 1;
 
     private static final Pattern RESOLUTION = Pattern.compile("(\\d{3,4})x(\\d{3,4})");
     private static final Pattern GAMUT = Pattern.compile("(SRGB|P3|NTSC)\\D{0,6}(\\d+(?:\\.\\d+)?)\\s*%");
@@ -68,6 +68,8 @@ record MatchScore(
         double color = color(offer);
         double[] weights = weights(needs);
         double[] features = features(needs, offer, profile, totalCostWon, gpu, color);
+        double preferencePenalty = PreferenceScore.penalty(needs, offer, profile);
+        features[PREFERENCE] = -preferencePenalty;
         double weighted = 0;
         double weightSum = 0;
         for (int i = 0; i < 12; i++) {
@@ -114,7 +116,7 @@ record MatchScore(
                 UPGRADE_WEIGHT,
                 game || lightGame ? GAME_REFRESH_WEIGHT : 1,
                 COMPATIBILITY_WEIGHT,
-                PREFERENCE_WEIGHT
+                PREFERENCE_FEATURE_WEIGHT
         };
     }
 
@@ -164,12 +166,6 @@ record MatchScore(
         double refreshRate = offer.refreshRateHz() == null ? 60 : offer.refreshRateHz();
         double refreshFeature = lerp(refreshRate, 60, 0, 120, .7, 144, .85, 165, .93, 240, 1);
         double compatFeature = profile.snapdragon() ? 0 : 1;
-        int mismatches = 0;
-        for (Preferences.Item item : Preferences.items(needs, offer, profile, false)) {
-            if (item.type() == Preferences.Type.PREFERRED && !item.satisfied()) {
-                mismatches++;
-            }
-        }
         return new double[]{
                 perfFeature,
                 display(offer, color),
@@ -183,7 +179,7 @@ record MatchScore(
                 upgradeFeature,
                 refreshFeature,
                 compatFeature,
-                -mismatches
+                0
         };
     }
 
