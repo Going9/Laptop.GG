@@ -26,6 +26,10 @@ class NeedsTemplateCatalogTest {
                 .contains("STUDENT", "DEVELOPER", "MACBOOK");
         assertThat(catalog.field("priority").guide())
                 .startsWith("제일 중요하다고 분명히 말했을 때만 넣는다. ");
+        assertThat(catalog.field("ramUpgrade").guide())
+                .isEqualTo("나중에 RAM을 추가하거나 교체하고 싶다고 말했을 때만 true");
+        assertThat(catalog.category("LIGHT_GAME").when())
+                .contains("마인크래프트(마크)처럼");
     }
 
     @Test

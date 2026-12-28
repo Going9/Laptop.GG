@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 
 final class NeedsTemplateValidator {
     private static final Pattern NUMBER_WITH_UNIT = Pattern.compile(
-            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(테라바이트|테라|만원|만|인치|형|니트|[A-Za-z%]+)?",
+            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(테라바이트|테라|만원|만|인치|형|니트|그램|[A-Za-z%]+)?",
             Pattern.CASE_INSENSITIVE);
     private static final String SCREEN_UNIT = "형";
     private static final String WEIGHT_UNIT = "kg";
@@ -165,7 +165,7 @@ final class NeedsTemplateValidator {
             dropped.add(new Dropped("budget", draft.value(), draft.quote(), quoteError));
             return null;
         }
-        if (!containsNumber(draft.quote(), draft.value().doubleValue(), false)) {
+        if (!containsNumber(draft.quote(), draft.value().doubleValue(), false, false)) {
             downgraded.add(new Downgraded("budget", draft.value(), draft.quote(), "QUOTE_NUMBER_MISSING"));
         }
         return draft.value();
@@ -196,7 +196,8 @@ final class NeedsTemplateValidator {
                 dropped.add(new Dropped(field.key(), change.value(), change.quote(), "INVALID_LEVEL"));
                 continue;
             }
-            String quoteError = quoteError(change.quote(), normalizedSentence);
+            String quoteError = quoteError(change.quote(), normalizedSentence,
+                    BRAND_FIELDS.contains(field.key()) ? 1 : 2);
             if (quoteError != null) {
                 dropped.add(new Dropped(field.key(), change.value(), change.quote(), quoteError));
                 continue;
@@ -492,11 +493,15 @@ final class NeedsTemplateValidator {
     }
 
     private static String quoteError(String quote, String normalizedSentence) {
+        return quoteError(quote, normalizedSentence, 2);
+    }
+
+    private static String quoteError(String quote, String normalizedSentence, int minLength) {
         if (quote == null || quote.isBlank()) {
             return "QUOTE_MISSING";
         }
         String normalizedQuote = normalizeForQuote(quote);
-        if (normalizedQuote.length() < 2) {
+        if (normalizedQuote.length() < minLength) {
             return "QUOTE_TOO_SHORT";
         }
         if (!normalizedSentence.contains(normalizedQuote)) {
@@ -517,14 +522,15 @@ final class NeedsTemplateValidator {
     }
 
     private static boolean quoteMatchesNumber(Field field, String quote, double value) {
-        if (containsNumber(quote, value, SCREEN_UNIT.equals(field.unit()))) {
+        boolean kilograms = WEIGHT_UNIT.equals(field.unit());
+        if (containsNumber(quote, value, SCREEN_UNIT.equals(field.unit()), kilograms)) {
             return true;
         }
-        if (!WEIGHT_UNIT.equals(field.unit())
+        if (!kilograms
                 || !WEIGHT_RANGE_WORD.matcher(Normalizer.normalize(quote, Normalizer.Form.NFKC)).find()) {
             return false;
         }
-        for (double number : numbers(quote)) {
+        for (double number : numbers(quote, kilograms)) {
             if (value >= number && value < number + 1.0) {
                 return true;
             }
@@ -532,8 +538,9 @@ final class NeedsTemplateValidator {
         return false;
     }
 
-    private static boolean containsNumber(String quote, double value, boolean floorQuoteNumbers) {
-        for (double number : numbers(quote)) {
+    private static boolean containsNumber(
+            String quote, double value, boolean floorQuoteNumbers, boolean kilograms) {
+        for (double number : numbers(quote, kilograms)) {
             double candidate = floorQuoteNumbers ? Math.floor(number) : number;
             if (Math.abs(candidate - value) <= 1e-9) {
                 return true;
@@ -543,6 +550,10 @@ final class NeedsTemplateValidator {
     }
 
     private static List<Double> numbers(String text) {
+        return numbers(text, false);
+    }
+
+    private static List<Double> numbers(String text, boolean kilograms) {
         List<Double> result = new ArrayList<>();
         Matcher matcher = NUMBER_WITH_UNIT.matcher(Normalizer.normalize(text, Normalizer.Form.NFKC));
         while (matcher.find()) {
@@ -557,6 +568,8 @@ final class NeedsTemplateValidator {
                 value *= 1024.0;
             } else if ("만원".equals(unit) || "만".equals(unit)) {
                 value *= 10_000.0;
+            } else if (kilograms && ("g".equals(unit) || "그램".equals(unit))) {
+                value /= 1000.0;
             }
             if (Double.isFinite(value)) {
                 result.add(value);

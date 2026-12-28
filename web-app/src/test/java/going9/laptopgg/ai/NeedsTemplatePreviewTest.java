@@ -258,6 +258,7 @@ class NeedsTemplatePreviewTest {
                     .contains("싫다고 한 운영체제나 제조사는 원하는 값으로 넣지 않는다.")
                     .contains("싫은 제조사는 brandExclude에만 넣는다.")
                     .contains("양보한다는 말은 그 말이 붙은 조건에만 적용한다.")
+                    .contains("어느 쪽이든 괜찮다고 한 운영체제는 모두 넣는다.")
                     .doesNotContain("quoteWords")
                     .doesNotContain("씨피유");
 
@@ -783,6 +784,48 @@ class NeedsTemplatePreviewTest {
             assertThat(field(response, "gpuTier").want()).as(quote).isNull();
             assertThat(field(response, "gpuTier").source()).as(quote).isEqualTo("USER_MUST");
         }
+    }
+
+    @Test
+    void comparesGramQuotesAgainstKilogramWeight() {
+        for (String quote : List.of("무게는 980g이면 좋아요", "무게는 980 그램이면 좋아요")) {
+            NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                    null, List.of(), null,
+                    List.of(new NeedsTemplateDraft.ChangeDraft("weight", "0.98", "MUST", quote)),
+                    List.of());
+            NeedsTemplatePreviewResponse response = preview(quote, draft, AiTestSupport.emptyNeedsJson());
+
+            assertThat(response.dropped()).as(quote).isEmpty();
+            assertThat(response.downgraded()).as(quote).isEmpty();
+            assertThat(number(field(response, "weight").must())).as(quote).isEqualTo(0.98);
+            assertThat(field(response, "weight").want()).as(quote).isNull();
+            assertThat(field(response, "weight").source()).as(quote).isEqualTo("USER_MUST");
+        }
+    }
+
+    @Test
+    void allowsOneCharacterQuoteForManufacturerFieldsOnly() {
+        String text = "델은 빼 주세요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("brandExclude", "DELL", "MUST", "델")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat((List<String>) field(response, "brandExclude").must()).containsExactly("DELL");
+        assertThat(field(response, "brandExclude").source()).isEqualTo("USER_MUST");
+
+        NeedsTemplateDraft shortQuote = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("priority", "PERFORMANCE", "MUST", "성")),
+                List.of());
+        NeedsTemplatePreviewResponse rejected = preview("성능이 중요해요", shortQuote, AiTestSupport.emptyNeedsJson());
+        assertThat(rejected.dropped())
+                .extracting(NeedsTemplatePreviewResponse.Dropped::field,
+                        NeedsTemplatePreviewResponse.Dropped::reason)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("priority", "QUOTE_TOO_SHORT"));
     }
 
     private static NeedsTemplatePreviewResponse preview(
