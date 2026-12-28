@@ -2,6 +2,7 @@ package going9.laptopgg.catalog;
 
 import going9.laptopgg.pricing.LaptopOfferPriceHistory;
 import going9.laptopgg.pricing.LaptopOfferPriceHistoryRepository;
+import going9.laptopgg.recommendation.Manufacturer;
 import going9.laptopgg.recommendation.OfferStatus;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -81,7 +82,8 @@ public class CatalogService {
                 offer.recommendationReason(),
                 null,
                 null,
-                source).validated();
+                source,
+                laptop.getManufacturer() == null ? null : laptop.getManufacturer().name()).validated();
         return saveOffer(laptop, data, true);
     }
 
@@ -139,6 +141,7 @@ public class CatalogService {
 
     private CatalogLaptop persist(Laptop laptop, CatalogInput data) {
         laptop.setName(data.name());
+        laptop.setManufacturer(Manufacturer.valueOf(data.manufacturer()));
         laptop.setImageUrl(data.imageUrl() != null ? data.imageUrl() : PLACEHOLDER);
         laptop.setScreenSize(data.screenSize());
         laptop.setOs(data.os());
@@ -232,6 +235,7 @@ public class CatalogService {
                 laptop.getOfferStatus() == null ? OfferStatus.AVAILABLE : laptop.getOfferStatus(),
                 laptop.getOfferStatusNote(),
                 laptop.getOfferStatusAt(),
-                laptop.getModelFamily());
+                laptop.getModelFamily(),
+                laptop.getManufacturer() == null ? null : laptop.getManufacturer().name());
     }
 }

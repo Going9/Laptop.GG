@@ -51,7 +51,7 @@ class RecommendationPageModelFactoryTest {
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null);
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null, null);
         Pick pick = new Pick(offer, 800_000L, false, Fit.SUFFICIENT,
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT),
                 List.of(new Note("PRIMARY_FIT_OK", "문서 작업에 충분해요."),
@@ -100,12 +100,12 @@ class RecommendationPageModelFactoryTest {
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null);
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null, null);
         LaptopOffer other = new LaptopOffer(2L, "다른 노트북", "FAM2", 1_200_000,
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/other",
                 "https://www.coupang.com/vp/products/2?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null);
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null, null);
         Pick a = new Pick(offer, 1_000_000L, false, Fit.SUFFICIENT,
                 Map.of(Purpose.VIDEO_EDIT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of(), 80.0);
         Pick b = new Pick(other, 1_200_000L, false, Fit.SUFFICIENT,
@@ -181,12 +181,12 @@ class RecommendationPageModelFactoryTest {
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 100%", null, null);
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 100%", null, null, null);
         LaptopOffer cheaper = new LaptopOffer(2L, "HP 14-EP0312STU", "FAM2", 877_280,
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/cheap",
                 "https://www.coupang.com/vp/products/2?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "i5-1334U", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 256, 1, 1.4, 41.0, "sRGB 62.5%", null, null);
+                "Windows 11 Home", 14, 300, 16, true, 256, 1, 1.4, 41.0, "sRGB 62.5%", null, null, null);
         Pick pick = new Pick(offer, 1_200_000L, false, Fit.SUFFICIENT,
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of(), 80.0);
         going9.laptopgg.recommendation.Relaxation tradeoff =
@@ -278,7 +278,7 @@ class RecommendationPageModelFactoryTest {
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 62.5%", null, null);
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 62.5%", null, null, null);
         Pick pick = new Pick(offer, 800_000L, false, Fit.SUFFICIENT,
                 Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(),
                 List.of(new Note("SRGB_LOW", "색 표현 범위가 좁아 사진 작업에는 맞지 않아요."),

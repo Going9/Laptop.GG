@@ -38,8 +38,8 @@ class CommentTransactionBoundaryTest {
         jdbc.update("delete from comment");
         jdbc.update("delete from laptop");
         jdbc.update("""
-                insert into laptop (name, image_url, price_checked_at, affiliate_active, offer_status)
-                values ('댓글 경계 테스트', '/fixture.svg', current_timestamp, false, 'AVAILABLE')
+                insert into laptop (name, manufacturer, image_url, price_checked_at, affiliate_active, offer_status)
+                values ('댓글 경계 테스트', 'SAMSUNG', '/fixture.svg', current_timestamp, false, 'AVAILABLE')
                 """);
         transactionActiveDuringMatch.set(true);
         when(passwordHasher.hash(anyString())).thenReturn("hashed-password");

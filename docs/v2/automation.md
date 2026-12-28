@@ -22,6 +22,7 @@
 - **목록 받기**: systemd 사용자 타이머 `lgg-supply-collect`가 짝수 시각마다 20분에 실행되어 쿠팡 파트너스 검색 결과를 받는다.
 - **조사**: Orca 자동화 「노트북 조사 1~5」가 1시간마다 실행되어 쿠팡에 접속하지 않고 제조사 자료로 사양을 확인한다.
 - **등록**: `lgg-supply-register`가 매시 5분과 35분에 실행한다. 대기함 `lgg-inbox`는 10분마다 관리자 API로 저장한다.
+- **제조사**: `laptop.manufacturer`는 필수(`varchar(32) NOT NULL`)이며 V24에서 기존 행의 제품명 첫 낱말로 백필했다. 등록 API는 `manufacturer`를 보내지 않아도 제품명 첫 낱말(삼성·삼성전자·Samsung, LG·LG전자, HP, 델·DELL, 애플·Apple, 마이크로소프트·Microsoft, 레이저·Razer, MSI, 에이수스·ASUS, 레노버·Lenovo, 에이서·Acer, 기가바이트·Gigabyte, 대소문자 무시)로 제조사를 정한다. 둘 다 확인할 수 없으면 400 `제조사를 확인할 수 없어요.`, 이름과 다른 `manufacturer`를 보내면 400으로 거절된다. 규칙은 [design.md](design.md) 4절을 본다.
 - **가격 갱신**: `lgg-price`가 매일 10:30에 실행한다.
 - 품질관리(매일 11:00)와 서비스 분석(매주 월요일 08:30)은 그대로 둔다.
 

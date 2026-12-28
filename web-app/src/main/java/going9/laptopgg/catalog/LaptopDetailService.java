@@ -158,7 +158,9 @@ public class LaptopDetailService {
                 laptop.getId(),
                 laptop.getName(),
                 laptop.getImageUrl(),
-                LaptopDisplayTextPolicy.manufacturerName(laptop.getName()),
+                laptop.getManufacturer() == null
+                        ? LaptopDisplayTextPolicy.manufacturerName(laptop.getName())
+                        : laptop.getManufacturer().name(),
                 checkedPrice,
                 laptop.getCpuManufacturer(),
                 laptop.getCpu(),

@@ -1,5 +1,6 @@
 package going9.laptopgg.web;
 
+import going9.laptopgg.recommendation.Manufacturer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -628,7 +629,9 @@ class AdminLaptopSpecAndQualityIntegrationTest {
                         String cpu, String gpu, Integer ram, Integer storage, Double weight,
                         Integer screen, String os) throws Exception {
         StringBuilder body = new StringBuilder();
-        body.append("{\"name\":\"").append(name).append("\",\"price\":").append(price)
+        String manufacturer = Manufacturer.fromProductName(name).map(Enum::name).orElse("SAMSUNG");
+        body.append("{\"name\":\"").append(name).append("\",\"manufacturer\":\"").append(manufacturer)
+                .append("\",\"price\":").append(price)
                 .append(",\"affiliateUrl\":\"https://link.coupang.com/a/")
                 .append(UUID.randomUUID()).append("\",\"sourceProductUrl\":\"").append(sourceUrl).append("\"");
         if (cpu != null) body.append(",\"cpu\":\"").append(cpu).append("\"");

@@ -85,7 +85,7 @@ class AdminLaptopApiIntegrationTest {
     void createUpdateAndDisableFromRealApiUpdatesPublicDetailAndHistory() throws Exception {
         String url = "/api/admin/laptops";
         String body = """
-                {"name":"Catalog integration laptop","price":980000,"weight":1.25,"screenSize":14,
+                {"name":"LG Catalog integration laptop","price":980000,"weight":1.25,"screenSize":14,
                  "ramSize":16,"storageCapacity":512,"cpu":"Core Ultra 7 155H",
                  "affiliateUrl":"https://link.coupang.com/a/fixture","unexpected":"ignored"}
                 """;
@@ -104,10 +104,12 @@ class AdminLaptopApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.manufacturer").value("LG"))
                 .andReturn().getResponse().getContentAsByteArray()).get("id").asLong();
         mvc.perform(get(url).header("Authorization", auth).param("q", "Catalog integration laptop"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(id.intValue()));
+                .andExpect(jsonPath("$[0].id").value(id.intValue()))
+                .andExpect(jsonPath("$[0].manufacturer").value("LG"));
         mvc.perform(post(url).header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
         mvc.perform(put(url + "/" + id).header("Authorization", auth)
@@ -142,6 +144,9 @@ class AdminLaptopApiIntegrationTest {
 
         mvc.perform(get("/api/laptops").param("id", id.toString()))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.manufacturer").value("LG"))
+                .andExpect(jsonPath("$.asGrade").doesNotExist())
+                .andExpect(jsonPath("$.tier").doesNotExist())
                 .andExpect(jsonPath("$.detailPage").doesNotExist())
                 .andExpect(jsonPath("$.usage").doesNotExist());
         try (var connection = dataSource.getConnection();
@@ -227,6 +232,70 @@ class AdminLaptopApiIntegrationTest {
                 .andExpect(jsonPath("$.active").value(false));
         mvc.perform(get("/api/laptops").param("id", id.toString()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void manufacturerResolvesFromNameOrSupplierRejectsConflictAndReDerivesOnRename() throws Exception {
+        String url = "/api/admin/laptops";
+        String auth = "Bearer " + token;
+        String affiliate = "https://link.coupang.com/a/manufacturer-test";
+        mvc.perform(post(url).header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"MysteryBook 15","price":900000,"affiliateUrl":"%s"}
+                                """.formatted(affiliate)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("제조사를 확인할 수 없어요."));
+        mvc.perform(post(url).header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"삼성전자 갤럭시북","manufacturer":"LG","price":900000,
+                                 "affiliateUrl":"%s"}
+                                """.formatted(affiliate)))
+                .andExpect(status().isBadRequest());
+        String created = mvc.perform(post(url).header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"삼성전자 갤럭시북","manufacturer":"Samsung","price":900000,
+                                 "affiliateUrl":"%s"}
+                                """.formatted(affiliate)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.manufacturer").value("SAMSUNG"))
+                .andReturn().getResponse().getContentAsString();
+        long id = mapper.readTree(created).get("id").asLong();
+        mvc.perform(get("/api/admin/laptops/" + id).header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.manufacturer").value("SAMSUNG"));
+        mvc.perform(put(url + "/" + id).header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"LG 그램 16","manufacturer":"SAMSUNG","price":900000,
+                                 "affiliateUrl":"%s"}
+                                """.formatted(affiliate)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(url + "/" + id).header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"LG 그램 16","price":900000,"affiliateUrl":"%s"}
+                                """.formatted(affiliate)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.manufacturer").value("LG"));
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement("select manufacturer from laptop where id = ?")) {
+            statement.setLong(1, id);
+            try (var rows = statement.executeQuery()) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("LG");
+            }
+        }
+        mvc.perform(get("/api/laptops").param("id", Long.toString(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.manufacturer").value("LG"));
+        mvc.perform(post(url).header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"그램 Pro","manufacturer":"LG","price":900000,
+                                 "affiliateUrl":"https://link.coupang.com/a/manufacturer-only"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.manufacturer").value("LG"));
     }
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder offer(

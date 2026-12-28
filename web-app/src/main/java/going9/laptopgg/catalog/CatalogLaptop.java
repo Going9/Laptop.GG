@@ -24,7 +24,8 @@ public record CatalogLaptop(
         OfferStatus offerStatus,
         String offerStatusNote,
         Instant offerStatusAt,
-        String modelFamily
+        String modelFamily,
+        String manufacturer
 ) {
     public CatalogLaptop(
             Long id, String name, String affiliateUrl, Integer price, String imageUrl, String cpu,
@@ -33,6 +34,6 @@ public record CatalogLaptop(
             DisplayColor displayColor, String sourceProductUrl) {
         this(id, name, affiliateUrl, price, imageUrl, cpu, ramSize, storageCapacity, weight,
                 graphicsType, recommendationReason, active, screenSize, os, displayColor,
-                sourceProductUrl, OfferStatus.AVAILABLE, null, null, null);
+                sourceProductUrl, OfferStatus.AVAILABLE, null, null, null, null);
     }
 }

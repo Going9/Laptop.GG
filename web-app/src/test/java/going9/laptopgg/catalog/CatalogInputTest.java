@@ -9,11 +9,34 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 class CatalogInputTest {
     private final CatalogInput valid = new CatalogInput(
-            " 모델 A ", "https://link.coupang.com/a/example", 1000000);
+            " LG 모델 A ", "https://link.coupang.com/a/example", 1000000);
 
     @Test
     void normalizesNamesAndAcceptsOfficialShortLinks() {
-        assertThat(valid.validated().name()).isEqualTo("모델 A");
+        assertThat(valid.validated().name()).isEqualTo("LG 모델 A");
+    }
+
+    @Test
+    void resolvesManufacturerFromNameOrSuppliedValueAndRejectsUnknownOrConflictingValues() {
+        assertThat(valid.validated().manufacturer()).isEqualTo("LG");
+        assertThat(new CatalogInput("Samsung 갤럭시북", valid.affiliateUrl(), 1000000)
+                .validated().manufacturer()).isEqualTo("SAMSUNG");
+        assertThat(withManufacturer("그램 Pro", "삼성전자").validated().manufacturer()).isEqualTo("SAMSUNG");
+        assertThat(withManufacturer("그램 Pro", "lg").validated().manufacturer()).isEqualTo("LG");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CatalogInput("모델 A", valid.affiliateUrl(), 1000000).validated())
+                .withMessage("제조사를 확인할 수 없어요.");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> withManufacturer("삼성전자 갤럭시북", "LG").validated())
+                .withMessage("제품명의 제조사와 입력한 제조사가 일치하지 않아요.");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> withManufacturer("Samsung 갤럭시북", "Unknown").validated())
+                .withMessage("제조사를 확인할 수 없어요.");
+    }
+
+    private CatalogInput withManufacturer(String name, String manufacturer) {
+        return new CatalogInput(name, valid.affiliateUrl(), 1000000, null, null, null, null,
+                null, null, null, null, null, null, manufacturer);
     }
 
     @Test
@@ -70,7 +93,7 @@ class CatalogInputTest {
 
     private CatalogInput withSource(String sourceProductUrl) {
         return new CatalogInput(valid.name(), valid.affiliateUrl(), valid.price(), null, null, null, null,
-                null, null, null, null, null, sourceProductUrl);
+                null, null, null, null, null, sourceProductUrl, null);
     }
 
     private CatalogInput withAffiliate(String affiliateUrl) {
