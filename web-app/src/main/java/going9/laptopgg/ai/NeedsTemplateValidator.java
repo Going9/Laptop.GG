@@ -28,10 +28,13 @@ final class NeedsTemplateValidator {
     private static final String WEIGHT_UNIT = "kg";
     private static final String GPU_TIER_FIELD = "gpuTier";
     private static final String OS_FIELD = "os";
+    private static final String CARRY_FIELD = "carry";
     private static final Pattern WEIGHT_RANGE_WORD = Pattern.compile("초반|중반|후반|대");
-    private static final Pattern GPU_MENTION = Pattern.compile("그래픽|외장|gpu", Pattern.CASE_INSENSITIVE);
     private static final String MEANINGLESS_VALUE = "MEANINGLESS_VALUE";
-    private static final String GPU_QUOTE_MISSING = "GPU_QUOTE_MISSING";
+    private static final String QUOTE_WORD_MISSING = "QUOTE_WORD_MISSING";
+    private static final Set<String> QUOTE_WORD_DOWNGRADE_FIELDS = Set.of("cpuTier", "gpuTier", "asTier");
+    private static final Set<String> BRAND_FIELDS = Set.of("brandInclude", "brandExclude");
+    private static final Set<String> CATEGORY_ALWAYS_FIELDS = Set.of(OS_FIELD, CARRY_FIELD);
 
     private NeedsTemplateValidator() {
     }
@@ -44,8 +47,6 @@ final class NeedsTemplateValidator {
         String category = category(draft.category(), dropped, catalog);
         List<String> also = alsoCategories(draft.also(), category, dropped, catalog);
         Integer budget = budget(draft.budget(), normalizedSentence, dropped, downgraded);
-        List<ValidChange> changes = changes(draft.changes(), normalizedSentence, dropped, downgraded, catalog);
-        List<String> unmatched = unmatched(draft.unmatched(), normalizedSentence, dropped);
 
         LinkedHashMap<String, MutableField> fields = new LinkedHashMap<>();
         for (Field field : catalog.fields()) {
@@ -92,6 +93,9 @@ final class NeedsTemplateValidator {
             }
         }
 
+        List<ValidChange> changes = changes(
+                draft.changes(), normalizedSentence, dropped, downgraded, catalog, fields);
+        List<String> unmatched = unmatched(draft.unmatched(), normalizedSentence, dropped);
         applyChanges(changes, fields, catalog);
 
         LinkedHashMap<String, NeedsTemplateResult.FieldValue> completed = new LinkedHashMap<>();
@@ -172,7 +176,8 @@ final class NeedsTemplateValidator {
             String normalizedSentence,
             List<Dropped> dropped,
             List<Downgraded> downgraded,
-            NeedsTemplateCatalog catalog) {
+            NeedsTemplateCatalog catalog,
+            Map<String, MutableField> fields) {
         List<ValidChange> result = new ArrayList<>();
         if (raw == null) {
             return result;
@@ -215,10 +220,22 @@ final class NeedsTemplateValidator {
                 dropped.add(new Dropped(field.key(), change.value(), change.quote(), MEANINGLESS_VALUE));
                 continue;
             }
-            if (GPU_TIER_FIELD.equals(field.key()) && "MUST".equals(level)
-                    && !mentionsGpu(change.quote())) {
-                downgraded.add(new Downgraded(field.key(), value, change.quote(), GPU_QUOTE_MISSING));
-                level = "WANT";
+            if (!isSingleValue(field)
+                    && isCategoryMustEcho(value, level, change.quote(), fields.get(field.key()))) {
+                continue;
+            }
+            if (!field.quoteWords().isEmpty()
+                    && !(GPU_TIER_FIELD.equals(field.key()) && chipTier != null)
+                    && !hasQuoteWord(field, change.quote())) {
+                if (QUOTE_WORD_DOWNGRADE_FIELDS.contains(field.key())) {
+                    if ("MUST".equals(level)) {
+                        downgraded.add(new Downgraded(field.key(), value, change.quote(), QUOTE_WORD_MISSING));
+                        level = "WANT";
+                    }
+                } else {
+                    dropped.add(new Dropped(field.key(), change.value(), change.quote(), QUOTE_WORD_MISSING));
+                    continue;
+                }
             }
             if (field.quoteNumber() && value instanceof Number number
                     && !quoteMatchesNumber(field, change.quote(), number.doubleValue())) {
@@ -266,6 +283,10 @@ final class NeedsTemplateValidator {
             Field field = catalog.field(entry.getKey());
             MutableField target = fields.get(entry.getKey());
             List<ValidChange> fieldChanges = entry.getValue();
+            if (BRAND_FIELDS.contains(field.key())) {
+                applyBrandChanges(fieldChanges, target);
+                continue;
+            }
             if (isSingleValue(field)) {
                 String level = fieldChanges.stream().anyMatch(change -> "MUST".equals(change.level()))
                         ? "MUST" : fieldChanges.get(fieldChanges.size() - 1).level();
@@ -282,6 +303,10 @@ final class NeedsTemplateValidator {
                     value = List.copyOf(values);
                 } else {
                     value = fieldChanges.get(fieldChanges.size() - 1).value();
+                }
+                if ("MUST".equals(level) && target.must != null && target.must.equals(value)
+                        && (CATEGORY_ALWAYS_FIELDS.contains(field.key()) || !anyQuoteHasNumber(fieldChanges))) {
+                    continue;
                 }
                 target.must = value;
                 target.want = null;
@@ -306,6 +331,62 @@ final class NeedsTemplateValidator {
                 target.source = Source.USER_WANT.name();
             }
         }
+    }
+
+    private static void applyBrandChanges(List<ValidChange> fieldChanges, MutableField target) {
+        List<ValidChange> mustChanges = new ArrayList<>();
+        List<ValidChange> wantChanges = new ArrayList<>();
+        for (ValidChange change : fieldChanges) {
+            if ("MUST".equals(change.level())) {
+                mustChanges.add(change);
+            } else {
+                wantChanges.add(change);
+            }
+        }
+        if (!mustChanges.isEmpty()) {
+            target.must = listValues(mustChanges);
+            target.want = wantChanges.isEmpty() ? null : listValues(wantChanges);
+            target.source = Source.USER_MUST.name();
+        } else {
+            target.want = listValues(wantChanges);
+            target.source = Source.USER_WANT.name();
+        }
+    }
+
+    private static List<String> listValues(List<ValidChange> changes) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (ValidChange change : changes) {
+            addListValues(values, change.value());
+        }
+        return List.copyOf(values);
+    }
+
+    private static boolean anyQuoteHasNumber(List<ValidChange> changes) {
+        for (ValidChange change : changes) {
+            if (!numbers(change.quote()).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isCategoryMustEcho(
+            Object value, String level, String quote, MutableField categoryField) {
+        if (!"MUST".equals(level) || categoryField.must == null
+                || !categoryField.must.equals(value)) {
+            return false;
+        }
+        return numbers(quote).isEmpty();
+    }
+
+    private static boolean hasQuoteWord(Field field, String quote) {
+        String normalized = normalizeForQuote(quote);
+        for (String word : field.quoteWords()) {
+            if (normalized.contains(normalizeForQuote(word))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void addListValues(Set<String> target, Object value) {
@@ -408,16 +489,6 @@ final class NeedsTemplateValidator {
                 yield Boolean.valueOf(value);
             }
         };
-    }
-
-    private static boolean mentionsGpu(String quote) {
-        if (quote == null || quote.isBlank()) {
-            return false;
-        }
-        if (GPU_MENTION.matcher(quote).find()) {
-            return true;
-        }
-        return Chips.gpuTier(null, null, quote) != null;
     }
 
     private static String quoteError(String quote, String normalizedSentence) {

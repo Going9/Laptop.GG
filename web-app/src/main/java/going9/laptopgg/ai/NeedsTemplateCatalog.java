@@ -172,6 +172,7 @@ public class NeedsTemplateCatalog {
             String unit = nullableText(item.get("unit"));
             boolean quoteNumber = item.has("quoteNumber") && item.get("quoteNumber").isBoolean()
                     && item.get("quoteNumber").asBoolean();
+            List<String> quoteWords = parseQuoteWords(item.get("quoteWords"), key);
             switch (type) {
                 case MIN, MAX -> {
                     min = requiredNumber(item, "min", "fields[" + i + "]");
@@ -199,9 +200,28 @@ public class NeedsTemplateCatalog {
                 case BOOLEAN -> {
                 }
             }
-            result.add(new Field(key, type, values, min, max, unit, quoteNumber, meaning, guide));
+            result.add(new Field(key, type, values, min, max, unit, quoteNumber, meaning, guide, quoteWords));
         }
         return List.copyOf(result);
+    }
+
+    private static List<String> parseQuoteWords(JsonNode node, String key) {
+        if (node == null || node.isNull()) {
+            return List.of();
+        }
+        if (!node.isArray()) {
+            throw new IllegalArgumentException("field " + key + " quoteWords must be an array");
+        }
+        LinkedHashSet<String> words = new LinkedHashSet<>();
+        for (JsonNode item : node) {
+            if (!item.isString() || item.asString().isBlank()) {
+                throw new IllegalArgumentException("field " + key + " has invalid quoteWords");
+            }
+            if (!words.add(item.asString())) {
+                throw new IllegalArgumentException("field " + key + " has duplicate quoteWords");
+            }
+        }
+        return List.copyOf(words);
     }
 
     private static Map<String, Field> indexFields(List<Field> fields) {
@@ -396,7 +416,8 @@ public class NeedsTemplateCatalog {
             String unit,
             boolean quoteNumber,
             String meaning,
-            String guide
+            String guide,
+            List<String> quoteWords
     ) {
         public Map<String, Object> toJson() {
             Map<String, Object> result = new LinkedHashMap<>();

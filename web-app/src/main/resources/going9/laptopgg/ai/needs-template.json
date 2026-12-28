@@ -2,12 +2,12 @@
   "fields": [
     {"key": "carry", "type": "ENUM", "values": ["DAILY", "SOMETIMES", "HOME"], "meaning": "들고 다니는 빈도", "guide": "DAILY는 매일 통학·출퇴근, SOMETIMES는 가끔 외출·출장, HOME은 거의 집이나 책상"},
     {"key": "os", "type": "ENUM_LIST", "values": ["WINDOWS_PREINSTALLED", "WINDOWS_SELF_INSTALL", "MACOS"], "meaning": "운영체제", "guide": "윈도우라고만 하면 WINDOWS_PREINSTALLED. 프리도스가 괜찮거나 윈도우를 직접 설치하겠다는 뜻이 분명할 때만 WINDOWS_SELF_INSTALL도 함께. 맥북은 MACOS"},
-    {"key": "license", "type": "BOOLEAN", "meaning": "윈도우 라이선스를 이미 가지고 있음", "guide": "제품키나 라이선스가 있다고 말했을 때만 true"},
-    {"key": "priority", "type": "ENUM", "values": ["PERFORMANCE", "PORTABILITY"], "meaning": "특히 중요하게 보는 것", "guide": "제일 중요하다고 분명히 말했을 때만 넣는다. 성능이 제일 중요하면 PERFORMANCE, 가볍고 들고 다니기 편한 것이 제일 중요하면 PORTABILITY"},
-    {"key": "cpuTier", "type": "MIN", "min": 1, "max": 5, "meaning": "CPU 등급", "guide": "1 입문, 2 문서용 기본, 3 무난, 4 빠름, 5 최상. 무거운 작업이나 여러 작업을 함께 한다고 하면 4"},
-    {"key": "gpuTier", "type": "MIN", "min": 0, "max": 6, "meaning": "그래픽 등급", "guide": "0 기본 내장, 1 좋은 내장, 2 RTX 3050·2050급, 3 RTX 4050·5050급, 4 RTX 4060·4070·5060급, 5 RTX 5070급, 6 RTX 5070 Ti·5080·5090급. 그래픽카드 이름을 말하면 그 등급"},
+    {"key": "license", "type": "BOOLEAN", "meaning": "윈도우 라이선스를 이미 가지고 있음", "guide": "제품키나 라이선스가 있다고 말했을 때만 true", "quoteWords": ["라이선스", "라이센스", "정품", "제품키", "시디키", "키있"]},
+    {"key": "priority", "type": "ENUM", "values": ["PERFORMANCE", "PORTABILITY"], "meaning": "특히 중요하게 보는 것", "guide": "제일 중요하다고 분명히 말했을 때만 넣는다. 성능이 제일 중요하면 PERFORMANCE, 가볍고 들고 다니기 편한 것이 제일 중요하면 PORTABILITY", "quoteWords": ["성능", "빠른", "빠르", "빨라", "사양", "가벼", "가볍", "휴대", "무게", "이동"]},
+    {"key": "cpuTier", "type": "MIN", "min": 1, "max": 5, "meaning": "CPU 등급", "guide": "1 입문, 2 문서용 기본, 3 무난, 4 빠름, 5 최상. 무거운 작업이나 여러 작업을 함께 한다고 하면 4", "quoteWords": ["cpu", "씨피유", "프로세서", "성능", "빠른", "빨라", "빠르", "고사양", "최상"]},
+    {"key": "gpuTier", "type": "MIN", "min": 0, "max": 6, "meaning": "그래픽 등급", "guide": "0 기본 내장, 1 좋은 내장, 2 RTX 3050·2050급, 3 RTX 4050·5050급, 4 RTX 4060·4070·5060급, 5 RTX 5070급, 6 RTX 5070 Ti·5080·5090급. 그래픽카드 이름을 말하면 그 등급", "quoteWords": ["그래픽", "외장", "gpu", "rtx", "gtx", "지포스", "라데온"]},
     {"key": "ram", "type": "MIN", "min": 4, "max": 256, "unit": "GB", "quoteNumber": true, "meaning": "최소 RAM", "guide": "문서 16, 개발과 편집은 32면 넉넉하다. 가상 머신·도커 여러 개·큰 사진이나 영상은 32"},
-    {"key": "ramUpgrade", "type": "BOOLEAN", "meaning": "나중에 RAM을 추가할 수 있음", "guide": "추가나 교체를 원한다고 말했을 때만 true"},
+    {"key": "ramUpgrade", "type": "BOOLEAN", "meaning": "나중에 RAM을 추가할 수 있음", "guide": "추가나 교체를 원한다고 말했을 때만 true", "quoteWords": ["램", "메모리", "ram", "증설", "업그레이드"]},
     {"key": "storage", "type": "MIN", "min": 128, "max": 8192, "unit": "GB", "quoteNumber": true, "meaning": "최소 저장 공간", "guide": "1TB는 1024. 문서 512, 사진·영상·게임이 많으면 1024"},
     {"key": "screenMin", "type": "MIN", "min": 10, "max": 18, "unit": "형", "quoteNumber": true, "meaning": "최소 화면 크기", "guide": "14인치라고만 하면 screenMin과 screenMax를 모두 14. 16인치 이상이면 screenMin만 16. 글씨가 크게 보여야 하면 16"},
     {"key": "screenMax", "type": "MAX", "min": 10, "max": 18, "unit": "형", "quoteNumber": true, "meaning": "최대 화면 크기", "guide": "15인치 이하면 screenMax만 15"},
@@ -17,11 +17,11 @@
     {"key": "color", "type": "MIN", "min": 60, "max": 100, "unit": "sRGB %", "meaning": "색 표현", "guide": "사진·영상·디자인처럼 색이 중요하면 95"},
     {"key": "weight", "type": "MAX", "min": 0.8, "max": 4, "unit": "kg", "quoteNumber": true, "meaning": "최대 무게", "guide": "매일 들고 다니면 1.4가 편하다. 1kg 초반은 1.3, 중반은 1.6. 아주 가벼운 것을 원하면 1.2"},
     {"key": "battery", "type": "MIN", "min": 40, "max": 100, "unit": "Wh", "meaning": "최소 배터리 용량", "guide": "보통 55, 오래가야 하면 65, 콘센트 없이 하루 종일 쓰면 75"},
-    {"key": "usbC", "type": "BOOLEAN", "meaning": "USB-C 충전", "guide": "휴대폰 충전기나 보조 배터리로 충전하고 싶다고 하면 true"},
-    {"key": "charger", "type": "BOOLEAN", "meaning": "충전기도 함께 들고 다님", "guide": "그렇게 말했을 때만 true"},
+    {"key": "usbC", "type": "BOOLEAN", "meaning": "USB-C 충전", "guide": "휴대폰 충전기나 보조 배터리로 충전하고 싶다고 하면 true", "quoteWords": ["충전", "c타입", "씨타입", "usb", "pd", "보조배터리"]},
+    {"key": "charger", "type": "BOOLEAN", "meaning": "충전기도 함께 들고 다님", "guide": "그렇게 말했을 때만 true", "quoteWords": ["충전기", "어댑터", "아답터"]},
     {"key": "brandInclude", "type": "ENUM_LIST", "values": ["SAMSUNG", "LG", "HP", "DELL", "APPLE", "MICROSOFT", "RAZER", "MSI", "ASUS", "LENOVO", "ACER", "GIGABYTE"], "meaning": "원하는 제조사", "guide": "그램은 LG, 갤럭시북은 SAMSUNG, 씽크패드는 LENOVO, 서피스는 MICROSOFT, 맥북은 APPLE"},
     {"key": "brandExclude", "type": "ENUM_LIST", "values": ["SAMSUNG", "LG", "HP", "DELL", "APPLE", "MICROSOFT", "RAZER", "MSI", "ASUS", "LENOVO", "ACER", "GIGABYTE"], "meaning": "싫은 제조사", "guide": "빼 달라고 한 제조사"},
-    {"key": "asTier", "type": "MAX", "min": 1, "max": 3, "meaning": "AS가 편한 정도", "guide": "1 삼성·LG, 2 HP·델·애플·마이크로소프트까지, 3 모두. AS가 중요하다고 하면 2, 국내 대기업 수준의 AS를 원하면 1"}
+    {"key": "asTier", "type": "MAX", "min": 1, "max": 3, "meaning": "AS가 편한 정도", "guide": "1 삼성·LG, 2 HP·델·애플·마이크로소프트까지, 3 모두. AS가 중요하다고 하면 2, 국내 대기업 수준의 AS를 원하면 1", "quoteWords": ["as", "a/s", "서비스", "수리", "고장", "대기업"]}
   ],
   "categories": [
     {"id": "STUDENT", "name": "대학생 과제", "purpose": "DOCUMENT", "when": "대학생이나 고등학생이 과제, 필기, 인강, 문서 작업에 씀", "carry": "DAILY", "os": ["WINDOWS_PREINSTALLED"], "must": {"cpuTier": 2, "ram": 16}, "want": {"weight": 1.6, "storage": 512, "battery": 55, "usbC": true, "asTier": 2}, "asWeight": "HIGH"},
