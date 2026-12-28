@@ -53,6 +53,35 @@ class AdminLaptopApiIntegrationTest {
     }
 
     @Test
+    void interpretPreviewRequiresAdminTokenAndReturnsComparisonShape() throws Exception {
+        String url = "/api/admin/laptops/interpret-preview";
+        String body = "{\"text\":\"예산 100만원 문서 작업\"}";
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+
+        String response = mvc.perform(post(url).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode json = mapper.readTree(response);
+        assertThat(json.at("/current/budgetWon").asInt()).isEqualTo(1_000_000);
+        assertThat(json.at("/currentMs").isIntegralNumber()).isTrue();
+        assertThat(json.at("/template/fields").isObject()).isTrue();
+        assertThat(json.at("/template/category").isNull()).isTrue();
+        assertThat(json.at("/templateMs").isIntegralNumber()).isTrue();
+        assertThat(json.get("dropped").isArray()).isTrue();
+        assertThat(json.get("downgraded").isArray()).isTrue();
+
+        String tooLong = "{\"text\":\"" + "가".repeat(501) + "\"}";
+        mvc.perform(post(url).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(tooLong))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(url).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void createUpdateAndDisableFromRealApiUpdatesPublicDetailAndHistory() throws Exception {
         String url = "/api/admin/laptops";
         String body = """

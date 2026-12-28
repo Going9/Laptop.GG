@@ -51,9 +51,9 @@ public class AiClient implements AutoCloseable {
             String userMessage,
             String jsonSchema
     ) {
-        return call(
-                feature, clientKey, systemPrompt, userMessage, jsonSchema,
-                properties.effectiveTimeout(), true);
+        return callFor(
+                AiNeedsDraft.class, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                properties.effectiveTimeout(), true, properties.effectiveMaxCompletionTokens());
     }
 
     Optional<AiNeedsDraft> call(
@@ -65,12 +65,55 @@ public class AiClient implements AutoCloseable {
             Duration timeout,
             boolean applyRateLimit
     ) {
+        return callFor(
+                AiNeedsDraft.class, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                timeout, applyRateLimit, properties.effectiveMaxCompletionTokens());
+    }
+
+    <T> Optional<T> callWithoutRateLimit(
+            Class<T> responseType,
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema
+    ) {
+        return callWithoutRateLimit(
+                responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                properties.effectiveMaxCompletionTokens());
+    }
+
+    <T> Optional<T> callWithoutRateLimit(
+            Class<T> responseType,
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema,
+            int maxCompletionTokens
+    ) {
+        return callFor(
+                responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                properties.effectiveTimeout(), false, maxCompletionTokens);
+    }
+
+    <T> Optional<T> callFor(
+            Class<T> responseType,
+            AiFeature feature,
+            String clientKey,
+            String systemPrompt,
+            String userMessage,
+            String jsonSchema,
+            Duration timeout,
+            boolean applyRateLimit,
+            int maxCompletionTokens
+    ) {
         long startedNanos = System.nanoTime();
         CallSummary summary = new CallSummary();
         try {
-            Optional<AiNeedsDraft> result = callInternal(
-                    feature, clientKey, systemPrompt, userMessage, jsonSchema,
-                    timeout, applyRateLimit, summary);
+            Optional<T> result = callInternal(
+                    responseType, feature, clientKey, systemPrompt, userMessage, jsonSchema,
+                    timeout, applyRateLimit, maxCompletionTokens, summary);
             summary.success = result.isPresent();
             return result;
         } finally {
@@ -84,7 +127,8 @@ public class AiClient implements AutoCloseable {
         return properties.isEnabled() && apiKey != null && !apiKey.isBlank();
     }
 
-    private Optional<AiNeedsDraft> callInternal(
+    private <T> Optional<T> callInternal(
+            Class<T> responseType,
             AiFeature feature,
             String clientKey,
             String systemPrompt,
@@ -92,6 +136,7 @@ public class AiClient implements AutoCloseable {
             String jsonSchema,
             Duration timeout,
             boolean applyRateLimit,
+            int maxCompletionTokens,
             CallSummary summary
     ) {
         if (!properties.isEnabled()) {
@@ -123,7 +168,7 @@ public class AiClient implements AutoCloseable {
                     .header("Authorization", "Bearer " + apiKey)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(
-                            requestBody(systemPrompt, userMessage, jsonSchema),
+                            requestBody(systemPrompt, userMessage, jsonSchema, maxCompletionTokens),
                             StandardCharsets.UTF_8))
                     .build();
             future = httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -172,7 +217,7 @@ public class AiClient implements AutoCloseable {
         AiUsageTracker.Usage usage = usageOf(root);
         summary.outputTokens = usage == null ? 0 : usage.outputTokens();
         try {
-            AiNeedsDraft parsed = parseDraft(root);
+            T parsed = parseDraft(root, responseType);
             usageTracker.complete(reservation, true, usage);
             return Optional.of(parsed);
         } catch (RuntimeException ex) {
@@ -188,13 +233,14 @@ public class AiClient implements AutoCloseable {
         }
     }
 
-    private String requestBody(String systemPrompt, String userMessage, String jsonSchema) {
+    private String requestBody(
+            String systemPrompt, String userMessage, String jsonSchema, int maxCompletionTokens) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("messages", List.of(
                 Map.of("role", "system", "content", systemPrompt),
                 Map.of("role", "user", "content", userMessage)));
         body.put("model", properties.effectiveModel());
-        body.put("max_completion_tokens", properties.effectiveMaxCompletionTokens());
+        body.put("max_completion_tokens", maxCompletionTokens);
         body.put("reasoning_effort", properties.effectiveReasoningEffort());
         body.put("response_format", Map.of(
                 "type", "json_schema",
@@ -206,7 +252,7 @@ public class AiClient implements AutoCloseable {
         return MAPPER.writeValueAsString(body);
     }
 
-    private static AiNeedsDraft parseDraft(JsonNode root) {
+    private static <T> T parseDraft(JsonNode root, Class<T> responseType) {
         JsonNode choices = root.get("choices");
         if (choices == null || !choices.isArray() || choices.isEmpty()) {
             throw new IllegalStateException("no choices");
@@ -233,7 +279,7 @@ public class AiClient implements AutoCloseable {
         if (content == null || content.isBlank()) {
             throw new IllegalStateException("empty content");
         }
-        AiNeedsDraft parsed = MAPPER.readValue(content, AiNeedsDraft.class);
+        T parsed = MAPPER.readValue(content, responseType);
         if (parsed == null) {
             throw new IllegalStateException("empty draft");
         }
