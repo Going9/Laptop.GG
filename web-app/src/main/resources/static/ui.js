@@ -217,3 +217,12 @@ document.querySelectorAll('details').forEach((details) => {
         details.open = true;
     }
 });
+
+// Keep the original request local until a question has been saved.
+(() => {
+    try {
+        const body = document.querySelector("[data-question-new] textarea[name=content]");
+        if (body && !body.value.trim()) body.value = sessionStorage.getItem("laptopgg.needs-text") || "";
+        if (document.body.hasAttribute("data-question-posted")) sessionStorage.removeItem("laptopgg.needs-text");
+    } catch (_) { /* Storage can be disabled by the browser. */ }
+})();

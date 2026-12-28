@@ -24,7 +24,7 @@ import java.util.Set;
 public class InsightController {
     private static final int MAX_BODY_BYTES = 2048;
     private static final Set<String> ALLOWED_EVENTS = Set.of("BUY_CLICK", "ADJUST_CLICK");
-    private static final Set<String> ALLOWED_SLOTS = Set.of("A", "B", "detail", "compare", "check", "catalog");
+    private static final Set<String> ALLOWED_SLOTS = Set.of("A", "B", "detail", "compare", "question", "check", "catalog");
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private final InsightRecorder recorder;

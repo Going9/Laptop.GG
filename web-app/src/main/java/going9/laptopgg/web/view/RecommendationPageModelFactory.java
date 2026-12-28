@@ -356,6 +356,11 @@ public class RecommendationPageModelFactory {
     private record ConditionEntry(Field field, Object value, String level, boolean user, String editUrl) {
     }
 
+    public List<ConditionChipView> conditionChips(RecommendationNeeds needs) {
+        var views = conditionViews(needs);
+        return java.util.stream.Stream.concat(views.top().stream(), views.base().stream()).toList();
+    }
+
     private ConditionViews conditionViews(RecommendationNeeds needs) {
         NeedsTemplateResult completed = needs.completedTemplate(templateCatalog);
         String editBase = formUrl(needs);

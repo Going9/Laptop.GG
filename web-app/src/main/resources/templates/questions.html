@@ -22,6 +22,7 @@
             <p class="board-public">글과 답글은 누구나 볼 수 있어요.</p>
         </div>
     </section>
+    <div th:replace="~{fragments/questions :: mine}"></div>
     <div th:replace="~{fragments/questions :: listing(false)}"></div>
 </main>
 <footer th:replace="~{fragments/layout :: siteFooter}"></footer>

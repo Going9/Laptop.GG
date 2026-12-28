@@ -116,9 +116,9 @@ test('questions: saved flow, submit locking, confirmations and six review screen
   await manage.screenshot({ path: shot('admin-list'), fullPage: true });
 
   await page.goto(thread);
-  await expect(page.locator('.reply-picks a')).toHaveCount(2);
-  await expect(page.locator('.reply-picks a').nth(0)).toHaveAttribute('href', '/laptops/5');
-  await expect(page.locator('.reply-picks a').nth(1)).toHaveAttribute('href', '/laptops/4');
+  await expect(page.locator('.reply-picks .buy a:not(.button-primary)')).toHaveCount(2);
+  await expect(page.locator('.reply-picks .buy a:not(.button-primary)').nth(0)).toHaveAttribute('href', '/laptops/5');
+  await expect(page.locator('.reply-picks .buy a:not(.button-primary)').nth(1)).toHaveAttribute('href', '/laptops/4');
   await expect(page.locator('.reply-curator .thread-text')).toHaveText('문서 작업에 맞는 제품이에요.');
   await layout(page);
   const summary = page.locator('.thread-del summary');
@@ -137,7 +137,7 @@ test('questions: saved flow, submit locking, confirmations and six review screen
   await page.keyboard.press('Enter');
   await expect(page.locator('details.thread-del')).toHaveJSProperty('open', false);
   await page.goto('/questions');
-  await expect(page.getByRole('link', { name: new RegExp(title) })).toBeVisible();
+  await expect(page.locator('.board-list').getByRole('link', { name: new RegExp(title) })).toBeVisible();
   await expect(page.locator('.site-nav a')).toHaveCount(3);
   const boxes = await page.locator('.site-nav a').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().y));
   expect(new Set(boxes).size).toBe(1);

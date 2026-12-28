@@ -1359,11 +1359,6 @@ label + label .sel.on { background-color: var(--paper); border: 2px solid var(--
 .reply-who time { color: var(--sub); font-size: 14px; }
 .reply-curator { box-shadow: inset 0 0 0 2px var(--tag); }
 .reply-curator .reply-who b { padding: 3px 12px; border-radius: 999px; background: var(--tag); font-size: 14px; }
-.reply-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
-.reply-picks a { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px; border-radius: 16px; background: var(--wash); }
-.reply-picks img { width: 76px; height: 60px; object-fit: contain; border-radius: 10px; background: #fff; }
-.reply-picks b { display: block; font-size: 15px; line-height: 1.35; }
-.reply-picks strong { font-size: 17px; font-weight: 800; }
 .reply-form { display: grid; gap: 10px; }
 .reply-form .row { display: flex; justify-content: space-between; gap: 8px; }
 .reply-form .row input { flex: 0 1 230px; }
@@ -1377,13 +1372,45 @@ details.thread-del { justify-self: stretch; }
 details.thread-del > summary { display: flex; width: fit-content; margin-left: auto; }
 details.thread-del .button { background: var(--paper); }
 details.thread-del .button:hover { background: #E6EAEE; }
-.board-list b, .thread h1, .admin-thread h1, .reply-picks b { overflow-wrap: anywhere; }
+.board-list b, .thread h1, .admin-thread h1, .buys b { overflow-wrap: anywhere; }
 .thread > *, .admin-thread > * { min-width: 0; }
 
 @media (max-width: 599px) {
     .board { padding: 28px 16px 56px; }
     .thread { padding: 20px 16px 56px; }
     .thread .card, .admin-thread .card { padding: 20px 18px; }
-    .reply-picks { grid-template-columns: 1fr; }
     .board-pass, .reply-form .row input { flex: 1 1 0; }
 }
+
+.curate{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 24px;align-items:center;margin-top:20px;padding:24px 32px;border-radius:28px;background:var(--paper);box-shadow:inset 0 0 0 2px var(--tag),var(--shadow)}
+.curate-who{display:flex}
+.curate-who img{width:84px;height:64px;padding:4px;object-fit:contain;border-radius:14px;background:var(--wash)}
+.curate-who img+img{margin-left:8px}
+.curate h2{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.35}
+.curate p{color:var(--sub);font-size:15px}
+/* 문의 쓰기에 붙는 것 */
+.attach{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--wash)}
+.attach ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.attach li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;padding:8px;border-radius:12px;background:var(--paper)}
+.attach img{width:64px;height:50px;object-fit:contain}
+.attach li b{display:block;font-size:14px;line-height:1.35}
+.attach li span{font-size:14px;font-weight:700}
+.attach p{color:var(--sub);font-size:14px}
+/* 답글 속 구매 카드 */
+.buys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.buys.one{grid-template-columns:minmax(0,1fr)}
+.buys li{display:grid;grid-template-rows:auto 1fr auto auto;gap:8px;padding:16px;border-radius:20px;background:var(--wash)}
+.buys img{width:100%;height:150px;padding:8px;object-fit:contain;border-radius:14px;background:#fff}
+.buys b{font-size:16px;line-height:1.4}
+.buys strong{font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.3}
+.buys small{color:var(--sub);font-size:13px;margin-left:6px;font-weight:400}
+.buys .buy{margin-top:4px}
+.buys .buy .button{min-height:50px;font-size:16px}
+.buys .buy .button:not(.button-primary){background:var(--paper)}
+
+.mine{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px;background:var(--paper);font-size:15px}
+.mine b{min-width:0;overflow-wrap:anywhere;flex:1}
+.mine .board-state{grid-column:auto}
+.my-questions{display:grid;gap:8px;margin:16px auto;max-width:var(--page-width, 1120px);padding:0 20px}
+.attach{margin-top:12px;min-width:0}.attach ul,.buys{list-style:none;padding:0}.attach li,.buys li{min-width:0;overflow-wrap:anywhere}.attach a{font-weight:700}.attach span{display:block}.buys .buy{grid-template-columns:minmax(0,1fr);margin-top:4px}
+@media(max-width:599px){.curate{grid-template-columns:minmax(0,1fr);gap:14px;padding:20px;margin-top:16px}.curate .button{width:100%}.curate h2{font-size:20px}.attach ul,.buys{grid-template-columns:minmax(0,1fr)}.attach{padding:10px}.mine{flex-wrap:wrap}}

@@ -22,8 +22,12 @@ public class QuestionPageController {
     private final QuestionService questions;
     private final QuestionProducts products;
     private final AiCallLimiter limiter;
+    private final QuestionContext context;
+    private final MyQuestions mine;
 
-    public QuestionPageController(QuestionService questions, QuestionProducts products, Clock clock) {
+    public QuestionPageController(QuestionService questions, QuestionProducts products, Clock clock, QuestionContext context, MyQuestions mine) {
+        this.context = context;
+        this.mine = mine;
         this.questions = questions;
         this.products = products;
         this.limiter = new AiCallLimiter(clock);
@@ -37,11 +41,29 @@ public class QuestionPageController {
         return "questions";
     }
 
+    @GetMapping("/questions/new")
+    public String newQuestion(HttpServletRequest request, Model model) {
+        var attachment = context.fromRequest(request);
+        if (!attachment.present()) return "redirect:/questions";
+        return newForm(attachment, model);
+    }
+
+    private String newForm(QuestionContext.Attachment attachment, Model model) {
+        model.addAttribute("attachment", attachment);
+        model.addAttribute("noindex", true);
+        if (!model.containsAttribute("title")) model.addAttribute("title", attachment.defaultTitle());
+        return "question-new";
+    }
+
     @GetMapping("/questions/{id}")
-    public String thread(@PathVariable long id, Model model) {
+    public String thread(@PathVariable long id, Model model, HttpServletRequest request) {
         Question question = questions.get(id);
         var replies = questions.replies(id);
         boolean answered = replies.stream().anyMatch(QuestionReply::isCurator);
+        model.addAttribute("attachment", context.stored(question.getLaptopIds(), question.getResultQuery()));
+        model.addAttribute("ownWaiting", !answered && mine.read(request).contains(id));
+        var publicReplies = products.publicReplies(replies);
+        model.addAttribute("purchaseUrls", products.purchaseUrls(publicReplies));
         model.addAttribute("question", question);
         model.addAttribute("replies", products.publicReplies(replies));
         model.addAttribute("answered", answered);
@@ -55,14 +77,21 @@ public class QuestionPageController {
     @PostMapping("/questions")
     public String create(@RequestParam(defaultValue = "") String title, @RequestParam(defaultValue = "") String content,
                          @RequestParam(defaultValue = "") String passWord, HttpServletRequest request,
-                         HttpServletResponse response, Model model) {
+                         HttpServletResponse response, Model model, org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
         model.addAttribute("title", title);
         model.addAttribute("content", content);
         try {
             acquire(request);
-            return "redirect:/questions/" + questions.create(title, content, passWord);
+            var attachment = context.stored(request.getParameter("laptops"), request.getParameter("resultQuery"));
+            long id = questions.create(title, content, passWord, attachment.laptopIds(), attachment.resultQuery());
+            mine.update(request, response, id, false);
+            flash.addFlashAttribute("questionPosted", true);
+            return "redirect:/questions/" + id;
         } catch (InvalidCommandException | AuthenticationFailedException | LimitExceeded ex) {
             error(ex, response, model);
+            if (request.getParameter("attachedForm") != null) {
+                return newForm(context.stored(request.getParameter("laptops"), request.getParameter("resultQuery")), model);
+            }
             return list(1, model);
         }
     }
@@ -78,7 +107,7 @@ public class QuestionPageController {
             return "redirect:/questions/" + id;
         } catch (InvalidCommandException | AuthenticationFailedException | LimitExceeded ex) {
             error(ex, response, model);
-            return thread(id, model);
+            return thread(id, model, request);
         }
     }
 
@@ -88,11 +117,12 @@ public class QuestionPageController {
         try {
             acquire(request);
             questions.delete(id, passWord);
+            mine.update(request, response, id, true);
             return "redirect:/questions";
         } catch (InvalidCommandException | AuthenticationFailedException | LimitExceeded ex) {
             model.addAttribute("deleteOpen", true);
             error(ex, response, model);
-            return thread(id, model);
+            return thread(id, model, request);
         }
     }
 

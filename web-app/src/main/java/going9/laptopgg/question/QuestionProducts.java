@@ -20,9 +20,11 @@ public class QuestionProducts {
             "(?:https://laptopgg\\.com|(?<![\\p{L}\\p{N}_/:.]))/laptops/([1-9][0-9]*)(?![0-9/])(?:[?#][^\\s<>]*)?");
 
     private final PublicCatalog catalog;
+    private final going9.laptopgg.advice.AdviceService advice;
 
-    public QuestionProducts(PublicCatalog catalog) {
+    public QuestionProducts(PublicCatalog catalog, going9.laptopgg.advice.AdviceService advice) {
         this.catalog = catalog;
+        this.advice = advice;
     }
 
     public record Reply(long id, boolean curator, String content, Instant createdAt, List<PublicCatalogCard> products) {
@@ -51,6 +53,15 @@ public class QuestionProducts {
                     .filter(Objects::nonNull).limit(4).toList();
             return new Reply(reply.getId(), reply.isCurator(), value.content(), reply.getCreatedAt(), products);
         }).toList();
+    }
+
+    public Map<Long, String> purchaseUrls(List<Reply> replies) {
+        var ids = replies.stream().flatMap(reply -> reply.products().stream()).map(PublicCatalogCard::id).distinct().toList();
+        Map<Long, String> urls = new HashMap<>();
+        for (var offer : catalog.publishedOffersByIds(ids)) {
+            if (advice.eligible(offer)) urls.put(offer.id(), offer.affiliateUrl());
+        }
+        return urls;
     }
 
     private static Parsed parse(String content) {

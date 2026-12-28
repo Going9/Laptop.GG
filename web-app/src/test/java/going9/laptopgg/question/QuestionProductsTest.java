@@ -31,7 +31,7 @@ class QuestionProductsTest {
     void extractsOnlyCuratorLocalLinksPreservingOrderWithOnePublicBatch() {
         PublicCatalog catalog = mock(PublicCatalog.class);
         when(catalog.publishedByIds(any())).thenReturn(List.of(card(6), card(4), card(3), card(2), card(5)));
-        var result = new QuestionProducts(catalog).publicReplies(List.of(
+        var result = new QuestionProducts(catalog, org.mockito.Mockito.mock(going9.laptopgg.advice.AdviceService.class)).publicReplies(List.of(
                 reply(1, true, "답변\nhttps://laptopgg.com/laptops/3?from=reply\n/laptops/2?a=1&b=2\n/laptops/3\n/laptops/99\n/laptops/4\n/laptops/5\n/laptops/6"),
                 reply(2, false, "https://laptopgg.com/laptops/2"),
                 reply(3, true, "https://evil.test/laptops/2 https://laptopgg.com.evil.test/laptops/3 https://laptopgg.com/laptops/4/evil")));
@@ -54,7 +54,7 @@ class QuestionProductsTest {
                 + "https://elsewhere.test/laptops/9032 한글/laptops/9032 x/laptops/9032 "
                 + "//laptops/9032 :/laptops/9032 ./laptops/9032 /laptops/9032/extra "
                 + "/laptops/999999999999999999999999999";
-        var result = new QuestionProducts(catalog).publicReplies(List.of(reply(1, true, body))).getFirst();
+        var result = new QuestionProducts(catalog, org.mockito.Mockito.mock(going9.laptopgg.advice.AdviceService.class)).publicReplies(List.of(reply(1, true, body))).getFirst();
         assertThat(result.content()).startsWith("로 추천해요, .\n")
                 .contains("https://elsewhere.test/laptops/9032", "한글/laptops/9032", "x/laptops/9032",
                         "//laptops/9032", ":/laptops/9032", "./laptops/9032", "/laptops/9032/extra",

@@ -17,6 +17,36 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @EnabledIfEnvironmentVariable(named = "POSTGRES_INTEGRATION_TESTS", matches = "true")
 class PostgresFlywayMigrationTest {
     @Test
+    void questionContextMigrationPreservesExistingQuestionsAndNullableContext() throws Exception {
+        var configuration = Flyway.configure()
+                .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
+                        PostgresIntegrationDatabase.password())
+                .locations("classpath:db/migration").cleanDisabled(false);
+        Flyway previous = configuration.target("25").load();
+        previous.clean();
+        previous.migrate();
+        try (var connection = DriverManager.getConnection(PostgresIntegrationDatabase.jdbcUrl(),
+                PostgresIntegrationDatabase.username(), PostgresIntegrationDatabase.password());
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("insert into question(title,content,pass_word) values ('기존 글','본문','hash')");
+        }
+        configuration.target("26").load().migrate();
+        try (var connection = DriverManager.getConnection(PostgresIntegrationDatabase.jdbcUrl(),
+                PostgresIntegrationDatabase.username(), PostgresIntegrationDatabase.password());
+             var statement = connection.createStatement()) {
+            try (var rows = statement.executeQuery("select title,laptop_ids,result_query from question")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("기존 글");
+                assertThat(rows.getString(2)).isNull();
+                assertThat(rows.getString(3)).isNull();
+            }
+            statement.executeUpdate("update question set laptop_ids='5,4',result_query='category=OFFICE&budget=1500000'");
+            assertThatThrownBy(() -> statement.executeUpdate("update question set laptop_ids='" + "1".repeat(65) + "'"))
+                    .isInstanceOf(java.sql.SQLException.class);
+        }
+    }
+
+    @Test
     void questionsMigrationAddsEmptyTablesBoundariesAndCascade() throws Exception {
         var configuration = Flyway.configure()
                 .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),

@@ -98,6 +98,8 @@
                 </th:block>
             </section>
 
+            <th:block th:replace="~{fragments/questions :: curate(${ {laptopPage.laptopDetail} }, true)}"></th:block>
+
             <section class="card price-trend" aria-labelledby="price-trend-title" th:if="${laptopPage.priceTrend != null}" th:with="trend=${laptopPage.priceTrend}">
                 <h2 class="card-h" id="price-trend-title">가격 변동</h2>
                 <p class="field-note" th:if="${#lists.size(trend.steps) == 1}" th:text="${trend.first.date + '부터 가격을 기록하고 있습니다. 아직 변동이 없습니다.'}"></p>

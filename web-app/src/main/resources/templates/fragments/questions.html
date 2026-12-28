@@ -33,6 +33,53 @@
     </div>
     <h1 th:text="${question.title}"></h1>
     <p class="thread-text" th:text="${question.content}"></p>
+    <div th:replace="~{fragments/questions :: attachment}"></div>
 </article>
+
+<div th:fragment="attachment" class="attach" th:if="${attachment != null and attachment.present()}">
+    <ul th:if="${!#lists.isEmpty(attachment.products)}">
+        <li th:each="product : ${attachment.products}">
+            <th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.displayName})}"></th:block>
+            <div><a th:href="@{/laptops/{id}(id=${product.id})}" th:text="${product.displayName}"></a>
+                <span th:if="${product.visiblePrice != null}" th:text="${#numbers.formatInteger(product.visiblePrice, 1, 'COMMA') + '원'}"></span></div>
+        </li>
+    </ul>
+    <p th:if="${attachment.resultQuery != null}"><span th:text="${attachment.conditionLine}"></span>
+        <a class="text-link" th:href="${attachment.resultUrl()}">추천 결과 보기</a></p>
+</div>
+
+<div th:fragment="mine" class="my-questions" th:if="${myQuestions != null and !#lists.isEmpty(myQuestions)}">
+    <a class="mine" th:each="row : ${myQuestions}" th:href="@{/questions/{id}(id=${row.id})}">
+        <span>내 문의</span><b th:text="${row.title}"></b>
+        <span class="board-state" th:classappend="${row.answered ? 'is-done' : ''}" th:text="${row.answered ? '답변 완료' : '답변 대기'}"></span>
+    </a>
+</div>
+
+<section th:fragment="curate(products, detail)" class="curate">
+    <div class="curate-who" th:if="${!#lists.isEmpty(products)}">
+        <th:block th:each="product : ${products}">
+            <th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.name})}"></th:block>
+        </th:block>
+    </div>
+    <div><h2 th:text="${#lists.isEmpty(products) ? '원하는 제품이 없나요?' : '살지 말지 고민되세요?'}"></h2>
+        <p th:text="${#lists.isEmpty(products) ? '큐레이터가 조건에 맞는 노트북을 직접 찾아 드려요.' : (detail ? '큐레이터가 이 제품을 직접 보고 답글로 알려 드려요.' : '큐레이터가 이 추천을 직접 보고 답글로 알려 드려요.')}"></p></div>
+    <a class="button button-primary" th:href="${questionUrl}" th:text="${#lists.isEmpty(products) ? '큐레이터에게 찾아 달라고 하기' : '큐레이터에게 확인받기'}"></a>
+</section>
+
+<ul th:fragment="buys" class="buys reply-picks" th:classappend="${#lists.size(reply.products) == 1 ? 'one' : ''}" th:if="${!#lists.isEmpty(reply.products)}">
+    <li th:each="product : ${reply.products}">
+        <th:block th:replace="~{fragments/layout :: productImage(${product.imageUrl}, ${product.displayName})}"></th:block>
+        <b th:text="${product.displayName}"></b>
+        <div><strong th:if="${product.visiblePrice != null}" th:text="${#numbers.formatInteger(product.visiblePrice, 1, 'COMMA') + '원'}"></strong>
+            <small th:text="${product.priceDateLabel}"></small>
+            <p th:if="${product.windowsCostSeparate}">윈도우 직접 설치 필요</p></div>
+        <div class="buy">
+            <a th:if="${purchaseUrls.containsKey(product.id)}" th:href="${purchaseUrls.get(product.id)}"
+               class="button button-primary" target="_blank" rel="nofollow sponsored noopener"
+               data-track-event="BUY_CLICK" data-track-slot="question" th:attr="data-track-laptop-id=${product.id}">쿠팡에서 가격 보기</a>
+            <a class="button" th:href="@{/laptops/{id}(id=${product.id})}">자세히 보기</a>
+        </div>
+    </li>
+</ul>
 </body>
 </html>

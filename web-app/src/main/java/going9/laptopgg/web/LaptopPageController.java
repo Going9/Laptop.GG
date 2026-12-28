@@ -46,6 +46,9 @@ public class LaptopPageController {
         RecommendationNeeds validatedConditions = validatedConditions(request);
         LaptopDetailPageModel page = modelFactory.create(laptopId, data, comments, validatedConditions);
         model.addAttribute("laptopPage", page);
+        var questionParams = new java.util.LinkedHashMap<>(queryService.toQueryParams(validatedConditions));
+        questionParams.put("laptops", List.of(String.valueOf(laptopId)));
+        model.addAttribute("questionUrl", going9.laptopgg.web.view.ConditionUrls.withConditions("/questions/new", questionParams));
         model.addAttribute("seo", CatalogSeo.product(page.laptopDetail()));
         if (!InsightHttp.isBot(request)) {
             try {

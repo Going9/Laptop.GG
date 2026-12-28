@@ -163,6 +163,11 @@ public class RecommendationPageController {
         model.put("noindex", true);
         model.put("needs", parsed.needs());
         model.put("result", result);
+        var questionParams = new LinkedHashMap<>(queryService.toQueryParams(parsed.needs()));
+        var ids = java.util.stream.Stream.of(result.a(), result.b()).filter(java.util.Objects::nonNull)
+                .map(pick -> String.valueOf(pick.id())).collect(java.util.stream.Collectors.joining(","));
+        if (!ids.isEmpty()) questionParams.put("laptops", List.of(ids));
+        model.put("questionUrl", going9.laptopgg.web.view.ConditionUrls.withConditions("/questions/new", questionParams));
         return new ModelAndView("recommendation-result", model);
     }
 

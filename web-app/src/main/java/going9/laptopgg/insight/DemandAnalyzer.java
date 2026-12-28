@@ -16,7 +16,7 @@ public class DemandAnalyzer {
     public static final int MIN_DAYS = 1;
     public static final int MAX_DAYS = 180;
     public static final int TOP_LIMIT = 20;
-    private static final List<String> SLOT_ORDER = List.of("A", "B", "detail", "compare", "check", "catalog");
+    private static final List<String> SLOT_ORDER = List.of("A", "B", "detail", "compare", "question", "check", "catalog");
 
     private final JdbcClient jdbc;
     private final Clock clock;

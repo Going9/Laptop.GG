@@ -15,9 +15,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 @RequestMapping("/admin/questions")
 public class AdminQuestionPageController {
     private final QuestionService questions;
+    private final QuestionContext context;
+    private final going9.laptopgg.question.QuestionProducts products;
 
-    public AdminQuestionPageController(QuestionService questions) {
+    public AdminQuestionPageController(QuestionService questions, QuestionContext context, going9.laptopgg.question.QuestionProducts products) {
         this.questions = questions;
+        this.context = context;
+        this.products = products;
     }
 
     @ModelAttribute
@@ -33,7 +37,9 @@ public class AdminQuestionPageController {
 
     @GetMapping("/{id}")
     public String thread(@PathVariable long id, Model model) {
-        model.addAttribute("question", questions.get(id));
+        var question = questions.get(id);
+        model.addAttribute("question", question);
+        model.addAttribute("attachment", context.stored(question.getLaptopIds(), question.getResultQuery()));
         model.addAttribute("replies", questions.replies(id));
         return "admin/question-thread";
     }

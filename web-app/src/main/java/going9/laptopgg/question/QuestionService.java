@@ -68,11 +68,24 @@ public class QuestionService {
 
     // Repository calls own short transactions; expensive password work stays outside them.
     public long create(String title, String content, String password) {
+        return create(title, content, password, null, null);
+    }
+
+    public long create(String title, String content, String password, String laptopIds, String resultQuery) {
         String normalizedTitle = text(title, "제목", 80);
-        String normalizedContent = text(content, "본문", 2000);
+        boolean attached = laptopIds != null || resultQuery != null;
+        String normalizedContent = attached && (content == null || (content.isBlank() && content.length() <= 2000)) ? "" : text(content, "본문", 2000);
         password(password);
         String hash = hasher.hash(password);
-        return questions.save(new Question(normalizedTitle, normalizedContent, hash, clock.instant())).getId();
+        Question question = new Question(normalizedTitle, normalizedContent, hash, clock.instant());
+        question.attach(laptopIds, resultQuery);
+        return questions.save(question).getId();
+    }
+
+    public List<Summary> recent(List<Long> ids) {
+        return ids.stream().map(id -> questions.findById(id).map(q -> new Summary(q.getId(), q.getTitle(),
+                q.getCreatedAt(), 0, replies(q.getId()).stream().anyMatch(QuestionReply::isCurator))).orElse(null))
+                .filter(java.util.Objects::nonNull).limit(2).toList();
     }
 
     public void reply(long id, String content, String password) {

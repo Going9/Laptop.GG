@@ -66,6 +66,42 @@ class QuestionIntegrationTest {
     @MockitoBean
     Clock clock;
 
+    @MockitoBean
+    going9.laptopgg.catalog.PublicCatalog catalog;
+
+    @Test
+    void attachedQuestionsNormalizeAndPreserveContextWithoutGrantingAuthority() throws Exception {
+        var first = new going9.laptopgg.catalog.PublicCatalogCard(4L, "공개 제품", null, 900000, null, 16, 512, clock.instant());
+        var second = new going9.laptopgg.catalog.PublicCatalogCard(5L, "다른 제품", null, 950000, null, 16, 512, clock.instant());
+        when(catalog.cardsByIds(org.mockito.ArgumentMatchers.anyCollection())).thenReturn(java.util.Map.of(4L, first, 5L, second));
+        perform(get("/questions/new")).andExpect(redirectedUrl("/questions"));
+        perform(get("/questions/new?laptops=bad,1,9223372036854775808")).andExpect(redirectedUrl("/questions"));
+        for (String ids : List.of("", "4", "5,4,5,1")) {
+            var form = perform(get("/questions/new").param("laptops", ids).param("category", "OFFICE").param("budget", "150만원"))
+                    .andExpect(status().isOk()).andReturn().getModelAndView();
+            var attachment = (QuestionContext.Attachment) form.getModel().get("attachment");
+            assertThat(attachment.products()).hasSize(ids.isEmpty() ? 0 : ids.equals("4") ? 1 : 2);
+            if (ids.startsWith("5")) assertThat(attachment.laptopIds()).isEqualTo("5,4");
+            String location = perform(post("/questions").param("title", "확인").param("content", "")
+                            .param("passWord", password).param("laptops", ids).param("resultQuery", "category=OFFICE&budget=150만원")
+                            .param("attachedForm", "true"))
+                    .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+            long id = Long.parseLong(location.substring(location.lastIndexOf('/') + 1));
+            assertThat(service.get(id).getContent()).isEmpty();
+            assertThat(service.get(id).getResultQuery()).isEqualTo("category=OFFICE&budget=1500000");
+            perform(get(location)).andExpect(content().string(containsString("/recommends/result?category=OFFICE&amp;budget=1500000")));
+            perform(post(location + "/delete").cookie(new jakarta.servlet.http.Cookie("my_questions", String.valueOf(id)))
+                    .param("passWord", "wrong")).andExpect(status().isForbidden());
+            address = UUID.randomUUID().toString();
+        }
+        var error = perform(post("/questions").param("title", "유지").param("content", "")
+                        .param("passWord", password).param("attachedForm", "true")
+                        .param("resultQuery", "category=INVALID&budget=broken").param("laptops", "1,bad"))
+                .andExpect(status().isBadRequest()).andReturn().getModelAndView();
+        assertThat(error.getViewName()).isEqualTo("question-new");
+        assertThat(error.getModel().get("title")).isEqualTo("유지");
+    }
+
     static AtomicLong time = new AtomicLong(1800000000000L);
 
     String address;
