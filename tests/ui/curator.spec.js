@@ -70,6 +70,21 @@ test('curator: attachments, saved conditions, purchase eligibility and recent qu
   expect(home.headers()['cache-control']).toContain('no-store');
   await expect(page.locator('.mine')).toContainText('답변 완료');
   await shot('home');
+  const beforeWaiting = await page.locator('.mine').boundingBox();
+  let finishInterpret;
+  await page.route('**/recommends/interpret', async route => {
+    await new Promise(resolve => { finishInterpret = resolve; });
+    await route.fulfill({ status: 303, headers: { location: '/recommends/ask?category=OFFICE' }, body: '' });
+  });
+  await page.locator('#needs-text').fill('대기 화면 배치 확인');
+  await page.getByRole('button', { name: 'AI 추천 받기', exact: true }).click();
+  await expect(page.locator('.home-stage')).toHaveClass(/is-waiting/);
+  const duringWaiting = await page.locator('.mine').boundingBox();
+  expect(Math.abs(beforeWaiting.y - duringWaiting.y)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: path.resolve(`output/ui/curator-review/home-waiting-${info.project.name}.png`), fullPage: true });
+  await expect.poll(() => typeof finishInterpret).toBe('function');
+  finishInterpret();
+  await expect(page).toHaveURL(/\/recommends\/ask/);
   await page.goto('/laptops/4?category=OFFICE&budget=1500000');
   await expect(page.locator('.curate')).toContainText('이 제품');
   await shot('detail');

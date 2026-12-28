@@ -1426,7 +1426,7 @@ details.thread-del .button:hover { background: #E6EAEE; }
 .buys .buy .button: not(.button-primary) { background: var(--paper); }
 
 .mine { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 16px; background: var(--paper); font-size: 15px; }
-.mine b { min-width: 0; overflow-wrap: anywhere; flex: 1; }
+.mine b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .mine .board-state { grid-column: auto; }
 .my-questions { display: grid; gap: 8px; margin: 16px auto; max-width: 1120px; padding: 0 20px; }
 .attach ul, .buys { list-style: none; padding: 0; }
