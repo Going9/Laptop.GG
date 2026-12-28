@@ -11,6 +11,7 @@ import java.util.Optional;
 public class NeedsTemplatePreviewService {
     private static final String PREVIEW_CLIENT_KEY = "admin-preview";
     private static final int TEMPLATE_MAX_COMPLETION_TOKENS = 800;
+    private static final int INSTRUCTIONS_MAX_LENGTH = 8_000;
 
     private final AiClient aiClient;
     private final NeedsTemplateCatalog catalog;
@@ -21,14 +22,25 @@ public class NeedsTemplatePreviewService {
     }
 
     public NeedsTemplatePreviewResponse preview(String rawText) {
+        return preview(rawText, null, true);
+    }
+
+    public NeedsTemplatePreviewResponse preview(String rawText, String instructions, boolean includeCurrent) {
+        if (instructions != null && instructions.length() > INSTRUCTIONS_MAX_LENGTH) {
+            throw new IllegalArgumentException("instructions는 8000자 이하로 입력해 주세요.");
+        }
         String text = AiText.prepare(rawText);
 
-        long currentStarted = System.nanoTime();
-        InterpretedNeeds current = current(text);
-        long currentMs = elapsedMs(currentStarted);
+        InterpretedNeeds current = null;
+        long currentMs = 0;
+        if (includeCurrent) {
+            long currentStarted = System.nanoTime();
+            current = current(text);
+            currentMs = elapsedMs(currentStarted);
+        }
 
         long templateStarted = System.nanoTime();
-        TemplateOutcome template = template(text);
+        TemplateOutcome template = template(text, instructions);
         long templateMs = elapsedMs(templateStarted);
 
         return new NeedsTemplatePreviewResponse(
@@ -60,7 +72,7 @@ public class NeedsTemplatePreviewService {
         }
     }
 
-    private TemplateOutcome template(String text) {
+    private TemplateOutcome template(String text, String instructions) {
         NeedsTemplateResult empty = emptyTemplate();
         if (text.isBlank()) {
             return new TemplateOutcome(empty, null, List.of(), List.of());
@@ -70,7 +82,7 @@ public class NeedsTemplatePreviewService {
                     NeedsTemplateDraft.class,
                     AiFeature.NEEDS_TEMPLATE,
                     PREVIEW_CLIENT_KEY,
-                    NeedsTemplatePrompt.systemPrompt(catalog),
+                    NeedsTemplatePrompt.systemPrompt(catalog, instructions),
                     text,
                     catalog.schemaJson(),
                     TEMPLATE_MAX_COMPLETION_TOKENS);

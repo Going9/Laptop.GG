@@ -17,6 +17,11 @@ final class NeedsTemplatePrompt {
     }
 
     static String systemPrompt(NeedsTemplateCatalog catalog) {
-        return INSTRUCTIONS + "\n" + catalog.promptSuffixJson();
+        return systemPrompt(catalog, null);
+    }
+
+    static String systemPrompt(NeedsTemplateCatalog catalog, String instructions) {
+        String prefix = instructions == null || instructions.isBlank() ? INSTRUCTIONS : instructions;
+        return prefix + "\n" + catalog.promptSuffixJson();
     }
 }
