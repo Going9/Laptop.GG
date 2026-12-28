@@ -5,6 +5,8 @@ import going9.laptopgg.ai.NeedsTemplateCatalog.Field;
 import going9.laptopgg.ai.NeedsTemplateCatalog.FieldType;
 import going9.laptopgg.ai.NeedsTemplatePreviewResponse.Downgraded;
 import going9.laptopgg.ai.NeedsTemplatePreviewResponse.Dropped;
+import going9.laptopgg.recommendation.Chips;
+import going9.laptopgg.recommendation.OsChoice;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -23,6 +25,10 @@ final class NeedsTemplateValidator {
             "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(테라바이트|테라|만원|만|인치|형|니트|[A-Za-z%]+)?",
             Pattern.CASE_INSENSITIVE);
     private static final String SCREEN_UNIT = "형";
+    private static final String WEIGHT_UNIT = "kg";
+    private static final String GPU_TIER_FIELD = "gpuTier";
+    private static final String OS_FIELD = "os";
+    private static final Pattern WEIGHT_RANGE_WORD = Pattern.compile("초반|중반|후반|대");
 
     private NeedsTemplateValidator() {
     }
@@ -188,14 +194,21 @@ final class NeedsTemplateValidator {
                 continue;
             }
             Object value;
-            try {
-                value = parseValue(field, change.value());
-            } catch (InvalidValueException ex) {
-                dropped.add(new Dropped(field.key(), change.value(), change.quote(), ex.reason));
-                continue;
+            Integer chipTier = GPU_TIER_FIELD.equals(field.key())
+                    ? Chips.gpuTier(null, change.quote(), change.quote())
+                    : null;
+            if (chipTier != null) {
+                value = Long.valueOf(chipTier);
+            } else {
+                try {
+                    value = parseValue(field, change.value());
+                } catch (InvalidValueException ex) {
+                    dropped.add(new Dropped(field.key(), change.value(), change.quote(), ex.reason));
+                    continue;
+                }
             }
             if (field.quoteNumber() && value instanceof Number number
-                    && !containsNumber(change.quote(), number.doubleValue(), SCREEN_UNIT.equals(field.unit()))) {
+                    && !quoteMatchesNumber(field, change.quote(), number.doubleValue())) {
                 downgraded.add(new Downgraded(field.key(), value, change.quote(), "QUOTE_NUMBER_MISSING"));
                 if ("MUST".equals(level)) {
                     level = "WANT";
@@ -248,6 +261,10 @@ final class NeedsTemplateValidator {
                     LinkedHashSet<String> values = new LinkedHashSet<>();
                     for (ValidChange change : fieldChanges) {
                         values.add(String.valueOf(change.value()));
+                    }
+                    if (OS_FIELD.equals(field.key())
+                            && values.contains(OsChoice.WINDOWS_SELF_INSTALL.name())) {
+                        values.add(OsChoice.WINDOWS_PREINSTALLED.name());
                     }
                     value = List.copyOf(values);
                 } else {
@@ -328,6 +345,9 @@ final class NeedsTemplateValidator {
                     throw new InvalidValueException("INVALID_VALUE");
                 }
                 double value = numbers.get(0);
+                if (SCREEN_UNIT.equals(field.unit())) {
+                    value = Math.floor(value);
+                }
                 if (value < field.min() || value > field.max()) {
                     throw new InvalidValueException("OUT_OF_RANGE");
                 }
@@ -373,6 +393,22 @@ final class NeedsTemplateValidator {
             }
         });
         return builder.toString().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean quoteMatchesNumber(Field field, String quote, double value) {
+        if (containsNumber(quote, value, SCREEN_UNIT.equals(field.unit()))) {
+            return true;
+        }
+        if (!WEIGHT_UNIT.equals(field.unit())
+                || !WEIGHT_RANGE_WORD.matcher(Normalizer.normalize(quote, Normalizer.Form.NFKC)).find()) {
+            return false;
+        }
+        for (double number : numbers(quote)) {
+            if (value >= number && value < number + 1.0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsNumber(String quote, double value, boolean floorQuoteNumbers) {
