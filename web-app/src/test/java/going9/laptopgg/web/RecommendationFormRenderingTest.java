@@ -37,7 +37,7 @@ class RecommendationFormRenderingTest {
     @Test
     void conditionPickerBindsNewQueryAndShowsCatalogLabels() throws Exception {
         when(factory.formPage(any())).thenAnswer(invocation -> new RecommendationFormPageModel(
-                List.of(), null, null, List.of(), "{}"));
+                List.of(), null, null, null, null, null, List.of(), "{}"));
         MvcResult result = mvc.perform(get("/recommends")
                         .param("category", "COMMUTER")
                         .param("budget", "1500000")

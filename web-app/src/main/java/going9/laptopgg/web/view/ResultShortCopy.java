@@ -102,13 +102,25 @@ final class ResultShortCopy {
             case "weight" -> "무게 " + base + " → " + other + "kg";
             case "battery" -> "배터리 " + base + " → " + other + "Wh";
             case "ram" -> "RAM " + base + " → " + other + "GB";
-            case "storage" -> "저장 " + base + " → " + other + "GB";
+            case "storage" -> "저장 " + storageLabel(base, false) + " → " + storageLabel(other, true);
             case "screenSize" -> "화면 " + base + " → " + other + "형";
             case "cpuTier" -> tierText("처리 속도", base, other, difference.direction(), "빨라요", "느려요", originalText);
             case "gpuTier" -> tierText("그래픽", base, other, difference.direction(), "높아요", "낮아요", originalText);
             case "os" -> osText(base, other, originalText);
             default -> originalText;
         };
+    }
+
+    private static String storageLabel(String raw, boolean withUnit) {
+        try {
+            int gb = Integer.parseInt(raw.trim());
+            if (gb >= 1024 && gb % 1024 == 0) {
+                return (gb / 1024) + "TB";
+            }
+            return withUnit ? gb + "GB" : gb + "";
+        } catch (NumberFormatException ex) {
+            return withUnit ? raw + "GB" : raw;
+        }
     }
 
     private static String tierText(String label, String base, String other,

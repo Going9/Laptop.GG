@@ -40,6 +40,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -54,9 +55,9 @@ public class RecommendationPageModelFactory {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> REDUNDANT_REASON_CODES =
             Set.of("PRIMARY_FIT_OK", "SECONDARY_FIT_OK", "OS_INCLUDED");
-    private static final List<String> CARRY_GROUP = List.of("weight", "battery", "usbC", "charger");
+    private static final List<String> CARRY_GROUP = List.of("weight", "battery", "usbC");
     private static final List<String> PERFORMANCE_GROUP =
-            List.of("ram", "storage", "cpuTier", "gpuTier", "ramUpgrade", "license", "priority");
+            List.of("ram", "storage", "cpuTier", "gpuTier", "ramUpgrade");
     private static final List<String> SCREEN_GROUP =
             List.of("screenMin", "screenMax", "resolution", "brightness", "refreshRate", "color");
     private static final List<String> MAKER_GROUP = List.of("asTier", "brandInclude", "brandExclude");
@@ -88,6 +89,12 @@ public class RecommendationPageModelFactory {
                 templateCatalog.field("carry"), completed.fields().get("carry"));
         RecommendationFormPageModel.FieldView os = fieldView(
                 templateCatalog.field("os"), completed.fields().get("os"));
+        RecommendationFormPageModel.FieldView priority = fieldView(
+                templateCatalog.field("priority"), completed.fields().get("priority"));
+        RecommendationFormPageModel.FieldView license = fieldView(
+                templateCatalog.field("license"), completed.fields().get("license"));
+        RecommendationFormPageModel.FieldView charger = fieldView(
+                templateCatalog.field("charger"), completed.fields().get("charger"));
         List<RecommendationFormPageModel.FieldGroup> groups = List.of(
                 new RecommendationFormPageModel.FieldGroup("휴대",
                         groupFields(CARRY_GROUP, completed)),
@@ -98,7 +105,8 @@ public class RecommendationPageModelFactory {
                 new RecommendationFormPageModel.FieldGroup("제조사",
                         groupFields(MAKER_GROUP, completed)));
         String templatesJson = categoryTemplatesJson(effective.also());
-        return new RecommendationFormPageModel(categories, carry, os, groups, templatesJson);
+        return new RecommendationFormPageModel(
+                categories, carry, os, priority, license, charger, groups, templatesJson);
     }
 
     private List<RecommendationFormPageModel.FieldView> groupFields(
@@ -345,6 +353,9 @@ public class RecommendationPageModelFactory {
     private record ConditionViews(List<ConditionChipView> top, List<ConditionChipView> base) {
     }
 
+    private record ConditionEntry(Field field, Object value, String level, boolean user, String editUrl) {
+    }
+
     private ConditionViews conditionViews(RecommendationNeeds needs) {
         NeedsTemplateResult completed = needs.completedTemplate(templateCatalog);
         String editBase = formUrl(needs);
@@ -378,6 +389,7 @@ public class RecommendationPageModelFactory {
                         .add(change.level());
             }
         }
+        List<ConditionEntry> entries = new ArrayList<>();
         for (Field field : templateCatalog.fields()) {
             FieldValue after = completed.fields().get(field.key());
             if (after == null) {
@@ -385,10 +397,6 @@ public class RecommendationPageModelFactory {
             }
             String editUrl = editBase + "#field-" + field.key();
             boolean explicit = explicitFields.contains(field.key());
-            String removeUrl = explicit
-                    ? resultUrl(needs.withChangesForField(field.key(),
-                    List.of(new NeedsTemplateMerger.Change(field.key(), NeedsTemplateMerger.Change.OFF, null))))
-                    : null;
             if (field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST) {
                 Object value = after.must() != null ? after.must() : after.want();
                 if (value == null) {
@@ -396,34 +404,69 @@ public class RecommendationPageModelFactory {
                 }
                 String level = after.must() != null
                         ? NeedsTemplateMerger.Change.MUST : NeedsTemplateMerger.Change.WANT;
-                if (explicit) {
-                    top.add(chip(field, value, level, editUrl, removeUrl, false));
-                } else {
-                    folded.add(chip(field, value, level, editUrl, null, true));
-                }
+                entries.add(new ConditionEntry(field, value, level, explicit, editUrl));
                 continue;
             }
             Set<String> touched = explicitLevels.getOrDefault(field.key(), Set.of());
             if (after.must() != null) {
-                if (touched.contains(NeedsTemplateMerger.Change.MUST)) {
-                    top.add(chip(field, after.must(), NeedsTemplateMerger.Change.MUST,
-                            editUrl, removeUrl, false));
-                } else {
-                    folded.add(chip(field, after.must(), NeedsTemplateMerger.Change.MUST,
-                            editUrl, null, true));
-                }
+                entries.add(new ConditionEntry(field, after.must(), NeedsTemplateMerger.Change.MUST,
+                        touched.contains(NeedsTemplateMerger.Change.MUST), editUrl));
             }
             if (after.want() != null) {
-                if (touched.contains(NeedsTemplateMerger.Change.WANT)) {
-                    top.add(chip(field, after.want(), NeedsTemplateMerger.Change.WANT,
-                            editUrl, removeUrl, false));
-                } else {
-                    folded.add(chip(field, after.want(), NeedsTemplateMerger.Change.WANT,
-                            editUrl, null, true));
-                }
+                entries.add(new ConditionEntry(field, after.want(), NeedsTemplateMerger.Change.WANT,
+                        touched.contains(NeedsTemplateMerger.Change.WANT), editUrl));
             }
         }
+        Set<String> consumed = new HashSet<>();
+        for (int index = 0; index < entries.size(); index++) {
+            ConditionEntry entry = entries.get(index);
+            if ("screenMin".equals(entry.field().key()) || "screenMax".equals(entry.field().key())) {
+                ConditionEntry min = findEntry(entries, "screenMin", entry.level());
+                ConditionEntry max = findEntry(entries, "screenMax", entry.level());
+                String pairKey = entry.level();
+                if (min != null && max != null && !consumed.contains(pairKey)) {
+                    consumed.add(pairKey);
+                    boolean user = min.user() || max.user();
+                    String removeUrl = user
+                            ? resultUrl(needs.withChangesForField("screenMin", List.of())
+                            .withChangesForField("screenMax", List.of()))
+                            : null;
+                    String minText = NeedsTemplateNumbers.format(min.value());
+                    String maxText = NeedsTemplateNumbers.format(max.value());
+                    String range = minText.equals(maxText)
+                            ? "화면 " + minText + "형"
+                            : "화면 " + minText + "~" + maxText + "형";
+                    ConditionChipView chip = new ConditionChipView("screenRange", range,
+                            levelLabel(entry.level()), editBase + "#field-screenMin", removeUrl,
+                            false, !user);
+                    (user ? top : folded).add(chip);
+                    continue;
+                }
+                if (consumed.contains(pairKey)) {
+                    continue;
+                }
+            }
+            String removeUrl = entry.user()
+                    ? resultUrl(needs.withChangesForField(entry.field().key(), List.of()))
+                    : null;
+            ConditionChipView chip = chip(entry.field(), entry.value(), entry.level(),
+                    entry.editUrl(), removeUrl, !entry.user());
+            (entry.user() ? top : folded).add(chip);
+        }
         return new ConditionViews(List.copyOf(top), List.copyOf(folded));
+    }
+
+    private static ConditionEntry findEntry(List<ConditionEntry> entries, String fieldKey, String level) {
+        for (ConditionEntry entry : entries) {
+            if (fieldKey.equals(entry.field().key()) && level.equals(entry.level())) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    private static String levelLabel(String level) {
+        return NeedsTemplateMerger.Change.MUST.equals(level) ? "꼭" : "되도록";
     }
 
     private ConditionChipView chip(
@@ -440,7 +483,7 @@ public class RecommendationPageModelFactory {
         }
         String levelLabel = null;
         if (field.type() != FieldType.ENUM && field.type() != FieldType.ENUM_LIST) {
-            levelLabel = NeedsTemplateMerger.Change.MUST.equals(level) ? "꼭" : "되도록";
+            levelLabel = levelLabel(level);
         }
         return new ConditionChipView(field.key(), label, levelLabel, editUrl, removeUrl, false, base);
     }

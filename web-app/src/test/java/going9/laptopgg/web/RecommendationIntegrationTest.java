@@ -2,6 +2,7 @@ package going9.laptopgg.web;
 
 import going9.laptopgg.insight.InsightEvent;
 import going9.laptopgg.insight.InsightRecorder;
+import going9.laptopgg.web.view.ConditionChipView;
 import going9.laptopgg.web.view.RecommendationResultPageModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -113,9 +114,9 @@ class RecommendationIntegrationTest {
         String html = result.getResponse().getContentAsString();
         assertThat(html).contains("추천 결과", "조건 바꾸기", "이동 많은 직장인", "150만원 이하",
                         "1.3kg 이하 <b>꼭</b>", "AS 편한 제조사 <b>꼭</b>", "기본 조건",
-                        "aria-label=\"1.3kg 이하 꼭 빼기\"", "set=weight:OFF",
+                        "aria-label=\"1.3kg 이하 꼭 빼기\"", "set=asTier:MUST:2",
                         "href=\"/recommends?category=COMMUTER")
-                .doesNotContain("티어", "등급", "나쁜", "최악");
+                .doesNotContain("set=weight:OFF", "티어", "등급", "나쁜", "최악");
         RecommendationResultPageModel page = (RecommendationResultPageModel) result.getModelAndView()
                 .getModel().get("result");
         assertThat(page.errors()).isEmpty();
@@ -123,6 +124,11 @@ class RecommendationIntegrationTest {
                 .contains("이동 많은 직장인", "150만원 이하", "1.3kg 이하 꼭", "AS 편한 제조사 꼭");
         assertThat(page.baseConditionCount()).isGreaterThan(0);
         assertThat(page.needs().category()).isEqualTo("COMMUTER");
+        ConditionChipView weightChip = page.topConditions().stream()
+                .filter(chip -> chip.label().equals("1.3kg 이하 꼭")).findFirst().orElseThrow();
+        assertThat(weightChip.removeUrl())
+                .doesNotContain("weight", "OFF")
+                .contains("set=asTier:MUST:2");
     }
 
     @Test

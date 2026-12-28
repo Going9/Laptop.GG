@@ -176,8 +176,28 @@ test('flow: failed sentence asks category with notice', async ({ page }) => {
   await expect(page).toHaveURL(/\/recommends\/ask\?/);
   expect(page.url()).toContain('failed=interpret');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('주로 무엇을 하세요?');
-  await expect(page.locator('.card-notice')).toHaveText('문장을 읽지 못했어요. 쓰는 일을 골라 주세요.');
+  const notice = page.locator('.card-notice');
+  await expect(notice).toHaveText('문장을 읽지 못했어요. 쓰는 일을 골라 주세요.');
   await expect(page.locator('.card-choice')).toHaveCount(11);
+  const noticeStyle = await page.evaluate(() => {
+    const title = document.querySelector('.ask h1').getBoundingClientRect();
+    const box = document.querySelector('.card-notice');
+    const rect = box.getBoundingClientRect();
+    const choices = document.querySelector('.choices').getBoundingClientRect();
+    const css = getComputedStyle(box);
+    return {
+      above: rect.top - title.bottom,
+      below: choices.top - rect.bottom,
+      background: css.backgroundColor,
+      color: css.color,
+      borderTop: css.borderTopStyle,
+    };
+  });
+  expect(Math.abs(noticeStyle.above - 12)).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(noticeStyle.below - 12)).toBeLessThanOrEqual(1.5);
+  expect(noticeStyle.background).toBe('rgb(255, 243, 223)');
+  expect(noticeStyle.color).toBe('rgb(138, 75, 0)');
+  expect(noticeStyle.borderTop).toBe('none');
   await layout(page);
   expect(errors).toEqual([]);
 });
@@ -186,7 +206,7 @@ test('result: conditions, fold, remove and edit links', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/recommends/result?category=COMMUTER&budget=1500000&set=weight:MUST:1.3&set=asTier:MUST:2');
   await expect(page.locator('.result-title')).toHaveText('추천 결과');
-  const top = page.locator('.result-top .conds2').first();
+  const top = page.locator('.result-top ul[aria-label="추천에 쓴 조건"]');
   await expect(top).toContainText('이동 많은 직장인');
   await expect(top).toContainText('150만원 이하');
   await expect(top).toContainText('1.3kg 이하 꼭');
@@ -194,15 +214,63 @@ test('result: conditions, fold, remove and edit links', async ({ page }) => {
   const details = page.locator('details.base');
   await expect(details).toContainText('기본 조건');
   await details.locator('summary').click();
-  await expect(details.locator('.cond-base')).not.toHaveCount(0);
+  const baseList = page.locator('.base-list');
+  await expect(baseList.locator('.cond-base')).not.toHaveCount(0);
   const remove = page.getByRole('link', { name: '1.3kg 이하 꼭 빼기' });
-  await expect(remove).toHaveAttribute('href', /set=weight:OFF/);
+  const href = await remove.getAttribute('href');
+  expect(href).toContain('set=asTier:MUST:2');
+  expect(href).not.toContain('weight');
+  expect(href).not.toContain('OFF');
   await remove.click();
-  await expect(page).toHaveURL(/set=weight:OFF/);
-  await expect(page.locator('.result-top .conds2').first()).not.toContainText('1.3kg 이하');
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  expect(page.url()).not.toContain('weight');
+  await expect(top).not.toContainText('1.3kg 이하');
+  await expect(top).toContainText('AS 편한 제조사 꼭');
+  await page.locator('details.base summary').click();
+  await expect(page.locator('.base-list')).toContainText('1.4kg 이하 꼭');
+  await expect(page.locator('.base-list')).toContainText('1.2kg 이하 되도록');
   await expect(page.locator('.result-shell')).not.toContainText('티어');
   await layout(page);
   expect(errors).toEqual([]);
+});
+
+test('result: desktop base summary shares the condition row and expands below', async ({ page }, info) => {
+  if (info.project.use.viewport.width !== 1440) return;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/recommends/result?category=OFFICE&budget=1500000&set=weight:WANT:1.4&set=storage:WANT:512&set=brightness:WANT:300');
+  await expect(page.locator('.picks .pick')).toHaveCount(2);
+  const geometry = await page.evaluate(() => {
+    const summary = document.querySelector('details.base summary').getBoundingClientRect();
+    const chips = [...document.querySelectorAll('.condition-line > .conds2:first-child .cond')].map(n => n.getBoundingClientRect());
+    const line = document.querySelector('.condition-line').getBoundingClientRect();
+    return { summary, chips, line };
+  });
+  for (const chip of geometry.chips) {
+    expect(Math.abs(chip.top - geometry.summary.top)).toBeLessThanOrEqual(2);
+  }
+  await page.locator('details.base summary').click();
+  const expanded = await page.evaluate(() => {
+    const list = document.querySelector('.base-list').getBoundingClientRect();
+    const line = document.querySelector('.condition-line').getBoundingClientRect();
+    const top = document.querySelector('.result-top ul[aria-label="추천에 쓴 조건"]').getBoundingClientRect();
+    return { list: { top: list.top, left: list.left, width: list.width }, line: { left: line.left, width: line.width }, top: { bottom: top.bottom } };
+  });
+  expect(expanded.list.left).toBeGreaterThanOrEqual(expanded.line.left - 1);
+  expect(expanded.list.width).toBeLessThanOrEqual(expanded.line.width + 1);
+  expect(expanded.list.top).toBeGreaterThanOrEqual(expanded.top.bottom - 1);
+});
+
+test('result: screen min and max collapse into one chip', async ({ page }) => {
+  await page.goto('/recommends/result?category=COMMUTER&budget=1500000&set=screenMin:MUST:14&set=screenMax:MUST:16');
+  const top = page.locator('.result-top ul[aria-label="추천에 쓴 조건"]');
+  await expect(top).toContainText('화면 14~16형 꼭');
+  await expect(top).not.toContainText('화면 14형 이상');
+  await expect(top).not.toContainText('화면 16형 이하');
+  const remove = page.getByRole('link', { name: '화면 14~16형 꼭 빼기' });
+  const href = await remove.getAttribute('href');
+  expect(href).not.toContain('screen');
+  await remove.click();
+  await expect(page).not.toHaveURL(/screen/);
 });
 
 test('picker: category change keeps user-changed fields and resets others', async ({ page }) => {
@@ -227,6 +295,32 @@ test('picker: category change keeps user-changed fields and resets others', asyn
   expect(errors).toEqual([]);
 });
 
+test('picker: license and charger are checkboxes and priority is three buttons in the top card', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends?category=DEVELOPER&budget=1500000');
+  const license = page.getByRole('checkbox', { name: '윈도우 라이선스가 있어요', exact: true });
+  const charger = page.getByRole('checkbox', { name: '충전기도 들고 다녀요', exact: true });
+  await expect(license).toBeVisible();
+  await expect(charger).toBeVisible();
+  await expect(page.locator('#field-category #field-priority')).toHaveCount(1);
+  await expect(page.locator('#field-priority').getByRole('radio')).toHaveCount(3);
+  await expect(page.locator('#field-priority')).toContainText('균형');
+  await expect(page.locator('#field-priority')).toContainText('성능 먼저');
+  await expect(page.locator('#field-priority')).toContainText('가벼움 먼저');
+  await expect(page.locator('select[name="must_license"], select[name="must_charger"], select[name="must_priority"]')).toHaveCount(0);
+  await expect(page.locator('#field-license, #field-charger')).toHaveCount(0);
+  await license.check();
+  await charger.check();
+  await page.getByRole('radio', { name: '성능 먼저', exact: true }).check();
+  await page.getByRole('button', { name: '노트북 추천 받기' }).click();
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  expect(page.url()).toContain('set=license:MUST:true');
+  expect(page.url()).toContain('set=charger:MUST:true');
+  expect(page.url()).toContain('set=priority:MUST:PERFORMANCE');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
 test('legacy result address redirects 303 to canonical new condition address', async ({ page }) => {
   const response = await page.request.get(
     '/recommends/result?budget=950000&purpose=DOCUMENT&carry=HOME&os=WINDOWS_PREINSTALLED', { maxRedirects: 0 });
@@ -242,32 +336,303 @@ test('legacy result address redirects 303 to canonical new condition address', a
   await expect(page.locator('.result-title')).toHaveText('추천 결과');
 });
 
-test('home: waiting card appears immediately with the sentence', async ({ page }) => {
+test('home: waiting state shows the sentence, blocks double submit and restores after back', async ({ page }) => {
   const errors = guardConsole(page);
   await page.goto('/');
   await page.evaluate(() => {
-    window.__delaySubmit = true;
-    document.querySelector('.interpret-form').addEventListener('submit', event => {
-      if (window.__delaySubmit) event.preventDefault();
+    window.__holdSubmit = true;
+    window.__submits = [];
+    const form = document.querySelector('.interpret-form');
+    form.addEventListener('submit', event => {
+      window.__submits.push({
+        defaultPrevented: event.defaultPrevented,
+        title: document.querySelector('[data-home-title]').textContent,
+        sentence: document.querySelector('[data-waiting-sentence]').textContent,
+        status: document.querySelector('[data-interpret-status]').textContent,
+        busy: form.getAttribute('aria-busy'),
+        waiting: document.querySelector('[data-home-stage]').classList.contains('is-waiting'),
+      });
+      if (window.__holdSubmit) event.preventDefault();
     });
   });
+  const textarea = page.getByLabel('원하는 노트북', { exact: true });
+  const title = page.locator('[data-home-title]');
+  const stage = page.locator('[data-home-stage]');
+  const waiting = page.locator('[data-waiting]');
+  const waitingSentence = page.locator('[data-waiting-sentence]');
+  const status = page.locator('[data-interpret-status]');
+  const inputLayer = page.locator('[data-home-input]');
   const band = page.locator('.stage-band');
   const beforeBand = await band.boundingBox();
-  const sentence = '대학생이고 <b>매일</b> 통학해요. 예산은 120만원이에요.';
-  await page.locator('#needs-text').fill(sentence);
+
   await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
-  await expect(page.locator('[data-waiting]')).toBeVisible();
-  await expect(page.locator('[data-home-title]')).toHaveText('AI가 문장을 읽고 있어요');
-  await expect(page.locator('[data-waiting-sentence]')).toHaveText(sentence);
-  await expect(page.locator('[data-waiting-sentence] b')).toHaveCount(0);
-  await expect(page.locator('[data-interpret-status]')).toHaveText('AI가 문장을 읽고 있어요');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(title).toHaveText('어떤 노트북이 필요하세요?');
+  await expect(waiting).toBeHidden();
+  expect(await page.evaluate(() => window.__submits.length)).toBe(0);
+
+  const sentence = '대학생이고 <b>매일</b> 통학해요. 예산은 120만원이에요.';
+  await textarea.fill(sentence);
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(title).toHaveText('AI가 문장을 읽고 있어요');
+  await expect(title).toBeFocused();
+  await expect(waiting).toBeVisible();
+  await expect(waitingSentence).toHaveText(sentence);
+  await expect(waitingSentence.locator('b')).toHaveCount(0);
+  await expect(status).toHaveText('AI가 문장을 읽고 있어요');
+  await expect(page.locator('.interpret-form')).toHaveAttribute('aria-busy', 'true');
+  await expect(stage).toHaveClass(/is-waiting/);
+  await expect(inputLayer).toHaveAttribute('aria-hidden', 'true');
   const afterBand = await band.boundingBox();
   expect(Math.abs(afterBand.height - beforeBand.height)).toBeLessThanOrEqual(1);
+
   await page.evaluate(() => {
-    window.__delaySubmit = false;
-    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    const form = document.querySelector('.interpret-form');
+    form.requestSubmit();
+    form.requestSubmit();
   });
+  const submits = await page.evaluate(() => window.__submits);
+  expect(submits).toHaveLength(3);
+  expect(submits[0]).toEqual({
+    defaultPrevented: false,
+    title: 'AI가 문장을 읽고 있어요',
+    sentence,
+    status: 'AI가 문장을 읽고 있어요',
+    busy: 'true',
+    waiting: true,
+  });
+  for (const blocked of submits.slice(1)) {
+    expect(blocked.defaultPrevented).toBe(true);
+    expect(blocked.title).toBe('AI가 문장을 읽고 있어요');
+  }
+
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(title).toHaveText('어떤 노트북이 필요하세요?');
+  await expect(waiting).toBeHidden();
+  await expect(status).toHaveText('');
+  await expect(page.locator('.interpret-form')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(textarea).toHaveValue(sentence);
+  await expect(textarea).toBeFocused();
+
+  await page.evaluate(() => { window.__holdSubmit = false; });
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\/ask/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('[data-home-title]')).toHaveText('어떤 노트북이 필요하세요?');
   await expect(page.locator('[data-waiting]')).toBeHidden();
+  await expect(page.locator('.interpret-form')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('[data-interpret-status]')).toHaveText('');
+  await expect(page.locator('#needs-text')).toHaveValue(sentence);
+  await expect(page.getByRole('button', { name: '노트북 추천 받기', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('home: waiting state recovers after 15 seconds with sentence preserved', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.clock.install({ time: new Date('2026-12-26T09:00:00') });
+  await page.goto('/');
+  await page.clock.pauseAt(new Date('2026-12-26T09:00:10'));
+  await page.evaluate(() => {
+    window.__holdSubmit = true;
+    window.__submits = [];
+    const form = document.querySelector('.interpret-form');
+    form.addEventListener('submit', event => {
+      window.__submits.push({ defaultPrevented: event.defaultPrevented });
+      if (window.__holdSubmit) event.preventDefault();
+    });
+  });
+  const textarea = page.getByLabel('원하는 노트북', { exact: true });
+  const title = page.locator('[data-home-title]');
+  const waiting = page.locator('[data-waiting]');
+  const waitingSentence = page.locator('[data-waiting-sentence]');
+  const status = page.locator('[data-interpret-status]');
+  const sentence = '대학생이고 매일 통학해요. 문서 작업을 하고 가끔 롤도 해요. 예산은 120만원이에요.';
+  await textarea.fill(sentence);
+  await page.getByRole('button', { name: '노트북 추천 받기', exact: true }).click();
+  await expect(title).toHaveText('AI가 문장을 읽고 있어요');
+  await expect(waiting).toBeVisible();
+  await expect(waitingSentence).toHaveText(sentence);
+  await expect(status).toHaveText('AI가 문장을 읽고 있어요');
+
+  await page.clock.fastForward(14999);
+  await expect(title).toHaveText('AI가 문장을 읽고 있어요');
+  await expect(waiting).toBeVisible();
+  await page.evaluate(() => {
+    const form = document.querySelector('.interpret-form');
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  const submits = await page.evaluate(() => window.__submits);
+  expect(submits).toHaveLength(3);
+  for (const blocked of submits.slice(1)) expect(blocked.defaultPrevented).toBe(true);
+
+  await page.clock.fastForward(1);
+  await expect(title).toHaveText('어떤 노트북이 필요하세요?');
+  await expect(waiting).toBeHidden();
+  await expect(status).toHaveText('');
+  await expect(page.locator('.interpret-form')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(textarea).toHaveValue(sentence);
+  await expect(textarea).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('question card: busy spinner, blocked double press, pageshow reset and budget input', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends/ask?category=DEVELOPER');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('예산은 얼마까지 괜찮으세요?');
+  await page.evaluate(() => {
+    window.__holdAsk = true;
+    window.__askSubmits = [];
+    document.querySelectorAll('[data-ask-form]').forEach(form => form.addEventListener('submit', event => {
+      window.__askSubmits.push({ defaultPrevented: event.defaultPrevented });
+      if (window.__holdAsk) event.preventDefault();
+    }));
+  });
+  const choice = page.locator('.card-choices .choice').first();
+  await choice.click();
+  await expect(choice).toHaveClass(/busy/);
+  await expect(choice.locator('.spin')).toBeVisible();
+  await expect(choice.locator('svg')).toBeHidden();
+  await expect(choice).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.ask')).toHaveAttribute('aria-busy', 'true');
+  await page.evaluate(() => {
+    const forms = [...document.querySelectorAll('[data-ask-form]')];
+    forms[1].requestSubmit();
+    forms[2].requestSubmit();
+  });
+  const submits = await page.evaluate(() => window.__askSubmits);
+  expect(submits.length).toBeGreaterThanOrEqual(3);
+  expect(submits[0].defaultPrevented).toBe(false);
+  for (const blocked of submits.slice(1)) expect(blocked.defaultPrevented).toBe(true);
+
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(choice).not.toHaveClass(/busy/);
+  await expect(choice.locator('.spin')).toBeHidden();
+  await expect(choice.locator('svg')).toBeVisible();
+  await expect(choice).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.ask')).not.toHaveAttribute('aria-busy', 'true');
+
+  const budgetInput = page.getByLabel('예산 직접 입력 (만원)');
+  await page.evaluate(() => { window.__holdAsk = false; });
+  await budgetInput.fill('170');
+  await page.getByRole('button', { name: '확인', exact: true }).click();
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  expect(page.url()).toContain('budget=1700000');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recommends\/ask\?category=DEVELOPER/);
+  await expect(page.locator('.card-choices .choice').first()).not.toHaveClass(/busy/);
+  await expect(page.locator('.card-choices .choice').first()).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.ask')).not.toHaveAttribute('aria-busy', 'true');
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('question card: recovers after 15 seconds so the answer can be retried', async ({ page }) => {
+  const errors = guardConsole(page);
+  await page.clock.install({ time: new Date('2026-12-26T09:00:00') });
+  await page.goto('/recommends/ask?category=DEVELOPER');
+  await page.clock.pauseAt(new Date('2026-12-26T09:00:10'));
+  await page.evaluate(() => {
+    window.__askHolds = [];
+    document.querySelectorAll('[data-ask-form]').forEach(form => form.addEventListener('submit', event => {
+      window.__askHolds.push(event.defaultPrevented);
+      event.preventDefault();
+    }));
+  });
+  const choice = page.locator('.card-choices .choice').first();
+  await choice.click();
+  await expect(choice).toHaveClass(/busy/);
+  await expect(choice.locator('.spin')).toBeVisible();
+  await page.clock.fastForward(14999);
+  await expect(choice).toHaveClass(/busy/);
+  await page.clock.fastForward(1);
+  await expect(choice).not.toHaveClass(/busy/);
+  await expect(choice.locator('.spin')).toBeHidden();
+  await expect(choice.locator('svg')).toBeVisible();
+  await expect(choice).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.ask')).not.toHaveAttribute('aria-busy', 'true');
+  await choice.click();
+  await expect(choice).toHaveClass(/busy/);
+  expect(await page.evaluate(() => window.__askHolds)).toEqual([false, false]);
+  expect(errors).toEqual([]);
+});
+
+test('result: difference band groups labels once and wraps items at item boundaries', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/recommends/result?category=OFFICE&budget=1500000');
+  const delta = page.locator('.delta');
+  await expect(delta).toBeVisible();
+  const labels = await delta.locator('dt').allTextContents();
+  expect(new Set(labels).size).toBe(labels.length);
+  for (const label of labels) expect(['좋아져요', '나빠져요', '달라져요']).toContain(label);
+  const metrics = await page.evaluate(() => {
+    const deltaNode = document.querySelector('.delta');
+    return [...deltaNode.querySelectorAll('dl > div')].map(row => {
+      const dt = row.querySelector('dt').getBoundingClientRect();
+      const dd = row.querySelector('dd');
+      const ddBox = dd.getBoundingClientRect();
+      const items = [...dd.querySelectorAll('.diff-item')].map(item => {
+        const range = document.createRange();
+        range.selectNodeContents(item);
+        const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+        const box = item.getBoundingClientRect();
+        return { text: item.textContent, left: box.left, right: box.right, top: box.top,
+          lines: new Set(rects.map(rect => Math.round(rect.top))).size };
+      });
+      return { dt: { left: dt.left, right: dt.right, top: dt.top }, dd: { left: ddBox.left, right: ddBox.right }, items };
+    });
+  });
+  for (const row of metrics) {
+    for (const item of row.items) {
+      expect(item.lines, item.text).toBe(1);
+      expect(item.left).toBeGreaterThanOrEqual(row.dd.left - 1);
+      expect(item.right).toBeLessThanOrEqual(row.dd.right + 1);
+    }
+    expect(row.dd.left).toBeGreaterThanOrEqual(row.dt.right + 1);
+    expect(Math.abs(row.items[0].top - row.dt.top)).toBeLessThanOrEqual(5);
+  }
+  await layout(page);
+  expect(errors).toEqual([]);
+});
+
+test('stress: long product name and long sentence do not overflow', async ({ page }, info) => {
+  const errors = guardConsole(page);
+  await page.goto('/');
+  if (info.project.use.viewport.width === 360) {
+    const rows = await page.locator('.site-nav a').evaluateAll(nodes =>
+      nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+    expect(new Set(rows).size).toBe(1);
+    await layout(page);
+  }
+  const resultUrl = '/recommends/result?category=OFFICE&budget=1500000';
+  const injectLongResultText = async () => {
+    await page.locator('.pick-a .pick-name').evaluate(node => {
+      node.textContent = '테스트 노트북 긴 제품명 문서 작업과 이동을 위한 가벼운 모델 2026 한글EnglishLongProductNameWithoutSpaces';
+    });
+    await page.locator('.delta-advice').evaluate(node => {
+      node.textContent = '긴 안내 문장도 끝까지 읽을 수 있어야 합니다. '.repeat(12)
+        + 'https://example.invalid/' + 'longurl'.repeat(30);
+    });
+  };
+  await page.goto(resultUrl);
+  await injectLongResultText();
+  await layout(page);
+  if (info.project.use.viewport.width === 1440) {
+    for (const state of ['home', 'form', 'result']) {
+      if (state === 'home') await page.goto('/');
+      else if (state === 'form') await page.goto('/recommends');
+      else {
+        await page.goto(resultUrl);
+        await injectLongResultText();
+      }
+      for (const width of [599, 600, 899, 900]) {
+        await page.setViewportSize({ width, height: 900 });
+        await layout(page);
+      }
+    }
+  }
   expect(errors).toEqual([]);
 });
 
@@ -291,28 +656,63 @@ test('layout: no 360px horizontal overflow across key pages', async ({ page }, i
   expect(errors).toEqual([]);
 });
 
-test('picker: processing indicator recovers after 15 seconds or pageshow', async ({ page }) => {
+test('picker: busy spinner, back-navigation recovery and 15 second recovery', async ({ page }) => {
   const errors = guardConsole(page);
   await page.clock.install({ time: new Date('2026-12-26T09:00:00') });
   await page.goto('/recommends?category=COMMUTER&budget=1500000');
   await page.clock.pauseAt(new Date('2026-12-26T09:00:10'));
-  await page.locator('.needs-form, [data-needs-form]').evaluate(form => {
-    form.addEventListener('submit', event => event.preventDefault());
+  await page.evaluate(() => {
+    window.__holdSubmit = true;
+    window.__needsSubmits = [];
+    document.querySelector('[data-needs-form]').addEventListener('submit', event => {
+      window.__needsSubmits.push(event.defaultPrevented);
+      if (window.__holdSubmit) event.preventDefault();
+    });
   });
+  const form = page.locator('[data-needs-form]');
   const submit = page.locator('[data-submit-button]');
   const label = submit.locator('[data-submit-label]');
   const spin = submit.locator('.spin');
+  const status = page.locator('[data-needs-status]');
   await submit.evaluate(node => node.click());
   await expect(spin).toBeVisible();
   await expect(label).toHaveText('노트북을 찾고 있어요');
   await expect(submit).toHaveAttribute('aria-disabled', 'true');
-  await page.clock.fastForward(15000);
+  await expect(form).toHaveAttribute('aria-busy', 'true');
+  await expect(status).toHaveText('노트북을 찾고 있어요');
+  await page.evaluate(() => document.querySelector('[data-needs-form]').requestSubmit());
+  expect(await page.evaluate(() => window.__needsSubmits)).toEqual([false, true]);
+
+  await page.clock.fastForward(14999);
+  await expect(spin).toBeVisible();
+  await expect(label).toHaveText('노트북을 찾고 있어요');
+  await expect(form).toHaveAttribute('aria-busy', 'true');
+  await page.clock.fastForward(1);
   await expect(spin).toBeHidden();
   await expect(label).toHaveText('노트북 추천 받기');
-  await page.locator('[data-needs-form]').evaluate(form => form.requestSubmit());
+  await expect(submit).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(form).not.toHaveAttribute('aria-busy', 'true');
+  await expect(status).toHaveText('');
+
+  await page.evaluate(() => document.querySelector('[data-needs-form]').requestSubmit());
   await expect(spin).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
   await expect(spin).toBeHidden();
+  await expect(label).toHaveText('노트북 추천 받기');
+  await expect(form).not.toHaveAttribute('aria-busy', 'true');
+
+  await page.evaluate(() => { window.__holdSubmit = false; });
+  await submit.click();
+  await expect(page).toHaveURL(/\/recommends\/result\?/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recommends\?category=COMMUTER/);
+  await expect(spin).toBeHidden();
+  await expect(label).toHaveText('노트북 추천 받기');
+  await expect(submit).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(form).not.toHaveAttribute('aria-busy', 'true');
+  await expect(status).toHaveText('');
+  await expect(page.getByRole('radio', { name: '이동 많은 직장인' })).toBeChecked();
+  await expect(page.locator('#budget')).toHaveValue('150');
   expect(errors).toEqual([]);
 });
 

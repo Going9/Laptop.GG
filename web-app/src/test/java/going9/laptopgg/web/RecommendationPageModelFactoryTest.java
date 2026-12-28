@@ -133,6 +133,42 @@ class RecommendationPageModelFactoryTest {
     }
 
     @Test
+    void removingUserConditionRevertsToCategoryDefaultAndCombinesScreenRange() {
+        when(advice.engineOffers()).thenReturn(List.of());
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
+                Optional.empty(), Optional.empty(), Map.of(), List.of(), Optional.empty()));
+        RecommendationNeeds needs = new RecommendationNeeds(
+                "COMMUTER", List.of(), 1_500_000,
+                List.of(
+                        new NeedsTemplateMerger.Change("ram", "WANT", 32L),
+                        new NeedsTemplateMerger.Change("screenMin", "MUST", 14L),
+                        new NeedsTemplateMerger.Change("screenMax", "MUST", 16L)));
+
+        RecommendationResultPageModel page = factory.resultPage(needs, List.of(), List.of());
+
+        assertThat(page.topConditions()).extracting(ConditionChipView::label)
+                .contains("RAM 32GB 이상 되도록", "화면 14~16형 꼭")
+                .doesNotContain("화면 14형 이상 꼭", "화면 16형 이하 꼭");
+        ConditionChipView ram = page.topConditions().stream()
+                .filter(chip -> chip.label().equals("RAM 32GB 이상 되도록")).findFirst().orElseThrow();
+        assertThat(ram.removeUrl()).doesNotContain("ram", "OFF");
+        ConditionChipView screen = page.topConditions().stream()
+                .filter(chip -> chip.label().equals("화면 14~16형 꼭")).findFirst().orElseThrow();
+        assertThat(screen.removeUrl())
+                .doesNotContain("screenMin", "screenMax", "OFF")
+                .contains("set=ram:WANT:32");
+
+        RecommendationNeeds sameSize = new RecommendationNeeds(
+                "COMMUTER", List.of(), 1_500_000,
+                List.of(
+                        new NeedsTemplateMerger.Change("screenMin", "MUST", 14L),
+                        new NeedsTemplateMerger.Change("screenMax", "MUST", 14L)));
+        RecommendationResultPageModel samePage = factory.resultPage(sameSize, List.of(), List.of());
+        assertThat(samePage.topConditions()).extracting(ConditionChipView::label)
+                .contains("화면 14형 꼭");
+    }
+
+    @Test
     void resultPageShowsValidationErrorsWithoutCallingEngine() {
         RecommendationResultPageModel page = factory.resultPage(
                 new RecommendationNeeds("NOPE", List.of(), null, List.of()),

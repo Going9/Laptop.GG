@@ -6,6 +6,9 @@ public record RecommendationFormPageModel(
         List<Option> categories,
         FieldView carryField,
         FieldView osField,
+        FieldView priorityField,
+        FieldView licenseField,
+        FieldView chargerField,
         List<FieldGroup> groups,
         String categoryTemplatesJson
 ) {

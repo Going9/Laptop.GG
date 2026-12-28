@@ -90,13 +90,13 @@
       "options": [
         {
           "value": "PERFORMANCE",
-          "label": "성능",
-          "condition": "성능 중요"
+          "label": "성능 먼저",
+          "condition": "성능 먼저"
         },
         {
           "value": "PORTABILITY",
-          "label": "휴대성",
-          "condition": "휴대성 중요"
+          "label": "가벼움 먼저",
+          "condition": "가벼움 먼저"
         }
       ]
     },

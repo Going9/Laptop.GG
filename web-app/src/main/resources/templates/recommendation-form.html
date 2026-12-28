@@ -57,6 +57,28 @@
                     </label>
                 </div>
             </fieldset>
+            <label class="check-line">
+                <input type="checkbox" th:name="${formPage.licenseField.mustParam}" value="true"
+                       th:checked="${formPage.licenseField.mustValue == 'true'}">
+                <span>윈도우 라이선스가 있어요</span>
+            </label>
+            <fieldset class="segrow" id="field-priority" tabindex="-1">
+                <legend th:text="${formPage.priorityField.label}">우선순위</legend>
+                <div class="seg">
+                    <label th:classappend="${formPage.priorityField.mustValue == '' ? 'on' : ''}">
+                        <input class="sr-only-input" type="radio" th:name="${formPage.priorityField.mustParam}"
+                               value="" th:checked="${formPage.priorityField.mustValue == ''}">
+                        <span>균형</span>
+                    </label>
+                    <label th:each="option : ${formPage.priorityField.options}"
+                           th:classappend="${formPage.priorityField.mustValue == option.value ? 'on' : ''}">
+                        <input class="sr-only-input" type="radio" th:name="${formPage.priorityField.mustParam}"
+                               th:value="${option.value}"
+                               th:checked="${formPage.priorityField.mustValue == option.value}">
+                        <span th:text="${option.label}">성능 먼저</span>
+                    </label>
+                </div>
+            </fieldset>
         </section>
 
         <section class="card" th:each="group : ${formPage.groups}">
@@ -101,6 +123,11 @@
                     <span th:if="${field.singleLevel}" aria-hidden="true"></span>
                 </div>
             </th:block>
+            <label class="check-line" th:if="${group.title == '휴대'}">
+                <input type="checkbox" th:name="${formPage.chargerField.mustParam}" value="true"
+                       th:checked="${formPage.chargerField.mustValue == 'true'}">
+                <span>충전기도 들고 다녀요</span>
+            </label>
         </section>
 
         <p class="sr-only" role="status" aria-live="polite" data-needs-status></p>
