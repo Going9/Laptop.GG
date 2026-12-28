@@ -58,7 +58,7 @@ test('home ways: mouse, keyboard, copy boundaries and review screens', async ({ 
 test('home ways: curator posts to the real local database and opens thread', async ({ page }, info) => {
   await page.goto('/');
   await page.locator('[for=home-curator]').click();
-  const title = '홈 합성 문의 ' + info.project.name;
+  const title = '홈 게시 검증 ' + info.project.name;
   await page.getByLabel('제목', { exact: true }).fill(title);
   await page.getByLabel('본문', { exact: true }).fill('수업과 문서 작업에 사용할 노트북이 필요해요.');
   await page.getByLabel('비밀번호', { exact: true }).fill(require('node:crypto').randomBytes(24).toString('hex'));
