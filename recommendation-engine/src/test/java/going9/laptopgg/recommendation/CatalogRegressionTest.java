@@ -50,8 +50,8 @@ class CatalogRegressionTest {
                 false,
                 Priority.BALANCED,
                 false,
-                Constraints.none(),
-                Constraints.none());
+                Conditions.none(),
+                Conditions.none());
         Recommendation recommendation = engine.recommend(needs, TestSupport.catalog(), TestSupport.NOW);
         assertThat(recommendation.best()).isPresent();
         Pick pick = recommendation.best().get();

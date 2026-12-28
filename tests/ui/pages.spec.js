@@ -1469,12 +1469,12 @@ test('results: B absent single card, empty proposal link and long error screens'
   await page.goto('/recommends/result?budget=90&purpose=DOCUMENT&also=HEAVY_GAME&carry=HOME&os=WINDOWS_PREINSTALLED');
   await expect(page.getByRole('heading', { name: '딱 맞는 제품은 없지만, 이건 어때요?' })).toBeVisible();
   await expect(page.locator('.pick-proposal')).toHaveCount(2);
-  await expect(page.locator('.pick-proposal .badge')).toHaveText(['윈도우를 직접 설치하면', '고사양 게임을 빼면']);
-  await expect(page.locator('.pick-proposal .pick-name')).toHaveText(['MSI 프리도스 게이밍 15', 'MSI 모던 A16 LE J1M-R7']);
+  await expect(page.locator('.pick-proposal .badge')).toHaveText(['예산 1,050,000원이면', '윈도우를 직접 설치하면']);
+  await expect(page.locator('.pick-proposal .pick-name')).toHaveText(['HP 빅터스 게이밍 16', 'MSI 프리도스 게이밍 15']);
   await expect(page.locator('.relaxation-link')).toHaveCount(1);
-  const raiseBudget = page.locator('.relaxation-link');
-  await expect(raiseBudget.locator('.relaxation-label')).toHaveText('예산 올리기');
-  await expect(raiseBudget.locator('.relaxation-amount')).toHaveText('1,050,000원');
+  const dropSecondary = page.locator('.relaxation-link');
+  await expect(dropSecondary.locator('.relaxation-label')).toHaveText('고사양 게임 빼기');
+  await expect(dropSecondary.locator('.relaxation-amount')).toHaveText('840,000원');
   await expect(page.locator('.top-note')).toHaveCount(1);
   await expect(page.locator('.adjustments')).toHaveCount(0);
   await expect(page.locator('.result-shell')).not.toContainText('조건을 바꿔 보면');
@@ -1564,7 +1564,7 @@ test('empty result proposals: two cards, leftover link and reasons at 360px', as
   await expect(page.locator('.top-note')).toHaveCount(1);
   const cards = page.locator('.pick-proposal');
   await expect(cards).toHaveCount(2);
-  await expect(cards.locator('.badge')).toHaveText(['윈도우를 직접 설치하면', '고사양 게임을 빼면']);
+  await expect(cards.locator('.badge')).toHaveText(['예산 1,050,000원이면', '윈도우를 직접 설치하면']);
   for (const [index, slot] of [[0, 'A'], [1, 'B']]) {
     const card = cards.nth(index);
     const buttons = card.locator('.buy .button');
@@ -1584,8 +1584,8 @@ test('empty result proposals: two cards, leftover link and reasons at 360px', as
   }
   const links = page.locator('.relaxation-link');
   await expect(links).toHaveCount(1);
-  await expect(links.locator('.relaxation-label')).toHaveText(['예산 올리기']);
-  await expect(links.locator('.relaxation-amount')).toHaveText(['1,050,000원']);
+  await expect(links.locator('.relaxation-label')).toHaveText(['고사양 게임 빼기']);
+  await expect(links.locator('.relaxation-amount')).toHaveText(['840,000원']);
   const link = links.first();
   await expect(link).toHaveAttribute('data-track-event', 'ADJUST_CLICK');
   await expect(link).toHaveAttribute('data-track-slot', 'A');

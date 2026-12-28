@@ -1,5 +1,6 @@
 package going9.laptopgg.ai;
 
+import going9.laptopgg.recommendation.Condition;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,6 +22,7 @@ public class NeedsTemplateCatalog {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Set<String> CATEGORY_METADATA_KEYS = Set.of("id", "name", "when", "must", "want");
     private static final Set<String> CATEGORY_EXTRA_KEYS = Set.of("purpose", "asWeight");
+    private static final Set<String> NON_CONDITION_FIELDS = Set.of("carry", "os", "license", "priority", "charger");
 
     private final List<Field> fields;
     private final Map<String, Field> fieldsByKey;
@@ -42,6 +44,7 @@ public class NeedsTemplateCatalog {
             throw new IllegalArgumentException("needs-template.json must be a JSON object");
         }
         this.fields = parseFields(root.get("fields"));
+        validateConditionKeys(fields);
         this.fieldsByKey = indexFields(fields);
         this.categories = parseCategories(root.get("categories"), fieldsByKey);
         this.categoriesById = indexCategories(categories);
@@ -202,6 +205,14 @@ public class NeedsTemplateCatalog {
             result.add(new Field(key, type, values, min, max, unit, quoteNumber, meaning, guide));
         }
         return List.copyOf(result);
+    }
+
+    private static void validateConditionKeys(List<Field> fields) {
+        for (Field field : fields) {
+            if (!NON_CONDITION_FIELDS.contains(field.key()) && Condition.fromKey(field.key()).isEmpty()) {
+                throw new IllegalArgumentException("field " + field.key() + " has no matching Condition");
+            }
+        }
     }
 
     private static Map<String, Field> indexFields(List<Field> fields) {

@@ -1,9 +1,11 @@
 package going9.laptopgg.advice;
 
 import going9.laptopgg.catalog.InputText;
+import going9.laptopgg.recommendation.AsWeight;
 import going9.laptopgg.recommendation.BuyerNeeds;
 import going9.laptopgg.recommendation.Carry;
-import going9.laptopgg.recommendation.Constraints;
+import going9.laptopgg.recommendation.Condition;
+import going9.laptopgg.recommendation.Conditions;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Priority;
 import going9.laptopgg.recommendation.Purpose;
@@ -159,20 +161,35 @@ public class NeedsForm {
             throw new NeedsValidationException(List.copyOf(new LinkedHashSet<>(parsed.errors())));
         }
         Set<String> mustFields = parsed.mustFields();
-        Constraints required = new Constraints(
-                mustFields.contains("weight") ? parsed.weight() : null,
-                mustFields.contains("ram") ? parsed.ram() : null,
-                mustFields.contains("ramUpgrade") ? parsed.upgradeable() : null,
-                mustFields.contains("storage") ? parsed.storage() : null,
-                mustFields.contains("screen") ? parsed.screen().min() : null,
-                mustFields.contains("screen") ? parsed.screen().max() : null);
-        Constraints preferred = new Constraints(
-                mustFields.contains("weight") ? null : parsed.weight(),
-                mustFields.contains("ram") ? null : parsed.ram(),
-                mustFields.contains("ramUpgrade") ? null : parsed.upgradeable(),
-                mustFields.contains("storage") ? null : parsed.storage(),
-                mustFields.contains("screen") ? null : parsed.screen().min(),
-                mustFields.contains("screen") ? null : parsed.screen().max());
+        Conditions.Builder required = Conditions.builder();
+        Conditions.Builder preferred = Conditions.builder();
+        if (mustFields.contains("weight")) {
+            required.put(Condition.WEIGHT, parsed.weight());
+        } else {
+            preferred.put(Condition.WEIGHT, parsed.weight());
+        }
+        if (mustFields.contains("ram")) {
+            required.put(Condition.RAM, parsed.ram());
+        } else {
+            preferred.put(Condition.RAM, parsed.ram());
+        }
+        if (mustFields.contains("ramUpgrade")) {
+            required.put(Condition.RAM_UPGRADE, parsed.upgradeable());
+        } else {
+            preferred.put(Condition.RAM_UPGRADE, parsed.upgradeable());
+        }
+        if (mustFields.contains("storage")) {
+            required.put(Condition.STORAGE, parsed.storage());
+        } else {
+            preferred.put(Condition.STORAGE, parsed.storage());
+        }
+        if (mustFields.contains("screen")) {
+            required.put(Condition.SCREEN_MIN, parsed.screen().min());
+            required.put(Condition.SCREEN_MAX, parsed.screen().max());
+        } else {
+            preferred.put(Condition.SCREEN_MIN, parsed.screen().min());
+            preferred.put(Condition.SCREEN_MAX, parsed.screen().max());
+        }
         return new BuyerNeeds(
                 Math.toIntExact(parsed.budget()),
                 parsed.primaryPurpose(),
@@ -182,8 +199,10 @@ public class NeedsForm {
                 parsed.license(),
                 parsed.priority(),
                 parsed.charger(),
-                required,
-                preferred);
+                required.build(),
+                preferred.build(),
+                Conditions.none(),
+                AsWeight.LOW);
     }
 
     public Map<String, List<String>> toQueryParams() {

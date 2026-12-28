@@ -33,8 +33,7 @@ final class UnknownNotes {
         if (relevance.needsStorage() && offer.storageGb() == null) {
             add(unknown, "STORAGE_UNKNOWN", "저장 공간이 확인되지 않았어요.");
         }
-        boolean weightNeeded = needs.carry() != Carry.HOME
-                || needs.required().maxWeightKg() != null || needs.preferred().maxWeightKg() != null;
+        boolean weightNeeded = needs.carry() != Carry.HOME || hasCondition(needs, Condition.WEIGHT);
         if (weightNeeded && offer.weightKg() == null) {
             add(unknown, "WEIGHT_UNKNOWN", "무게가 확인되지 않았어요.");
         }
@@ -47,15 +46,12 @@ final class UnknownNotes {
         if (relevance.needsTgp() && profile.externalGpu() && offer.tgpWatt() == null) {
             add(unknown, "TGP_UNKNOWN", "외장 GPU의 소비전력이 확인되지 않았어요.");
         }
-        boolean upgradeCondition = needs.required().ramUpgradeable() != null
-                || needs.preferred().ramUpgradeable() != null;
+        boolean upgradeCondition = hasCondition(needs, Condition.RAM_UPGRADE);
         if (upgradeCondition && offer.ramUpgradeable() == null) {
             add(unknown, "RAM_UPGRADE_UNKNOWN", "RAM 증설 가능 여부가 확인되지 않았어요.");
         }
-        boolean screenCondition = needs.required().minScreenInch() != null
-                || needs.required().maxScreenInch() != null
-                || needs.preferred().minScreenInch() != null
-                || needs.preferred().maxScreenInch() != null;
+        boolean screenCondition = hasCondition(needs, Condition.SCREEN_MIN)
+                || hasCondition(needs, Condition.SCREEN_MAX);
         if (screenCondition && offer.screenInch() == null) {
             add(unknown, "SCREEN_UNKNOWN", "화면 크기가 확인되지 않았어요.");
         }
@@ -66,6 +62,12 @@ final class UnknownNotes {
             add(unknown, "WINDOWS_COST_UNKNOWN", "윈도우 구입비는 별도이며 확인되지 않아 총비용에 포함하지 않았어요.");
         }
         return unknown;
+    }
+
+    private static boolean hasCondition(BuyerNeeds needs, Condition condition) {
+        return needs.required().contains(condition)
+                || needs.preferred().contains(condition)
+                || needs.categoryPreferred().contains(condition);
     }
 
     private static Relevance relevance(BuyerNeeds needs, Assessor.Profile profile) {

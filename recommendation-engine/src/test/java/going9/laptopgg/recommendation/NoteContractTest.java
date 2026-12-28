@@ -13,7 +13,7 @@ class NoteContractTest {
 
     private static BuyerNeeds fullNeeds(Purpose primary, Set<Purpose> secondary, Carry carry) {
         return new BuyerNeeds(2_000_000, primary, secondary, carry, EnumSet.allOf(OsChoice.class),
-                false, Priority.BALANCED, false, Constraints.none(), Constraints.none());
+                false, Priority.BALANCED, false, Conditions.none(), Conditions.none());
     }
 
     private Pick recommendPick(BuyerNeeds needs, LaptopOffer offer) {
@@ -25,7 +25,7 @@ class NoteContractTest {
     void topThreeScoreAdvantagesComeWithConcreteValuesAfterFitAndOsNotes() {
         BuyerNeeds needs = new BuyerNeeds(2_500_000, Purpose.VIDEO_EDIT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer offer = TestSupport.offer(1).price(1_500_000).cpu("285H").gpu("RTX 5060")
                 .tgp(115).ram(32).storage(1024).weight(1.4).battery(90.0).brightness(500)
                 .screen(14).resolution("2880x1800").gamut("sRGB 100%").os("Windows 11 Home").build();
@@ -72,7 +72,7 @@ class NoteContractTest {
                 .tgp(null).ram(32).storage(1024).weight(1.4).battery(70.0).brightness(300).build();
         BuyerNeeds video = new BuyerNeeds(2_500_000, Purpose.VIDEO_EDIT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         assertThat(recommendPick(video, quietGpu).reasons()).extracting(Note::text)
                 .contains("그래픽이 좋아 영상 편집에 여유가 있어요(RTX 5060).");
 
@@ -87,7 +87,7 @@ class NoteContractTest {
     void gpuReasonUsesShortNamesAndOmitsParenthesesWithoutRtxOrGtx() {
         BuyerNeeds video = new BuyerNeeds(2_500_000, Purpose.VIDEO_EDIT, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer longName = TestSupport.offer(1).price(1_500_000).cpu("255H")
                 .gpu("NVIDIA GeForce RTX 5060 Laptop GPU 8GB GDDR7").tgp(115).ram(32)
                 .storage(1024).weight(1.6).battery(90.0).brightness(300).os("Windows 11 Home").build();
@@ -96,7 +96,7 @@ class NoteContractTest {
 
         BuyerNeeds game = new BuyerNeeds(2_500_000, Purpose.LIGHT_GAME, Set.of(), Carry.HOME,
                 EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, false,
-                Constraints.none(), Constraints.none());
+                Conditions.none(), Conditions.none());
         LaptopOffer pro = TestSupport.offer(2).price(1_800_000).cpu("255H")
                 .gpu("NVIDIA RTX PRO 2000 Blackwell Laptop GPU").tgp(100).ram(32)
                 .storage(1024).weight(1.6).battery(90.0).brightness(300).os("Windows 11 Home").build();
@@ -225,8 +225,8 @@ class NoteContractTest {
                 .doesNotContain("CPU_UNKNOWN", "WEIGHT_UNKNOWN", "BATTERY_UNKNOWN");
 
         BuyerNeeds preferred = new BuyerNeeds(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
-                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, true, Constraints.none(),
-                new Constraints(null, null, true, null, 14, null));
+                EnumSet.allOf(OsChoice.class), false, Priority.BALANCED, true, Conditions.none(),
+                TestSupport.conditions(null, null, true, null, 14, null));
         LaptopOffer missing = TestSupport.offer(1).cpu("125U").ram(16).storage(512)
                 .ramUpgradeable(null).screen(null).weight(null).battery(null).os("freedos").build();
         Pick missingPick = recommendPick(preferred, missing);

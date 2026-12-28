@@ -54,6 +54,22 @@ class NeedsTemplateCatalogTest {
                 .hasMessageContaining("out of range");
     }
 
+    @Test
+    void failsAtStartupWhenTemplateFieldHasNoCondition() throws Exception {
+        JsonNode root = resourceTree();
+        var extra = MAPPER.createObjectNode();
+        extra.put("key", "mysteryCondition");
+        extra.put("type", "MIN");
+        extra.put("min", 1);
+        extra.put("max", 2);
+        extra.put("meaning", "테스트");
+        extra.put("guide", "테스트");
+        ((tools.jackson.databind.node.ArrayNode) root.get("fields")).add(extra);
+        assertThatThrownBy(() -> NeedsTemplateCatalog.fromJson(root))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Condition");
+    }
+
     private static JsonNode resourceTree() throws Exception {
         try (InputStream stream = NeedsTemplateCatalogTest.class.getResourceAsStream(
                 "/going9/laptopgg/ai/needs-template.json")) {

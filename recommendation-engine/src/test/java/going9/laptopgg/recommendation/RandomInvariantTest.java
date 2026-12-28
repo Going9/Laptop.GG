@@ -87,7 +87,7 @@ class RandomInvariantTest {
         if (needs.carry() == Carry.DAILY) {
             assertThat(offer.weightKg()).isNotNull();
         }
-        assertRequiredSatisfied(needs.required(), offer);
+        assertRequiredSatisfied(needs.required(), offer, Assessor.profile(offer));
         assertThat(osAccepted(offer.os(), needs.allowedOs())).isTrue();
         long expectedCost = expectedTotalCost(needs, offer);
         assertThat(pick.totalCostWon()).isEqualTo(expectedCost);
@@ -103,24 +103,13 @@ class RandomInvariantTest {
         assertThat(pick.fits()).isEqualTo(assessment.fits());
     }
 
-    private void assertRequiredSatisfied(Constraints required, LaptopOffer offer) {
-        if (required.maxWeightKg() != null) {
-            assertThat(offer.weightKg()).isNotNull().isLessThanOrEqualTo(required.maxWeightKg() + 1e-9);
-        }
-        if (required.minRamGb() != null) {
-            assertThat(offer.ramGb()).isNotNull().isGreaterThanOrEqualTo(required.minRamGb());
-        }
-        if (required.ramUpgradeable() != null) {
-            assertThat(offer.ramUpgradeable()).isNotNull().isEqualTo(required.ramUpgradeable());
-        }
-        if (required.minStorageGb() != null) {
-            assertThat(offer.storageGb()).isNotNull().isGreaterThanOrEqualTo(required.minStorageGb());
-        }
-        if (required.minScreenInch() != null) {
-            assertThat(offer.screenInch()).isNotNull().isGreaterThanOrEqualTo(required.minScreenInch());
-        }
-        if (required.maxScreenInch() != null) {
-            assertThat(offer.screenInch()).isNotNull().isLessThanOrEqualTo(required.maxScreenInch());
+    private void assertRequiredSatisfied(Conditions required, LaptopOffer offer, Assessor.Profile profile) {
+        for (var entry : required.entries()) {
+            Condition condition = entry.getKey();
+            Object actual = condition.read(offer, profile);
+            assertThat(actual).as("required " + condition.key()).isNotNull();
+            assertThat(condition.satisfied(entry.getValue(), actual))
+                    .as("required " + condition.key()).isTrue();
         }
     }
 
@@ -187,14 +176,14 @@ class RandomInvariantTest {
         }
         Carry carry = Carry.values()[random.nextInt(Carry.values().length)];
         Priority priority = Priority.values()[random.nextInt(Priority.values().length)];
-        Constraints required = randomConstraints(random, true);
-        Constraints preferred = randomConstraints(random, false);
+        Conditions required = randomConstraints(random, true);
+        Conditions preferred = randomConstraints(random, false);
         int budget = 500_000 + random.nextInt(4_000_000);
         return new BuyerNeeds(budget, primary, secondary, carry, allowed,
                 random.nextBoolean(), priority, random.nextBoolean(), required, preferred);
     }
 
-    private Constraints randomConstraints(Random random, boolean required) {
+    private Conditions randomConstraints(Random random, boolean required) {
         boolean weight = random.nextInt(required ? 3 : 4) == 0;
         boolean ram = random.nextInt(required ? 3 : 5) == 0;
         boolean upgrade = required && random.nextInt(4) == 0;
@@ -206,7 +195,7 @@ class RandomInvariantTest {
         Integer minStorage = storage ? new int[]{256, 512, 1024}[random.nextInt(3)] : null;
         Integer minScreen = screen && random.nextBoolean() ? 13 + random.nextInt(4) : null;
         Integer maxScreen = screen && random.nextBoolean() ? 14 + random.nextInt(4) : null;
-        return new Constraints(maxWeight, minRam, ramUpgradeable, minStorage, minScreen, maxScreen);
+        return TestSupport.conditions(maxWeight, minRam, ramUpgradeable, minStorage, minScreen, maxScreen);
     }
 
     private LaptopOffer randomOffer(Random random, long id, Instant now) {

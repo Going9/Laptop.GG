@@ -32,9 +32,9 @@ class RepresentativeScenarioTest {
     }
 
     private static BuyerNeeds custom(int budget, Purpose purpose, Set<Purpose> secondary, Carry carry,
-                                     Set<OsChoice> os, boolean license, boolean charger, Constraints required) {
+                                     Set<OsChoice> os, boolean license, boolean charger, Conditions required) {
         return new BuyerNeeds(budget, purpose, secondary, carry, os, license, Priority.BALANCED,
-                charger, required, Constraints.none());
+                charger, required, Conditions.none());
     }
 
     private static Set<OsChoice> allOs() {
@@ -74,26 +74,26 @@ class RepresentativeScenarioTest {
                                         .storage(512).build()),
                         ids(401L), ids(402L), Map.of(), null, null, null, null, null),
                 s("휴대 최우선 통학", new BuyerNeeds(2_000_000, Purpose.CODING, Set.of(), Carry.DAILY,
-                                allOs(), false, Priority.PORTABILITY, false, Constraints.none(), Constraints.none()),
+                                allOs(), false, Priority.PORTABILITY, false, Conditions.none(), Conditions.none()),
                         List.of(TestSupport.offer(501).price(1_200_000).cpu("125U").ram(16).storage(512)
                                         .weight(1.1).build(),
                                 TestSupport.offer(502).price(900_000).cpu("125U").ram(16).storage(512)
                                         .weight(1.5).build()),
                         ids(501L, 502L), ids(), Map.of(), null, null, null, null, null),
                 s("부모님", custom(1_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
-                                Set.of(OsChoice.WINDOWS_PREINSTALLED), false, false, Constraints.none()),
+                                Set.of(OsChoice.WINDOWS_PREINSTALLED), false, false, Conditions.none()),
                         List.of(TestSupport.offer(601).price(950_000).cpu("120U").ram(16).storage(512).build(),
                                 TestSupport.offer(602).price(900_000).cpu("120U").ram(16).storage(512)
                                         .os("freedos").build()),
                         ids(601L), ids(602L), Map.of(Exclusion.OS_MISMATCH, 1), null, null, null, null, null),
                 s("윈도우 필수", custom(1_200_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
-                                Set.of(OsChoice.WINDOWS_PREINSTALLED), false, false, Constraints.none()),
+                                Set.of(OsChoice.WINDOWS_PREINSTALLED), false, false, Conditions.none()),
                         List.of(TestSupport.offer(701).price(1_000_000).os("Windows 11 Home").build(),
                                 TestSupport.offer(702).price(900_000).os("freedos").build(),
                                 TestSupport.offer(703).price(950_000).os("macOS Tahoe").build()),
                         ids(701L), ids(702L, 703L), Map.of(Exclusion.OS_MISMATCH, 2), null, null, null, null, null),
                 s("RAM 증설 필수", custom(1_500_000, Purpose.DOCUMENT, Set.of(), Carry.HOME, allOs(), false,
-                                false, new Constraints(null, null, true, null, null, null)),
+                                false, TestSupport.conditions(null, null, true, null, null, null)),
                         List.of(TestSupport.offer(801).price(1_000_000).ramUpgradeable(true).build(),
                                 TestSupport.offer(802).price(900_000).ramUpgradeable(false).build(),
                                 TestSupport.offer(803).price(950_000).ramUpgradeable(null).build()),
@@ -129,7 +129,7 @@ class RepresentativeScenarioTest {
                         null, null, null, null),
                 s("맥 허용 코딩", custom(2_000_000, Purpose.CODING, Set.of(), Carry.HOME,
                                 EnumSet.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS), false, false,
-                                Constraints.none()),
+                                Conditions.none()),
                         List.of(TestSupport.offer(1401).price(1_900_000).cpuManufacturer("애플(ARM)").cpu("M5")
                                         .gpu("10코어").os("macOS Tahoe").build(),
                                 TestSupport.offer(1402).price(1_200_000).cpu("120U").ram(16).storage(512).build()),
@@ -149,28 +149,28 @@ class RepresentativeScenarioTest {
                                         .tgp(90).build()),
                         ids(1601L, 1602L), ids(), Map.of(), null, null, null, null, null),
                 s("화면 크기 필수", custom(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME, allOs(), false,
-                                false, new Constraints(null, null, null, null, 16, null)),
+                                false, TestSupport.conditions(null, null, null, null, 16, null)),
                         List.of(TestSupport.offer(1701).screen(14).price(800_000).build(),
                                 TestSupport.offer(1702).screen(16).weight(1.7).price(1_100_000).build()),
                         ids(1702L), ids(1701L), Map.of(Exclusion.REQUIRED_VIOLATED, 1), null, null, null, null, null),
                 s("저장 공간 필수", custom(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME, allOs(), false,
-                                false, new Constraints(null, null, null, 512, null, null)),
+                                false, TestSupport.conditions(null, null, null, 512, null, null)),
                         List.of(TestSupport.offer(1801).storage(256).price(800_000).build(),
                                 TestSupport.offer(1802).storage(512).price(1_000_000).build()),
                         ids(1802L), ids(1801L), Map.of(Exclusion.REQUIRED_VIOLATED, 1), null, null, null, null, null),
                 s("라이선스 있음", custom(1_100_000, Purpose.CODING, Set.of(), Carry.HOME,
-                                Set.of(OsChoice.WINDOWS_SELF_INSTALL), true, false, Constraints.none()),
+                                Set.of(OsChoice.WINDOWS_SELF_INSTALL), true, false, Conditions.none()),
                         List.of(TestSupport.offer(1901).price(1_050_000).cpu("125U").ram(16).storage(512)
                                 .os("freedos").build()),
                         ids(1901L), ids(), Map.of(), null, null, null, false, 1_050_000L),
                 s("라이선스 없음", custom(1_050_000, Purpose.CODING, Set.of(), Carry.HOME,
-                                Set.of(OsChoice.WINDOWS_SELF_INSTALL), false, false, Constraints.none()),
+                                Set.of(OsChoice.WINDOWS_SELF_INSTALL), false, false, Conditions.none()),
                         List.of(TestSupport.offer(2001).price(1_000_000).cpu("125U").ram(16).storage(512)
                                 .os("freedos").build()),
                         ids(2001L), ids(), Map.of(), null, "WINDOWS_COST_UNKNOWN",
                         "WINDOWS_PURCHASE_REQUIRED", true, 1_000_000L),
                 s("충전기 휴대", custom(1_000_000, Purpose.DOCUMENT, Set.of(), Carry.DAILY, allOs(), false,
-                                true, Constraints.none()),
+                                true, Conditions.none()),
                         List.of(TestSupport.offer(2101).price(900_000).weight(1.4).build()),
                         ids(2101L), ids(), Map.of(), null, "CHARGER_WEIGHT_UNKNOWN", null, null, null),
                 s("예산 정확히 같음", TestSupport.needs(950_000, Purpose.DOCUMENT, Carry.HOME),
@@ -178,13 +178,13 @@ class RepresentativeScenarioTest {
                                 TestSupport.offer(2202).price(950_001).build()),
                         ids(2201L), ids(2202L), Map.of(Exclusion.OVER_BUDGET, 1), null, null, null, null, null),
                 s("확인되지 않은 무게가 필수", custom(2_000_000, Purpose.DOCUMENT, Set.of(), Carry.HOME,
-                                allOs(), false, false, new Constraints(1.8, null, null, null, null, null)),
+                                allOs(), false, false, TestSupport.conditions(1.8, null, null, null, null, null)),
                         List.of(TestSupport.offer(2301).price(800_000).weight(null).build(),
                                 TestSupport.offer(2302).price(1_000_000).weight(1.6).build()),
                         ids(2302L), ids(2301L), Map.of(Exclusion.REQUIRED_UNKNOWN, 1), null, null, null, null, null),
                 s("맥 허용 영상 편집", custom(2_000_000, Purpose.VIDEO_EDIT, Set.of(), Carry.HOME,
                                 EnumSet.of(OsChoice.WINDOWS_PREINSTALLED, OsChoice.MACOS), false, false,
-                                Constraints.none()),
+                                Conditions.none()),
                         List.of(TestSupport.offer(2401).price(1_800_000).cpuManufacturer("애플(ARM)").cpu("M5")
                                         .gpu("10코어").os("macOS Tahoe").ram(24).storage(512).build(),
                                 TestSupport.offer(2402).price(1_500_000).cpu("255H").ram(32).gpu("RTX3050")

@@ -2,14 +2,15 @@ package going9.laptopgg.recommendation;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 
 final class Relaxations {
     private Relaxations() {
@@ -24,18 +25,14 @@ final class Relaxations {
         List<Relaxation> result = new ArrayList<>();
         List<LaptopOffer> safeOffers = offers == null ? List.of() : offers;
 
+        addBudget(needs, safeOffers, now, policy, result);
         addAllowedOs(needs, safeOffers, now, policy, result, OsChoice.WINDOWS_SELF_INSTALL,
                 Relaxation.Kind.ALLOW_SELF_INSTALL);
-        addDropSecondaryPurpose(needs, safeOffers, now, policy, result);
-        addBudget(needs, safeOffers, now, policy, result);
         addSelfInstallAndRaiseBudget(needs, safeOffers, now, policy, result);
         addAllowedOs(needs, safeOffers, now, policy, result, OsChoice.MACOS,
                 Relaxation.Kind.ALLOW_MACOS);
-        addRaiseWeight(needs, safeOffers, now, policy, result);
-        addDropRamUpgrade(needs, safeOffers, now, policy, result);
-        addLowerRam(needs, safeOffers, now, policy, result);
-        addLowerStorage(needs, safeOffers, now, policy, result);
-        addWidenScreen(needs, safeOffers, now, policy, result);
+        addDropSecondaryPurpose(needs, safeOffers, now, policy, result);
+        addConditionRelaxations(needs, safeOffers, now, policy, result);
 
         return result.size() <= 3 ? List.copyOf(result) : List.copyOf(result.subList(0, 3));
     }
@@ -56,7 +53,8 @@ final class Relaxations {
             Set<Purpose> remaining = new HashSet<>(needs.secondaryPurposes());
             remaining.remove(purpose);
             BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(),
-                    needs.allowedOs(), needs.required(), needs.preferred(), remaining);
+                    needs.allowedOs(), needs.required(), needs.preferred(), needs.categoryPreferred(),
+                    remaining);
             Optional<Candidate> candidate = bestCandidate(modified, offers, now, policy);
             if (candidate.isEmpty()) {
                 continue;
@@ -98,7 +96,8 @@ final class Relaxations {
         }
         long raisedBudget = cheapest.costWon();
         BuyerNeeds modified = copy(needs, (int) raisedBudget, needs.carry(),
-                needs.allowedOs(), needs.required(), needs.preferred(), needs.secondaryPurposes());
+                needs.allowedOs(), needs.required(), needs.preferred(), needs.categoryPreferred(),
+                needs.secondaryPurposes());
         bestCandidate(modified, offers, now, policy).ifPresent(best ->
                 out.add(new Relaxation(Relaxation.Kind.RAISE_BUDGET,
                         String.valueOf(raisedBudget), best.offer().id(), best.totalCostWon())));
@@ -119,7 +118,7 @@ final class Relaxations {
         allowed.addAll(needs.allowedOs());
         allowed.add(OsChoice.WINDOWS_SELF_INSTALL);
         BuyerNeeds withSelfInstall = copy(needs, needs.budgetWon(), needs.carry(), allowed,
-                needs.required(), needs.preferred(), needs.secondaryPurposes());
+                needs.required(), needs.preferred(), needs.categoryPreferred(), needs.secondaryPurposes());
         if (bestCandidate(withSelfInstall, offers, now, policy).isPresent()) {
             return;
         }
@@ -184,216 +183,203 @@ final class Relaxations {
         allowed.addAll(needs.allowedOs());
         allowed.add(extra);
         BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(), allowed,
-                needs.required(), needs.preferred(), needs.secondaryPurposes());
+                needs.required(), needs.preferred(), needs.categoryPreferred(), needs.secondaryPurposes());
         bestCandidate(modified, offers, now, policy).ifPresent(best ->
                 out.add(new Relaxation(kind, extra.name(), best.offer().id(), best.totalCostWon())));
     }
 
-    private static void addRaiseWeight(
+    private static void addConditionRelaxations(
             BuyerNeeds needs,
             List<LaptopOffer> offers,
             Instant now,
             EnginePolicy policy,
             List<Relaxation> out
     ) {
-        relax(needs, offers, now, policy, needs.required().maxWeightKg(),
-                LaptopOffer::weightKg, Direction.UP,
-                (constraints, value) -> new Constraints(value, constraints.minRamGb(),
-                        constraints.ramUpgradeable(), constraints.minStorageGb(),
-                        constraints.minScreenInch(), constraints.maxScreenInch()))
-                .ifPresent(relaxed -> out.add(new Relaxation(Relaxation.Kind.RAISE_WEIGHT,
-                        Numbers.compact(relaxed.value()), relaxed.best().offer().id(),
-                        relaxed.best().totalCostWon())));
-    }
-
-    private static void addDropRamUpgrade(
-            BuyerNeeds needs,
-            List<LaptopOffer> offers,
-            Instant now,
-            EnginePolicy policy,
-            List<Relaxation> out
-    ) {
-        if (!Boolean.TRUE.equals(needs.required().ramUpgradeable())) {
-            return;
+        List<ConditionRelaxation> relaxations = new ArrayList<>();
+        for (Map.Entry<Condition, Object> entry : needs.required().entries()) {
+            ConditionRelaxation relaxed = relaxCondition(
+                    needs, entry.getKey(), entry.getValue(), offers, now, policy);
+            if (relaxed != null) {
+                relaxations.add(relaxed);
+            }
         }
-        Constraints changed = new Constraints(needs.required().maxWeightKg(),
-                needs.required().minRamGb(), null, needs.required().minStorageGb(),
-                needs.required().minScreenInch(), needs.required().maxScreenInch());
-        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(),
-                needs.allowedOs(), changed, needs.preferred(), needs.secondaryPurposes());
-        bestCandidate(modified, offers, now, policy).ifPresent(best ->
-                out.add(new Relaxation(Relaxation.Kind.DROP_RAM_UPGRADE,
-                        "false", best.offer().id(), best.totalCostWon())));
-    }
-
-    private static void addLowerRam(
-            BuyerNeeds needs,
-            List<LaptopOffer> offers,
-            Instant now,
-            EnginePolicy policy,
-            List<Relaxation> out
-    ) {
-        relax(needs, offers, now, policy, needs.required().minRamGb(),
-                LaptopOffer::ramGb, Direction.DOWN,
-                (constraints, value) -> new Constraints(constraints.maxWeightKg(), value,
-                        constraints.ramUpgradeable(), constraints.minStorageGb(),
-                        constraints.minScreenInch(), constraints.maxScreenInch()))
-                .ifPresent(relaxed -> out.add(new Relaxation(Relaxation.Kind.LOWER_RAM,
-                        String.valueOf(relaxed.value()), relaxed.best().offer().id(),
-                        relaxed.best().totalCostWon())));
-    }
-
-    private static void addLowerStorage(
-            BuyerNeeds needs,
-            List<LaptopOffer> offers,
-            Instant now,
-            EnginePolicy policy,
-            List<Relaxation> out
-    ) {
-        relax(needs, offers, now, policy, needs.required().minStorageGb(),
-                LaptopOffer::storageGb, Direction.DOWN,
-                (constraints, value) -> new Constraints(constraints.maxWeightKg(),
-                        constraints.minRamGb(), constraints.ramUpgradeable(), value,
-                        constraints.minScreenInch(), constraints.maxScreenInch()))
-                .ifPresent(relaxed -> out.add(new Relaxation(Relaxation.Kind.LOWER_STORAGE,
-                        String.valueOf(relaxed.value()), relaxed.best().offer().id(),
-                        relaxed.best().totalCostWon())));
-    }
-
-    private static void addWidenScreen(
-            BuyerNeeds needs,
-            List<LaptopOffer> offers,
-            Instant now,
-            EnginePolicy policy,
-            List<Relaxation> out
-    ) {
-        Integer currentMin = needs.required().minScreenInch();
-        Integer currentMax = needs.required().maxScreenInch();
-        if (currentMin == null && currentMax == null) {
-            return;
-        }
-        ScreenChoice lower = lowerScreen(needs, offers, now, policy, currentMin, currentMax);
-        ScreenChoice upper = upperScreen(needs, offers, now, policy, currentMin, currentMax);
-        if (lower != null && upper != null) {
-            out.add(lower.delta() <= upper.delta() ? lower.relaxation() : upper.relaxation());
-        } else if (lower != null) {
-            out.add(lower.relaxation());
-        } else if (upper != null) {
-            out.add(upper.relaxation());
+        relaxations.sort(Comparator
+                .comparingDouble(ConditionRelaxation::changeRatio)
+                .thenComparingInt(item -> item.relaxation().condition().ordinal())
+                .thenComparing(item -> item.relaxation().value())
+                .thenComparingLong(item -> item.relaxation().exampleLaptopId()));
+        for (ConditionRelaxation relaxed : relaxations) {
+            out.add(relaxed.relaxation());
         }
     }
 
-    private static ScreenChoice lowerScreen(
+    private static ConditionRelaxation relaxCondition(
             BuyerNeeds needs,
+            Condition condition,
+            Object current,
             List<LaptopOffer> offers,
             Instant now,
-            EnginePolicy policy,
-            Integer currentMin,
-            Integer currentMax
+            EnginePolicy policy
     ) {
-        return relax(needs, offers, now, policy, currentMin, LaptopOffer::screenInch,
-                Direction.DOWN,
-                (constraints, value) -> new Constraints(constraints.maxWeightKg(),
-                        constraints.minRamGb(), constraints.ramUpgradeable(),
-                        constraints.minStorageGb(), value, constraints.maxScreenInch()))
-                .map(relaxed -> new ScreenChoice((double) currentMin - relaxed.value(),
-                        new Relaxation(Relaxation.Kind.WIDEN_SCREEN, String.valueOf(relaxed.value()),
-                                relaxed.best().offer().id(), relaxed.best().totalCostWon())))
-                .orElse(null);
-    }
-
-    private static ScreenChoice upperScreen(
-            BuyerNeeds needs,
-            List<LaptopOffer> offers,
-            Instant now,
-            EnginePolicy policy,
-            Integer currentMin,
-            Integer currentMax
-    ) {
-        return relax(needs, offers, now, policy, currentMax, LaptopOffer::screenInch,
-                Direction.UP,
-                (constraints, value) -> new Constraints(constraints.maxWeightKg(),
-                        constraints.minRamGb(), constraints.ramUpgradeable(),
-                        constraints.minStorageGb(), constraints.minScreenInch(), value))
-                .map(relaxed -> new ScreenChoice((double) relaxed.value() - currentMax,
-                        new Relaxation(Relaxation.Kind.WIDEN_SCREEN, String.valueOf(relaxed.value()),
-                                relaxed.best().offer().id(), relaxed.best().totalCostWon())))
-                .orElse(null);
-    }
-
-    private static <T extends Number> Optional<Relaxed<T>> relax(
-            BuyerNeeds needs,
-            List<LaptopOffer> offers,
-            Instant now,
-            EnginePolicy policy,
-            T current,
-            Function<LaptopOffer, T> valueOf,
-            Direction direction,
-            BiFunction<Constraints, T, Constraints> condition
-    ) {
-        if (current == null) {
-            return Optional.empty();
-        }
+        Conditions withoutRequired = needs.required().without(condition);
         BuyerNeeds without = copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
-                condition.apply(needs.required(), null), needs.preferred(),
-                needs.secondaryPurposes());
-        T nearest = null;
+                withoutRequired, needs.preferred(), needs.categoryPreferred(), needs.secondaryPurposes());
+
+        if (condition.direction() == Condition.Direction.MIN
+                || condition.direction() == Condition.Direction.MAX) {
+            if (!(current instanceof Number)) {
+                return null;
+            }
+            Object nearest = null;
+            double nearestDelta = Double.POSITIVE_INFINITY;
+            long nearestId = Long.MAX_VALUE;
+            for (LaptopOffer offer : offers) {
+                if (offer == null) {
+                    continue;
+                }
+                Assessor.Profile profile = Assessor.profile(offer);
+                if (Evaluator.exclusionFor(without, offer, profile, now, policy) != null) {
+                    continue;
+                }
+                Object actual = condition.read(offer, profile);
+                if (!(actual instanceof Number) || condition.satisfied(current, actual)) {
+                    continue;
+                }
+                double delta = Math.abs(((Number) actual).doubleValue()
+                        - ((Number) current).doubleValue());
+                if (delta < nearestDelta - 1e-9
+                        || (Math.abs(delta - nearestDelta) <= 1e-9 && offer.id() < nearestId)) {
+                    nearest = actual;
+                    nearestDelta = delta;
+                    nearestId = offer.id();
+                }
+            }
+            if (nearest == null) {
+                return null;
+            }
+            Conditions changed = needs.required().with(condition, nearest);
+            BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
+                    changed, needs.preferred(), needs.categoryPreferred(), needs.secondaryPurposes());
+            Optional<Candidate> best = bestCandidate(modified, offers, now, policy);
+            if (best.isEmpty()) {
+                return null;
+            }
+            Candidate candidate = best.get();
+            return new ConditionRelaxation(
+                    new Relaxation(Relaxation.Kind.CONDITION, condition.format(nearest),
+                            candidate.offer().id(), candidate.totalCostWon(), condition),
+                    changeRatio(current, nearest));
+        }
+
+        Candidate chosen = bestFailingCandidate(without, condition, current, offers, now, policy);
+        if (chosen == null) {
+            return null;
+        }
+        Object actual = condition.read(chosen.offer(), chosen.profile());
+        if (actual == null) {
+            return null;
+        }
+        Conditions changedRequired = needs.required();
+        Object newValue = actual;
+        if (condition.direction() == Condition.Direction.INCLUDE) {
+            LinkedHashSet<Manufacturer> brands = brandSet(current);
+            if (actual instanceof Manufacturer manufacturer) {
+                brands.add(manufacturer);
+            } else {
+                return null;
+            }
+            newValue = brands;
+            changedRequired = changedRequired.with(condition, newValue);
+        } else if (condition.direction() == Condition.Direction.EXCLUDE) {
+            LinkedHashSet<Manufacturer> brands = brandSet(current);
+            if (actual instanceof Manufacturer manufacturer) {
+                brands.remove(manufacturer);
+            } else {
+                return null;
+            }
+            newValue = brands;
+            changedRequired = brands.isEmpty()
+                    ? changedRequired.without(condition)
+                    : changedRequired.with(condition, newValue);
+        } else {
+            changedRequired = changedRequired.with(condition, newValue);
+        }
+        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
+                changedRequired, needs.preferred(), needs.categoryPreferred(), needs.secondaryPurposes());
+        Optional<Candidate> best = bestCandidate(modified, offers, now, policy);
+        if (best.isEmpty()) {
+            return null;
+        }
+        Candidate candidate = best.get();
+        return new ConditionRelaxation(
+                new Relaxation(Relaxation.Kind.CONDITION, condition.format(newValue),
+                        candidate.offer().id(), candidate.totalCostWon(), condition),
+                changeRatio(current, newValue));
+    }
+
+    private static Candidate bestFailingCandidate(
+            BuyerNeeds without,
+            Condition condition,
+            Object current,
+            List<LaptopOffer> offers,
+            Instant now,
+            EnginePolicy policy
+    ) {
+        Candidate best = null;
         for (LaptopOffer offer : offers) {
             if (offer == null) {
                 continue;
             }
-            T value = valueOf.apply(offer);
-            if (value == null || !direction.beyond(value.doubleValue(), current.doubleValue())) {
+            Assessor.Profile profile = Assessor.profile(offer);
+            if (Evaluator.exclusionFor(without, offer, profile, now, policy) != null) {
                 continue;
             }
-            Assessor.Profile profile = Assessor.profile(offer);
-            if (Evaluator.exclusionFor(without, offer, profile, now, policy) == null
-                    && (nearest == null
-                            || direction.closer(value.doubleValue(), nearest.doubleValue()))) {
-                nearest = value;
+            Object actual = condition.read(offer, profile);
+            if (actual == null || condition.satisfied(current, actual)) {
+                continue;
+            }
+            Candidate candidate = Evaluator.toCandidate(without, offer, profile, policy, false);
+            if (best == null || Evaluator.PICK_ORDER.compare(candidate, best) < 0) {
+                best = candidate;
             }
         }
-        if (nearest == null) {
-            return Optional.empty();
+        return best;
+    }
+
+    private static LinkedHashSet<Manufacturer> brandSet(Object value) {
+        LinkedHashSet<Manufacturer> result = new LinkedHashSet<>();
+        if (value instanceof Collection<?> collection) {
+            for (Object item : collection) {
+                Object normalized = normalizeManufacturer(item);
+                if (normalized instanceof Manufacturer manufacturer) {
+                    result.add(manufacturer);
+                }
+            }
+        } else if (normalizeManufacturer(value) instanceof Manufacturer manufacturer) {
+            result.add(manufacturer);
         }
-        T relaxedValue = nearest;
-        BuyerNeeds modified = copy(needs, needs.budgetWon(), needs.carry(), needs.allowedOs(),
-                condition.apply(needs.required(), relaxedValue), needs.preferred(),
-                needs.secondaryPurposes());
-        return bestCandidate(modified, offers, now, policy)
-                .map(best -> new Relaxed<>(relaxedValue, best));
+        return result;
     }
 
-    private enum Direction {
-        UP {
-            @Override
-            boolean beyond(double value, double current) {
-                return value > current + 1e-9;
-            }
-
-            @Override
-            boolean closer(double candidate, double best) {
-                return candidate < best;
-            }
-        },
-        DOWN {
-            @Override
-            boolean beyond(double value, double current) {
-                return value < current - 1e-9;
-            }
-
-            @Override
-            boolean closer(double candidate, double best) {
-                return candidate > best;
-            }
-        };
-
-        abstract boolean beyond(double value, double current);
-
-        abstract boolean closer(double candidate, double best);
+    private static Object normalizeManufacturer(Object value) {
+        if (value instanceof Manufacturer manufacturer) {
+            return manufacturer;
+        }
+        if (value instanceof String text) {
+            return Manufacturer.fromText(text).orElse(null);
+        }
+        return null;
     }
 
-    private record Relaxed<T extends Number>(T value, Candidate best) {
+    private static double changeRatio(Object current, Object changed) {
+        if (current instanceof Number && changed instanceof Number) {
+            double original = ((Number) current).doubleValue();
+            if (Math.abs(original) <= 1e-9) {
+                return 1.0;
+            }
+            return Math.abs(((Number) changed).doubleValue() - original) / Math.abs(original);
+        }
+        return 1.0;
     }
 
     private static Optional<Candidate> bestCandidate(
@@ -410,8 +396,9 @@ final class Relaxations {
             int budgetWon,
             Carry carry,
             Set<OsChoice> allowedOs,
-            Constraints required,
-            Constraints preferred,
+            Conditions required,
+            Conditions preferred,
+            Conditions categoryPreferred,
             Set<Purpose> secondaryPurposes
     ) {
         return new BuyerNeeds(
@@ -424,10 +411,25 @@ final class Relaxations {
                 needs.priority(),
                 needs.carryCharger(),
                 required,
-                preferred);
+                preferred,
+                categoryPreferred,
+                needs.asWeight());
     }
 
-    private record ScreenChoice(double delta, Relaxation relaxation) {
+    static BuyerNeeds copy(
+            BuyerNeeds needs,
+            int budgetWon,
+            Carry carry,
+            Set<OsChoice> allowedOs,
+            Conditions required,
+            Conditions preferred,
+            Set<Purpose> secondaryPurposes
+    ) {
+        return copy(needs, budgetWon, carry, allowedOs, required, preferred,
+                needs.categoryPreferred(), secondaryPurposes);
+    }
+
+    private record ConditionRelaxation(Relaxation relaxation, double changeRatio) {
     }
 
     private record OfferCost(LaptopOffer offer, long costWon) {

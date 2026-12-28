@@ -1,6 +1,7 @@
 package going9.laptopgg.advice;
 
 import going9.laptopgg.recommendation.Carry;
+import going9.laptopgg.recommendation.Condition;
 import going9.laptopgg.recommendation.OsChoice;
 import going9.laptopgg.recommendation.Priority;
 import going9.laptopgg.recommendation.Purpose;
@@ -65,13 +66,13 @@ class NeedsFormTest {
         assertThat(needs.hasWindowsLicense()).isTrue();
         assertThat(needs.priority()).isEqualTo(Priority.PORTABILITY);
         assertThat(needs.carryCharger()).isTrue();
-        assertThat(needs.required().maxWeightKg()).isEqualTo(1.4);
-        assertThat(needs.required().minRamGb()).isEqualTo(16);
-        assertThat(needs.preferred().ramUpgradeable()).isTrue();
-        assertThat(needs.preferred().minStorageGb()).isEqualTo(512);
-        assertThat(needs.required().minScreenInch()).isEqualTo(14);
-        assertThat(needs.required().maxScreenInch()).isEqualTo(16);
-        assertThat(needs.preferred().minRamGb()).isNull();
+        assertThat(needs.required().get(Condition.WEIGHT)).isEqualTo(1.4);
+        assertThat(needs.required().get(Condition.RAM)).isEqualTo(16);
+        assertThat(needs.preferred().get(Condition.RAM_UPGRADE)).isEqualTo(true);
+        assertThat(needs.preferred().get(Condition.STORAGE)).isEqualTo(512);
+        assertThat(needs.required().get(Condition.SCREEN_MIN)).isEqualTo(14);
+        assertThat(needs.required().get(Condition.SCREEN_MAX)).isEqualTo(16);
+        assertThat(needs.preferred().get(Condition.RAM)).isNull();
     }
 
     @Test

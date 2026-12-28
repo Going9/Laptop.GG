@@ -292,7 +292,7 @@ class ChipTableTest {
         }
         BuyerNeeds needs = new BuyerNeeds(6_000_000, Purpose.CODING, java.util.Set.of(),
                 Carry.HOME, java.util.EnumSet.allOf(OsChoice.class), false, Priority.BALANCED,
-                false, Constraints.none(), Constraints.none());
+                false, Conditions.none(), Conditions.none());
         Recommendation recommendation = engine.recommend(needs, TestSupport.catalog(), TestSupport.NOW);
         assertThat(recommendation.best()).isNotEmpty();
         assertThat(recommendation.best().get().offer().id()).isNotIn(6518L, 8627L);
