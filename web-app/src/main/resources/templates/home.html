@@ -9,6 +9,18 @@
             <h1 id="home-title" tabindex="-1" data-home-title>어떤 노트북이 필요하세요?</h1>
 
             <div class="input-layer" data-home-input>
+                <div class="ways" role="radiogroup" aria-label="추천 방법">
+                    <input class="sr-only" type="radio" id="home-ai" name="home-way" value="ai" checked>
+                    <label class="way" for="home-ai">
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>
+                        <b>AI 추천</b><small>바로 결과 보기</small>
+                    </label>
+                    <input class="sr-only" type="radio" id="home-curator" name="home-way" value="curator">
+                    <label class="way" for="home-curator">
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c1-4 4.2-6 8-6s7 2 8 6"/></svg>
+                        <b>큐레이터 추천</b><small>사람이 직접 답글</small>
+                    </label>
+                </div>
                 <form method="post" action="/recommends/interpret" class="composer interpret-form">
                     <p th:if="${interpretError != null}" class="form-error" role="alert" th:text="${interpretError}">할 말을 적어 주세요.</p>
                     <label class="sr-only" for="needs-text">원하는 노트북</label>
@@ -17,9 +29,13 @@
                               th:text="${interpretText}"></textarea>
                     <div class="composer-bar">
                         <span></span>
-                        <button type="submit" class="button button-primary home-submit">노트북 추천 받기</button>
+                        <button type="submit" class="button button-primary home-submit">AI 추천 받기</button>
                     </div>
                 </form>
+                <div class="home-curator">
+                    <th:block th:replace="~{fragments/questions :: compose('큐레이터에게 물어보기')}"></th:block>
+                    <p class="board-public">글과 답글은 누구나 볼 수 있어요.</p>
+                </div>
             </div>
 
             <p class="sr-only" role="status" aria-live="polite" data-interpret-status></p>
