@@ -22,7 +22,7 @@
     <dl class="tiles">
         <div th:if="${pick.weightKg != null}"><dt>무게</dt><dd th:text="${pick.weightLabel}">1.2kg</dd></div>
         <div th:if="${pick.screenInch != null}"><dt>화면</dt><dd th:text="${pick.screenInch + '형'}">14형</dd></div>
-        <div th:if="${pick.ramGb != null}"><dt>RAM</dt><dd th:text="${pick.ramGb + 'GB'}">16GB</dd></div>
+        <div th:if="${pick.ramGb != null}"><dt>RAM</dt><dd th:text="${pick.ramGb + 'GB'}">16GB</dd><dd class="tile-note" th:if="${pick.ramUpgradeable}">확장 가능</dd></div>
         <div th:if="${pick.storageGb != null}"><dt>SSD</dt><dd th:text="${pick.storageGb + 'GB'}">512GB</dd></div>
     </dl>
     <dl class="rows">

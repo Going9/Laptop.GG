@@ -16,6 +16,7 @@ public record RecommendationPickView(
         String cpu,
         String gpu,
         Integer ramGb,
+        boolean ramUpgradeable,
         Integer storageGb,
         Integer screenInch,
         Double weightKg,
