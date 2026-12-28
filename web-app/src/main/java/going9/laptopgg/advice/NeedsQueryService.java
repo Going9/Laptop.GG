@@ -93,7 +93,8 @@ public class NeedsQueryService {
         for (String raw : values(params, "baseAlso")) {
             String candidate = raw.toUpperCase(Locale.ROOT);
             if (catalog.category(candidate) != null && !baseAlso.contains(candidate)
-                    && !candidate.equals(baseCategory)) {
+                    && !candidate.equals(baseCategory)
+                    && !NeedsTemplateMerger.samePurpose(catalog, baseCategory, candidate)) {
                 baseAlso.add(candidate);
             }
         }
@@ -123,7 +124,8 @@ public class NeedsQueryService {
                 errors.add("함께 하는 일을 확인해 주세요: " + raw);
                 continue;
             }
-            if (!candidate.equals(category) && !also.contains(candidate)) {
+            if (!candidate.equals(category) && !also.contains(candidate)
+                    && !NeedsTemplateMerger.samePurpose(catalog, category, candidate)) {
                 also.add(candidate);
             }
         }
@@ -290,7 +292,8 @@ public class NeedsQueryService {
                 errors.add("함께 하는 일을 확인해 주세요: " + raw);
                 continue;
             }
-            if (candidate.equals(category) || also.contains(candidate)) {
+            if (candidate.equals(category) || also.contains(candidate)
+                    || NeedsTemplateMerger.samePurpose(catalog, category, candidate)) {
                 continue;
             }
             also.add(candidate);
@@ -422,7 +425,8 @@ public class NeedsQueryService {
                 continue;
             }
             String mapped = categoryForLegacy(secondary, carry, List.of("WINDOWS_PREINSTALLED"));
-            if (mapped != null && !mapped.equals(category) && !also.contains(mapped)) {
+            if (mapped != null && !mapped.equals(category) && !also.contains(mapped)
+                    && !NeedsTemplateMerger.samePurpose(catalog, category, mapped)) {
                 also.add(mapped);
             }
         }

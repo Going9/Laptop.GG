@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public final class NeedsTemplateMerger {
     private static final String OS_FIELD = "os";
@@ -31,6 +32,7 @@ public final class NeedsTemplateMerger {
         for (Field field : catalog.fields()) {
             fields.put(field.key(), new MutableField());
         }
+        List<String> effectiveAlso = effectiveAlso(catalog, category, also);
         String asWeight = null;
         if (category != null && catalog.category(category) != null) {
             Category primary = catalog.category(category);
@@ -54,8 +56,8 @@ public final class NeedsTemplateMerger {
             if (weight != null) {
                 asWeight = String.valueOf(weight);
             }
-            if (also != null) {
-                for (String alsoId : also) {
+            if (!effectiveAlso.isEmpty()) {
+                for (String alsoId : effectiveAlso) {
                     Category additional = catalog.category(alsoId);
                     if (additional == null) {
                         continue;
@@ -84,10 +86,36 @@ public final class NeedsTemplateMerger {
         return new NeedsTemplateResult(
                 Collections.unmodifiableMap(completed),
                 category,
-                also == null ? List.of() : List.copyOf(also),
+                effectiveAlso,
                 null,
                 List.of(),
                 asWeight);
+    }
+
+    public static boolean samePurpose(NeedsTemplateCatalog catalog, String category, String alsoId) {
+        if (category == null || alsoId == null) {
+            return false;
+        }
+        Category primary = catalog.category(category);
+        Category extra = catalog.category(alsoId);
+        return primary != null && extra != null && primary.purpose() != null
+                && primary.purpose().equals(extra.purpose());
+    }
+
+    public static List<String> effectiveAlso(
+            NeedsTemplateCatalog catalog, String category, List<String> also) {
+        if (also == null || also.isEmpty()) {
+            return List.of();
+        }
+        List<String> result = new ArrayList<>();
+        for (String alsoId : also) {
+            if (alsoId == null || alsoId.isBlank() || alsoId.equals(category)
+                    || samePurpose(catalog, category, alsoId) || result.contains(alsoId)) {
+                continue;
+            }
+            result.add(alsoId);
+        }
+        return List.copyOf(result);
     }
 
     private static void applyChanges(
@@ -121,7 +149,7 @@ public final class NeedsTemplateMerger {
                 applySingleValue(field, target, fieldChanges);
                 continue;
             }
-            applyMultiLevel(target, fieldChanges);
+            applyMultiLevel(field, target, fieldChanges);
         }
     }
 
@@ -204,7 +232,7 @@ public final class NeedsTemplateMerger {
         target.source = Change.MUST.equals(level) ? Source.USER_MUST.name() : Source.USER_WANT.name();
     }
 
-    private static void applyMultiLevel(MutableField target, List<Change> fieldChanges) {
+    private static void applyMultiLevel(Field field, MutableField target, List<Change> fieldChanges) {
         boolean mustTouched = false;
         boolean wantTouched = false;
         Change must = null;
@@ -220,7 +248,9 @@ public final class NeedsTemplateMerger {
         }
         if (mustTouched && must.value() != null) {
             target.must = must.value();
-            target.want = want != null && want.value() != null ? want.value() : null;
+            Object wantValue = want == null ? null : want.value();
+            target.want = wantValue != null && isStricter(field, wantValue, must.value())
+                    ? wantValue : null;
             target.source = Source.USER_MUST.name();
             return;
         }
@@ -239,6 +269,21 @@ public final class NeedsTemplateMerger {
                 target.source = Source.USER_WANT.name();
             }
         }
+    }
+
+    static boolean isStricter(Field field, Object candidate, Object reference) {
+        if (candidate == null || reference == null || Objects.equals(candidate, reference)) {
+            return false;
+        }
+        if (!(candidate instanceof Number candidateNumber)
+                || !(reference instanceof Number referenceNumber)) {
+            return false;
+        }
+        return switch (field.type()) {
+            case MIN -> candidateNumber.doubleValue() > referenceNumber.doubleValue();
+            case MAX -> candidateNumber.doubleValue() < referenceNumber.doubleValue();
+            default -> false;
+        };
     }
 
     private static Object harder(Field field, Object current, Object incoming) {

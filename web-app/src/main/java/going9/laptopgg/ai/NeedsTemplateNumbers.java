@@ -48,6 +48,46 @@ public final class NeedsTemplateNumbers {
         return result;
     }
 
+    public static boolean containsNumberWithUnit(
+            String text, double value, String fieldUnit, boolean kilograms) {
+        if (text == null || fieldUnit == null) {
+            return false;
+        }
+        String normalizedUnit = fieldUnit.trim().toLowerCase(Locale.ROOT);
+        Matcher matcher = NUMBER_WITH_UNIT.matcher(Normalizer.normalize(text, Normalizer.Form.NFKC));
+        while (matcher.find()) {
+            String rawUnit = matcher.group(2);
+            if (rawUnit == null || rawUnit.isBlank()) {
+                continue;
+            }
+            double parsed;
+            try {
+                parsed = Double.parseDouble(matcher.group(1).replace(",", ""));
+            } catch (NumberFormatException ex) {
+                continue;
+            }
+            String unit = rawUnit.toLowerCase(Locale.ROOT);
+            boolean terra = "tb".equals(unit) || "테라".equals(unit) || "테라바이트".equals(unit);
+            if (terra) {
+                parsed *= 1024.0;
+            } else if ("만원".equals(unit) || "만".equals(unit)) {
+                parsed *= 10_000.0;
+            } else if (kilograms && ("g".equals(unit) || "그램".equals(unit))) {
+                parsed /= 1000.0;
+            }
+            boolean unitMatches = switch (normalizedUnit) {
+                case "gb" -> "gb".equals(unit) || terra;
+                case "형" -> "형".equals(unit) || "인치".equals(unit);
+                case "kg" -> kilograms && ("kg".equals(unit) || "g".equals(unit) || "그램".equals(unit));
+                default -> normalizedUnit.equals(unit);
+            };
+            if (unitMatches && Math.abs(parsed - value) <= 1e-9) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static String format(Object value) {
         if (value == null) {
             return "";

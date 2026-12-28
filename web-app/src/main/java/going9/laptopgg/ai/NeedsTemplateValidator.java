@@ -72,7 +72,8 @@ final class NeedsTemplateValidator {
         }
         LinkedHashSet<String> result = new LinkedHashSet<>();
         for (String value : raw) {
-            if (value == null || value.isBlank() || value.equals(primary)) {
+            if (value == null || value.isBlank() || value.equals(primary)
+                    || NeedsTemplateMerger.samePurpose(catalog, primary, value)) {
                 continue;
             }
             if (catalog.category(value) == null) {
@@ -163,7 +164,7 @@ final class NeedsTemplateValidator {
                     continue;
                 }
                 if (!isSingleValue(field)
-                        && isCategoryNumberEcho(value, change.quote(), base.fields().get(field.key()))) {
+                        && isCategoryNumberEcho(value, level, change.quote(), base.fields().get(field.key()))) {
                     continue;
                 }
                 if (!field.quoteWords().isEmpty()
@@ -180,7 +181,7 @@ final class NeedsTemplateValidator {
                     }
                 }
                 if (field.quoteNumber() && value instanceof Number number
-                        && !quoteMatchesNumber(field, change.quote(), number.doubleValue())) {
+                        && !quoteMatchesNumber(field, change.quote(), normalizedSentence, number.doubleValue())) {
                     downgraded.add(new Downgraded(field.key(), value, change.quote(), "QUOTE_NUMBER_MISSING"));
                     if ("MUST".equals(level)) {
                         level = "WANT";
@@ -259,7 +260,7 @@ final class NeedsTemplateValidator {
             if (must != null) {
                 result.add(new NeedsTemplateMerger.Change(
                         key, NeedsTemplateMerger.Change.MUST, must.value()));
-                if (want != null) {
+                if (want != null && NeedsTemplateMerger.isStricter(field, want.value(), must.value())) {
                     result.add(new NeedsTemplateMerger.Change(
                             key, NeedsTemplateMerger.Change.WANT, want.value()));
                 }
@@ -289,13 +290,12 @@ final class NeedsTemplateValidator {
     }
 
     private static boolean isCategoryNumberEcho(
-            Object value, String quote, NeedsTemplateResult.FieldValue base) {
-        if (!(value instanceof Number) || base == null) {
+            Object value, String level, String quote, NeedsTemplateResult.FieldValue base) {
+        if (!"MUST".equals(level) || !(value instanceof Number) || base == null
+                || !java.util.Objects.equals(base.must(), value)) {
             return false;
         }
-        boolean matches = java.util.Objects.equals(base.must(), value)
-                || java.util.Objects.equals(base.want(), value);
-        return matches && NeedsTemplateNumbers.parse(quote).isEmpty();
+        return NeedsTemplateNumbers.parse(quote).isEmpty();
     }
 
     private static boolean hasQuoteWord(Field field, String quote) {
@@ -376,21 +376,25 @@ final class NeedsTemplateValidator {
         return builder.toString().toLowerCase(Locale.ROOT);
     }
 
-    private static boolean quoteMatchesNumber(Field field, String quote, double value) {
+    private static boolean quoteMatchesNumber(
+            Field field, String quote, String sentence, double value) {
         boolean kilograms = WEIGHT_UNIT.equals(field.unit());
         if (containsNumber(quote, value, SCREEN_UNIT.equals(field.unit()), kilograms)) {
             return true;
         }
-        if (!kilograms
-                || !WEIGHT_RANGE_WORD.matcher(Normalizer.normalize(quote, Normalizer.Form.NFKC)).find()) {
-            return false;
-        }
-        for (double number : NeedsTemplateNumbers.parse(quote, kilograms)) {
-            if (value >= number && value < number + 1.0) {
-                return true;
+        if (kilograms
+                && WEIGHT_RANGE_WORD.matcher(Normalizer.normalize(quote, Normalizer.Form.NFKC)).find()) {
+            for (double number : NeedsTemplateNumbers.parse(quote, kilograms)) {
+                if (value >= number && value < number + 1.0) {
+                    return true;
+                }
             }
         }
-        return false;
+        if (!NeedsTemplateNumbers.parse(quote).isEmpty()) {
+            return false;
+        }
+        return NeedsTemplateNumbers.containsNumberWithUnit(
+                sentence, value, field.unit(), kilograms);
     }
 
     private static boolean containsNumber(
