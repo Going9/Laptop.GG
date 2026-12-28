@@ -21,7 +21,7 @@ React나 UI 라이브러리로 전환하지 않는다. 모듈은 `recommendation
 
 - 루트와 해당 하위 AGENTS.md를 읽고 실제 체크아웃을 기준으로 조사한다.
 - 공통 파일의 모든 호출부, 화면, 테스트, fixture, 배포 workflow까지 영향을 확인한다.
-- 요청 파라미터, `th:object`/`th:field`, JavaScript의 ID/data 속성을 함께 확인한다. 추천 입력·결과 폼은 GET으로 최상위 모델 속성 `needsForm`(`NeedsForm`)에 바인딩한다(`RecommendationPageController`의 `/recommends`, `/recommends/result`). 관리자 폼은 `form`(`AdminLaptopForm`)이다. 중첩 모델은 field 이름에 접두사를 만들어 서버 바인딩을 깨뜨릴 수 있다.
+- 요청 파라미터, `th:object`/`th:field`, JavaScript의 ID/data 속성을 함께 확인한다. 추천 입력·결과 화면은 `RecommendationNeeds`·`RecommendationFormPageModel` 같은 화면 모델을 컨트롤러가 직접 모델에 넣는다(`RecommendationPageController`의 `/recommends`, `/recommends/result`). 관리자 폼은 `form`(`AdminLaptopForm`)이다. 중첩 모델은 field 이름에 접두사를 만들어 서버 바인딩을 깨뜨릴 수 있다.
 - 추천 로직과 DB 스키마 변경을 UI 변경에 섞지 않는다. 사용자 동작·검증·오류 처리를 보존한다. 댓글 내용은 기존 DB 한도 255자와 입력창/공통 생성·수정 validator가 일치해야 한다. 경계값 저장과 초과 요청 거부를 검사한다.
 - 추천 규칙·등급·판정·비용 계산은 `recommendation-engine`에서만 바꾸고 `docs/v2/design.md`의 해당 규칙을 함께 수정한다.
 - Flyway 마이그레이션은 새 파일을 추가만 한다. 이미 적용된 마이그레이션 파일은 고치지 않는다.

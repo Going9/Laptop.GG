@@ -4,19 +4,30 @@ import going9.laptopgg.ai.NeedsTemplateCatalog.Field;
 import going9.laptopgg.ai.NeedsTemplatePreviewResponse.Downgraded;
 import going9.laptopgg.ai.NeedsTemplatePreviewResponse.Dropped;
 import going9.laptopgg.recommendation.Chips;
+import going9.laptopgg.recommendation.OsChoice;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 final class NeedsTemplateValidator {
     private static final String SCREEN_UNIT = "형";
     private static final String WEIGHT_UNIT = "kg";
     private static final String GPU_TIER_FIELD = "gpuTier";
+    private static final String OS_FIELD = "os";
+    private static final String CARRY_FIELD = "carry";
     private static final Pattern WEIGHT_RANGE_WORD = Pattern.compile("초반|중반|후반|대");
+    private static final String MEANINGLESS_VALUE = "MEANINGLESS_VALUE";
+    private static final String QUOTE_WORD_MISSING = "QUOTE_WORD_MISSING";
+    private static final Set<String> QUOTE_WORD_DOWNGRADE_FIELDS = Set.of("cpuTier", "gpuTier", "asTier");
+    private static final Set<String> BRAND_FIELDS = Set.of("brandInclude", "brandExclude");
+    private static final Set<String> CATEGORY_ALWAYS_FIELDS = Set.of(OS_FIELD, CARRY_FIELD);
 
     private NeedsTemplateValidator() {
     }
@@ -29,8 +40,9 @@ final class NeedsTemplateValidator {
         String category = category(draft.category(), dropped, catalog);
         List<String> also = alsoCategories(draft.also(), category, dropped, catalog);
         Integer budget = budget(draft.budget(), normalizedSentence, dropped, downgraded);
+        NeedsTemplateResult base = NeedsTemplateMerger.merge(catalog, category, also, List.of());
         List<NeedsTemplateMerger.Change> changes = changes(
-                draft.changes(), normalizedSentence, dropped, downgraded, catalog);
+                draft.changes(), normalizedSentence, dropped, downgraded, catalog, base);
         List<String> unmatched = unmatched(draft.unmatched(), normalizedSentence, dropped);
 
         NeedsTemplateResult merged = NeedsTemplateMerger.merge(catalog, category, also, changes);
@@ -107,55 +119,206 @@ final class NeedsTemplateValidator {
             String normalizedSentence,
             List<Dropped> dropped,
             List<Downgraded> downgraded,
-            NeedsTemplateCatalog catalog) {
-        List<NeedsTemplateMerger.Change> result = new ArrayList<>();
-        if (raw == null) {
-            return result;
-        }
-        for (NeedsTemplateDraft.ChangeDraft change : raw) {
-            if (change == null) {
-                continue;
-            }
-            Field field = change.field() == null ? null : catalog.field(change.field());
-            if (field == null) {
-                dropped.add(new Dropped(change.field(), change.value(), change.quote(), "UNKNOWN_FIELD"));
-                continue;
-            }
-            String level = change.level() == null ? null : change.level().trim().toUpperCase(Locale.ROOT);
-            if (!"MUST".equals(level) && !"WANT".equals(level)) {
-                dropped.add(new Dropped(field.key(), change.value(), change.quote(), "INVALID_LEVEL"));
-                continue;
-            }
-            String quoteError = quoteError(change.quote(), normalizedSentence);
-            if (quoteError != null) {
-                dropped.add(new Dropped(field.key(), change.value(), change.quote(), quoteError));
-                continue;
-            }
-            Object value;
-            Integer chipTier = GPU_TIER_FIELD.equals(field.key())
-                    ? Chips.gpuTier(null, change.quote(), change.quote())
-                    : null;
-            if (chipTier != null) {
-                value = Long.valueOf(chipTier);
-            } else {
-                try {
-                    value = catalog.parseValue(field.key(), change.value());
-                } catch (IllegalArgumentException ex) {
-                    String reason = "OUT_OF_RANGE".equals(ex.getMessage()) ? "OUT_OF_RANGE" : "INVALID_VALUE";
-                    dropped.add(new Dropped(field.key(), change.value(), change.quote(), reason));
+            NeedsTemplateCatalog catalog,
+            NeedsTemplateResult base) {
+        List<ValidChange> valid = new ArrayList<>();
+        if (raw != null) {
+            for (NeedsTemplateDraft.ChangeDraft change : raw) {
+                if (change == null) {
                     continue;
                 }
+                Field field = change.field() == null ? null : catalog.field(change.field());
+                if (field == null) {
+                    dropped.add(new Dropped(change.field(), change.value(), change.quote(), "UNKNOWN_FIELD"));
+                    continue;
+                }
+                String level = change.level() == null ? null : change.level().trim().toUpperCase(Locale.ROOT);
+                if (!"MUST".equals(level) && !"WANT".equals(level)) {
+                    dropped.add(new Dropped(field.key(), change.value(), change.quote(), "INVALID_LEVEL"));
+                    continue;
+                }
+                String quoteError = quoteError(change.quote(), normalizedSentence);
+                if (quoteError != null) {
+                    dropped.add(new Dropped(field.key(), change.value(), change.quote(), quoteError));
+                    continue;
+                }
+                Object value;
+                Integer chipTier = GPU_TIER_FIELD.equals(field.key())
+                        ? Chips.gpuTier(null, change.quote(), change.quote())
+                        : null;
+                if (chipTier != null) {
+                    value = Long.valueOf(chipTier);
+                } else {
+                    try {
+                        value = parseValue(field, change.value());
+                    } catch (InvalidValueException ex) {
+                        dropped.add(new Dropped(field.key(), change.value(), change.quote(), ex.reason));
+                        continue;
+                    }
+                }
+                if (field.type() == NeedsTemplateCatalog.FieldType.MIN && field.min() != null
+                        && value instanceof Number number && number.doubleValue() <= field.min()) {
+                    dropped.add(new Dropped(field.key(), change.value(), change.quote(), MEANINGLESS_VALUE));
+                    continue;
+                }
+                if (!isSingleValue(field)
+                        && isCategoryMustEcho(value, level, change.quote(), base.fields().get(field.key()))) {
+                    continue;
+                }
+                if (!field.quoteWords().isEmpty()
+                        && !(GPU_TIER_FIELD.equals(field.key()) && chipTier != null)
+                        && !hasQuoteWord(field, change.quote())) {
+                    if (QUOTE_WORD_DOWNGRADE_FIELDS.contains(field.key())) {
+                        if ("MUST".equals(level)) {
+                            downgraded.add(new Downgraded(field.key(), value, change.quote(), QUOTE_WORD_MISSING));
+                            level = "WANT";
+                        }
+                    } else {
+                        dropped.add(new Dropped(field.key(), change.value(), change.quote(), QUOTE_WORD_MISSING));
+                        continue;
+                    }
+                }
+                if (field.quoteNumber() && value instanceof Number number
+                        && !quoteMatchesNumber(field, change.quote(), number.doubleValue())) {
+                    downgraded.add(new Downgraded(field.key(), value, change.quote(), "QUOTE_NUMBER_MISSING"));
+                    if ("MUST".equals(level)) {
+                        level = "WANT";
+                    }
+                }
+                valid.add(new ValidChange(field, value, level, change.quote()));
             }
-            if (field.quoteNumber() && value instanceof Number number
-                    && !quoteMatchesNumber(field, change.quote(), number.doubleValue())) {
-                downgraded.add(new Downgraded(field.key(), value, change.quote(), "QUOTE_NUMBER_MISSING"));
-                if ("MUST".equals(level)) {
-                    level = "WANT";
+        }
+        return mergeChanges(valid, catalog, base);
+    }
+
+    private static List<NeedsTemplateMerger.Change> mergeChanges(
+            List<ValidChange> valid, NeedsTemplateCatalog catalog, NeedsTemplateResult base) {
+        LinkedHashMap<String, List<ValidChange>> grouped = new LinkedHashMap<>();
+        for (ValidChange change : valid) {
+            grouped.computeIfAbsent(change.field().key(), ignored -> new ArrayList<>()).add(change);
+        }
+        List<NeedsTemplateMerger.Change> result = new ArrayList<>();
+        for (Map.Entry<String, List<ValidChange>> entry : grouped.entrySet()) {
+            String key = entry.getKey();
+            Field field = catalog.field(key);
+            List<ValidChange> fieldChanges = entry.getValue();
+            if (BRAND_FIELDS.contains(key)) {
+                List<ValidChange> mustChanges = fieldChanges.stream()
+                        .filter(change -> "MUST".equals(change.level())).toList();
+                List<ValidChange> wantChanges = fieldChanges.stream()
+                        .filter(change -> "WANT".equals(change.level())).toList();
+                if (!mustChanges.isEmpty()) {
+                    result.add(new NeedsTemplateMerger.Change(
+                            key, NeedsTemplateMerger.Change.MUST, listValues(mustChanges)));
+                    if (!wantChanges.isEmpty()) {
+                        result.add(new NeedsTemplateMerger.Change(
+                                key, NeedsTemplateMerger.Change.WANT, listValues(wantChanges)));
+                    }
+                } else if (!wantChanges.isEmpty()) {
+                    result.add(new NeedsTemplateMerger.Change(
+                            key, NeedsTemplateMerger.Change.WANT, listValues(wantChanges)));
+                }
+                continue;
+            }
+            if (isSingleValue(field)) {
+                String level = fieldChanges.stream().anyMatch(change -> "MUST".equals(change.level()))
+                        ? NeedsTemplateMerger.Change.MUST : fieldChanges.get(fieldChanges.size() - 1).level();
+                Object value;
+                if (field.type() == NeedsTemplateCatalog.FieldType.ENUM_LIST) {
+                    LinkedHashSet<String> values = new LinkedHashSet<>();
+                    for (ValidChange change : fieldChanges) {
+                        addListValues(values, change.value());
+                    }
+                    if (OS_FIELD.equals(key)
+                            && values.contains(OsChoice.WINDOWS_SELF_INSTALL.name())) {
+                        values.add(OsChoice.WINDOWS_PREINSTALLED.name());
+                    }
+                    value = List.copyOf(values);
+                } else {
+                    value = fieldChanges.get(fieldChanges.size() - 1).value();
+                }
+                NeedsTemplateResult.FieldValue baseValue = base.fields().get(key);
+                if ("MUST".equals(level) && baseValue != null && baseValue.must() != null
+                        && baseValue.must().equals(value)
+                        && (CATEGORY_ALWAYS_FIELDS.contains(key) || !anyQuoteHasNumber(fieldChanges))) {
+                    continue;
+                }
+                result.add(new NeedsTemplateMerger.Change(key, level, value));
+                continue;
+            }
+            ValidChange must = null;
+            ValidChange want = null;
+            for (ValidChange change : fieldChanges) {
+                if ("MUST".equals(change.level())) {
+                    must = change;
+                } else {
+                    want = change;
                 }
             }
-            result.add(new NeedsTemplateMerger.Change(field.key(), level, value));
+            if (must != null) {
+                result.add(new NeedsTemplateMerger.Change(
+                        key, NeedsTemplateMerger.Change.MUST, must.value()));
+                if (want != null) {
+                    result.add(new NeedsTemplateMerger.Change(
+                            key, NeedsTemplateMerger.Change.WANT, want.value()));
+                }
+            } else if (want != null) {
+                result.add(new NeedsTemplateMerger.Change(
+                        key, NeedsTemplateMerger.Change.WANT, want.value()));
+            }
         }
         return result;
+    }
+
+    private static List<String> listValues(List<ValidChange> changes) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (ValidChange change : changes) {
+            addListValues(values, change.value());
+        }
+        return List.copyOf(values);
+    }
+
+    private static boolean anyQuoteHasNumber(List<ValidChange> changes) {
+        for (ValidChange change : changes) {
+            if (!NeedsTemplateNumbers.parse(change.quote()).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isCategoryMustEcho(
+            Object value, String level, String quote, NeedsTemplateResult.FieldValue base) {
+        if (!"MUST".equals(level) || base == null || base.must() == null
+                || !base.must().equals(value)) {
+            return false;
+        }
+        return NeedsTemplateNumbers.parse(quote).isEmpty();
+    }
+
+    private static boolean hasQuoteWord(Field field, String quote) {
+        String normalized = normalizeForQuote(quote);
+        for (String word : field.quoteWords()) {
+            if (normalized.contains(normalizeForQuote(word))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void addListValues(Set<String> target, Object value) {
+        if (value instanceof List<?> list) {
+            for (Object item : list) {
+                target.add(String.valueOf(item));
+            }
+        } else {
+            target.add(String.valueOf(value));
+        }
+    }
+
+    private static boolean isSingleValue(Field field) {
+        return field.type() == NeedsTemplateCatalog.FieldType.ENUM
+                || field.type() == NeedsTemplateCatalog.FieldType.ENUM_LIST;
     }
 
     private static List<String> unmatched(
@@ -233,11 +396,75 @@ final class NeedsTemplateValidator {
         return false;
     }
 
+    private static Object parseValue(Field field, String raw) throws InvalidValueException {
+        if (raw == null || raw.isBlank()) {
+            throw new InvalidValueException("INVALID_VALUE");
+        }
+        return switch (field.type()) {
+            case MIN, MAX -> {
+                List<Double> numbers = NeedsTemplateNumbers.parse(raw);
+                if (numbers.size() != 1) {
+                    throw new InvalidValueException("INVALID_VALUE");
+                }
+                double value = numbers.get(0);
+                if (SCREEN_UNIT.equals(field.unit())) {
+                    value = Math.floor(value);
+                }
+                if (value < field.min() || value > field.max()) {
+                    throw new InvalidValueException("OUT_OF_RANGE");
+                }
+                yield value == Math.rint(value) ? (Object) Long.valueOf((long) value) : (Object) Double.valueOf(value);
+            }
+            case ENUM -> {
+                String value = raw.trim();
+                if (!field.values().contains(value)) {
+                    throw new InvalidValueException("INVALID_VALUE");
+                }
+                yield value;
+            }
+            case ENUM_LIST -> {
+                List<String> values = new ArrayList<>();
+                for (String part : raw.split("[,/]")) {
+                    String value = part.trim();
+                    if (value.isEmpty()) {
+                        continue;
+                    }
+                    if (!field.values().contains(value)) {
+                        throw new InvalidValueException("INVALID_VALUE");
+                    }
+                    values.add(value);
+                }
+                if (values.isEmpty()) {
+                    throw new InvalidValueException("INVALID_VALUE");
+                }
+                yield values.size() == 1 ? values.get(0) : List.copyOf(values);
+            }
+            case BOOLEAN -> {
+                String value = raw.trim().toLowerCase(Locale.ROOT);
+                if (!"true".equals(value) && !"false".equals(value)) {
+                    throw new InvalidValueException("INVALID_VALUE");
+                }
+                yield Boolean.valueOf(value);
+            }
+        };
+    }
+
     record Validation(
             NeedsTemplateResult result,
             List<NeedsTemplateMerger.Change> changes,
             List<Dropped> dropped,
             List<Downgraded> downgraded
     ) {
+    }
+
+    private record ValidChange(Field field, Object value, String level, String quote) {
+    }
+
+    private static final class InvalidValueException extends Exception {
+        private final String reason;
+
+        private InvalidValueException(String reason) {
+            this.reason = reason;
+        }
     }
 }

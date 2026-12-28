@@ -6,6 +6,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,6 +26,31 @@ class NeedsTemplateCatalogTest {
                 .contains("STUDENT", "DEVELOPER", "MACBOOK");
         assertThat(catalog.field("priority").guide())
                 .startsWith("제일 중요하다고 분명히 말했을 때만 넣는다. ");
+    }
+
+    @Test
+    void loadsQuoteWordsWithoutSendingThemToAi() {
+        NeedsTemplateCatalog catalog = new NeedsTemplateCatalog();
+        Map<String, List<String>> expected = Map.of(
+                "cpuTier", List.of("cpu", "씨피유", "프로세서", "성능", "빠른", "빨라", "빠르", "고사양", "최상"),
+                "gpuTier", List.of("그래픽", "외장", "gpu", "rtx", "gtx", "지포스", "라데온"),
+                "ramUpgrade", List.of("램", "메모리", "ram", "증설", "업그레이드"),
+                "usbC", List.of("충전", "c타입", "씨타입", "usb", "pd", "보조배터리"),
+                "charger", List.of("충전기", "어댑터", "아답터"),
+                "license", List.of("라이선스", "라이센스", "정품", "제품키", "시디키", "키있"),
+                "asTier", List.of("as", "a/s", "서비스", "수리", "고장", "대기업"),
+                "priority", List.of("성능", "빠른", "빠르", "빨라", "사양", "가벼", "가볍", "휴대", "무게", "이동"));
+        for (Map.Entry<String, List<String>> entry : expected.entrySet()) {
+            assertThat(catalog.field(entry.getKey()).quoteWords())
+                    .as(entry.getKey())
+                    .containsExactlyElementsOf(entry.getValue());
+        }
+        assertThat(catalog.promptSuffixJson())
+                .doesNotContain("quoteWords")
+                .doesNotContain("씨피유")
+                .doesNotContain("\"label\"")
+                .doesNotContain("\"options\"");
+        assertThat(catalog.schemaJson()).doesNotContain("quoteWords");
     }
 
     @Test

@@ -16,10 +16,10 @@ class AiHttpWireTest {
 
     @Test
     void sendsTemplateRequestAndRecordsUsage() {
-        String input = "대학생이고 예산 120만원이에요";
+        String input = "대학생이고 예산 120만원이에요. 램은 32GB면 좋아요";
         String modelContent = AiTestSupport.draftJson(
                 "STUDENT", 1_200_000, "예산 120만원이에요",
-                new NeedsTemplateDraft.ChangeDraft("ram", "16", "MUST", "대학생이고"));
+                new NeedsTemplateDraft.ChangeDraft("ram", "32", "MUST", "램은 32GB면 좋아요"));
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
                 AiTestSupport.chatResponse(modelContent))) {
             fixture.props.setModel("");
@@ -43,10 +43,12 @@ class AiHttpWireTest {
             assertThat(sent.get("store").asBoolean()).isFalse();
             String systemPrompt = sent.at("/messages/0/content").asString();
             assertThat(systemPrompt)
-                    .contains("가장 가까운 카테고리를 고른 다음")
+                    .contains("노트북 추천 사이트에서 사용자의 문장을 읽고 조건 양식을 채운다.")
                     .contains("\"fields\"")
                     .contains("\"categories\"")
-                    .doesNotContain("\"options\"");
+                    .doesNotContain("\"options\"")
+                    .doesNotContain("\"label\"")
+                    .doesNotContain("quoteWords");
             assertThat(sent.at("/messages/1/content").asString()).isEqualTo(input);
             assertThat(sent.at("/response_format/json_schema/schema/properties/category/enum").toString())
                     .contains("STUDENT");

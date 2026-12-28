@@ -169,6 +169,27 @@ class RecommendationPageModelFactoryTest {
     }
 
     @Test
+    void numberedCategoryEchoShowsAsTopConditionButUnnumberedEchoStaysBase() {
+        when(advice.engineOffers()).thenReturn(List.of());
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenReturn(new Recommendation(
+                Optional.empty(), Optional.empty(), Map.of(), List.of(), Optional.empty()));
+        RecommendationNeeds numbered = new RecommendationNeeds(
+                "STUDENT", List.of(), 1_200_000,
+                List.of(new NeedsTemplateMerger.Change("ram", "MUST", 16L)));
+        RecommendationResultPageModel numberedPage = factory.resultPage(numbered, List.of(), List.of());
+        assertThat(numberedPage.topConditions()).extracting(ConditionChipView::label)
+                .contains("RAM 16GB 이상 꼭");
+        assertThat(numberedPage.editUrl()).contains("set=ram:MUST:16");
+
+        RecommendationNeeds unnumbered = new RecommendationNeeds("STUDENT", List.of(), 1_200_000, List.of());
+        RecommendationResultPageModel plainPage = factory.resultPage(unnumbered, List.of(), List.of());
+        assertThat(plainPage.topConditions()).extracting(ConditionChipView::label)
+                .doesNotContain("RAM 16GB 이상 꼭");
+        assertThat(plainPage.baseConditions()).extracting(ConditionChipView::label)
+                .contains("RAM 16GB 이상 꼭");
+    }
+
+    @Test
     void resultPageShowsValidationErrorsWithoutCallingEngine() {
         RecommendationResultPageModel page = factory.resultPage(
                 new RecommendationNeeds("NOPE", List.of(), null, List.of()),

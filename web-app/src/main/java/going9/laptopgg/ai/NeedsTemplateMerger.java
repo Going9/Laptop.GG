@@ -14,6 +14,7 @@ import java.util.Map;
 
 public final class NeedsTemplateMerger {
     private static final String OS_FIELD = "os";
+    private static final java.util.Set<String> BRAND_FIELDS = java.util.Set.of("brandInclude", "brandExclude");
 
     private NeedsTemplateMerger() {
     }
@@ -112,12 +113,55 @@ public final class NeedsTemplateMerger {
                 target.source = null;
                 continue;
             }
+            if (BRAND_FIELDS.contains(field.key())) {
+                applyBrandChanges(target, fieldChanges);
+                continue;
+            }
             if (field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST) {
                 applySingleValue(field, target, fieldChanges);
                 continue;
             }
             applyMultiLevel(target, fieldChanges);
         }
+    }
+
+    private static void applyBrandChanges(MutableField target, List<Change> fieldChanges) {
+        List<Change> valued = fieldChanges.stream().filter(change -> change.value() != null).toList();
+        boolean cleared = fieldChanges.stream().anyMatch(change -> change.value() == null);
+        if (valued.isEmpty()) {
+            if (cleared) {
+                target.must = null;
+                target.want = null;
+                target.source = null;
+            }
+            return;
+        }
+        List<Change> mustChanges = valued.stream()
+                .filter(change -> Change.MUST.equals(change.level())).toList();
+        List<Change> wantChanges = valued.stream()
+                .filter(change -> Change.WANT.equals(change.level())).toList();
+        if (!mustChanges.isEmpty()) {
+            target.must = listValues(mustChanges);
+            target.want = wantChanges.isEmpty() ? null : listValues(wantChanges);
+            target.source = Source.USER_MUST.name();
+        } else {
+            target.want = listValues(wantChanges);
+            target.source = Source.USER_WANT.name();
+        }
+    }
+
+    private static List<String> listValues(List<Change> changes) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        for (Change change : changes) {
+            if (change.value() instanceof List<?> list) {
+                for (Object item : list) {
+                    values.add(String.valueOf(item));
+                }
+            } else {
+                values.add(String.valueOf(change.value()));
+            }
+        }
+        return List.copyOf(values);
     }
 
     private static void applySingleValue(Field field, MutableField target, List<Change> fieldChanges) {

@@ -91,6 +91,22 @@ class QueryCountIntegrationTest {
     }
 
     @Test
+    void homeLoadsPublishedCatalogInOneQueryForRecentItemsAndCategoryStartPrices() throws Exception {
+        create("A 홈 노트북", 700_000, 16, 512, 1.2);
+        create("B 홈 노트북", 900_000, 32, 512, 1.4);
+        Statistics stats = statistics();
+        stats.clear();
+
+        MvcResult home = mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertThat(home.getResponse().getContentAsString())
+                .contains("쓰는 일로 바로 고르기", "대학생 과제", "만원부터");
+        assertThat(stats.getPrepareStatementCount()).isEqualTo(1L);
+    }
+
+    @Test
     void directoryPageLoadsPublishedCatalogInOneQueryForBrowseAndSearch() throws Exception {
         for (int i = 0; i < 30; i++) {
             create("Paged catalog " + i, 500_000 + i * 10_000, 16, 512, 1.2);
