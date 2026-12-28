@@ -253,7 +253,10 @@ class NeedsTemplatePreviewTest {
                     .contains("가장 가까운 카테고리를 고른 다음")
                     .contains("\"fields\"")
                     .contains("\"categories\"")
-                    .contains("대학생 과제");
+                    .contains("대학생 과제")
+                    .contains("하는 일을 말하지 않고 직업이나 전공만 말했으면 그 사람이 노트북으로 주로 할 일로 고른다.")
+                    .contains("싫다고 한 운영체제나 제조사는 원하는 값으로 넣지 않는다. 싫은 제조사는 brandExclude에만 넣는다.")
+                    .contains("양보한다는 말은 그 말이 붙은 조건에만 적용한다.");
 
             assertThat(first.currentMs()).isGreaterThanOrEqualTo(0L);
             assertThat(first.templateMs()).isGreaterThanOrEqualTo(0L);
@@ -341,6 +344,87 @@ class NeedsTemplatePreviewTest {
         NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
         assertThat(response.template().also()).containsExactly("OFFICE", "COMMUTER", "DEVELOPER");
         assertThat(response.template().unmatched()).hasSize(5);
+    }
+
+    @Test
+    void usesChipTableTierWhenQuoteNamesGraphicsCard() {
+        String text = "RTX 4050급 이상이면 좋겠어요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("gpuTier", "4", "MUST", "RTX 4050급 이상")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(field(response, "gpuTier").must()).isEqualTo(3L);
+        assertThat(field(response, "gpuTier").want()).isNull();
+        assertThat(field(response, "gpuTier").source()).isEqualTo("USER_MUST");
+        assertThat(response.raw().changes().get(0).value()).isEqualTo("4");
+    }
+
+    @Test
+    void floorsScreenSizeValuesToWholeNumbers() {
+        String text = "13.3인치 이상 15.6인치 이하";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("screenMin", "13.3", "MUST", "13.3인치"),
+                        new NeedsTemplateDraft.ChangeDraft("screenMax", "15.6", "MUST", "15.6인치")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(field(response, "screenMin").must()).isEqualTo(13L);
+        assertThat(field(response, "screenMin").want()).isNull();
+        assertThat(field(response, "screenMin").source()).isEqualTo("USER_MUST");
+        assertThat(field(response, "screenMax").must()).isEqualTo(15L);
+        assertThat(field(response, "screenMax").want()).isNull();
+        assertThat(field(response, "screenMax").source()).isEqualTo("USER_MUST");
+    }
+
+    @Test
+    void acceptsWeightWithinQuotedRangeWordBand() {
+        Map<String, Double> cases = Map.of(
+                "1kg 초반이어야 해요", 1.3,
+                "1kg 중반이어야 해요", 1.6,
+                "1kg 후반이어야 해요", 1.8,
+                "1kg대면 좋아요", 1.3);
+        for (Map.Entry<String, Double> entry : cases.entrySet()) {
+            String quote = entry.getKey();
+            double value = entry.getValue();
+            NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                    null, List.of(), null,
+                    List.of(new NeedsTemplateDraft.ChangeDraft(
+                            "weight", String.valueOf(value), "MUST", quote)),
+                    List.of());
+            NeedsTemplatePreviewResponse response = preview(quote, draft, AiTestSupport.emptyNeedsJson());
+
+            assertThat(response.dropped()).isEmpty();
+            assertThat(response.downgraded()).isEmpty();
+            assertThat(number(field(response, "weight").must())).isEqualTo(value);
+            assertThat(field(response, "weight").want()).isNull();
+            assertThat(field(response, "weight").source()).isEqualTo("USER_MUST");
+        }
+    }
+
+    @Test
+    void addsPreinstalledWindowsWhenSelfInstallRequested() {
+        String text = "윈도우는 직접 설치할 수 있어요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft(
+                        "os", "WINDOWS_SELF_INSTALL", "MUST", "윈도우는 직접 설치할 수 있어요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat((List<String>) field(response, "os").must())
+                .containsExactlyInAnyOrder("WINDOWS_SELF_INSTALL", "WINDOWS_PREINSTALLED");
+        assertThat(field(response, "os").want()).isNull();
+        assertThat(field(response, "os").source()).isEqualTo("USER_MUST");
     }
 
     private static NeedsTemplatePreviewResponse preview(

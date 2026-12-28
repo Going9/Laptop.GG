@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-final class Chips {
+public final class Chips {
     private static final String RESOURCE = "/going9/laptopgg/recommendation/chips.csv";
     private static final Pattern APPLE_CPU = Pattern.compile("(?<![A-Z0-9])M([1-9])(?:\\s*(PRO|MAX|ULTRA))?(?![A-Z])");
     private static final Pattern A18_PRO = Pattern.compile("(?<![A-Z0-9])A18\\s*PRO(?![A-Z0-9])");
@@ -75,7 +75,7 @@ final class Chips {
         return found;
     }
 
-    static Integer gpuTier(String manufacturer, String cpu, String gpu) {
+    public static Integer gpuTier(String manufacturer, String cpu, String gpu) {
         if (gpu == null || gpu.isBlank()) {
             return null;
         }

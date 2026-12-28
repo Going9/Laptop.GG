@@ -3,7 +3,7 @@
     {"key": "carry", "type": "ENUM", "values": ["DAILY", "SOMETIMES", "HOME"], "meaning": "들고 다니는 빈도", "guide": "DAILY는 매일 통학·출퇴근, SOMETIMES는 가끔 외출·출장, HOME은 거의 집이나 책상"},
     {"key": "os", "type": "ENUM_LIST", "values": ["WINDOWS_PREINSTALLED", "WINDOWS_SELF_INSTALL", "MACOS"], "meaning": "운영체제", "guide": "윈도우라고만 하면 WINDOWS_PREINSTALLED. 프리도스가 괜찮거나 윈도우를 직접 설치하겠다는 뜻이 분명할 때만 WINDOWS_SELF_INSTALL도 함께. 맥북은 MACOS"},
     {"key": "license", "type": "BOOLEAN", "meaning": "윈도우 라이선스를 이미 가지고 있음", "guide": "제품키나 라이선스가 있다고 말했을 때만 true"},
-    {"key": "priority", "type": "ENUM", "values": ["PERFORMANCE", "PORTABILITY"], "meaning": "특히 중요하게 보는 것", "guide": "성능이 제일 중요하면 PERFORMANCE, 가볍고 들고 다니기 편한 것이 제일 중요하면 PORTABILITY"},
+    {"key": "priority", "type": "ENUM", "values": ["PERFORMANCE", "PORTABILITY"], "meaning": "특히 중요하게 보는 것", "guide": "제일 중요하다고 분명히 말했을 때만 넣는다. 성능이 제일 중요하면 PERFORMANCE, 가볍고 들고 다니기 편한 것이 제일 중요하면 PORTABILITY"},
     {"key": "cpuTier", "type": "MIN", "min": 1, "max": 5, "meaning": "CPU 등급", "guide": "1 입문, 2 문서용 기본, 3 무난, 4 빠름, 5 최상. 무거운 작업이나 여러 작업을 함께 한다고 하면 4"},
     {"key": "gpuTier", "type": "MIN", "min": 0, "max": 6, "meaning": "그래픽 등급", "guide": "0 기본 내장, 1 좋은 내장, 2 RTX 3050·2050급, 3 RTX 4050·5050급, 4 RTX 4060·4070·5060급, 5 RTX 5070급, 6 RTX 5070 Ti·5080·5090급. 그래픽카드 이름을 말하면 그 등급"},
     {"key": "ram", "type": "MIN", "min": 4, "max": 256, "unit": "GB", "quoteNumber": true, "meaning": "최소 RAM", "guide": "문서 16, 개발과 편집은 32면 넉넉하다. 가상 머신·도커 여러 개·큰 사진이나 영상은 32"},
