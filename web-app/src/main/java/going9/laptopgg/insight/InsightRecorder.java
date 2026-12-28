@@ -15,7 +15,7 @@ import java.util.Set;
 @Component
 public class InsightRecorder {
     private static final Logger log = LoggerFactory.getLogger(InsightRecorder.class);
-    private static final Set<String> ALLOWED_SLOTS = Set.of("A", "B", "detail", "compare", "check", "catalog");
+    private static final Set<String> ALLOWED_SLOTS = Set.of("A", "B", "detail", "compare", "question", "check", "catalog");
     private static final int MAX_UPSERT_ATTEMPTS = 10;
 
     private final JdbcClient jdbc;
