@@ -5,21 +5,23 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public record NeedsTemplateDraft(
-        @Nullable Integer budget,
-        @Nullable String purpose,
+        @Nullable String category,
         @Nullable List<@Nullable String> also,
-        @Nullable String carry,
-        @Nullable List<@Nullable String> os,
-        @Nullable Boolean license,
-        @Nullable Boolean charger,
-        @Nullable String priority,
-        @Nullable Double maxWeight,
-        @Nullable Integer minRam,
-        @Nullable Boolean ramUpgrade,
-        @Nullable Integer minStorage,
-        @Nullable Integer minScreen,
-        @Nullable Integer maxScreen,
-        @Nullable List<@Nullable String> flexible,
-        @Nullable List<@Nullable String> unsupported
+        @Nullable BudgetDraft budget,
+        @Nullable List<@Nullable ChangeDraft> changes,
+        @Nullable List<@Nullable String> unmatched
 ) {
+    public record BudgetDraft(
+            @Nullable Integer value,
+            @Nullable String quote
+    ) {
+    }
+
+    public record ChangeDraft(
+            @Nullable String field,
+            @Nullable String value,
+            @Nullable String level,
+            @Nullable String quote
+    ) {
+    }
 }

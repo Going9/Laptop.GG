@@ -1,37 +1,30 @@
 package going9.laptopgg.ai;
 
-import going9.laptopgg.recommendation.Carry;
-import going9.laptopgg.recommendation.OsChoice;
-import going9.laptopgg.recommendation.Priority;
-import going9.laptopgg.recommendation.Purpose;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public record NeedsTemplateResult(
+        Map<String, FieldValue> fields,
+        @Nullable String category,
+        List<String> also,
         @Nullable Integer budget,
-        @Nullable Purpose purpose,
-        List<Purpose> also,
-        @Nullable Carry carry,
-        List<OsChoice> os,
-        @Nullable Boolean license,
-        @Nullable Boolean charger,
-        @Nullable Priority priority,
-        @Nullable Double maxWeight,
-        @Nullable Integer minRam,
-        @Nullable Boolean ramUpgrade,
-        @Nullable Integer minStorage,
-        @Nullable Integer minScreen,
-        @Nullable Integer maxScreen,
-        List<String> flexible,
-        List<String> must,
-        List<String> unsupported
+        List<String> unmatched,
+        @Nullable String asWeight
 ) {
     public NeedsTemplateResult {
+        fields = fields == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(fields));
         also = also == null ? List.of() : List.copyOf(also);
-        os = os == null ? List.of() : List.copyOf(os);
-        flexible = flexible == null ? List.of() : List.copyOf(flexible);
-        must = must == null ? List.of() : List.copyOf(must);
-        unsupported = unsupported == null ? List.of() : List.copyOf(unsupported);
+        unmatched = unmatched == null ? List.of() : List.copyOf(unmatched);
+    }
+
+    public record FieldValue(
+            @Nullable Object must,
+            @Nullable Object want,
+            @Nullable String source
+    ) {
     }
 }

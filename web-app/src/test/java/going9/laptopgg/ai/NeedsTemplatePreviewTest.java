@@ -1,39 +1,232 @@
 package going9.laptopgg.ai;
 
-import going9.laptopgg.recommendation.Carry;
-import going9.laptopgg.recommendation.OsChoice;
-import going9.laptopgg.recommendation.Priority;
-import going9.laptopgg.recommendation.Purpose;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class NeedsTemplatePreviewTest {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    private static final NeedsTemplateCatalog CATALOG = new NeedsTemplateCatalog();
 
     @Test
-    void previewCallsCurrentThenTemplateWithoutCacheOrVisitorLimitAndKeepsCurrentRequestBody() throws Exception {
+    void buildsCompleteTemplateFromCategoryBudgetAndUserMust() {
+        String text = "대학생이고 예산 150만원이에요. 무게는 1.2kg이면 좋겠어요.";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "STUDENT", List.of(),
+                new NeedsTemplateDraft.BudgetDraft(1_500_000, "예산 150만원"),
+                List.of(new NeedsTemplateDraft.ChangeDraft("weight", "1.2", "MUST", "무게는 1.2kg이면 좋겠어요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.template().category()).isEqualTo("STUDENT");
+        assertThat(response.template().also()).isEmpty();
+        assertThat(response.template().budget()).isEqualTo(1_500_000);
+        assertThat(response.template().unmatched()).isEmpty();
+        assertThat(response.template().asWeight()).isEqualTo("HIGH");
+        assertThat(response.template().fields()).hasSize(CATALOG.fields().size());
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(response.raw().category()).isEqualTo("STUDENT");
+
+        NeedsTemplateResult.FieldValue carry = field(response, "carry");
+        assertThat(carry.must()).isEqualTo("DAILY");
+        assertThat(carry.want()).isNull();
+        assertThat(carry.source()).isEqualTo("CATEGORY");
+        NeedsTemplateResult.FieldValue os = field(response, "os");
+        assertThat(os.must()).isEqualTo(List.of("WINDOWS_PREINSTALLED"));
+        assertThat(os.source()).isEqualTo("CATEGORY");
+        assertThat(number(field(response, "cpuTier").must())).isEqualTo(2.0);
+        assertThat(number(field(response, "ram").must())).isEqualTo(16.0);
+        assertThat(number(field(response, "weight").must())).isEqualTo(1.2);
+        assertThat(field(response, "weight").want()).isNull();
+        assertThat(field(response, "weight").source()).isEqualTo("USER_MUST");
+        assertThat(number(field(response, "storage").want())).isEqualTo(512.0);
+        assertThat(field(response, "storage").source()).isEqualTo("CATEGORY");
+        assertThat(number(field(response, "battery").want())).isEqualTo(55.0);
+        assertThat(field(response, "usbC").want()).isEqualTo(true);
+        assertThat(field(response, "asTier").want()).isEqualTo(2L);
+        assertThat(field(response, "license").must()).isNull();
+        assertThat(field(response, "license").want()).isNull();
+        assertThat(field(response, "license").source()).isNull();
+    }
+
+    @Test
+    void dropsChangeWhoseQuoteIsNotInSentenceAndKeepsRaw() {
+        String text = "코딩을 해요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "DEVELOPER", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("priority", "PERFORMANCE", "MUST", "성능이 최고예요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(field(response, "priority").must()).isNull();
+        assertThat(field(response, "priority").source()).isNull();
+        assertThat(response.dropped())
+                .extracting(NeedsTemplatePreviewResponse.Dropped::field,
+                        NeedsTemplatePreviewResponse.Dropped::reason)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("priority", "QUOTE_NOT_IN_SENTENCE"));
+        assertThat(response.raw().changes()).hasSize(1);
+        assertThat(response.raw().changes().get(0).quote()).isEqualTo("성능이 최고예요");
+    }
+
+    @Test
+    void acceptsQuoteDifferingOnlyByWhitespaceAndCase() {
+        String text = "가볍게 Portable 로 쓰고 싶어요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("priority", "PORTABILITY", "MUST", "가볍게PORTABLE로쓰고싶어요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(field(response, "priority").must()).isEqualTo("PORTABILITY");
+        assertThat(field(response, "priority").want()).isNull();
+        assertThat(field(response, "priority").source()).isEqualTo("USER_MUST");
+    }
+
+    @Test
+    void downgradesNumericFieldToWantWhenQuoteHasNoNumber() {
+        String text = "가벼우면 좋겠어요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("weight", "1.3", "MUST", "가벼우면 좋겠어요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded())
+                .extracting(NeedsTemplatePreviewResponse.Downgraded::field,
+                        NeedsTemplatePreviewResponse.Downgraded::reason)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("weight", "QUOTE_NUMBER_MISSING"));
+        assertThat(field(response, "weight").must()).isNull();
+        assertThat(number(field(response, "weight").want())).isEqualTo(1.3);
+        assertThat(field(response, "weight").source()).isEqualTo("USER_WANT");
+        assertThat(response.raw().changes().get(0).level()).isEqualTo("MUST");
+    }
+
+    @Test
+    void comparesTbAndManwonQuotesAgainstNumbers() {
+        String text = "저장 공간 1TB, 예산 150만원이에요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "STUDENT", List.of(),
+                new NeedsTemplateDraft.BudgetDraft(1_500_000, "예산 150만원"),
+                List.of(new NeedsTemplateDraft.ChangeDraft("storage", "1024", "MUST", "저장 공간 1TB")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(response.template().budget()).isEqualTo(1_500_000);
+        assertThat(number(field(response, "storage").must())).isEqualTo(1024.0);
+        assertThat(field(response, "storage").want()).isNull();
+        assertThat(field(response, "storage").source()).isEqualTo("USER_MUST");
+    }
+
+    @Test
+    void dropsOutOfRangeAndInvalidEnumValues() {
+        String text = "무게 9kg, 우선순위 FAST, 문서 작업";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "STUDENT", List.of(), null,
+                List.of(
+                        new NeedsTemplateDraft.ChangeDraft("weight", "9", "MUST", "무게 9kg"),
+                        new NeedsTemplateDraft.ChangeDraft("priority", "FAST", "MUST", "우선순위 FAST")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped())
+                .extracting(NeedsTemplatePreviewResponse.Dropped::field,
+                        NeedsTemplatePreviewResponse.Dropped::reason)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("weight", "OUT_OF_RANGE"),
+                        org.assertj.core.groups.Tuple.tuple("priority", "INVALID_VALUE"));
+        assertThat(field(response, "weight").must()).isNull();
+        assertThat(number(field(response, "weight").want())).isEqualTo(1.6);
+        assertThat(field(response, "weight").source()).isEqualTo("CATEGORY");
+        assertThat(field(response, "priority").must()).isNull();
+        assertThat(field(response, "priority").source()).isNull();
+    }
+
+    @Test
+    void mergesAlsoCategoriesWithHarderThresholdsAndPrimaryValues() {
+        String text = "대학생이고 게임도 해요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "STUDENT", List.of("HEAVY_GAME", "COMMUTER"), null, List.of(), List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.template().also()).containsExactly("HEAVY_GAME", "COMMUTER");
+        assertThat(field(response, "carry").must()).isEqualTo("DAILY");
+        assertThat(field(response, "os").must()).isEqualTo(List.of("WINDOWS_PREINSTALLED"));
+        assertThat(response.template().asWeight()).isEqualTo("HIGH");
+        assertThat(number(field(response, "cpuTier").must())).isEqualTo(2.0);
+        assertThat(number(field(response, "ram").must())).isEqualTo(16.0);
+        assertThat(number(field(response, "gpuTier").must())).isEqualTo(3.0);
+        assertThat(number(field(response, "weight").must())).isEqualTo(1.4);
+        assertThat(number(field(response, "weight").want())).isEqualTo(1.2);
+        assertThat(number(field(response, "storage").want())).isEqualTo(1024.0);
+        assertThat(number(field(response, "battery").want())).isEqualTo(65.0);
+        assertThat(number(field(response, "gpuTier").want())).isEqualTo(4.0);
+        assertThat(number(field(response, "refreshRate").want())).isEqualTo(144.0);
+        assertThat(number(field(response, "ram").want())).isEqualTo(32.0);
+        assertThat(field(response, "gpuTier").source()).isEqualTo("CATEGORY");
+    }
+
+    @Test
+    void userMustClearsBothCategoryMustAndWant() {
+        String text = "무게는 1.3kg까지 괜찮아요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                "COMMUTER", List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("weight", "1.3", "MUST", "무게는 1.3kg까지 괜찮아요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.dropped()).isEmpty();
+        assertThat(response.downgraded()).isEmpty();
+        assertThat(number(field(response, "weight").must())).isEqualTo(1.3);
+        assertThat(field(response, "weight").want()).isNull();
+        assertThat(field(response, "weight").source()).isEqualTo("USER_MUST");
+    }
+
+    @Test
+    void categoryNullBuildsTemplateFromUserChangesOnly() {
+        String text = "가벼운 편이 좋아요";
+        NeedsTemplateDraft draft = new NeedsTemplateDraft(
+                null, List.of(), null,
+                List.of(new NeedsTemplateDraft.ChangeDraft("priority", "PORTABILITY", "MUST", "가벼운 편이 좋아요")),
+                List.of());
+        NeedsTemplatePreviewResponse response = preview(text, draft, AiTestSupport.emptyNeedsJson());
+
+        assertThat(response.template().category()).isNull();
+        assertThat(response.template().also()).isEmpty();
+        assertThat(response.template().asWeight()).isNull();
+        assertThat(response.template().fields()).hasSize(CATALOG.fields().size());
+        assertThat(field(response, "priority").must()).isEqualTo("PORTABILITY");
+        assertThat(field(response, "priority").source()).isEqualTo("USER_MUST");
+        assertThat(field(response, "carry").must()).isNull();
+        assertThat(field(response, "carry").want()).isNull();
+        assertThat(field(response, "cpuTier").must()).isNull();
+    }
+
+    @Test
+    void previewKeepsCurrentRequestBodyAndSendsTemplateSchemaFromCatalog() throws Exception {
         String currentJson = AiTestSupport.needsJson(
                 1_200_000, "DOCUMENT", "[\"LIGHT_GAME\"]", "DAILY", null, null,
                 null, null, null);
-        AtomicReference<String> templateJson = new AtomicReference<>(templateJson(emptyTemplate()));
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> {
-            JsonNode properties = request.json().at("/response_format/json_schema/schema/properties");
-            return AiTestSupport.chatResponse(properties.has("budget") ? templateJson.get() : currentJson);
-        })) {
+        NeedsTemplateDraft templateDraft = new NeedsTemplateDraft(
+                "STUDENT", List.of(),
+                new NeedsTemplateDraft.BudgetDraft(1_200_000, "예산 120만원"),
+                List.of(), List.of());
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
+                respond(request, templateDraft, currentJson))) {
             for (int i = 0; i < 10; i++) {
                 assertThat(fixture.limiter.tryAcquire("admin-preview")).isTrue();
             }
-            NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client);
+            NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client, CATALOG);
             NeedsTemplatePreviewResponse first = service.preview("예산 120만원 대학생 롤");
 
             assertThat(fixture.model.calls()).isEqualTo(2);
@@ -42,28 +235,36 @@ class NeedsTemplatePreviewTest {
                 assertThat(stream).isNotNull();
                 expectedBody = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             }
-            AiTestSupport.RecordedRequest currentRequest = fixture.model.requests().get(0);
-            assertThat(MAPPER.readTree(currentRequest.body())).isEqualTo(MAPPER.readTree(expectedBody));
+            assertThat(MAPPER.readTree(fixture.model.requests().get(0).body()))
+                    .isEqualTo(MAPPER.readTree(expectedBody));
 
             JsonNode templateRequest = MAPPER.readTree(fixture.model.requests().get(1).body());
-            JsonNode schema = templateRequest.at("/response_format/json_schema/schema");
-            assertThat(templateRequest.at("/response_format/json_schema/strict").asBoolean()).isTrue();
+            assertThat(templateRequest.get("max_completion_tokens").asInt()).isEqualTo(800);
+            JsonNode jsonSchema = templateRequest.at("/response_format/json_schema");
+            assertThat(jsonSchema.get("strict").asBoolean()).isTrue();
+            JsonNode schema = jsonSchema.get("schema");
             assertThat(schema.get("additionalProperties").asBoolean()).isFalse();
-            assertThat(templateRequest.at("/response_format/json_schema/schema/properties/purpose/enum").toString())
-                    .contains("DOCUMENT", "CODING", "CAD_3D");
-            assertThat(templateRequest.at("/response_format/json_schema/schema/properties/flexible/items/enum").toString())
-                    .contains("weight", "screen");
+            assertThat(schema.get("properties").get("changes").get("items").get("properties")
+                    .get("field").get("enum").toString()).contains("ram", "weight", "carry");
+            assertThat(schema.get("properties").get("category").get("enum").toString())
+                    .contains("STUDENT", "DEVELOPER");
+            String systemPrompt = templateRequest.at("/messages/0/content").asString();
+            assertThat(systemPrompt)
+                    .contains("가장 가까운 카테고리를 고른 다음")
+                    .contains("\"fields\"")
+                    .contains("\"categories\"")
+                    .contains("대학생 과제");
 
-            assertThat(first.current().durationMs()).isGreaterThanOrEqualTo(0L);
-            assertThat(first.template().durationMs()).isGreaterThanOrEqualTo(0L);
-            assertThat(first.current().result().budgetWon()).isEqualTo(1_200_000);
-            assertThat(first.template().result().budget()).isNull();
-            assertThat(first.template().result().must()).isEmpty();
+            assertThat(first.currentMs()).isGreaterThanOrEqualTo(0L);
+            assertThat(first.templateMs()).isGreaterThanOrEqualTo(0L);
+            assertThat(first.current().budgetWon()).isEqualTo(1_200_000);
+            assertThat(first.template().category()).isEqualTo("STUDENT");
+            assertThat(first.template().budget()).isEqualTo(1_200_000);
             assertThat(first.dropped()).isEmpty();
+            assertThat(first.downgraded()).isEmpty();
 
             service.preview("예산 120만원 대학생 롤");
             assertThat(fixture.model.calls()).isEqualTo(4);
-
             List<AiUsageStore.UsageRow> rows = fixture.store.usageByFeatureBetween(
                     AiText.seoulToday(fixture.clock), AiText.seoulToday(fixture.clock));
             assertThat(rows).extracting(AiUsageStore.UsageRow::feature)
@@ -72,134 +273,28 @@ class NeedsTemplatePreviewTest {
         }
     }
 
-    @Test
-    void validatesAndKeepsCompleteTemplate() {
-        String text = "예산 100만원대 초반, 문서 작업과 가볍게 코딩도 해요. 매일 들고 다니고 윈도우 설치된 걸로, "
-                + "윈도우 라이선스 있어요. 충전기 들고 다녀요. 성능 우선, 무게 1kg 초반, 램 16GB, "
-                + "램 증설 가능, 저장 공간 1TB, 화면 14인치, 가능하면 무게는 여유 있어요. 브랜드와 터치도 신경 써요.";
-        NeedsTemplateDraft draft = new NeedsTemplateDraft(
-                1_300_000, "DOCUMENT", List.of("CODING"), "DAILY", List.of("WINDOWS_PREINSTALLED"),
-                true, true, "PERFORMANCE", 1.3, 16, true, 1024, 14, 14,
-                List.of("weight"), List.of("브랜드", "터치"));
-        NeedsTemplateResult result = runTemplate(text, draft).result();
-        assertThat(result.budget()).isEqualTo(1_300_000);
-        assertThat(result.purpose()).isEqualTo(Purpose.DOCUMENT);
-        assertThat(result.also()).containsExactly(Purpose.CODING);
-        assertThat(result.carry()).isEqualTo(Carry.DAILY);
-        assertThat(result.os()).containsExactly(OsChoice.WINDOWS_PREINSTALLED);
-        assertThat(result.license()).isTrue();
-        assertThat(result.charger()).isTrue();
-        assertThat(result.priority()).isEqualTo(Priority.PERFORMANCE);
-        assertThat(result.maxWeight()).isEqualTo(1.3);
-        assertThat(result.minRam()).isEqualTo(16);
-        assertThat(result.ramUpgrade()).isTrue();
-        assertThat(result.minStorage()).isEqualTo(1024);
-        assertThat(result.minScreen()).isEqualTo(14);
-        assertThat(result.maxScreen()).isEqualTo(14);
-        assertThat(result.flexible()).containsExactly("weight");
-        assertThat(result.unsupported()).containsExactly("브랜드", "터치");
-        assertThat(result.must()).containsExactly("ram", "ramUpgrade", "storage", "screen");
-    }
-
-    @Test
-    void dropsOutOfRangeValues() {
-        String text = "예산 100만원, 무게 1kg, 램 16GB, 저장 공간 512GB, 화면 14인치";
-        NeedsTemplateDraft draft = new NeedsTemplateDraft(
-                25_000_000, null, List.of(), null, List.of(), null, null, null,
-                6.0, 2, null, 64, 30, 30, List.of(), List.of());
-        NeedsTemplateValidator.Validation validation = NeedsTemplateValidator.validate(text, draft);
-        NeedsTemplateResult result = validation.result();
-        assertThat(result.budget()).isNull();
-        assertThat(result.maxWeight()).isNull();
-        assertThat(result.minRam()).isNull();
-        assertThat(result.minStorage()).isNull();
-        assertThat(result.minScreen()).isNull();
-        assertThat(result.maxScreen()).isNull();
-        assertThat(validation.dropped())
-                .extracting(NeedsTemplatePreviewResponse.DroppedValue::field)
-                .containsExactly("budget", "maxWeight", "minRam", "minStorage", "minScreen", "maxScreen");
-    }
-
-    @Test
-    void dropsInRangeNumbersThatHaveNoEvidenceInSentence() {
-        String text = "예산 100만원, 문서 작업, 무게 1kg, 램 16GB, 저장 공간 512GB, 화면 14인치";
-        NeedsTemplateDraft draft = new NeedsTemplateDraft(
-                2_500_000, "DOCUMENT", List.of(), null, List.of(), null, null, null,
-                2.0, 64, null, 256, 15, 18, List.of(), List.of());
-        NeedsTemplateValidator.Validation validation = NeedsTemplateValidator.validate(text, draft);
-        NeedsTemplateResult result = validation.result();
-        assertThat(result.budget()).isNull();
-        assertThat(result.maxWeight()).isNull();
-        assertThat(result.minRam()).isNull();
-        assertThat(result.minStorage()).isNull();
-        assertThat(result.minScreen()).isNull();
-        assertThat(result.maxScreen()).isNull();
-        assertThat(validation.dropped())
-                .extracting(NeedsTemplatePreviewResponse.DroppedValue::field)
-                .containsExactly("budget", "maxWeight", "minRam", "minStorage", "minScreen", "maxScreen");
-    }
-
-    @Test
-    void acceptsKoreanNumbersWithUnits() {
-        String text = "예산 백오십만원, 램 삼십이 기가, 문서 작업";
-        NeedsTemplateDraft draft = new NeedsTemplateDraft(
-                1_500_000, "DOCUMENT", List.of(), null, List.of(), null, null, null,
-                null, 32, null, null, null, null, List.of(), List.of());
-        NeedsTemplateValidator.Validation validation = NeedsTemplateValidator.validate(text, draft);
-        assertThat(validation.result().budget()).isEqualTo(1_500_000);
-        assertThat(validation.result().minRam()).isEqualTo(32);
-        assertThat(validation.dropped()).isEmpty();
-    }
-
-    @Test
-    void excludesFlexibleConditionsFromMust() {
-        String text = "무게 1.3kg, 램 16GB, 램 증설 가능, 저장 공간 512GB, 화면 14인치";
-        NeedsTemplateDraft draft = new NeedsTemplateDraft(
-                null, null, List.of(), null, List.of(), null, null, null,
-                1.3, 16, true, 512, 14, 14, List.of("weight", "screen", "ram"), List.of());
-        NeedsTemplateResult result = NeedsTemplateValidator.validate(text, draft).result();
-        assertThat(result.flexible()).containsExactly("weight", "screen", "ram");
-        assertThat(result.must()).containsExactly("ramUpgrade", "storage");
-    }
-
-    @Test
-    void filtersUnsupportedPhrasesNotPresentInSentence() {
-        String text = "가벼운 문서 작업, 브랜드는 삼성";
-        NeedsTemplateDraft draft = new NeedsTemplateDraft(
-                null, null, List.of(), null, List.of(), null, null, null,
-                null, null, null, null, null, null, List.of(),
-                List.of("가벼운", "브랜드", "삼성", "색상", "소음"));
-        NeedsTemplateValidator.Validation validation = NeedsTemplateValidator.validate(text, draft);
-        assertThat(validation.result().unsupported()).containsExactly("가벼운", "브랜드", "삼성");
-        assertThat(validation.dropped())
-                .extracting(NeedsTemplatePreviewResponse.DroppedValue::field,
-                        NeedsTemplatePreviewResponse.DroppedValue::value)
-                .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("unsupported", "색상"),
-                        org.assertj.core.groups.Tuple.tuple("unsupported", "소음"));
-    }
-
-    private static NeedsTemplateValidator.Validation runTemplate(String text, NeedsTemplateDraft draft) {
-        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> {
-            JsonNode properties = request.json().at("/response_format/json_schema/schema/properties");
-            if (properties.has("budget")) {
-                return AiTestSupport.chatResponse(templateJson(draft));
-            }
-            return AiTestSupport.chatResponse(AiTestSupport.emptyNeedsJson());
-        })) {
-            NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client);
-            NeedsTemplatePreviewResponse response = service.preview(text);
-            return new NeedsTemplateValidator.Validation(response.template().result(), response.dropped());
+    private static NeedsTemplatePreviewResponse preview(
+            String text, NeedsTemplateDraft draft, String currentJson) {
+        try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request -> respond(request, draft, currentJson))) {
+            NeedsTemplatePreviewService service = new NeedsTemplatePreviewService(fixture.client, CATALOG);
+            return service.preview(text);
         }
     }
 
-    private static String templateJson(NeedsTemplateDraft draft) {
-        return MAPPER.writeValueAsString(draft);
+    private static AiTestSupport.FakeResponse respond(
+            AiTestSupport.RecordedRequest request, NeedsTemplateDraft draft, String currentJson) {
+        JsonNode properties = request.json().at("/response_format/json_schema/schema/properties");
+        if (properties.has("category") && properties.has("changes")) {
+            return AiTestSupport.chatResponse(MAPPER.writeValueAsString(draft));
+        }
+        return AiTestSupport.chatResponse(currentJson);
     }
 
-    private static NeedsTemplateDraft emptyTemplate() {
-        return new NeedsTemplateDraft(
-                null, null, List.of(), null, List.of(), null, null, null,
-                null, null, null, null, null, null, List.of(), List.of());
+    private static NeedsTemplateResult.FieldValue field(NeedsTemplatePreviewResponse response, String key) {
+        return response.template().fields().get(key);
+    }
+
+    private static double number(Object value) {
+        return ((Number) value).doubleValue();
     }
 }

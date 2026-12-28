@@ -1,144 +1,212 @@
 package going9.laptopgg.ai;
 
-import going9.laptopgg.recommendation.Carry;
-import going9.laptopgg.recommendation.OsChoice;
-import going9.laptopgg.recommendation.Priority;
-import going9.laptopgg.recommendation.Purpose;
+import going9.laptopgg.ai.NeedsTemplateCatalog.Category;
+import going9.laptopgg.ai.NeedsTemplateCatalog.Field;
+import going9.laptopgg.ai.NeedsTemplateCatalog.FieldType;
+import going9.laptopgg.ai.NeedsTemplatePreviewResponse.Downgraded;
+import going9.laptopgg.ai.NeedsTemplatePreviewResponse.Dropped;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static going9.laptopgg.ai.NeedsTemplatePreviewResponse.DroppedValue;
-
 final class NeedsTemplateValidator {
-    private static final Set<String> FLEXIBLE_VALUES = Set.of("weight", "ram", "ramUpgrade", "storage", "screen");
-    private static final Pattern NUMBER = Pattern.compile(
-            "(?<![\\d,.])(\\d[\\d,]*(?:\\.\\d+)?)\\s*"
-                    + "(만\\s*원|만|천\\s*원|원|tb|테라바이트|테라|gb|기가바이트|기가|kg|킬로그램|킬로|키로|그램|g(?![a-z])|inch|인치|형|\"|″)?",
-            Pattern.CASE_INSENSITIVE);
-    private static final String KOREAN_DIGITS = "[영공일이삼사오육륙칠팔구십백천]";
-    private static final Pattern KOREAN_BUDGET_MAN = Pattern.compile(
-            "(?<![0-9가-힣])(" + KOREAN_DIGITS + "+)\\s*만\\s*원?", Pattern.CASE_INSENSITIVE);
-    private static final Pattern KOREAN_BUDGET_WON = Pattern.compile(
-            "(?<![0-9가-힣])(" + KOREAN_DIGITS + "+)\\s*원", Pattern.CASE_INSENSITIVE);
-    private static final Pattern KOREAN_UNIT = Pattern.compile(
-            "(?<![0-9가-힣])(" + KOREAN_DIGITS + "+)\\s*"
-                    + "(tb|테라바이트|테라|gb|기가바이트|기가|kg|킬로그램|킬로|키로|그램|g|inch|인치|형)",
+    private static final Pattern NUMBER_WITH_UNIT = Pattern.compile(
+            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(만원|만|인치|형|니트|[A-Za-z%]+)?",
             Pattern.CASE_INSENSITIVE);
 
     private NeedsTemplateValidator() {
     }
 
-    static Validation validate(String text, NeedsTemplateDraft draft) {
-        List<DroppedValue> dropped = new ArrayList<>();
-        List<Fact> facts = facts(text);
+    static Validation validate(String text, NeedsTemplateDraft draft, NeedsTemplateCatalog catalog) {
+        String normalizedSentence = normalizeForQuote(text);
+        List<Dropped> dropped = new ArrayList<>();
+        List<Downgraded> downgraded = new ArrayList<>();
 
-        Integer budget = draft.budget();
-        if (budget != null && (!inRange(budget, 300_000, 20_000_000) || !hasBudgetEvidence(facts, budget))) {
-            dropped.add(new DroppedValue("budget", budget));
-            budget = null;
+        String category = category(draft.category(), dropped, catalog);
+        List<String> also = alsoCategories(draft.also(), category, dropped, catalog);
+        Integer budget = budget(draft.budget(), normalizedSentence, dropped, downgraded);
+        List<ValidChange> changes = changes(draft.changes(), normalizedSentence, dropped, downgraded, catalog);
+        List<String> unmatched = unmatched(draft.unmatched(), normalizedSentence, dropped);
+
+        LinkedHashMap<String, MutableField> fields = new LinkedHashMap<>();
+        for (Field field : catalog.fields()) {
+            fields.put(field.key(), new MutableField());
         }
 
-        Purpose purpose = enumValue(Purpose.class, draft.purpose(), "purpose", dropped);
-        List<Purpose> also = enumList(Purpose.class, draft.also(), "also", 3, dropped);
-        Carry carry = enumValue(Carry.class, draft.carry(), "carry", dropped);
-        List<OsChoice> os = enumList(OsChoice.class, draft.os(), "os", Integer.MAX_VALUE, dropped);
-        Priority priority = enumValue(Priority.class, draft.priority(), "priority", dropped);
-
-        Double maxWeight = draft.maxWeight();
-        if (maxWeight != null && (!Double.isFinite(maxWeight) || maxWeight < 0.5 || maxWeight > 5
-                || !hasWeightEvidence(facts, maxWeight))) {
-            dropped.add(new DroppedValue("maxWeight", maxWeight));
-            maxWeight = null;
+        String asWeight = null;
+        if (category != null) {
+            Category primary = catalog.category(category);
+            for (Map.Entry<String, Object> entry : primary.values().entrySet()) {
+                MutableField target = fields.get(entry.getKey());
+                target.must = entry.getValue();
+                target.want = null;
+                target.source = Source.CATEGORY.name();
+            }
+            for (Map.Entry<String, Object> entry : primary.must().entrySet()) {
+                MutableField target = fields.get(entry.getKey());
+                target.must = entry.getValue();
+                target.source = Source.CATEGORY.name();
+            }
+            for (Map.Entry<String, Object> entry : primary.want().entrySet()) {
+                MutableField target = fields.get(entry.getKey());
+                target.want = entry.getValue();
+                target.source = Source.CATEGORY.name();
+            }
+            Object weight = primary.extras().get("asWeight");
+            if (weight != null) {
+                asWeight = String.valueOf(weight);
+            }
+            for (String alsoId : also) {
+                Category additional = catalog.category(alsoId);
+                for (Map.Entry<String, Object> entry : additional.must().entrySet()) {
+                    Field field = catalog.field(entry.getKey());
+                    MutableField target = fields.get(entry.getKey());
+                    target.must = harder(field, target.must, entry.getValue());
+                    target.source = Source.CATEGORY.name();
+                }
+                for (Map.Entry<String, Object> entry : additional.want().entrySet()) {
+                    Field field = catalog.field(entry.getKey());
+                    MutableField target = fields.get(entry.getKey());
+                    target.want = harder(field, target.want, entry.getValue());
+                    target.source = Source.CATEGORY.name();
+                }
+            }
         }
 
-        Integer minRam = draft.minRam();
-        if (minRam != null && (!inRange(minRam, 4, 256) || !hasExactEvidence(facts, minRam))) {
-            dropped.add(new DroppedValue("minRam", minRam));
-            minRam = null;
+        applyChanges(changes, fields, catalog);
+
+        LinkedHashMap<String, NeedsTemplateResult.FieldValue> completed = new LinkedHashMap<>();
+        for (Map.Entry<String, MutableField> entry : fields.entrySet()) {
+            MutableField value = entry.getValue();
+            completed.put(entry.getKey(), new NeedsTemplateResult.FieldValue(value.must, value.want, value.source));
         }
-
-        Integer minStorage = draft.minStorage();
-        if (minStorage != null && (!inRange(minStorage, 128, 8192) || !hasExactEvidence(facts, minStorage))) {
-            dropped.add(new DroppedValue("minStorage", minStorage));
-            minStorage = null;
-        }
-
-        Integer minScreen = draft.minScreen();
-        if (minScreen != null && (!inRange(minScreen, 10, 18) || !hasExactEvidence(facts, minScreen))) {
-            dropped.add(new DroppedValue("minScreen", minScreen));
-            minScreen = null;
-        }
-
-        Integer maxScreen = draft.maxScreen();
-        if (maxScreen != null && (!inRange(maxScreen, 10, 18) || !hasExactEvidence(facts, maxScreen))) {
-            dropped.add(new DroppedValue("maxScreen", maxScreen));
-            maxScreen = null;
-        }
-
-        List<String> flexible = flexibleValues(draft.flexible(), dropped);
-        List<String> unsupported = unsupportedValues(text, draft.unsupported(), dropped);
-
-        List<String> must = new ArrayList<>();
-        LinkedHashSet<String> flexibleSet = new LinkedHashSet<>(flexible);
-        if (maxWeight != null && !flexibleSet.contains("weight")) must.add("weight");
-        if (minRam != null && !flexibleSet.contains("ram")) must.add("ram");
-        if (draft.ramUpgrade() != null && !flexibleSet.contains("ramUpgrade")) must.add("ramUpgrade");
-        if (minStorage != null && !flexibleSet.contains("storage")) must.add("storage");
-        if ((minScreen != null || maxScreen != null) && !flexibleSet.contains("screen")) must.add("screen");
-
         NeedsTemplateResult result = new NeedsTemplateResult(
-                budget, purpose, also, carry, os, draft.license(), draft.charger(), priority,
-                maxWeight, minRam, draft.ramUpgrade(), minStorage, minScreen, maxScreen,
-                flexible, must, unsupported);
-        return new Validation(result, dropped);
+                Collections.unmodifiableMap(completed), category, also, budget, unmatched, asWeight);
+        return new Validation(result, dropped, downgraded);
     }
 
-    private static <E extends Enum<E>> E enumValue(
-            Class<E> type, String raw, String field, List<DroppedValue> dropped) {
+    private static String category(String raw, List<Dropped> dropped, NeedsTemplateCatalog catalog) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
-        try {
-            return Enum.valueOf(type, raw.strip().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException ex) {
-            dropped.add(new DroppedValue(field, raw));
+        if (catalog.category(raw) == null) {
+            dropped.add(new Dropped("category", raw, null, "INVALID_CATEGORY"));
             return null;
         }
+        return raw;
     }
 
-    private static <E extends Enum<E>> List<E> enumList(
-            Class<E> type, List<String> raw, String field, int max, List<DroppedValue> dropped) {
-        List<E> result = new ArrayList<>();
+    private static List<String> alsoCategories(
+            List<String> raw, String primary, List<Dropped> dropped, NeedsTemplateCatalog catalog) {
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        if (primary == null) {
+            return List.of();
+        }
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        for (String value : raw) {
+            if (value == null || value.isBlank() || value.equals(primary)) {
+                continue;
+            }
+            if (catalog.category(value) == null) {
+                dropped.add(new Dropped("also", value, null, "INVALID_CATEGORY"));
+                continue;
+            }
+            if (result.contains(value)) {
+                continue;
+            }
+            if (result.size() >= 3) {
+                dropped.add(new Dropped("also", value, null, "TOO_MANY"));
+                continue;
+            }
+            result.add(value);
+        }
+        return List.copyOf(result);
+    }
+
+    private static Integer budget(
+            NeedsTemplateDraft.BudgetDraft draft,
+            String normalizedSentence,
+            List<Dropped> dropped,
+            List<Downgraded> downgraded) {
+        if (draft == null) {
+            return null;
+        }
+        if (draft.value() == null || draft.value() <= 0) {
+            dropped.add(new Dropped("budget", draft.value(), draft.quote(), "INVALID_VALUE"));
+            return null;
+        }
+        String quoteError = quoteError(draft.quote(), normalizedSentence);
+        if (quoteError != null) {
+            dropped.add(new Dropped("budget", draft.value(), draft.quote(), quoteError));
+            return null;
+        }
+        if (!containsNumber(draft.quote(), draft.value().doubleValue())) {
+            downgraded.add(new Downgraded("budget", draft.value(), draft.quote(), "QUOTE_NUMBER_MISSING"));
+        }
+        return draft.value();
+    }
+
+    private static List<ValidChange> changes(
+            List<NeedsTemplateDraft.ChangeDraft> raw,
+            String normalizedSentence,
+            List<Dropped> dropped,
+            List<Downgraded> downgraded,
+            NeedsTemplateCatalog catalog) {
+        List<ValidChange> result = new ArrayList<>();
         if (raw == null) {
             return result;
         }
-        for (String value : raw) {
-            if (value == null || value.isBlank()) {
+        for (NeedsTemplateDraft.ChangeDraft change : raw) {
+            if (change == null) {
                 continue;
             }
-            E parsed = enumValue(type, value, field, dropped);
-            if (parsed == null) {
+            Field field = change.field() == null ? null : catalog.field(change.field());
+            if (field == null) {
+                dropped.add(new Dropped(change.field(), change.value(), change.quote(), "UNKNOWN_FIELD"));
                 continue;
             }
-            if (result.contains(parsed)) {
+            String level = change.level() == null ? null : change.level().trim().toUpperCase(Locale.ROOT);
+            if (!"MUST".equals(level) && !"WANT".equals(level)) {
+                dropped.add(new Dropped(field.key(), change.value(), change.quote(), "INVALID_LEVEL"));
                 continue;
             }
-            if (result.size() >= max) {
-                dropped.add(new DroppedValue(field, value));
+            String quoteError = quoteError(change.quote(), normalizedSentence);
+            if (quoteError != null) {
+                dropped.add(new Dropped(field.key(), change.value(), change.quote(), quoteError));
                 continue;
             }
-            result.add(parsed);
+            Object value;
+            try {
+                value = parseValue(field, change.value());
+            } catch (InvalidValueException ex) {
+                dropped.add(new Dropped(field.key(), change.value(), change.quote(), ex.reason));
+                continue;
+            }
+            if (field.quoteNumber() && value instanceof Number number
+                    && !containsNumber(change.quote(), number.doubleValue())) {
+                downgraded.add(new Downgraded(field.key(), value, change.quote(), "QUOTE_NUMBER_MISSING"));
+                if ("MUST".equals(level)) {
+                    level = "WANT";
+                }
+            }
+            result.add(new ValidChange(field, value, level, change.quote()));
         }
         return result;
     }
 
-    private static List<String> flexibleValues(List<String> raw, List<DroppedValue> dropped) {
+    private static List<String> unmatched(
+            List<String> raw, String normalizedSentence, List<Dropped> dropped) {
         List<String> result = new ArrayList<>();
         if (raw == null) {
             return result;
@@ -147,156 +215,217 @@ final class NeedsTemplateValidator {
             if (value == null || value.isBlank()) {
                 continue;
             }
-            String normalized = value.strip();
-            if (!FLEXIBLE_VALUES.contains(normalized)) {
-                dropped.add(new DroppedValue("flexible", value));
-                continue;
-            }
-            if (!result.contains(normalized)) {
-                result.add(normalized);
-            }
-        }
-        return result;
-    }
-
-    private static List<String> unsupportedValues(
-            String text, List<String> raw, List<DroppedValue> dropped) {
-        List<String> result = new ArrayList<>();
-        if (raw == null) {
-            return result;
-        }
-        for (String value : raw) {
-            if (value == null || value.isBlank()) {
+            String error = quoteError(value, normalizedSentence);
+            if (error != null) {
+                dropped.add(new Dropped("unmatched", value, value, error));
                 continue;
             }
             if (result.size() >= 5) {
-                dropped.add(new DroppedValue("unsupported", value));
+                dropped.add(new Dropped("unmatched", value, value, "TOO_MANY"));
                 continue;
             }
-            if (text.contains(value)) {
-                result.add(value);
-            } else {
-                dropped.add(new DroppedValue("unsupported", value));
-            }
+            result.add(value);
         }
         return result;
     }
 
-    private static boolean inRange(long value, long min, long max) {
-        return value >= min && value <= max;
+    private static void applyChanges(
+            List<ValidChange> changes, LinkedHashMap<String, MutableField> fields, NeedsTemplateCatalog catalog) {
+        LinkedHashMap<String, List<ValidChange>> grouped = new LinkedHashMap<>();
+        for (ValidChange change : changes) {
+            grouped.computeIfAbsent(change.field().key(), ignored -> new ArrayList<>()).add(change);
+        }
+        for (Map.Entry<String, List<ValidChange>> entry : grouped.entrySet()) {
+            Field field = catalog.field(entry.getKey());
+            MutableField target = fields.get(entry.getKey());
+            List<ValidChange> fieldChanges = entry.getValue();
+            if (isSingleValue(field)) {
+                String level = fieldChanges.stream().anyMatch(change -> "MUST".equals(change.level()))
+                        ? "MUST" : fieldChanges.get(fieldChanges.size() - 1).level();
+                Object value;
+                if (field.type() == FieldType.ENUM_LIST) {
+                    LinkedHashSet<String> values = new LinkedHashSet<>();
+                    for (ValidChange change : fieldChanges) {
+                        values.add(String.valueOf(change.value()));
+                    }
+                    value = List.copyOf(values);
+                } else {
+                    value = fieldChanges.get(fieldChanges.size() - 1).value();
+                }
+                target.must = value;
+                target.want = null;
+                target.source = "MUST".equals(level) ? Source.USER_MUST.name() : Source.USER_WANT.name();
+                continue;
+            }
+            for (ValidChange change : fieldChanges) {
+                if ("MUST".equals(change.level())) {
+                    target.must = change.value();
+                    target.want = null;
+                    target.source = Source.USER_MUST.name();
+                } else {
+                    target.want = change.value();
+                    target.source = Source.USER_WANT.name();
+                }
+            }
+        }
     }
 
-    private static boolean hasBudgetEvidence(List<Fact> facts, long value) {
-        for (Fact fact : facts) {
-            if (fact.budget && value >= fact.value && value - fact.value <= 1_000_000.0) {
+    private static boolean isSingleValue(Field field) {
+        return field.type() == FieldType.ENUM || field.type() == FieldType.ENUM_LIST;
+    }
+
+    private static Object harder(Field field, Object current, Object incoming) {
+        if (current == null) {
+            return incoming;
+        }
+        if (incoming == null) {
+            return current;
+        }
+        return switch (field.type()) {
+            case MIN -> number(current) >= number(incoming) ? current : incoming;
+            case MAX -> number(current) <= number(incoming) ? current : incoming;
+            case ENUM_LIST -> {
+                LinkedHashSet<Object> values = new LinkedHashSet<>();
+                if (current instanceof List<?> currentList) {
+                    values.addAll(currentList);
+                } else {
+                    values.add(current);
+                }
+                if (incoming instanceof List<?> incomingList) {
+                    values.addAll(incomingList);
+                } else {
+                    values.add(incoming);
+                }
+                yield List.copyOf(values);
+            }
+            default -> current;
+        };
+    }
+
+    private static double number(Object value) {
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        throw new IllegalArgumentException("numeric value expected");
+    }
+
+    private static Object parseValue(Field field, String raw) throws InvalidValueException {
+        if (raw == null || raw.isBlank()) {
+            throw new InvalidValueException("INVALID_VALUE");
+        }
+        return switch (field.type()) {
+            case MIN, MAX -> {
+                List<Double> numbers = numbers(raw);
+                if (numbers.size() != 1) {
+                    throw new InvalidValueException("INVALID_VALUE");
+                }
+                double value = numbers.get(0);
+                if (value < field.min() || value > field.max()) {
+                    throw new InvalidValueException("OUT_OF_RANGE");
+                }
+                yield value == Math.rint(value) ? (Object) Long.valueOf((long) value) : (Object) Double.valueOf(value);
+            }
+            case ENUM, ENUM_LIST -> {
+                String value = raw.trim();
+                if (!field.values().contains(value)) {
+                    throw new InvalidValueException("INVALID_VALUE");
+                }
+                yield value;
+            }
+            case BOOLEAN -> {
+                String value = raw.trim().toLowerCase(Locale.ROOT);
+                if (!"true".equals(value) && !"false".equals(value)) {
+                    throw new InvalidValueException("INVALID_VALUE");
+                }
+                yield Boolean.valueOf(value);
+            }
+        };
+    }
+
+    private static String quoteError(String quote, String normalizedSentence) {
+        if (quote == null || quote.isBlank()) {
+            return "QUOTE_MISSING";
+        }
+        String normalizedQuote = normalizeForQuote(quote);
+        if (normalizedQuote.length() < 2) {
+            return "QUOTE_TOO_SHORT";
+        }
+        if (!normalizedSentence.contains(normalizedQuote)) {
+            return "QUOTE_NOT_IN_SENTENCE";
+        }
+        return null;
+    }
+
+    static String normalizeForQuote(String value) {
+        String normalized = Normalizer.normalize(value, Normalizer.Form.NFKC);
+        StringBuilder builder = new StringBuilder(normalized.length());
+        normalized.codePoints().forEach(codePoint -> {
+            if (!Character.isWhitespace(codePoint) && !Character.isSpaceChar(codePoint)) {
+                builder.appendCodePoint(codePoint);
+            }
+        });
+        return builder.toString().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean containsNumber(String quote, double value) {
+        for (double number : numbers(quote)) {
+            if (Math.abs(number - value) <= 1e-9) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean hasWeightEvidence(List<Fact> facts, double value) {
-        for (Fact fact : facts) {
-            if (Math.abs(value - fact.value) <= 0.6 + 1e-9) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean hasExactEvidence(List<Fact> facts, double value) {
-        for (Fact fact : facts) {
-            if (Math.abs(value - fact.value) <= 1e-9) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static List<Fact> facts(String text) {
-        List<Fact> result = new ArrayList<>();
-        Matcher matcher = NUMBER.matcher(text);
+    private static List<Double> numbers(String text) {
+        List<Double> result = new ArrayList<>();
+        Matcher matcher = NUMBER_WITH_UNIT.matcher(Normalizer.normalize(text, Normalizer.Form.NFKC));
         while (matcher.find()) {
-            double number;
+            double value;
             try {
-                number = Double.parseDouble(matcher.group(1).replace(",", ""));
+                value = Double.parseDouble(matcher.group(1).replace(",", ""));
             } catch (NumberFormatException ex) {
                 continue;
             }
-            addFact(result, number, matcher.group(2));
-        }
-        Matcher koreanBudgetMan = KOREAN_BUDGET_MAN.matcher(text);
-        while (koreanBudgetMan.find()) {
-            result.add(new Fact(parseKorean(koreanBudgetMan.group(1)) * 10_000.0, true));
-        }
-        Matcher koreanBudgetWon = KOREAN_BUDGET_WON.matcher(text);
-        while (koreanBudgetWon.find()) {
-            result.add(new Fact(parseKorean(koreanBudgetWon.group(1)), true));
-        }
-        Matcher koreanUnit = KOREAN_UNIT.matcher(text);
-        while (koreanUnit.find()) {
-            addFact(result, parseKorean(koreanUnit.group(1)), koreanUnit.group(2));
+            String unit = matcher.group(2) == null ? "" : matcher.group(2).toLowerCase(Locale.ROOT);
+            if ("tb".equals(unit)) {
+                value *= 1024.0;
+            } else if ("만원".equals(unit) || "만".equals(unit)) {
+                value *= 10_000.0;
+            }
+            if (Double.isFinite(value)) {
+                result.add(value);
+            }
         }
         return result;
     }
 
-    private static void addFact(List<Fact> result, double number, String rawUnit) {
-        if (rawUnit == null || rawUnit.isBlank()) {
-            result.add(new Fact(number, false));
-            return;
-        }
-        String unit = rawUnit.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
-        switch (unit) {
-            case "만원", "만" -> result.add(new Fact(number * 10_000.0, true));
-            case "천원" -> result.add(new Fact(number * 1_000.0, true));
-            case "원" -> result.add(new Fact(number, true));
-            case "tb", "테라바이트", "테라" -> result.add(new Fact(number * 1024.0, false));
-            case "gb", "기가바이트", "기가" -> result.add(new Fact(number, false));
-            case "kg", "킬로그램", "킬로", "키로" -> result.add(new Fact(number, false));
-            case "g", "그램" -> result.add(new Fact(number / 1000.0, false));
-            case "inch", "인치", "형", "\"", "″" -> result.add(new Fact(number, false));
-            default -> result.add(new Fact(number, false));
-        }
+    record Validation(
+            NeedsTemplateResult result,
+            List<Dropped> dropped,
+            List<Downgraded> downgraded
+    ) {
     }
 
-    private static long parseKorean(String raw) {
-        long total = 0;
-        long section = 0;
-        long current = 0;
-        for (int i = 0; i < raw.length(); i++) {
-            char ch = raw.charAt(i);
-            int digit = switch (ch) {
-                case '영', '공' -> 0;
-                case '일' -> 1;
-                case '이' -> 2;
-                case '삼' -> 3;
-                case '사' -> 4;
-                case '오' -> 5;
-                case '육', '륙' -> 6;
-                case '칠' -> 7;
-                case '팔' -> 8;
-                case '구' -> 9;
-                default -> -1;
-            };
-            if (digit >= 0) {
-                current = digit;
-            } else if (ch == '십' || ch == '백' || ch == '천') {
-                int multiplier = ch == '십' ? 10 : ch == '백' ? 100 : 1000;
-                section += (current == 0 ? 1 : current) * multiplier;
-                current = 0;
-            } else if (ch == '만') {
-                section += current;
-                total += section * 10_000L;
-                section = 0;
-                current = 0;
-            }
+    private enum Source {
+        CATEGORY,
+        USER_MUST,
+        USER_WANT
+    }
+
+    private static final class MutableField {
+        Object must;
+        Object want;
+        String source;
+    }
+
+    private record ValidChange(Field field, Object value, String level, String quote) {
+    }
+
+    private static final class InvalidValueException extends Exception {
+        private final String reason;
+
+        private InvalidValueException(String reason) {
+            this.reason = reason;
         }
-        return total + section + current;
-    }
-
-    record Validation(NeedsTemplateResult result, List<DroppedValue> dropped) {
-    }
-
-    private record Fact(double value, boolean budget) {
     }
 }
