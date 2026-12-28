@@ -339,7 +339,9 @@ public class NeedsQueryService {
             return;
         }
         String level = parts[1].trim().toUpperCase(Locale.ROOT);
-        if (!NeedsTemplateMerger.Change.MUST.equals(level) && !NeedsTemplateMerger.Change.WANT.equals(level)) {
+        if (!NeedsTemplateMerger.Change.MUST.equals(level)
+                && !NeedsTemplateMerger.Change.WANT.equals(level)
+                && !NeedsTemplateMerger.Change.GUESS.equals(level)) {
             errors.add(field.label() + " 조건 값을 확인해 주세요: " + raw);
             return;
         }
@@ -786,8 +788,10 @@ public class NeedsQueryService {
             }
             NeedsTemplateMerger.Change must = null;
             NeedsTemplateMerger.Change want = null;
+            NeedsTemplateMerger.Change guess = null;
             boolean mustTouched = false;
             boolean wantTouched = false;
+            boolean guessTouched = false;
             for (NeedsTemplateMerger.Change change : fieldChanges) {
                 if (NeedsTemplateMerger.Change.MUST.equals(change.level())) {
                     must = change;
@@ -795,6 +799,9 @@ public class NeedsQueryService {
                 } else if (NeedsTemplateMerger.Change.WANT.equals(change.level())) {
                     want = change;
                     wantTouched = true;
+                } else if (NeedsTemplateMerger.Change.GUESS.equals(change.level())) {
+                    guess = change;
+                    guessTouched = true;
                 }
             }
             if (mustTouched) {
@@ -804,6 +811,9 @@ public class NeedsQueryService {
             if (wantTouched && (want.value() != null || !mustTouched || must.value() == null)) {
                 sets.add(key + ":WANT:" + (want.value() == null ? "OFF"
                         : NeedsTemplateNumbers.format(want.value())));
+            }
+            if (guessTouched && guess.value() != null) {
+                sets.add(key + ":GUESS:" + NeedsTemplateNumbers.format(guess.value()));
             }
         }
         return sets;

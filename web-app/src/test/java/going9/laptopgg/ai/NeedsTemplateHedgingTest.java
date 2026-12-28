@@ -113,7 +113,7 @@ class NeedsTemplateHedgingTest {
     }
 
     @Test
-    void endsBothSlowRequestsWithinSixSeconds() {
+    void endsBothSlowRequestsWithinNineSeconds() {
         try (AiTestSupport.Fixture fixture = AiTestSupport.Fixture.fake(request ->
                 AiTestSupport.FakeResponse.delayed(
                         AiTestSupport.chatResponse(STUDENT).body(), Duration.ofSeconds(10), Duration.ZERO))) {
@@ -129,8 +129,8 @@ class NeedsTemplateHedgingTest {
 
             assertThat(result).isEmpty();
             assertThat(fixture.model.calls()).isEqualTo(2);
-            assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(5_800));
-            assertThat(elapsed).isLessThan(Duration.ofMillis(7_500));
+            assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(8_800));
+            assertThat(elapsed).isLessThan(Duration.ofMillis(10_500));
             AiUsageStore.UsageRow row = usageRow(fixture);
             long estimate = fixture.tracker.estimateMaxCostMicros();
             assertThat(row.calls()).isEqualTo(2);

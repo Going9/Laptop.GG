@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 
 public final class NeedsTemplateNumbers {
     private static final Pattern NUMBER_WITH_UNIT = Pattern.compile(
-            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(테라바이트|테라|만원|만|인치|형|니트|그램|[A-Za-z%]+)?",
+            "(?<![0-9.])([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*(테라바이트|테라|기가바이트|기가|킬로그램|키로그램|키로|킬로|만원|만|인치|형|니트|그램|[A-Za-z%]+)?",
             Pattern.CASE_INSENSITIVE);
 
     private NeedsTemplateNumbers() {
@@ -75,17 +75,45 @@ public final class NeedsTemplateNumbers {
             } else if (kilograms && ("g".equals(unit) || "그램".equals(unit))) {
                 parsed /= 1000.0;
             }
-            boolean unitMatches = switch (normalizedUnit) {
-                case "gb" -> "gb".equals(unit) || terra;
-                case "형" -> "형".equals(unit) || "인치".equals(unit);
-                case "kg" -> kilograms && ("kg".equals(unit) || "g".equals(unit) || "그램".equals(unit));
-                default -> normalizedUnit.equals(unit);
-            };
-            if (unitMatches && Math.abs(parsed - value) <= 1e-9) {
+            if (unitMatches(normalizedUnit, unit, kilograms, terra)
+                    && Math.abs(parsed - value) <= 1e-9) {
                 return true;
             }
         }
         return false;
+    }
+
+    public static boolean hasNumberWithUnit(String text, String fieldUnit, boolean kilograms) {
+        if (text == null || fieldUnit == null) {
+            return false;
+        }
+        String normalizedUnit = fieldUnit.trim().toLowerCase(Locale.ROOT);
+        Matcher matcher = NUMBER_WITH_UNIT.matcher(Normalizer.normalize(text, Normalizer.Form.NFKC));
+        while (matcher.find()) {
+            String rawUnit = matcher.group(2);
+            if (rawUnit == null || rawUnit.isBlank()) {
+                continue;
+            }
+            String unit = rawUnit.toLowerCase(Locale.ROOT);
+            boolean terra = "tb".equals(unit) || "테라".equals(unit) || "테라바이트".equals(unit);
+            if (unitMatches(normalizedUnit, unit, kilograms, terra)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean unitMatches(String fieldUnit, String unit, boolean kilograms, boolean terra) {
+        return switch (fieldUnit) {
+            case "gb" -> "gb".equals(unit) || terra || "기가".equals(unit) || "기가바이트".equals(unit);
+            case "형" -> "형".equals(unit) || "인치".equals(unit);
+            case "kg" -> kilograms && ("kg".equals(unit) || "g".equals(unit) || "그램".equals(unit)
+                    || "키로".equals(unit) || "킬로".equals(unit)
+                    || "킬로그램".equals(unit) || "키로그램".equals(unit));
+            case "니트" -> "니트".equals(unit) || "nit".equals(unit);
+            case "srgb %" -> "%".equals(unit) || "srgb".equals(unit) || "srgb%".equals(unit);
+            default -> fieldUnit.equals(unit);
+        };
     }
 
     public static String format(Object value) {
