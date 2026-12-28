@@ -17,6 +17,59 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @EnabledIfEnvironmentVariable(named = "POSTGRES_INTEGRATION_TESTS", matches = "true")
 class PostgresFlywayMigrationTest {
     @Test
+    void questionsMigrationAddsEmptyTablesBoundariesAndCascade() throws Exception {
+        var configuration = Flyway.configure()
+                .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),
+                        PostgresIntegrationDatabase.password())
+                .locations("classpath:db/migration").cleanDisabled(false);
+        Flyway previous = configuration.target("24").load();
+        previous.clean();
+        previous.migrate();
+        configuration.target("latest").load().migrate();
+        try (var connection = DriverManager.getConnection(PostgresIntegrationDatabase.jdbcUrl(),
+                PostgresIntegrationDatabase.username(), PostgresIntegrationDatabase.password());
+             var statement = connection.createStatement()) {
+            try (var rows = statement.executeQuery("select count(*) from question")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getLong(1)).isZero();
+            }
+            try (var insert = connection.prepareStatement(
+                    "insert into question(title,content,pass_word) values (?,?,?) returning id")) {
+                insert.setString(1, "가".repeat(80));
+                insert.setString(2, "나".repeat(2000));
+                insert.setString(3, "test-hash");
+                try (var rows = insert.executeQuery()) {
+                    assertThat(rows.next()).isTrue();
+                    long id = rows.getLong(1);
+                    try (var reply = connection.prepareStatement(
+                            "insert into question_reply(question_id,curator,content) values (?,true,?)")) {
+                        reply.setLong(1, id);
+                        reply.setString(2, "다".repeat(2000));
+                        reply.executeUpdate();
+                        reply.setString(2, "다".repeat(2001));
+                        assertThatThrownBy(reply::executeUpdate).isInstanceOf(java.sql.SQLException.class);
+                    }
+                    statement.executeUpdate("delete from question where id=" + id);
+                }
+                insert.setString(1, "가".repeat(81));
+                assertThatThrownBy(insert::executeQuery).isInstanceOf(java.sql.SQLException.class);
+                insert.setString(1, "제목");
+                insert.setString(2, "나".repeat(2001));
+                assertThatThrownBy(insert::executeQuery).isInstanceOf(java.sql.SQLException.class);
+            }
+            try (var rows = statement.executeQuery("select count(*) from question_reply")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getLong(1)).isZero();
+            }
+            try (var rows = statement.executeQuery("select indexname from pg_indexes where tablename='question_reply'")) {
+                List<String> indexes = new ArrayList<>();
+                while (rows.next()) indexes.add(rows.getString(1));
+                assertThat(indexes).contains("question_reply_question_id_idx");
+            }
+        }
+    }
+
+    @Test
     void priceFreshnessMigrationPreservesKnownUtcObservationsAndExpiresUnknownPrices() throws Exception {
         var configuration = Flyway.configure()
                 .dataSource(PostgresIntegrationDatabase.jdbcUrl(), PostgresIntegrationDatabase.username(),

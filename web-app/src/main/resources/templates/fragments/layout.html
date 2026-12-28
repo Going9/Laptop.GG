@@ -40,6 +40,7 @@
     <nav class="site-nav" aria-label="주 메뉴">
         <a href="/recommends">추천받기</a>
         <a href="/laptops">노트북 도감</a>
+        <a href="/questions">직접 문의</a>
     </nav>
 </header>
 </th:block>
@@ -56,6 +57,7 @@
 
 <th:block th:fragment="adminNav">
 <nav class="admin-nav" aria-label="관리자 메뉴">
+    <a href="/admin/questions" th:classappend="${adminSection == 'questions' ? 'is-active' : ''}" th:attr="aria-current=${adminSection == 'questions' ? 'page' : null}">문의</a>
     <a href="/admin/laptops" th:classappend="${adminSection == 'laptops' ? 'is-active' : ''}"
        th:attr="aria-current=${adminSection == 'laptops' ? 'page' : null}">상품</a>
     <a href="/admin/quality" th:classappend="${adminSection == 'quality' ? 'is-active' : ''}"

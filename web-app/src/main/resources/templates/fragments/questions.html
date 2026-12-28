@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="listing(admin)" th:class="${admin ? null : 'board'}" th:if="${!#lists.isEmpty(listing.rows)}">
+    <h2 th:if="${!admin}">올라온 문의</h2>
+    <ul class="board-list">
+        <li th:each="row : ${listing.rows}">
+            <a th:href="@{${(admin ? '/admin/questions/' : '/questions/') + row.id}}">
+                <b th:text="${row.title}"></b>
+                <small>
+                    <time th:text="${#temporals.format(row.createdAt.atZone(T(java.time.ZoneId).of('Asia/Seoul')), 'M월 d일')}"></time>
+                    <span th:if="${row.replyCount > 0}" th:text="| · 답글 ${row.replyCount}개|"></span>
+                </small>
+                <span class="board-state" th:classappend="${row.answered ? 'is-done' : ''}"
+                      th:text="${row.answered ? '답변 완료' : '답변 대기'}"></span>
+            </a>
+        </li>
+    </ul>
+    <nav class="pagination-shell pages" aria-label="문의 페이지 이동" th:if="${listing.pages > 1}">
+        <a class="page-chip" rel="prev" th:if="${listing.page > 1}"
+           th:href="@{${admin ? '/admin/questions' : '/questions'}(page=${listing.page - 1})}">이전</a>
+        <span class="page-status" th:text="|${listing.page} / ${listing.pages}|"></span>
+        <a class="button button-small" rel="next" th:if="${listing.page < listing.pages}"
+           th:href="@{${admin ? '/admin/questions' : '/questions'}(page=${listing.page + 1})}">다음</a>
+    </nav>
+</div>
+
+<article th:fragment="question" class="card">
+    <div class="thread-meta">
+        <span>글쓴이 · <time th:text="${#temporals.format(question.createdAt.atZone(T(java.time.ZoneId).of('Asia/Seoul')), 'M월 d일')}"></time></span>
+        <span th:if="${answered != null}" class="board-state" th:classappend="${answered ? 'is-done' : ''}"
+              th:text="${answered ? '답변 완료' : '답변 대기'}"></span>
+    </div>
+    <h1 th:text="${question.title}"></h1>
+    <p class="thread-text" th:text="${question.content}"></p>
+</article>
+</body>
+</html>

@@ -17,7 +17,7 @@ test.describe('admin screens', () => {
     const errors = guardConsole(page);
     await page.goto('/admin/laptops');
     const nav = page.locator('.admin-nav a');
-    await expect(nav).toHaveText(['상품', '품질 점검', '수요', 'AI 사용량']);
+    await expect(nav).toHaveText(['문의', '상품', '품질 점검', '수요', 'AI 사용량']);
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
     await expect(page.locator('.admin-nav a[aria-current="page"]')).toHaveText('상품');
     await layout(page);
