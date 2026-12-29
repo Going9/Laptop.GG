@@ -19,8 +19,11 @@ import going9.laptopgg.recommendation.Purpose;
 import going9.laptopgg.recommendation.Recommendation;
 import going9.laptopgg.recommendation.Relaxation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -223,11 +226,74 @@ class RecommendationPageModelFactoryTest {
         assertThat(page.errors()).contains("쓰는 일을 확인해 주세요: NOPE", "예산을 입력해 주세요.");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "2.3, 1.95, 2.1, , 1.75, false",
+            "2.3, 1.95, 1.7, , 1.75, true",
+            "2.3, , 2.1, , 2.1, true",
+            "2.3, , 2.11, , 2.1, false",
+            "1.95, 2.3, 2.1, , 1.75, false",
+            ", 1.95, 1.7, , 1.75, true",
+            ", , 1.7, , , false",
+            "2.3, 1.95, 2.1, 2.4, 2.2, true"
+    })
+    void lighterAdjustmentUsesRequestedWeightOrLightestKnownPick(
+            Double aWeight, Double bWeight, double candidateWeight, Double requestedWeight,
+            Double expectedLimit, boolean expectedSuggestion) {
+        LaptopOffer a = offer(1L, "A", 800_000, aWeight);
+        LaptopOffer b = offer(2L, "B", 800_000, bWeight);
+        LaptopOffer candidate = offer(3L, "가벼운 후보", 800_000, candidateWeight);
+        Recommendation original = new Recommendation(Optional.of(pick(a)),
+                bWeight == null ? Optional.empty() : Optional.of(pick(b)),
+                Map.of(), List.of(), Optional.empty());
+        RecommendationNeeds needs = new RecommendationNeeds("OFFICE", List.of(), 1_000_000,
+                requestedWeight == null ? List.of()
+                        : List.of(new NeedsTemplateMerger.Change("weight", "WANT", requestedWeight)));
+        List<Double> weightLimits = new ArrayList<>();
+        when(advice.engineOffers()).thenReturn(List.of(a, b, candidate));
+        when(advice.recommend(any(BuyerNeeds.class), any())).thenAnswer(invocation -> {
+            BuyerNeeds changed = invocation.getArgument(0);
+            Number weight = (Number) changed.required().get(Condition.WEIGHT);
+            if (weight == null) return original;
+            weightLimits.add(weight.doubleValue());
+            return new Recommendation(
+                    candidateWeight <= weight.doubleValue() ? Optional.of(pick(candidate)) : Optional.empty(),
+                    Optional.empty(), Map.of(), List.of(), Optional.empty());
+        });
+
+        RecommendationResultPageModel page = factory.resultPage(needs, List.of(), List.of());
+
+        if (expectedLimit == null) {
+            assertThat(weightLimits).isEmpty();
+        } else {
+            assertThat(weightLimits).containsExactly(expectedLimit);
+        }
+        if (expectedSuggestion) {
+            assertThat(page.adjustments()).singleElement().satisfies(adjustment -> {
+                assertThat(adjustment.key()).isEqualTo("lighter");
+                assertThat(adjustment.label()).isEqualTo("더 가벼운 제품을 찾으면");
+                assertThat(adjustment.adjustedAName()).contains("가벼운 후보");
+                assertThat(adjustment.resultUrl()).contains("set=weight:MUST:" + expectedLimit);
+            });
+        } else {
+            assertThat(page.adjustments()).isEmpty();
+        }
+    }
+
+    private static Pick pick(LaptopOffer offer) {
+        return new Pick(offer, 800_000L, false, Fit.SUFFICIENT,
+                Map.of(Purpose.DOCUMENT, Fit.SUFFICIENT), List.of(), List.of(), List.of(), List.of(), 80.0);
+    }
+
     private static LaptopOffer offer(long id, String name, int price) {
+        return offer(id, name, price, 1.2);
+    }
+
+    private static LaptopOffer offer(long id, String name, int price, Double weight) {
         return new LaptopOffer(id, name, "FAM", price,
                 Instant.parse("2026-12-25T00:00:00Z"), "https://link.coupang.com/a/example",
                 "https://www.coupang.com/vp/products/1?itemId=2&vendorItemId=3", true,
                 OfferStatus.AVAILABLE, "인텔", "Core Ultra 5 125H", "Intel Graphics", 0,
-                "Windows 11 Home", 14, 300, 16, true, 512, 1, 1.2, 60.0, "sRGB 90%", null, null, null);
+                "Windows 11 Home", 14, 300, 16, true, 512, 1, weight, 60.0, "sRGB 90%", null, null, null);
     }
 }
