@@ -182,6 +182,28 @@ final class Evaluator {
             Candidate a,
             List<Candidate> candidates
     ) {
+        if (needs.carry() != Carry.DAILY || a.offer().weightKg() == null
+                || !Preferences.isHeavyWeight(a.offer().weightKg())) {
+            return pickAlternative(needs, a, candidates);
+        }
+        List<Candidate> light = candidates.stream()
+                .filter(c -> c.offer().weightKg() != null
+                        && !Preferences.isHeavyWeight(c.offer().weightKg()))
+                .filter(c -> !c.profile().snapdragon() || a.profile().snapdragon())
+                .toList();
+        return pickAlternative(needs, a, light)
+                .or(() -> light.stream()
+                        .filter(c -> c.matchScore().score() >= a.matchScore().score() - CHEAPER_SCORE_GAP)
+                        .min(PICK_ORDER)
+                        .map(c -> new Alternative(c, BenefitKind.LIGHTER)))
+                .or(() -> pickAlternative(needs, a, candidates));
+    }
+
+    private static Optional<Alternative> pickAlternative(
+            BuyerNeeds needs,
+            Candidate a,
+            List<Candidate> candidates
+    ) {
         List<Candidate> ranked = new ArrayList<>(candidates);
         ranked.sort(PICK_ORDER);
         Candidate best = null;
@@ -190,63 +212,44 @@ final class Evaluator {
         boolean prioritizeService = needs.asWeight() == AsWeight.HIGH
                 && asGrade(a.offer()) != null && asGrade(a.offer()) == SERVICE_A_AS_GRADE;
         int passes = prioritizeService ? 3 : 2;
-        boolean prioritizeLight = needs.carry() == Carry.DAILY && a.offer().weightKg() != null
-                && Preferences.isHeavyWeight(a.offer().weightKg());
-        List<Candidate> light = prioritizeLight ? ranked.stream()
-                .filter(c -> c != a && c.offer().weightKg() != null && c.offer().weightKg() < 2)
-                .filter(c -> !c.profile().snapdragon() || a.profile().snapdragon())
-                .toList() : List.of();
-        for (List<Candidate> pool : prioritizeLight ? List.of(light, ranked) : List.of(ranked)) {
-            for (int pass = 0; pass < passes && best == null; pass++) {
-                for (Candidate candidate : pool) {
-                    if (candidate == a) {
+        for (int pass = 0; pass < passes && best == null; pass++) {
+            for (Candidate candidate : ranked) {
+                if (candidate == a) {
+                    continue;
+                }
+                Double aWeight = a.offer().weightKg();
+                Double candidateWeight = candidate.offer().weightKg();
+                if (needs.carry() == Carry.DAILY && aWeight != null && candidateWeight != null
+                        && candidateWeight >= 2 && candidateWeight > aWeight) {
+                    continue;
+                }
+                if (candidate.profile().snapdragon() && !a.profile().snapdragon()) {
+                    continue;
+                }
+                if (prioritizeService && pass == 0) {
+                    if (!isHighServiceCandidate(a, candidate)) {
                         continue;
                     }
-                    Double aWeight = a.offer().weightKg();
-                    Double candidateWeight = candidate.offer().weightKg();
-                    if (needs.carry() == Carry.DAILY && aWeight != null && candidateWeight != null
-                            && candidateWeight >= 2 && candidateWeight > aWeight) {
-                        continue;
-                    }
-                    if (candidate.profile().snapdragon() && !a.profile().snapdragon()) {
-                        continue;
-                    }
-                    if (prioritizeService && pass == 0) {
-                        if (!isHighServiceCandidate(a, candidate)) {
-                            continue;
-                        }
-                        double objective = candidate.matchScore().score();
-                        if (objective > bestObjective) {
-                            bestObjective = objective;
-                            best = candidate;
-                            bestKind = BenefitKind.SERVICE;
-                        }
-                        continue;
-                    }
-                    int kindPass = prioritizeService ? pass - 1 : pass;
-                    BenefitKind kind = alternativeKind(needs, a, candidate);
-                    if (kind == null || (kindPass == 0) != (kind == BenefitKind.CHEAPER)) {
-                        continue;
-                    }
-                    double objective = candidate.matchScore().score()
-                            + (kindPass == 0 ? CHEAPER_SAVING_WEIGHT
-                            * (1 - (double) candidate.totalCostWon() / a.totalCostWon()) : 0);
+                    double objective = candidate.matchScore().score();
                     if (objective > bestObjective) {
                         bestObjective = objective;
                         best = candidate;
-                        bestKind = kind;
+                        bestKind = BenefitKind.SERVICE;
                     }
+                    continue;
                 }
-            }
-            if (best != null) {
-                break;
-            }
-            if (pool == light) {
-                Optional<Candidate> fallback = light.stream()
-                        .filter(c -> c.matchScore().score() >= a.matchScore().score() - CHEAPER_SCORE_GAP)
-                        .min(PICK_ORDER);
-                if (fallback.isPresent()) {
-                    return Optional.of(new Alternative(fallback.get(), BenefitKind.LIGHTER));
+                int kindPass = prioritizeService ? pass - 1 : pass;
+                BenefitKind kind = alternativeKind(needs, a, candidate);
+                if (kind == null || (kindPass == 0) != (kind == BenefitKind.CHEAPER)) {
+                    continue;
+                }
+                double objective = candidate.matchScore().score()
+                        + (kindPass == 0 ? CHEAPER_SAVING_WEIGHT
+                        * (1 - (double) candidate.totalCostWon() / a.totalCostWon()) : 0);
+                if (objective > bestObjective) {
+                    bestObjective = objective;
+                    best = candidate;
+                    bestKind = kind;
                 }
             }
         }
