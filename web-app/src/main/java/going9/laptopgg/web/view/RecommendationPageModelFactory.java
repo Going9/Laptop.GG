@@ -777,8 +777,12 @@ public class RecommendationPageModelFactory {
         Double requestedWeight = maxWeight(completed.fields().get("weight"));
         Double weightBaseline = requestedWeight;
         if (weightBaseline == null) {
-            Pick recommendedA = original.best().orElse(null);
-            weightBaseline = recommendedA == null ? null : recommendedA.offer().weightKg();
+            weightBaseline = List.of(original.best(), original.alternative()).stream()
+                    .flatMap(java.util.Optional::stream)
+                    .map(pick -> pick.offer().weightKg())
+                    .filter(Objects::nonNull)
+                    .min(Double::compareTo)
+                    .orElse(null);
         }
         if (weightBaseline != null) {
             double next = Math.max(0.8, Math.round((weightBaseline - 0.2) * 100.0) / 100.0);

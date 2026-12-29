@@ -74,6 +74,7 @@ class QueryCountIntegrationTest {
     void recommendationResultLoadsOffersOnceAndReusesThemForEveryAdjustment() {
         create("A 추천 노트북", 700_000, 16, 512, 1.2);
         create("B 추천 노트북", 900_000, 32, 512, 1.4);
+        long lighter = create("가벼운 제안 전용 노트북", 1_450_000, 16, 512, 1.0);
 
         RecommendationNeeds needs = new RecommendationNeeds(
                 "OFFICE", java.util.List.of(), 1_500_000,
@@ -86,7 +87,14 @@ class QueryCountIntegrationTest {
 
         assertThat(result.errors()).isEmpty();
         assertThat(result.a()).isNotNull();
+        assertThat(result.a().id()).isNotEqualTo(lighter);
+        assertThat(result.b()).isNotNull();
+        assertThat(result.b().id()).isNotEqualTo(lighter);
         assertThat(result.adjustments()).extracting(item -> item.key()).containsExactly("lighter");
+        assertThat(result.adjustments()).singleElement().satisfies(adjustment -> {
+            assertThat(adjustment.adjustedAName()).contains("가벼운 제안 전용 노트북");
+            assertThat(adjustment.adjustedATotalCostWon()).isEqualTo(1_450_000L);
+        });
         assertThat(stats.getPrepareStatementCount()).isEqualTo(2L);
     }
 
