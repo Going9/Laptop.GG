@@ -182,6 +182,28 @@ final class Evaluator {
             Candidate a,
             List<Candidate> candidates
     ) {
+        if (needs.carry() != Carry.DAILY || a.offer().weightKg() == null
+                || !Preferences.isHeavyWeight(a.offer().weightKg())) {
+            return pickAlternative(needs, a, candidates);
+        }
+        List<Candidate> light = candidates.stream()
+                .filter(c -> c.offer().weightKg() != null
+                        && !Preferences.isHeavyWeight(c.offer().weightKg()))
+                .filter(c -> !c.profile().snapdragon() || a.profile().snapdragon())
+                .toList();
+        return pickAlternative(needs, a, light)
+                .or(() -> light.stream()
+                        .filter(c -> c.matchScore().score() >= a.matchScore().score() - CHEAPER_SCORE_GAP)
+                        .min(PICK_ORDER)
+                        .map(c -> new Alternative(c, BenefitKind.LIGHTER)))
+                .or(() -> pickAlternative(needs, a, candidates));
+    }
+
+    private static Optional<Alternative> pickAlternative(
+            BuyerNeeds needs,
+            Candidate a,
+            List<Candidate> candidates
+    ) {
         List<Candidate> ranked = new ArrayList<>(candidates);
         ranked.sort(PICK_ORDER);
         Candidate best = null;
