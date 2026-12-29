@@ -68,7 +68,10 @@ test('comments: actual isolated DB create, wrong password, edit and delete', asy
   await comment.locator('summary').filter({hasText:'수정'}).click();
   await comment.getByLabel('수정할 내용').fill(updatedContent);
   await comment.locator('.comment-inline-form').getByLabel('댓글 비밀번호').fill(secret);
-  await comment.getByRole('button',{name:'수정 저장'}).click();
+  await Promise.all([
+    page.waitForEvent('load'),
+    comment.getByRole('button',{name:'수정 저장'}).click(),
+  ]);
   await openComments();
   await expect(comment.locator('.comment-copy')).toContainText('수정된 합성 댓글');
   await page.reload();
