@@ -126,6 +126,141 @@ class MatchRankingTest {
     }
 
     @Test
+    void dailyHeavyBestPrefersLightAlternativeAtEightPointGapAndEightyNinePercentPrice() {
+        BuyerNeeds needs = document(2_000_000, Carry.DAILY);
+        Candidate best = candidate(1, 1_000_000, 80,
+                TestSupport.offer(1).cpu("125U").weight(2.1), 100, 0.5, 0.5);
+        Candidate heavyCheap = candidate(2, 800_000, 79,
+                TestSupport.offer(2).cpu("125U").weight(2.0), 100, 0.5, 0.5);
+        Candidate light = candidate(3, 890_000, 72,
+                TestSupport.offer(3).cpu("125U").weight(1.95), 100, 0.5, 0.5);
+        Candidate lowerRank = candidate(4, 890_000, 72,
+                TestSupport.offer(4).cpu("125U").weight(1.8), 100, 0.5, 0.5);
+
+        Evaluator.Alternative picked = Evaluator.findAlternative(
+                needs, best, List.of(best, heavyCheap, lowerRank, light)).orElseThrow();
+
+        assertThat(picked.candidate()).isSameAs(light);
+        assertThat(picked.kind()).isEqualTo(BenefitKind.LIGHTER);
+        assertThat(Evaluator.best(List.of(best, heavyCheap, light))).contains(best);
+    }
+
+    @Test
+    void dailyLightFallbackIncludesFourteenPointBoundaryThenReturnsToAllCandidates() {
+        BuyerNeeds needs = document(2_000_000, Carry.DAILY);
+        Candidate best = candidate(1, 1_000_000, 80,
+                TestSupport.offer(1).cpu("125U").weight(2.1), 100, 0.5, 0.5);
+        Candidate heavyCheap = candidate(2, 800_000, 79,
+                TestSupport.offer(2).cpu("125U").weight(2.0), 100, 0.5, 0.5);
+        for (double score : new double[]{66, 65.9}) {
+            Candidate light = candidate(3, 890_000, score,
+                    TestSupport.offer(3).cpu("125U").weight(1.95), 100, 0.5, 0.5);
+            Evaluator.Alternative picked = Evaluator.findAlternative(
+                    needs, best, List.of(best, heavyCheap, light)).orElseThrow();
+
+            assertThat(picked.candidate()).isSameAs(score == 66 ? light : heavyCheap);
+            assertThat(picked.kind()).isEqualTo(score == 66 ? BenefitKind.LIGHTER : BenefitKind.CHEAPER);
+            if (score < 66) {
+                assertThat(Evaluator.findAlternative(needs, best, List.of(best, light))).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void dailyLightPriorityExcludesTwoKilogramsAndUnknownWeightButPreservesOldSelection() {
+        BuyerNeeds needs = document(2_000_000, Carry.DAILY);
+        Candidate best = candidate(1, 1_000_000, 80,
+                TestSupport.offer(1).cpu("125U").ram(16).weight(2.1), 100, 0.5, 0.5);
+        for (Double weight : new Double[]{2.0, null}) {
+            Candidate candidate = candidate(2, 890_000, 72,
+                    TestSupport.offer(2).cpu("125U").ram(32).weight(weight), 100, 0.5, 0.5);
+            assertThat(Evaluator.findAlternative(needs, best, List.of(best, candidate))).isEmpty();
+
+            Candidate oldAlternative = candidate(3, 890_000, 75,
+                    TestSupport.offer(3).cpu("125U").ram(32).weight(weight), 100, 0.5, 0.5);
+            Evaluator.Alternative picked = Evaluator.findAlternative(
+                    needs, best, List.of(best, oldAlternative)).orElseThrow();
+            assertThat(picked.candidate()).isSameAs(oldAlternative);
+            assertThat(picked.kind()).isEqualTo(BenefitKind.RAM);
+        }
+    }
+
+    @Test
+    void dailyLightPriorityStartsAtTwoKilogramsForBest() {
+        BuyerNeeds needs = document(2_000_000, Carry.DAILY);
+        Candidate light = candidate(3, 890_000, 72,
+                TestSupport.offer(3).cpu("125U").weight(1.95), 100, 0.5, 0.5);
+        for (double weight : new double[]{2.0, 1.99}) {
+            Candidate best = candidate(1, 1_000_000, 80,
+                    TestSupport.offer(1).cpu("125U").weight(weight), 100, 0.5, 0.5);
+            var picked = Evaluator.findAlternative(needs, best, List.of(best, light));
+            if (weight == 2.0) {
+                assertThat(picked.orElseThrow().candidate()).isSameAs(light);
+                assertThat(picked.orElseThrow().kind()).isEqualTo(BenefitKind.LIGHTER);
+            } else {
+                assertThat(picked).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void sometimesAndHomeKeepExistingAlternativeSelection() {
+        Candidate best = candidate(1, 1_000_000, 80,
+                TestSupport.offer(1).cpu("125U").weight(2.1), 100, 0.5, 0.5);
+        Candidate heavyCheap = candidate(2, 800_000, 79,
+                TestSupport.offer(2).cpu("125U").weight(2.0), 100, 0.5, 0.5);
+        Candidate light = candidate(3, 890_000, 72,
+                TestSupport.offer(3).cpu("125U").weight(1.95), 100, 0.5, 0.5);
+        for (Carry carry : List.of(Carry.SOMETIMES, Carry.HOME)) {
+            Evaluator.Alternative picked = Evaluator.findAlternative(
+                    document(2_000_000, carry), best, List.of(best, heavyCheap, light)).orElseThrow();
+            assertThat(picked.candidate()).isSameAs(heavyCheap);
+            assertThat(picked.kind()).isEqualTo(BenefitKind.CHEAPER);
+        }
+    }
+
+    @Test
+    void dailyLightPoolKeepsExistingCheaperAndLighterReasonsBeforeFallback() {
+        BuyerNeeds needs = document(2_000_000, Carry.DAILY);
+        Candidate best = candidate(1, 1_000_000, 80,
+                TestSupport.offer(1).cpu("125U").weight(2.0), 100, 0.5, 0.5);
+        Candidate fallback = candidate(2, 890_000, 76,
+                TestSupport.offer(2).cpu("125U").weight(1.95), 100, 0.5, 0.5);
+        Candidate cheaper = candidate(3, 880_000, 66,
+                TestSupport.offer(3).cpu("125U").weight(1.95), 100, 0.5, 0.5);
+        Candidate lighter = candidate(4, 890_000, 75,
+                TestSupport.offer(4).cpu("125U").weight(1.5), 100, 0.5, 0.5);
+
+        Evaluator.Alternative cheapPick = Evaluator.findAlternative(
+                needs, best, List.of(best, fallback, cheaper, lighter)).orElseThrow();
+        assertThat(cheapPick.candidate()).isSameAs(cheaper);
+        assertThat(cheapPick.kind()).isEqualTo(BenefitKind.CHEAPER);
+        Evaluator.Alternative lightPick = Evaluator.findAlternative(
+                needs, best, List.of(best, fallback, lighter)).orElseThrow();
+        assertThat(lightPick.candidate()).isSameAs(lighter);
+        assertThat(lightPick.kind()).isEqualTo(BenefitKind.LIGHTER);
+    }
+
+    @Test
+    void dailyLightFallbackExcludesSnapdragonUnlessBestIsSnapdragon() {
+        BuyerNeeds needs = document(2_000_000, Carry.DAILY);
+        Candidate best = candidate(1, 1_000_000, 80,
+                TestSupport.offer(1).cpu("125U").weight(2.0), 100, 0.5, 0.5);
+        Candidate snapdragon = candidate(2, 890_000, 72,
+                TestSupport.offer(2).cpuManufacturer("퀄컴").cpu("Snapdragon X").gpu("Adreno")
+                        .weight(1.95), 100, 0.5, 0.5);
+        assertThat(Evaluator.findAlternative(needs, best, List.of(best, snapdragon))).isEmpty();
+
+        Candidate snapBest = candidate(3, 1_000_000, 80,
+                TestSupport.offer(3).cpuManufacturer("퀄컴").cpu("Snapdragon X").gpu("Adreno")
+                        .weight(2.0), 100, 0.5, 0.5);
+        Evaluator.Alternative picked = Evaluator.findAlternative(
+                needs, snapBest, List.of(snapBest, snapdragon)).orElseThrow();
+        assertThat(picked.candidate()).isSameAs(snapdragon);
+        assertThat(picked.kind()).isEqualTo(BenefitKind.LIGHTER);
+    }
+
+    @Test
     void dailyCarryDropsHeavyAlternativeThatIsHeavierThanBest() {
         BuyerNeeds daily = document(2_000_000, Carry.DAILY);
         Candidate best = candidate(1, 1_000_000, 80.0,
